@@ -1,0 +1,207 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-02 (eligibility checklist), FR-DA-05 (programme detail)
+ * FIGMA: R1-3 Programme detail
+ * API: GET /api/discovery/programs/:id
+ * PURPOSE: Amount / seats / deadline cards, about, selection timeline, the
+ *          student's eligibility checklist (✓/✗ with exact values), required
+ *          documents vs vault, and the "Ready to apply?" call to action.
+ */
+import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, Pill, ProgressBar } from '../../common/components/ui.jsx';
+import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { displayName, formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
+import { districtLabel } from '../../common/lib/districts.js';
+import { BookmarkButton, failReason } from './shared.jsx';
+
+function checkValue(check, t, lang) {
+  const a = check.actual;
+  if (a == null) return null;
+  if (check.criterion === 'max_household_income') return formatTaka(a);
+  if (check.criterion === 'districts') return districtLabel(a, lang);
+  if (check.criterion === 'education_levels') return t(`discovery:level.${a}`, { defaultValue: a });
+  return String(a);
+}
+
+function ruleLabel(check, t, lang) {
+  const r = check.required;
+  switch (check.criterion) {
+    case 'min_cgpa': return t('discovery:detail.rule.min_cgpa', { v: r });
+    case 'max_household_income': return t('discovery:detail.rule.max_household_income', { v: formatTaka(r) });
+    case 'districts': return t('discovery:detail.rule.districts', { v: r.slice(0, 3).map((d) => districtLabel(d, lang)).join(', ') + (r.length > 3 ? ` +${r.length - 3}` : '') });
+    case 'education_levels': return t('discovery:detail.rule.education_levels', { v: r.map((l) => t(`discovery:level.${l}`, { defaultValue: l })).join(' / ') });
+    default: return check.criterion;
+  }
+}
+
+export default function ProgrammeDetail() {
+  const { id } = useParams();
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi(`/discovery/programs/${id}`);
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading || !data) {
+    return (
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-5"><Skeleton className="h-28" /><Skeleton className="h-60" /></div>
+        <Skeleton className="h-96" />
+      </div>
+    );
+  }
+
+  const p = data.program;
+  const elig = p.eligibility;
+  const passed = elig.checks.filter((c) => c.pass).length;
+  const missing = elig.missing_docs.length;
+  const seatsLeft = p.seats_available ?? p.seats;
+  const share = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
+  };
+
+  const timeline = [
+    [t('discovery:detail.tl.close'), formatDate(p.deadline)],
+    [t('discovery:detail.tl.shortlist'), t('discovery:detail.tl.shortlistWhen')],
+    [t('discovery:detail.tl.interviews'), t('discovery:detail.tl.interviewsWhen')],
+    [t('discovery:detail.tl.disbursement'), t('discovery:detail.tl.disbursementWhen')],
+  ];
+
+  return (
+    <>
+      {/* Breadcrumb bar */}
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" to="/student/scholarships"><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('actions.back')}</Button>
+        <p className="min-w-0 flex-1 truncate text-sm text-muted">
+          <Link to="/student/scholarships" className="hover:underline">{t('nav.findScholarships')}</Link> / <span className="text-forest">{p.title}</span>
+        </p>
+        <BookmarkButton program={p} withLabel className="border border-line shadow-none" />
+        <Button variant="outline" size="sm" onClick={share}>{t('discovery:detail.share')}</Button>
+      </div>
+
+      <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${districtLabel(p.location_district, i18n.language)}` : ''}</p>
+      <h1 className="mb-6 mt-1 text-3xl font-semibold md:text-4xl">{p.title}</h1>
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card className="p-5">
+              <p className="label-caps">{t('discovery:detail.amount')}</p>
+              <p className="mt-2 font-display text-3xl font-semibold">{formatTaka(p.amount_per_student)}</p>
+              <p className="mt-1 text-xs text-muted">{t('discovery:card.perStudent')}</p>
+            </Card>
+            <Card className="p-5">
+              <p className="label-caps">{t('discovery:detail.seats')}</p>
+              <p className="mt-2 font-display text-3xl font-semibold">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
+              <ProgressBar value={pct(p.seats - seatsLeft, p.seats)} className="mt-3" />
+            </Card>
+            <Card className="p-5">
+              <p className="label-caps">{t('discovery:detail.deadline')}</p>
+              <p className="mt-2 font-display text-3xl font-semibold">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
+              {p.days_left != null && <Pill tone="warn" className="mt-2">{t('discovery:card.daysLeft', { count: p.days_left, n: formatNumber(p.days_left) })}</Pill>}
+            </Card>
+          </div>
+
+          <Card className="p-6">
+            <h2 className="text-2xl font-semibold">{t('discovery:detail.about')}</h2>
+            <p className="mt-3 whitespace-pre-line leading-relaxed text-forest/80">{p.description || t('discovery:detail.noDescription')}</p>
+            <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <p className="font-semibold">{t('discovery:detail.whoFor')}</p>
+                <p className="mt-1 text-muted">{elig.checks.map((c) => ruleLabel(c, t, i18n.language)).join(' · ') || t('discovery:detail.openToAll')}</p>
+              </div>
+              <div>
+                <p className="font-semibold">{t('discovery:detail.howPaid')}</p>
+                <p className="mt-1 text-muted">{t('discovery:detail.howPaidBody', { amount: formatTaka(p.amount_per_student) })}</p>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-6">
+            <h2 className="text-2xl font-semibold">{t('discovery:detail.timeline')}</h2>
+            <ol className="mt-4 grid gap-4 sm:grid-cols-4">
+              {timeline.map(([label, when], i) => (
+                <li key={label}>
+                  <span className="block rounded-full bg-cream px-3 py-0.5 text-xs text-muted">{formatNumber(i + 1)}</span>
+                  <p className="mt-2 text-sm font-medium">{label}</p>
+                  <p className="text-xs text-muted">{when}</p>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+
+        {/* Right rail */}
+        <div className="space-y-5">
+          <Card className="p-5">
+            <h2 className="text-lg font-semibold">{t('discovery:detail.yourEligibility')}</h2>
+            <ul className="mt-3 divide-y divide-line">
+              {elig.checks.map((c) => (
+                <li key={c.criterion} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span>{ruleLabel(c, t, i18n.language)}</span>
+                  {c.pass ? (
+                    <Pill tone="good" icon="check">{checkValue(c, t, i18n.language)}</Pill>
+                  ) : (
+                    <Pill tone="bad" icon="x" className="whitespace-normal text-right">{failReason(c, t, i18n.language)}</Pill>
+                  )}
+                </li>
+              ))}
+              {elig.checks.length === 0 && <li className="py-2.5 text-sm text-muted">{t('discovery:detail.openToAll')}</li>}
+            </ul>
+            <div className={`mt-3 rounded-xl px-4 py-3 text-sm ${elig.eligible ? 'bg-sage-soft' : 'bg-danger-soft text-danger'}`}>
+              {elig.eligible
+                ? <><strong className="mr-2 text-leaf">{t('discovery:elig.eligible')}</strong>{t('discovery:detail.meetAll', { count: elig.checks.length, n: formatNumber(elig.checks.length) })}</>
+                : t('discovery:detail.meetSome', { passed: formatNumber(passed), total: formatNumber(elig.checks.length) })}
+            </div>
+            {!elig.eligible && (
+              <Button variant="outline" size="sm" className="mt-3 w-full" to="/student/records">{t('discovery:detail.updateRecords')}</Button>
+            )}
+          </Card>
+
+          {elig.required_docs.length > 0 && (
+            <Card className="p-5">
+              <h2 className="text-lg font-semibold">{t('discovery:detail.requiredDocs')}</h2>
+              <ul className="mt-3 space-y-2">
+                {elig.required_docs.map((d) => (
+                  <li key={d.kind} className="flex items-center justify-between text-sm">
+                    <span>{t(`discovery:doc.${d.kind}`, { defaultValue: d.kind })}</span>
+                    {d.in_vault ? <Pill tone="good" icon="check">{t('discovery:detail.inVault')}</Pill> : <Pill tone="warn" icon="x">{t('discovery:detail.missing')}</Pill>}
+                  </li>
+                ))}
+              </ul>
+              <Button variant="outline" size="sm" className="mt-4 w-full" to="/student/vault">{t('discovery:detail.openVault')}</Button>
+            </Card>
+          )}
+
+          <Card className="border-forest bg-forest p-5 text-white">
+            {p.application_id ? (
+              <>
+                <h2 className="text-lg font-semibold">{t('discovery:detail.alreadyApplied')}</h2>
+                <p className="mt-1 text-sm text-white/70">{t(`status.${p.application_status}`)}</p>
+                <Button variant="amber" className="mt-4 w-full"
+                  to={p.application_status === 'draft' ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`}>
+                  {p.application_status === 'draft' ? t('discovery:detail.continueDraft') : t('discovery:detail.viewApplication')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold">{t('discovery:detail.ready')}</h2>
+                <p className="mt-1 text-sm text-white/70">
+                  {!elig.eligible ? t('discovery:detail.readyNotEligible')
+                    : missing ? t('discovery:detail.readyMissing', { count: missing, n: formatNumber(missing) })
+                      : t('discovery:detail.readyAll')}
+                </p>
+                <Button variant="amber" className="mt-4 w-full" disabled={!data.can_apply} to={data.can_apply ? `/student/apply/${p.id}` : undefined}>
+                  {t('discovery:detail.start')}
+                </Button>
+              </>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

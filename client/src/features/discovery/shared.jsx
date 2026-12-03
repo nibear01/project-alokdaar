@@ -1,0 +1,161 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-01, FR-DA-02, FR-DA-03
+ * PURPOSE: Building blocks reused across Rafi's discovery screens —
+ *          eligibility badge (exact failed criterion), programme card (grid +
+ *          list variants), bookmark toggle, document-kind labels.
+ */
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import Icon from '../../common/components/Icon.jsx';
+import { Button, Card, Photo, Pill, cx } from '../../common/components/ui.jsx';
+import { useToast } from '../../common/components/Feedback.jsx';
+import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
+import { districtLabel } from '../../common/lib/districts.js';
+
+/** Translate the engine's fail reason into the UI language, keeping the exact rule. */
+export function failReason(check, t, lang) {
+  if (!check || check.pass) return null;
+  if (check.actual == null) return t(`discovery:elig.missing.${check.criterion}`);
+  switch (check.criterion) {
+    case 'min_cgpa':
+      return t('discovery:elig.fail.min_cgpa', { have: check.actual, need: check.required });
+    case 'max_household_income':
+      return t('discovery:elig.fail.max_household_income', { have: formatTaka(check.actual), need: formatTaka(check.required) });
+    case 'districts':
+      return t('discovery:elig.fail.districts', { have: districtLabel(check.actual, lang) });
+    case 'education_levels':
+      return t('discovery:elig.fail.education_levels', { have: t(`discovery:level.${check.actual}`, { defaultValue: check.actual }) });
+    default:
+      return check.reason;
+  }
+}
+
+/** Green "Eligible" pill, or red pill naming the first failed rule (FR-DA-02). */
+export function EligibilityBadge({ eligibility, className, block = false }) {
+  const { t, i18n } = useTranslation();
+  if (!eligibility) return null;
+  if (eligibility.eligible) {
+    return <Pill tone="good" icon="check" className={cx(block && 'w-full justify-start rounded-lg py-1', className)}>{t('discovery:elig.eligible')}</Pill>;
+  }
+  const failed = eligibility.checks.find((c) => !c.pass);
+  return (
+    <Pill tone="bad" icon="x" className={cx(block && 'w-full justify-start whitespace-normal rounded-lg py-1', className)}>
+      {t('discovery:elig.notEligible')}: {failReason(failed, t, i18n.language)}
+    </Pill>
+  );
+}
+
+export function DaysLeftPill({ days }) {
+  const { t } = useTranslation();
+  if (days == null) return null;
+  return <Pill tone={days <= 7 ? 'warn' : 'neutral'}>{t('discovery:card.daysLeft', { count: days, n: formatNumber(days) })}</Pill>;
+}
+
+/** Bookmark toggle that updates optimistically and reports via toast. */
+export function BookmarkButton({ program, onChange, className, withLabel = false }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [saved, setSaved] = useState(Boolean(program.bookmarked));
+  const [busy, setBusy] = useState(false);
+
+  const toggle = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setBusy(true);
+    const next = !saved;
+    setSaved(next);
+    try {
+      await api(`/discovery/bookmarks/${program.id}`, { method: next ? 'PUT' : 'DELETE' });
+      onChange?.(next);
+      toast(next ? t('discovery:bookmark.added') : t('discovery:bookmark.removed'));
+    } catch (err) {
+      setSaved(!next);
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy}
+      aria-pressed={saved}
+      aria-label={saved ? t('discovery:bookmark.remove') : t('discovery:bookmark.save')}
+      className={cx('inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-medium shadow-sm', className)}
+    >
+      <Icon name="bookmark" className={cx('h-3.5 w-3.5', saved ? 'fill-amber text-amber-dark' : 'text-muted')} />
+      {(saved || withLabel) && <span>{saved ? t('discovery:bookmark.saved') : t('discovery:bookmark.save')}</span>}
+    </button>
+  );
+}
+
+function amountLine(p, t) {
+  return (
+    <div>
+      <p className="font-display text-xl font-semibold">{formatTaka(p.amount_per_student)}</p>
+      <p className="text-[11px] text-muted">{t('discovery:card.perStudent')}</p>
+    </div>
+  );
+}
+
+/** Grid card (Figma R1-1) or compact list row. */
+export function ProgrammeCard({ program: p, view = 'grid' }) {
+  const { t, i18n } = useTranslation();
+  const eligible = p.eligibility?.eligible;
+  const detail = `/student/scholarships/${p.id}`;
+  const eyebrow = [displayName(p.provider_name), p.location_district && districtLabel(p.location_district, i18n.language)].filter(Boolean).join(' · ');
+
+  if (view === 'list') {
+    return (
+      <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+        <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-28" />
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{eyebrow}</p>
+          <Link to={detail} className="mt-0.5 block font-semibold hover:underline">{p.title}</Link>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <EligibilityBadge eligibility={p.eligibility} />
+            <DaysLeftPill days={p.days_left} />
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          {amountLine(p, t)}
+          <BookmarkButton program={p} className="border border-line shadow-none" />
+          <Button size="sm" variant={eligible ? 'primary' : 'outline'} to={detail}>{eligible ? t('discovery:card.view') : t('discovery:card.seeWhy')}</Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="flex flex-col overflow-hidden">
+      <Photo className="h-28">
+        <BookmarkButton program={p} className="absolute right-3 top-3" />
+      </Photo>
+      <div className="flex flex-1 flex-col p-5">
+        <p className="eyebrow">{eyebrow}</p>
+        <Link to={detail} className="mt-1 text-lg font-semibold leading-snug hover:underline">{p.title}</Link>
+        <div className="mt-3 flex items-end justify-between">
+          {amountLine(p, t)}
+          <div className="text-right">
+            <p className="font-display text-xl font-semibold">{formatNumber(p.seats)}</p>
+            <p className="text-[11px] text-muted">{t('discovery:card.seatsLeft', { n: formatNumber(p.seats_available ?? p.seats) })}</p>
+          </div>
+        </div>
+        <EligibilityBadge eligibility={p.eligibility} block className="mt-3" />
+        <div className="mt-3 flex items-center justify-between text-sm">
+          <span className="text-muted">{t('discovery:card.closes', { date: formatDate(p.deadline, { day: 'numeric', month: 'short' }) })}</span>
+          <DaysLeftPill days={p.days_left} />
+        </div>
+        <Button className="mt-4 w-full" variant={eligible ? 'primary' : 'outline'} to={detail}>
+          {eligible ? t('discovery:card.view') : t('discovery:card.seeWhy')}
+        </Button>
+      </div>
+    </Card>
+  );
+}

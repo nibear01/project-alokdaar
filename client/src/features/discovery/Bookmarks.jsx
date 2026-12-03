@@ -1,0 +1,85 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-03 (bookmarks, quick Apply / Remove)
+ * FIGMA: R1-2 Bookmarked programmes
+ * API: GET /api/discovery/bookmarks · DELETE /api/discovery/bookmarks/:programId
+ * PURPOSE: Saved programmes with live eligibility; Apply is disabled (greyed row)
+ *          when the student is not eligible, Remove un-saves.
+ */
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, PageHeader, Photo, cx } from '../../common/components/ui.jsx';
+import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { displayName, formatNumber } from '../../common/lib/format.js';
+import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
+
+export default function Bookmarks() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { data, error, loading, reload, setData } = useApi('/discovery/bookmarks');
+  const items = data?.items || [];
+  const closingThisWeek = items.filter((p) => p.days_left != null && p.days_left <= 7).length;
+
+  const remove = async (id) => {
+    const before = data;
+    setData({ items: items.filter((p) => p.id !== id) });
+    try {
+      await api(`/discovery/bookmarks/${id}`, { method: 'DELETE' });
+      toast(t('discovery:bookmark.removed'));
+    } catch (err) {
+      setData(before);
+      toast(err.message, 'bad');
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title={t('discovery:bookmarks.title')}
+        subtitle={data ? t('discovery:bookmarks.subtitle', { saved: formatNumber(items.length), closing: formatNumber(closingThisWeek) }) : ' '}
+      />
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {!error && loading && <SkeletonRows rows={3} />}
+      {!error && !loading && items.length === 0 && (
+        <EmptyState icon="bookmark" title={t('discovery:bookmarks.emptyTitle')} body={t('discovery:bookmarks.emptyBody')}
+          action={<Button to="/student/scholarships">{t('nav.findScholarships')}</Button>} />
+      )}
+      <div className="space-y-3">
+        {items.map((p) => {
+          const eligible = p.eligibility?.eligible;
+          const applied = Boolean(p.application_id);
+          return (
+            <Card key={p.id} className={cx('flex flex-col gap-4 p-4 sm:flex-row sm:items-center', !eligible && 'bg-surface/60')}>
+              <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-24" />
+              <div className="min-w-0 flex-1">
+                <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${p.location_district}` : ''}</p>
+                <Link to={`/student/scholarships/${p.id}`} className={cx('mt-0.5 block text-lg font-semibold hover:underline', !eligible && 'text-forest/60')}>{p.title}</Link>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <EligibilityBadge eligibility={p.eligibility} />
+                  <DaysLeftPill days={p.days_left} />
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {applied ? (
+                  <Button size="sm" variant="outline" to={`/student/applications/${p.application_id}`}>{t('discovery:bookmarks.viewApplication')}</Button>
+                ) : (
+                  <Button size="sm" disabled={!eligible} to={eligible ? `/student/apply/${p.id}` : undefined}
+                    className={!eligible ? 'pointer-events-none opacity-40' : ''} aria-disabled={!eligible}>
+                    {t('discovery:bookmarks.apply')}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => remove(p.id)}>
+                  <Icon name="bookmark" className="h-3.5 w-3.5 fill-amber text-amber-dark" /> {t('discovery:bookmarks.remove')}
+                </Button>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </>
+  );
+}
