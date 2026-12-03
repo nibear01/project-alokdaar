@@ -1,7 +1,52 @@
+/**
+ * OWNER: Common (shared by all members)
+ * PURPOSE: Base styles + a few reusable component classes on top of the tokens.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-cream text-forest m-0;
+@layer base {
+  body {
+    @apply bg-cream text-forest font-sans antialiased m-0;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+  html[lang='bn'] body {
+    font-family: 'Hind Siliguri', Inter, system-ui, sans-serif;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-amber ring-offset-2 ring-offset-cream;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-line rounded-2xl shadow-card;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-leaf;
+  }
+  .label-caps {
+    @apply text-[11px] font-medium uppercase tracking-wider text-muted;
+  }
+  .photo {
+    @apply bg-gradient-to-br from-[#BCD5AE] to-[#6E9A5C];
+  }
+  .input {
+    @apply w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-forest
+           placeholder:text-muted/70 focus:border-leaf focus:outline-none focus:ring-2 focus:ring-sage-soft;
+  }
+  select.input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B6F66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 14px;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
 }
