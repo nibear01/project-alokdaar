@@ -26,6 +26,9 @@ npm run db:migrate
 
 # 5. start API (4000) + Vite (5173) together
 npm run dev
+
+# 6. (optional) fill the dev DB with demo data — run while the API is up
+npm run db:seed && npm run db:seed:demo
 ```
 
 | Command | What it does |
@@ -34,7 +37,8 @@ npm run dev
 | `npm run dev:server` | API only → http://localhost:4000 |
 | `npm run dev:client` | Vite only → http://localhost:5173 |
 | `npm run db:migrate` | apply `server/src/db/migrations/*.sql` once each |
-| `npm run db:seed` | demo data (placeholder) |
+| `npm run db:seed` | demo logins (admin / provider / student) |
+| `npm run db:seed:demo` | full demo data through the API — programmes, applicants, interviews, donations (API must be running) |
 | `npm run build` | build client (server runs from source) |
 
 Health check: `GET http://localhost:4000/api/health` → `{ ok, db, service }`.
@@ -49,10 +53,30 @@ Health check: `GET http://localhost:4000/api/health` → `{ ok, db, service }`.
 ├── server/           # Express + pg (Neon)
 │   ├── .env.example
 │   └── src/
-└── client/           # React + Vite + Tailwind
+└── client/           # React + Vite + Tailwind (plan: docs/FRONTEND_PLAN.md)
     ├── .env.example
     └── src/
+        ├── app/          # router: composes the feature route modules
+        ├── common/       # shared shell, UI kit, API client, auth, i18n
+        └── features/     # discovery · donations · review · impact · vault · helpdesk
 ```
+
+## Tests & CI
+
+`npm test` runs the server unit tests (eligibility, Σ=100 weights, scoring, ledger tamper
+detection, dropout scoring, error mapping) with Node's built-in runner — no DB needed.
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the client build on every PR.
+
+## Deploy (Render API + Vercel client)
+
+- **Render (server):** set `NODE_ENV=production` plus the real env vars from `server/.env.example`
+  (incl. `CLIENT_URL` = your Vercel URL). The server refuses to start on Render without
+  `NODE_ENV=production`, because dev fallbacks (simulated payment confirm, direct document URLs,
+  console OTP codes) are only disabled in production.
+- **Vercel (client, root directory `client/`):** edit `client/vercel.json` and replace
+  `REPLACE-WITH-RENDER-SERVICE` with the Render service host. Vercel then forwards `/api/*` to Render,
+  so the login refresh cookie stays first-party (browsers block cross-site cookies) — leave
+  `VITE_API_BASE` unset. The same file serves `index.html` for deep links like `/student/applications/20`.
 
 ## Rules for the team
 

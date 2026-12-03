@@ -1,0 +1,217 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-05 (edit / withdraw before deadline, edit-locked after),
+ *     FR-DA-06 (status timeline + interview slot + Meet link)
+ * FIGMA: R1-10 Application detail · R1-11 Withdraw dialog + edit-locked
+ * API: GET /api/discovery/applications/:id · PATCH …/:id (edit statement) ·
+ *      POST /api/applications/:id/withdraw
+ * PURPOSE: One application's progress: timeline (submitted → under review →
+ *          shortlisted → interview → decision → first disbursement), interview
+ *          block, statement (editable while allowed), provider remarks, withdraw.
+ */
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, Field, Pill, StatusPill, Textarea, cx } from '../../common/components/ui.jsx';
+import { Banner, ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { appCode, daysUntil, displayName, formatDate, formatDateTime, formatNumber, formatTaka } from '../../common/lib/format.js';
+
+const MIN_WORDS = 50;
+const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
+
+/** Build the six-step progress list from the event log + current state. */
+function buildTimeline(app, events, interview, t) {
+  const at = (status) => events.find((e) => e.to_status === status)?.created_at;
+  const decided = ['approved', 'rejected', 'waitlisted'].includes(app.status);
+  const reached = (s) => {
+    const order = ['submitted', 'under_review', 'shortlisted', 'interview', 'decision'];
+    const current = decided ? 'decision' : interview ? 'interview' : app.status;
+    return order.indexOf(s) <= order.indexOf(current);
+  };
+  return [
+    { key: 'submitted', label: t('discovery:detailApp.tl.submitted'), date: app.submitted_at, done: Boolean(app.submitted_at) },
+    { key: 'under_review', label: t('discovery:detailApp.tl.review'), date: at('under_review') || (reached('shortlisted') ? at('shortlisted') : null), done: reached('under_review') && app.status !== 'submitted' },
+    { key: 'shortlisted', label: t('discovery:detailApp.tl.shortlisted'), date: at('shortlisted'), done: Boolean(at('shortlisted')) },
+    { key: 'interview', label: t('discovery:detailApp.tl.interview'), date: interview, done: Boolean(interview) && (decided || daysUntil(interview) < 0), current: Boolean(interview) && !decided },
+    { key: 'decision', label: decided ? t(`status.${app.status}`) : t('discovery:detailApp.tl.decision'), date: app.decided_at && decided ? app.decided_at : null, done: decided, bad: app.status === 'rejected' },
+    { key: 'disbursement', label: t('discovery:detailApp.tl.disbursement'), date: null, done: false },
+  ];
+}
+
+export default function ApplicationDetail() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi(`/discovery/applications/${id}`);
+  const listing = useApi('/discovery/applications', { limit: 100 }); // carries interview_at / meet_link
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading || !data) return <div className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-80" /></div>;
+
+  const app = data.application;
+  const row = listing.data?.items?.find((a) => String(a.id) === String(app.id));
+  const interviewAt = row?.interview_at;
+  const meetLink = row?.meet_link;
+  const timeline = buildTimeline(app, data.events, interviewAt, t);
+  const deadlinePassed = app.deadline && daysUntil(app.deadline) < 0;
+  const locked = !data.can_edit && ['submitted', 'under_review'].includes(app.status) && deadlinePassed;
+
+  const saveStatement = async () => {
+    setSaving(true);
+    setFailure(null);
+    try {
+      await api(`/discovery/applications/${app.id}`, { method: 'PATCH', body: { statement: draft } });
+      setEditing(false);
+      toast(t('discovery:detailApp.saved'));
+      reload();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const withdraw = async () => {
+    setWithdrawing(true);
+    try {
+      await api(`/applications/${app.id}/withdraw`, { method: 'POST', body: reason.trim() ? { reason: reason.trim() } : {} });
+      setWithdrawOpen(false);
+      toast(t('discovery:detailApp.withdrawn'));
+      reload();
+    } catch (err) {
+      setWithdrawOpen(false);
+      setFailure(err);
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" to="/student/applications"><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myApplications')}</Button>
+        <span className="font-mono text-xs text-muted">{appCode(app.id, app.submitted_at || app.created_at)}</span>
+      </div>
+
+      <Card className="mb-5 p-6">
+        <p className="eyebrow">{displayName(app.provider_name)}</p>
+        <h1 className="mt-1 text-3xl font-semibold">{app.program_title}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
+          <StatusPill status={interviewAt && app.status === 'shortlisted' ? 'interview' : app.status} />
+          {app.rank && <span>{t('discovery:myapps.rank', { rank: formatNumber(app.rank) })}</span>}
+          <span>{formatTaka(app.amount_per_student)}</span>
+          <span>{t('discovery:card.closes', { date: formatDate(app.deadline) })}</span>
+        </div>
+      </Card>
+
+      {failure && <Banner className="mb-5" title={failure.message}>{failure.code}</Banner>}
+      {locked && (
+        <Banner tone="warn" icon="clock" className="mb-5" title={t('discovery:detailApp.lockedTitle')}>
+          {t('discovery:detailApp.lockedBody', { date: formatDate(app.deadline) })}
+        </Banner>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-5">
+          <Card className="p-6">
+            <h2 className="text-2xl font-semibold">{t('discovery:detailApp.progress')}</h2>
+            <ol className="mt-5 space-y-5">
+              {timeline.map((s, i) => (
+                <li key={s.key} className="relative flex gap-4">
+                  {i < timeline.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-px bg-line" aria-hidden />}
+                  <span className={cx('relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
+                    s.bad ? 'bg-danger-soft text-danger' : s.done ? 'bg-sage-soft text-leaf' : s.current ? 'bg-info-soft text-info' : 'border border-line bg-surface text-muted')}>
+                    {s.bad ? <Icon name="x" className="h-3.5 w-3.5" /> : s.done ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} /> : s.current ? <span className="h-2 w-2 rounded-full bg-info" /> : <span className="h-1.5 w-1.5 rounded-full border border-muted" />}
+                  </span>
+                  <div className={cx(!s.done && !s.current && 'text-muted')}>
+                    <p className="font-medium">{s.label}</p>
+                    <p className="text-xs text-muted">{s.date ? formatDateTime(s.date) : t('discovery:detailApp.pending')}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+
+          <Card className="p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">{t('discovery:detailApp.statement')}</h2>
+              {data.can_edit && !editing && (
+                <Button size="sm" variant="outline" onClick={() => { setDraft(app.statement || ''); setEditing(true); }}>{t('discovery:detailApp.edit')}</Button>
+              )}
+            </div>
+            {editing ? (
+              <div className="mt-4">
+                <Field hint={t('discovery:wizard.s3.words', { n: formatNumber(countWords(draft)), min: formatNumber(MIN_WORDS), max: formatNumber(500) })}>
+                  <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-[200px]" aria-label={t('discovery:detailApp.statement')} />
+                </Field>
+                <div className="mt-3 flex justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setEditing(false)}>{t('actions.cancel')}</Button>
+                  <Button size="sm" loading={saving} disabled={countWords(draft) < MIN_WORDS} onClick={saveStatement}>{t('actions.save')}</Button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-forest/80">{app.statement || '—'}</p>
+            )}
+          </Card>
+
+          {app.decision_remarks && (
+            <Card className="p-6">
+              <h2 className="text-xl font-semibold">{t('discovery:detailApp.remarks')}</h2>
+              <p className="mt-3 text-sm text-forest/80">{app.decision_remarks}</p>
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          {interviewAt && (
+            <Card className="border-info/20 bg-info-soft/50 p-5">
+              <Pill tone="info" dot>{t('status.interview')}</Pill>
+              <p className="mt-3 font-display text-xl font-semibold">{formatDateTime(interviewAt)}</p>
+              <p className="text-xs text-muted">{t('discovery:detailApp.inDays', { count: Math.max(0, daysUntil(interviewAt)), n: formatNumber(Math.max(0, daysUntil(interviewAt))) })}</p>
+              {meetLink && <Button className="mt-4 w-full" href={meetLink} target="_blank" rel="noreferrer"><Icon name="video" /> {t('discovery:detailApp.joinMeet')}</Button>}
+              <Button variant="outline" size="sm" className="mt-2 w-full" to="/student/interviews">{t('discovery:detailApp.interviewDetails')}</Button>
+            </Card>
+          )}
+
+          <Card className="p-5">
+            <h2 className="font-semibold">{t('discovery:detailApp.actions')}</h2>
+            <p className="mt-1 text-xs text-muted">
+              {data.can_withdraw ? t('discovery:detailApp.withdrawHint', { date: formatDate(app.deadline) }) : t('discovery:detailApp.noWithdraw')}
+            </p>
+            <Button variant="danger-outline" className="mt-4 w-full" disabled={!data.can_withdraw} onClick={() => setWithdrawOpen(true)}>
+              {t('discovery:detailApp.withdraw')}
+            </Button>
+            <Button variant="outline" className="mt-2 w-full" to={`/student/scholarships/${app.program_id}`}>{t('discovery:detailApp.viewProgramme')}</Button>
+          </Card>
+        </div>
+      </div>
+
+      <Dialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} icon="alert" tone="bad"
+        title={t('discovery:detailApp.withdrawTitle', { program: app.program_title })}
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setWithdrawOpen(false)}>{t('discovery:detailApp.keep')}</Button>
+            <Button variant="danger" loading={withdrawing} onClick={withdraw}>{t('discovery:detailApp.withdraw')}</Button>
+          </>
+        )}>
+        <p className="text-muted">{t('discovery:detailApp.withdrawBody')}</p>
+        {app.status === 'approved' && <Banner tone="warn" className="mt-3">{t('discovery:detailApp.withdrawApproved')}</Banner>}
+        <Field label={t('discovery:detailApp.reason')} className="mt-4" htmlFor="withdraw-reason">
+          <Textarea id="withdraw-reason" value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-[80px]" />
+        </Field>
+      </Dialog>
+    </>
+  );
+}

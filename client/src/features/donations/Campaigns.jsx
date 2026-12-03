@@ -1,0 +1,145 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ② Online Donations to Programs
+ * FR: FR-DN-01 (campaigns page: monthly summary, cards with progress, featured, general fund)
+ * FIGMA: R2-1 Donate — campaigns page (desktop + mobile)
+ * API: GET /api/campaigns · GET /api/impact/public
+ * PURPOSE: Public donation landing — hero with "This month on Alokdaar",
+ *          filterable campaign cards, a featured campaign and the general fund.
+ */
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, Chip, Photo, ProgressBar } from '../../common/components/ui.jsx';
+import { EmptyState, ErrorState, Skeleton, SkeletonCards } from '../../common/components/Feedback.jsx';
+import { formatNumber, formatTaka, formatTakaShort } from '../../common/lib/format.js';
+import { AmountChips, CampaignCard, FundingRing } from './donationUi.jsx';
+
+export default function Campaigns() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [closingSoon, setClosingSoon] = useState(false);
+  const [limit, setLimit] = useState(12);
+  const [featuredAmount, setFeaturedAmount] = useState(5000);
+  const [generalAmount, setGeneralAmount] = useState(5000);
+  const { data, error, loading, reload } = useApi('/campaigns', { closing_soon: closingSoon ? 'true' : undefined, limit });
+  const impact = useApi('/impact/public');
+
+  const items = data?.items || [];
+  // Featured = the campaign closest to its goal that still needs money.
+  const featured = [...items].filter((c) => c.progress.pct < 100).sort((a, b) => b.progress.pct - a.progress.pct)[0];
+  const top = items[0];
+
+  return (
+    <>
+      <section className="bg-sage">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-[1.2fr_1fr] md:px-8">
+          <div>
+            <h1 className="text-4xl font-bold leading-tight md:text-5xl">
+              {t('donations:donate.heroA')}<br />
+              <span className="relative">{t('donations:donate.heroB')}<span className="absolute -bottom-1 left-0 h-1.5 w-full rounded bg-amber/80" aria-hidden /></span>
+            </h1>
+            <p className="mt-6 max-w-md text-forest/80">{t('donations:donate.heroSub')}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button variant="amber" size="lg" to={top ? `/donate/${top.id}/checkout?amount=1000` : '/donate/general/checkout?amount=1000'}>
+                {t('donations:donate.donateAmount', { amount: formatTaka(1000) })}
+              </Button>
+              <Button variant="outline" size="lg" href="#how-it-works">{t('donations:donate.howItWorks')}</Button>
+            </div>
+          </div>
+          <Card className="p-6">
+            <p className="font-semibold">{t('donations:donate.thisMonth')}</p>
+            {impact.loading ? <Skeleton className="mt-4 h-16" /> : (
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div><p className="font-display text-3xl font-semibold">{formatTakaShort(impact.data?.summary?.funds_raised)}</p><p className="text-xs text-muted">{t('donations:donate.raised')}</p></div>
+                <div><p className="font-display text-3xl font-semibold">{formatNumber(impact.data?.summary?.students_supported)}</p><p className="text-xs text-muted">{t('donations:donate.studentsSupported')}</p></div>
+              </div>
+            )}
+            {top && (
+              <div className="mt-5 flex items-center gap-4 border-t border-line pt-4">
+                <FundingRing pct={top.progress.pct} />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="truncate font-semibold">{top.title}</p>
+                  <ProgressBar value={top.progress.pct} className="my-1.5" />
+                  <p className="text-muted">{formatTaka(top.progress.raised)} / {formatTaka(top.progress.goal)}</p>
+                </div>
+              </div>
+            )}
+            {top && <Button className="mt-5 w-full" to={`/donate/${top.id}`}>{t('donations:donate.fundThis')}</Button>}
+          </Card>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-14 md:px-8">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-semibold">{t('landing.needHelp')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('donations:donate.publishedBy')}</p>
+          </div>
+          <div className="flex gap-2">
+            <Chip active={!closingSoon} onClick={() => setClosingSoon(false)}>{t('donations:donate.all')}</Chip>
+            <Chip active={closingSoon} onClick={() => setClosingSoon(true)}>{t('donations:donate.closingSoon')}</Chip>
+          </div>
+        </div>
+
+        {error && <ErrorState error={error} onRetry={reload} />}
+        {!error && loading && !data && <SkeletonCards count={3} />}
+        {!error && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} />}
+        {items.length > 0 && (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
+          </div>
+        )}
+        {data && data.total > items.length && (
+          <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + 12)}>{t('donations:donate.more')}</Button></div>
+        )}
+
+        {featured && (
+          <Card className="mt-8 grid overflow-hidden md:grid-cols-2">
+            <Photo className="min-h-[220px]" />
+            <div className="p-6 md:p-8">
+              <span className="rounded-full bg-amber-soft px-3 py-1 text-xs font-medium text-amber-ink">{t('donations:donate.featured')}</span>
+              <h3 className="mt-4 text-3xl font-semibold leading-tight">{featured.title}</h3>
+              <p className="mt-3 line-clamp-3 text-sm text-muted">{featured.description}</p>
+              <div className="mt-5 flex items-center gap-5">
+                <FundingRing pct={featured.progress.pct} size={72} />
+                <div className="flex-1">
+                  <ProgressBar value={featured.progress.pct} />
+                  <div className="mt-2 flex justify-between text-xs"><strong>{formatTaka(featured.progress.raised)} {t('donations:donate.raisedShort')}</strong><span className="text-muted">{t('donations:donate.goal', { goal: formatTaka(featured.progress.goal) })}</span></div>
+                  <div className="mt-3"><AmountChips value={featuredAmount} onChange={setFeaturedAmount} amounts={[1000, 5000, 10000]} /></div>
+                </div>
+              </div>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button variant="amber" onClick={() => navigate(`/donate/${featured.id}/checkout?amount=${featuredAmount}`)}>{t('donations:donate.donateNow')}</Button>
+                <Button variant="outline" to={`/donate/${featured.id}`}>{t('donations:donate.readStory')}</Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        <Card className="mt-8 flex flex-col gap-5 border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
+          <div className="flex-1">
+            <h3 className="text-3xl font-semibold">{t('landing.generalFund')}</h3>
+            <p className="mt-2 text-sm text-white/70">{t('donations:donate.generalBody')}</p>
+            {data?.general_fund && <p className="mt-2 text-xs text-white/50">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <AmountChips value={generalAmount} onChange={setGeneralAmount} amounts={[500, 1000, 5000]} dark />
+            <Button variant="amber" onClick={() => navigate(`/donate/general/checkout?amount=${generalAmount}`)}>{t('donations:donate.give')}</Button>
+          </div>
+        </Card>
+
+        <div id="how-it-works" className="mt-14 grid gap-6 md:grid-cols-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n}>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-sm font-semibold text-white">{formatNumber(n)}</span>
+              <h3 className="mt-3 font-semibold">{t(`donations:donate.how${n}`)}</h3>
+              <p className="mt-1 text-sm text-muted">{t(`donations:donate.how${n}Body`)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}

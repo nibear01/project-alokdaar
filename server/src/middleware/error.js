@@ -5,13 +5,26 @@ export function notFound(req, res, _next) {
   });
 }
 
+/**
+ * Postgres errors that are really bad client input. Routes pass `Number(req.params.id)`
+ * straight to SQL, so a non-numeric id (e.g. /applications/abc → NaN) used to surface
+ * as a 500 carrying the raw Postgres code. Map them to a 400 in one place instead.
+ *   22P02 invalid_text_representation (e.g. 'NaN' for a bigint)
+ *   22003 numeric_value_out_of_range   (e.g. id larger than bigint)
+ */
+const PG_BAD_INPUT = new Set(['22P02', '22003']);
+
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {
+  if (!err.status && PG_BAD_INPUT.has(err.code)) {
+    return res.status(400).json({ error: 'Invalid identifier or value in the request', code: 'INVALID_INPUT' });
+  }
   console.error('[error]', err);
   const status = err.status || 500;
   res.status(status).json({
     error: status === 500 ? 'Internal server error' : err.message,
-    code: err.code || 'INTERNAL',
+    // Never leak driver/DB error codes on unexpected failures.
+    code: status === 500 ? 'INTERNAL' : err.code || 'INTERNAL',
     details: err.details,
   });
 }

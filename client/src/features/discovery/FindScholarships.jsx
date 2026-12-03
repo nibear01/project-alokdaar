@@ -1,0 +1,136 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-01 (search/filter), FR-DA-02 (eligibility per card), FR-DA-07 (states, bn/en)
+ * FIGMA: R1-1 Find scholarships (EN), 1.1 Bangla, 1.2 loading + empty
+ * API: GET /api/discovery/programs
+ * PURPOSE: Search open programmes with filter chips, sort, grid/list view and a
+ *          per-card eligibility badge that names the exact failed criterion.
+ */
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Chip, PageHeader, SearchInput, Select, cx } from '../../common/components/ui.jsx';
+import { EmptyState, ErrorState, SkeletonCards } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { formatNumber, formatTaka } from '../../common/lib/format.js';
+import { DISTRICTS, districtLabel } from '../../common/lib/districts.js';
+import { ProgrammeCard } from './shared.jsx';
+
+const PAGE = 12;
+const LEVELS = ['hsc', 'diploma', 'undergraduate'];
+
+export default function FindScholarships() {
+  const { t, i18n } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = useState('grid');
+  const [limit, setLimit] = useState(PAGE);
+  const [searchText, setSearchText] = useState(params.get('search') || '');
+
+  const filters = {
+    search: params.get('search') || undefined,
+    eligible: params.get('eligible') || undefined,
+    district: params.get('district') || undefined,
+    education_level: params.get('education_level') || undefined,
+    min_amount: params.get('min_amount') || undefined,
+    deadline_within_days: params.get('deadline_within_days') || undefined,
+    sort: params.get('sort') || 'deadline',
+  };
+  const { data, error, loading, reload } = useApi('/discovery/programs', { ...filters, limit });
+
+  useEffect(() => setLimit(PAGE), [params]);
+
+  const setFilter = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value === undefined || value === null || value === '' || next.get(key) === String(value)) next.delete(key);
+    else next.set(key, String(value));
+    setParams(next, { replace: true });
+  };
+  const clearAll = () => { setSearchText(''); setParams({}, { replace: true }); };
+  const active = (key, value) => params.get(key) === String(value);
+  const hasFilters = ['search', 'eligible', 'district', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
+
+  const onSearch = (e) => {
+    e.preventDefault();
+    setFilter('search', searchText.trim() || undefined);
+  };
+
+  const items = data?.items || [];
+
+  return (
+    <>
+      <PageHeader
+        title={t('discovery:find.title')}
+        subtitle={data ? t('discovery:find.subtitle', { total: formatNumber(data.total), match: formatNumber(data.matching_profile) }) : ' '}
+        actions={(
+          <>
+            <Select aria-label={t('discovery:find.sort')} value={filters.sort} onChange={(e) => setFilter('sort', e.target.value === 'deadline' ? undefined : e.target.value)} className="w-auto rounded-full py-1.5 text-xs">
+              <option value="deadline">{t('discovery:find.sortDeadline')}</option>
+              <option value="amount">{t('discovery:find.sortAmount')}</option>
+              <option value="newest">{t('discovery:find.sortNewest')}</option>
+            </Select>
+            <div className="flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label={t('discovery:find.view')}>
+              {[['grid', 'grid'], ['list', 'list']].map(([v, icon]) => (
+                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
+                  className={cx('flex items-center gap-1 rounded-full px-3 py-1 text-xs', view === v ? 'bg-sage-soft font-semibold' : 'text-muted')}>
+                  <Icon name={icon} className="h-3.5 w-3.5" /> {t(`discovery:find.${v}`)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      />
+
+      <form onSubmit={onSearch} className="mb-4 max-w-lg">
+        <SearchInput value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder={t('discovery:find.searchPlaceholder')} aria-label={t('discovery:find.searchPlaceholder')} />
+      </form>
+
+      <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
+        <Chip active={active('eligible', 'true')} onClick={() => setFilter('eligible', 'true')}>{t('discovery:find.eligibleForMe')}</Chip>
+        <label className="sr-only" htmlFor="district-filter">{t('discovery:find.district')}</label>
+        <select
+          id="district-filter"
+          value={filters.district || ''}
+          onChange={(e) => setFilter('district', e.target.value || undefined)}
+          className={cx('rounded-full border px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-line bg-surface')}
+        >
+          <option value="">{t('discovery:find.anyDistrict')}</option>
+          {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
+        </select>
+        <Chip active={active('min_amount', 10000)} onClick={() => setFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
+        {LEVELS.map((lvl) => (
+          <Chip key={lvl} active={active('education_level', lvl)} onClick={() => setFilter('education_level', lvl)}>{t(`discovery:level.${lvl}`)}</Chip>
+        ))}
+        <Chip active={active('deadline_within_days', 30)} onClick={() => setFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
+        {hasFilters && (
+          <Chip onClick={clearAll}>{t('actions.clearAll')} <Icon name="x" className="h-3 w-3" /></Chip>
+        )}
+      </div>
+
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {!error && loading && !data && <SkeletonCards count={6} />}
+      {!error && data && items.length === 0 && (
+        <EmptyState
+          title={t('discovery:find.emptyTitle')}
+          body={t('discovery:find.emptyBody')}
+          action={<Button variant="outline" onClick={clearAll}>{t('discovery:find.resetFilters')}</Button>}
+        />
+      )}
+      {!error && items.length > 0 && (
+        <>
+          <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
+            {items.map((p) => <ProgrammeCard key={p.id} program={p} view={view} />)}
+          </div>
+          {data.total > items.length && (
+            <div className="mt-8 text-center">
+              <Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + PAGE)}>
+                {t('discovery:find.loadMore', { shown: formatNumber(items.length), total: formatNumber(data.total) })}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}

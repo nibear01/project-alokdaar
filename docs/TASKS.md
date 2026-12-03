@@ -26,14 +26,14 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 | ID | Task | Owner | Status |
 |---|---|---|---|
-| M1.1 | Monorepo layout: `client/` (React+Vite+Tailwind), `server/` (Express), `docs/` | Rafi | todo |
-| M1.2 | Postgres schema v1 + migrations (users, programs, applications, documents, donations, ledger, tickets, …) | Rafi | todo |
-| M1.3 | JWT auth: register/login/refresh, role middleware (student/provider/admin) | Rafi | todo |
-| M1.4 | Design tokens in Tailwind matching DESIGN.md palette | Rafi | todo |
-| M1.5 | App shells: landing, student, provider, admin routing + sidebar nav | Rafi | todo |
-| M1.6 | react-i18next setup (bn/en) + locale files | Naved | todo |
-| M1.7 | Error envelope, validation helper, global error boundary | Naved | todo |
-| M1.8 | CI: lint + test on PR; GitHub branch protection | Hemel | todo |
+| M1.1 | Monorepo layout: `client/` (React+Vite+Tailwind), `server/` (Express), `docs/` | Rafi | done |
+| M1.2 | Postgres schema v1 + migrations (users, programs, applications, documents, donations, ledger, tickets, …) | Rafi | done |
+| M1.3 | JWT auth: register/login/refresh, role middleware (student/provider/admin) | Rafi | done |
+| M1.4 | Design tokens in Tailwind matching DESIGN.md palette | Rafi | review |
+| M1.5 | App shells: landing, student, provider, admin routing + sidebar nav | Rafi | review |
+| M1.6 | react-i18next setup (bn/en) + locale files | Naved | review |
+| M1.7 | Error envelope, validation helper, global error boundary | Naved | review |
+| M1.8 | CI: lint + test on PR; GitHub branch protection | Hemel | review |
 
 ---
 
@@ -41,17 +41,17 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
-| M2.1 | Program search/filter API + UI (provider, district, amount, level, deadline) | FR-DA-01 | Rafi (API: Hemel) | in_progress |
-| M2.2 | Eligibility engine + per-card badge (exact fail reason) | FR-DA-02 | Rafi (engine: Hemel) | in_progress |
-| M2.3 | Bookmarks API + Bookmarked screen | FR-DA-03 | Rafi (API: Hemel) | in_progress |
-| M2.4 | Programme detail page | FR-DA-05 | Rafi | todo |
-| M2.5 | 4-step wizard (details → docs → statement → review) + confirm + success | FR-DA-04 | Rafi (API: Hemel) | in_progress |
-| M2.6 | Edit/withdraw + deadline lock + withdraw dialog | FR-DA-05 | Rafi (API: Hemel) | in_progress |
-| M2.7 | My Applications list + detail timeline + interview block | FR-DA-06 | Rafi (API: Hemel) | in_progress |
-| M2.8 | Loading / empty / error states for discovery | FR-DA-07 | Rafi | todo |
-| M2.9 | Academic & household records CRUD + history | FR-M1-03 | Rafi (API: Hemel) | in_progress |
-| M2.10 | Renewal: semester upload → CGPA hold + provider notify | FR-M1-03 | Rafi (API: Hemel) | in_progress |
-| M2.11 | Mobile responsive pass for all student screens | — | Rafi | todo |
+| M2.1 | Program search/filter API + UI (provider, district, amount, level, deadline) | FR-DA-01 | Rafi (API: Hemel) | review |
+| M2.2 | Eligibility engine + per-card badge (exact fail reason) | FR-DA-02 | Rafi (engine: Hemel) | review |
+| M2.3 | Bookmarks API + Bookmarked screen | FR-DA-03 | Rafi (API: Hemel) | review |
+| M2.4 | Programme detail page | FR-DA-05 | Rafi | review |
+| M2.5 | 4-step wizard (details → docs → statement → review) + confirm + success | FR-DA-04 | Rafi (API: Hemel) | review |
+| M2.6 | Edit/withdraw + deadline lock + withdraw dialog | FR-DA-05 | Rafi (API: Hemel) | review |
+| M2.7 | My Applications list + detail timeline + interview block | FR-DA-06 | Rafi (API: Hemel) | review |
+| M2.8 | Loading / empty / error states for discovery | FR-DA-07 | Rafi | review |
+| M2.9 | Academic & household records CRUD + history | FR-M1-03 | Rafi (API: Hemel) | review |
+| M2.10 | Renewal: semester upload → CGPA hold + provider notify | FR-M1-03 | Rafi (API: Hemel) | review |
+| M2.11 | Mobile responsive pass for all student screens | — | Rafi | review |
 
 
 **M2 notes (2026-11-13)** — backend APIs on `feature/discovery` (stacked on `feature/impact-dropout`): `012_discovery.sql` (`draft` status, nullable submitted_at, one live application per programme+student, `bookmarks`), `modules/discovery` (search with per-card eligibility + exact fail reasons, detail checklist, bookmarks, wizard draft→autosave→submit with server-side re-checks incl. vault docs, My Applications + timeline), `modules/records` (/api/me/records, /api/me/academic upsert with renewal provider notify, /api/me/household). Provider queue + ranking now exclude drafts; withdraw rejects drafts. Flow doc `documents/api-flows/discovery.md`. Remaining: all UI (Rafi), eligibility caching (ARCH §5.1 — computed live for now), M2.4/M2.8/M2.11 are UI-only.
@@ -81,16 +81,16 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
-| M4.1 | Program management CRUD + lifecycle (draft/open/paused/closed + auto-close job) | FR-M1-02 | Naved | in_progress |
-| M4.2 | Review queue API + UI (rank, breakdown bar, filters, bulk actions) | FR-RS-01 | Naved | in_progress |
-| M4.3 | Ranking weights editor (Σ=100 validation, top-5 preview, re-rank) | FR-RS-02 | Naved | in_progress |
-| M4.4 | Applicant detail + score explanation + AI summary hook | FR-RS-03 | Naved | in_progress |
-| M4.5 | Duplicate-aid detection + conflict modal | FR-RS-04 | Naved | in_progress |
-| M4.6 | Approve / Reject / Waitlist decision modals | FR-RS-05 | Naved | in_progress |
-| M4.7 | Interview scheduling + Google Calendar/Meet + SMS | FR-RS-06 | Naved | in_progress |
-| M4.8 | Interviews list (Join / Reschedule) | FR-RS-07 | Naved | in_progress |
+| M4.1 | Program management CRUD + lifecycle (draft/open/paused/closed + auto-close job) | FR-M1-02 | Naved | review |
+| M4.2 | Review queue API + UI (rank, breakdown bar, filters, bulk actions) | FR-RS-01 | Naved | review |
+| M4.3 | Ranking weights editor (Σ=100 validation, top-5 preview, re-rank) | FR-RS-02 | Naved | review |
+| M4.4 | Applicant detail + score explanation + AI summary hook | FR-RS-03 | Naved | review |
+| M4.5 | Duplicate-aid detection + conflict modal | FR-RS-04 | Naved | review |
+| M4.6 | Approve / Reject / Waitlist decision modals | FR-RS-05 | Naved | review |
+| M4.7 | Interview scheduling + Google Calendar/Meet + SMS | FR-RS-06 | Naved | review |
+| M4.8 | Interviews list (Join / Reschedule) | FR-RS-07 | Naved | review |
 | M4.9 | Waitlist + auto-promotion on withdrawal | FR-RS-08 | Naved | done |
-| M4.10 | Student interview view (countdown, Join Meet) | FR-RS-09 | Naved | in_progress |
+| M4.10 | Student interview view (countdown, Join Meet) | FR-RS-09 | Naved | review |
 
 **M4 notes (2026-11-13)**
 - **Backend APIs complete & smoke-tested** for M4.1–M4.10 — see `documents/api-flows/` (`programs.md`, `ranking.md`, `review-queue.md`, `decisions.md`, `interviews.md`).
@@ -103,14 +103,14 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
-| M5.1 | Campaigns list + detail APIs/UI (progress, general fund) | FR-DN-01/02 | Rafi (API: Hemel) | in_progress |
-| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | in_progress |
+| M5.1 | Campaigns list + detail APIs/UI (progress, general fund) | FR-DN-01/02 | Rafi (API: Hemel) | review |
+| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | review |
 | M5.3 | IPN webhook: verify, idempotent confirm, fund increment | FR-DN-09 | Rafi (API: Hemel) | review |
-| M5.4 | Redirect/verifying/success/pending/failed screens | FR-DN-04 | Rafi | todo |
-| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | in_progress |
-| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | in_progress |
-| M5.7 | My impact anonymized CGPA view | FR-DN-07 | Rafi (API: Hemel) | in_progress |
-| M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | in_progress |
+| M5.4 | Redirect/verifying/success/pending/failed screens | FR-DN-04 | Rafi | review |
+| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | review |
+| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | review |
+| M5.7 | My impact anonymized CGPA view | FR-DN-07 | Rafi (API: Hemel) | review |
+| M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | review |
 
 **M5.1–M5.8 notes (2026-11-13)** — backend APIs on `feature/donations` (branched off `feature/notifications`; merge in order): `010_donations.sql` (donations, receipts, `programs.fund_raised`), `services/sslcommerz.js` (session + validator with timeouts), `modules/donations/*` (campaigns, guest/signed-in checkout, idempotent IPN with server-side validation, dev-confirm fallback, status poll, mine + recurring pause/resume/cancel, receipt JSON, donor impact, provider received + CSV). Flow doc `documents/api-flows/donations.md`. Remaining: all UI screens (Rafi), SSLCommerz sandbox keys → real IPN test (M5.3 stays "review" until then), receipt PDF (M5.5/M5.11), recurring re-charge job (needs gateway agreement).
 | M5.9 | Installment schedule + disbursement record (method, ref) | FR-M3-01 | Rafi (API: Hemel) | review |
@@ -129,13 +129,13 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
-| M6.1 | Aggregate API: district/upazila funds, students, unfunded | FR-IM-01 | Naved (API: Hemel) | in_progress |
-| M6.2 | Tile map UI + filters + top districts + create-campaign CTA | FR-IM-01 | Naved | todo |
-| M6.3 | Bangla map + locale switch | FR-IM-02 | Naved | todo |
-| M6.4 | District panel + upazila drill-down + CSV | FR-IM-03/04 | Naved | todo |
-| M6.5 | Mobile map + public landing section | FR-IM-05/06 | Naved | todo |
-| M6.6 | Map loading/empty/error states | FR-IM-07 | Naved | todo |
-| M6.7 | Heatmap layer option (Google Maps or Leaflet) | FR-IM-08 | Naved | todo |
+| M6.1 | Aggregate API: district/upazila funds, students, unfunded | FR-IM-01 | Naved (API: Hemel) | review |
+| M6.2 | Tile map UI + filters + top districts + create-campaign CTA | FR-IM-01 | Naved | review |
+| M6.3 | Bangla map + locale switch | FR-IM-02 | Naved | review |
+| M6.4 | District panel + upazila drill-down + CSV | FR-IM-03/04 | Naved | review |
+| M6.5 | Mobile map + public landing section | FR-IM-05/06 | Naved | review |
+| M6.6 | Map loading/empty/error states | FR-IM-07 | Naved | review |
+| M6.7 | Heatmap layer option (Google Maps or Leaflet) | FR-IM-08 | Naved | review |
 | M6.8 | Analytics dashboard + report configs + PDF/CSV export | FR-M3-04 | Naved (overview API + CSV: Hemel) | in_progress |
 | M6.9 | Notification center (in-app/email/SMS) + preferences + STATUS shortcode | FR-M2-03 | Hemel | in_progress |
 | M6.10 | Deadline reminder cron | FR-M2-03 | Hemel | done |
@@ -179,6 +179,10 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 - [x] Donations happy path (double-confirm correctly rejected; fund incremented exactly once, tip excluded) (documents/api-flows/donations.md): order (guest + signed-in) → dev-confirm → fund_raised increment, tip excluded → receipt → idempotent re-confirm → recurring pause/resume/cancel → provider CSV
 
 **M6.9/M6.10 notes (2026-11-13)** — backend complete on `feature/notifications`: migration `009_notifications_center.sql`, `services/sms.js` (BulkSMSBD/Twilio, dev fallback), `lib/notify.js` upgraded (real recipient, preferences, timeouts, `dedupHours`), `modules/notifications/*`, `jobs/scheduler.js` (also closes M4.1's auto-close job). Flow doc: `documents/api-flows/notifications.md`. Remaining for M6.9: client UI (center + prefs screens), real gateway keys.
+
+**Frontend notes (2026-12-03)** — client built per `docs/FRONTEND_PLAN.md`: shared foundation in `client/src/common/` (tokens, API client with token refresh, auth, bn/en i18n, UI kit, public + app shells, landing, dashboards) and feature folders `features/discovery` + `features/donations` (Rafi) and `features/review` + `features/impact` (Naved), each file headed with its owner. Status `review` = built and click-tested against the Neon demo data (`npm run db:seed:demo`), awaiting the owner's review + commit under their own name. Not built: Hemel's screens (`features/vault`, `features/helpdesk` are placeholders), analytics dashboard UI (M6.8), disbursement/ledger UI (M5.9–M5.12).
+
+**Hardening notes (2026-12-04)** — shared error handler maps bad ids (Postgres 22P02/22003) to 400 `INVALID_INPUT` and never leaks DB codes on 500s (M1.7 partial: no client error boundary yet); `npm test` = 15 Node-runner unit tests for eligibility, Σ=100 weights, scoring, ledger tamper detection, dropout scoring, error mapping; GitHub Actions CI runs tests + client build (M1.8). Deploy prep for M7.6: `client/vercel.json` (SPA fallback + `/api` rewrite to Render — fill in the host) and a boot guard refusing to start on Render without NODE_ENV=production. Closed 6 leftover test programmes (E2E / Test / A3 demo) in the shared DB so they no longer show on public pages.
 
 ## Dependency notes
 
