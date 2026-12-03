@@ -1,0 +1,53 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ② Online Donations to Programs (FR-DN-01..09)
+ * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
+ *          Donating is public (guests allowed); receipts, history and impact
+ *          need sign-in; "Donations received" is the provider/admin view.
+ *          Also registers the feature's translations (namespace `donations`).
+ */
+import { Navigate, useLocation } from 'react-router-dom';
+import { registerLocales } from '../../common/i18n/index.js';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { FullPageSpinner } from '../../common/components/Feedback.jsx';
+import en from './locales/en.json';
+import bn from './locales/bn.json';
+import Campaigns from './Campaigns.jsx';
+import CampaignDetail from './CampaignDetail.jsx';
+import Checkout from './Checkout.jsx';
+import PaymentStatus from './PaymentStatus.jsx';
+import Receipt from './Receipt.jsx';
+import MyDonations from './MyDonations.jsx';
+import MyImpact from './MyImpact.jsx';
+import DonationsReceived from './DonationsReceived.jsx';
+
+registerLocales('donations', en, bn);
+
+/** Any signed-in role may open a receipt (the API checks it is theirs). */
+function SignedIn({ children }) {
+  const { user, booting } = useAuth();
+  const location = useLocation();
+  if (booting) return <FullPageSpinner />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return children;
+}
+
+export default {
+  public: [
+    { path: 'donate', element: <Campaigns /> },                                   // R2-1
+    { path: 'donate/:id', element: <CampaignDetail /> },                          // R2-2
+    { path: 'donate/:id/checkout', element: <Checkout /> },                       // R2-3 (:id = programme or "general")
+    { path: 'donate/status/:id', element: <PaymentStatus /> },                    // R2-4 / R2-5
+    { path: 'donate/receipt/:id', element: <SignedIn><Receipt /></SignedIn> },    // R2-6
+  ],
+  student: [
+    { path: 'donations', element: <MyDonations /> },                              // R2-7
+    { path: 'my-impact', element: <MyImpact /> },                                 // R2-8
+  ],
+  provider: [
+    { path: 'donations', element: <DonationsReceived /> },                        // R2-9
+  ],
+  admin: [
+    { path: 'donations', element: <DonationsReceived /> },
+  ],
+};
