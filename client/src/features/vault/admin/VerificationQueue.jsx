@@ -1,0 +1,149 @@
+/**
+ * OWNER: Hemel Uddin Chowdhury (22299367)
+ * FEATURE: ⑤ Document Vault with OCR Verification
+ * FR: FR-DV-05 (admin verification queue)
+ * FIGMA: H1-8 Admin verification queue
+ * API: GET /api/documents/queue
+ * PURPOSE: Pending documents oldest-first with stat cards (pending, OCR
+ *          mismatch, overdue > 48 h, verified today), kind / status /
+ *          mismatch filters, student search, and a Review action per row.
+ */
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../../../common/api/useApi.js';
+import { EmptyState, ErrorState, SkeletonRows } from '../../../common/components/Feedback.jsx';
+import { Button, Card, Chip, PageHeader, Pill, SearchInput, StatCard } from '../../../common/components/ui.jsx';
+import { formatDateTime, formatNumber } from '../../../common/lib/format.js';
+import { DocStatusPill, KINDS } from '../vaultUi.jsx';
+
+const hoursSince = (d) => Math.floor((Date.now() - new Date(d).getTime()) / 36e5);
+
+export default function VerificationQueue() {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState('');
+  const [status, setStatus] = useState('');
+  const [mismatchOnly, setMismatchOnly] = useState(false);
+  const [sort, setSort] = useState('oldest');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const query = { kind, status, mismatch: mismatchOnly ? 'true' : '', sort, search, page, limit: 20 };
+  const { data, error, loading, reload } = useApi('/documents/queue', query);
+  const c = data?.counts || {};
+  const items = data?.items || [];
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const set = (fn) => (v) => { fn(v); setPage(1); };
+
+  return (
+    <>
+      <PageHeader
+        title={t('vault:queue.title')}
+        subtitle={t('vault:queue.subtitle')}
+        actions={items[0] && <Button to={`/admin/documents/${items[0].id}`}>{t('vault:queue.reviewNext')}</Button>}
+      />
+
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label={t('vault:queue.pending')} value={data ? formatNumber(c.pending) : '—'} />
+        <StatCard label={t('vault:queue.mismatched')} value={data ? formatNumber(c.mismatched) : '—'} hintTone="warn" hint={t('vault:queue.mismatchedHint')} />
+        <StatCard label={t('vault:queue.overdue')} value={data ? formatNumber(c.overdue_48h) : '—'} hintTone="bad" hint={t('vault:queue.overdueHint')} />
+        <StatCard label={t('vault:queue.verifiedToday')} value={data ? formatNumber(c.verified_today) : '—'} hintTone="good" />
+      </div>
+
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <SearchInput className="lg:w-64 lg:shrink-0" placeholder={t('vault:queue.search')} value={search}
+          onChange={(e) => set(setSearch)(e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <Chip active={!kind} onClick={() => set(setKind)('')}>{t('vault:queue.allKinds')}</Chip>
+          {KINDS.map((k) => <Chip key={k} active={kind === k} onClick={() => set(setKind)(k)}>{t(`vault:kind.${k}`)}</Chip>)}
+          <Chip active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
+        </div>
+        <div className="flex gap-2 lg:ml-auto">
+          <select className="input w-auto min-w-[9rem] py-1.5 text-xs" value={status} onChange={(e) => set(setStatus)(e.target.value)} aria-label={t('vault:queue.status')}>
+            <option value="">{t('vault:queue.openItems')}</option>
+            {['pending', 'action_required', 'verified', 'rejected'].map((s) => <option key={s} value={s}>{t(`vault:status.${s}`)}</option>)}
+          </select>
+          <select className="input w-auto min-w-[8rem] py-1.5 text-xs" value={sort} onChange={(e) => set(setSort)(e.target.value)} aria-label={t('vault:queue.sort')}>
+            <option value="oldest">{t('vault:queue.oldest')}</option>
+            <option value="newest">{t('vault:queue.newest')}</option>
+          </select>
+        </div>
+      </div>
+
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {!error && loading && <SkeletonRows rows={6} />}
+      {!error && !loading && items.length === 0 && (
+        <EmptyState icon="check" title={t('vault:queue.emptyTitle')} body={t('vault:queue.emptyBody')} />
+      )}
+
+      {!error && !loading && items.length > 0 && (
+        <>
+          {/* table on desktop, stacked cards on mobile (DESIGN §6) */}
+          <Card className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-sage-soft/60 text-left text-xs uppercase tracking-wide text-forest/70">
+                <tr>
+                  <th className="px-4 py-3">{t('vault:queue.col.student')}</th>
+                  <th className="px-4 py-3">{t('vault:queue.col.document')}</th>
+                  <th className="px-4 py-3">{t('vault:queue.col.uploaded')}</th>
+                  <th className="px-4 py-3">{t('vault:queue.col.ocr')}</th>
+                  <th className="px-4 py-3">{t('vault:queue.col.waiting')}</th>
+                  <th className="px-4 py-3">{t('vault:queue.col.status')}</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((d) => {
+                  const h = hoursSince(d.created_at);
+                  const overdue = h > 48 && ['pending', 'action_required'].includes(d.status);
+                  return (
+                    <tr key={d.id} className="border-t border-line">
+                      <td className="px-4 py-3"><p className="font-semibold">{d.student.name}</p><p className="text-xs text-muted">{d.student.email}</p></td>
+                      <td className="px-4 py-3">{t(`vault:kind.${d.kind}`)}</td>
+                      <td className="px-4 py-3 text-muted">{formatDateTime(d.created_at)}</td>
+                      <td className="px-4 py-3">
+                        {d.mismatch_count > 0
+                          ? <Pill tone="warn" icon="alert">{t('vault:queue.mismatchCount', { count: d.mismatch_count })}</Pill>
+                          : <Pill tone="good" icon="check">{t('vault:queue.allMatch')}</Pill>}
+                      </td>
+                      <td className={overdue ? 'px-4 py-3 font-semibold text-danger' : 'px-4 py-3 text-muted'}>
+                        {h >= 24 ? t('vault:queue.days', { n: formatNumber(Math.floor(h / 24)) }) : t('vault:queue.hours', { n: formatNumber(h) })}
+                      </td>
+                      <td className="px-4 py-3">{overdue ? <Pill tone="bad" dot>{t('vault:queue.overdueTag')}</Pill> : <DocStatusPill status={d.status} />}</td>
+                      <td className="px-4 py-3 text-right">
+                        <Button size="sm" variant={d.mismatch_count || overdue ? 'primary' : 'outline'} to={`/admin/documents/${d.id}`}>{t('vault:queue.review')}</Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+
+          <div className="space-y-3 md:hidden">
+            {items.map((d) => (
+              <Card key={d.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="font-semibold">{d.student.name}</p><p className="text-xs text-muted">{t(`vault:kind.${d.kind}`)} · {formatDateTime(d.created_at)}</p></div>
+                  <DocStatusPill status={d.status} />
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  {d.mismatch_count > 0 ? <Pill tone="warn" icon="alert">{t('vault:queue.mismatchCount', { count: d.mismatch_count })}</Pill> : <Pill tone="good" icon="check">{t('vault:queue.allMatch')}</Pill>}
+                  <Button size="sm" to={`/admin/documents/${d.id}`}>{t('vault:queue.review')}</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          {pages > 1 && (
+            <div className="mt-4 flex items-center justify-between text-sm text-muted">
+              <span>{t('vault:queue.showing', { n: formatNumber(items.length), total: formatNumber(data.total) })}</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('vault:queue.prev')}</Button>
+                <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('actions.next')}</Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
