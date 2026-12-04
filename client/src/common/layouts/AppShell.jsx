@@ -35,6 +35,7 @@ const NAV = {
     { to: '/provider/interviews', key: 'interviews' },
     { to: '/provider/donations', key: 'donations' },
     { to: '/provider/impact', key: 'impactMap' },
+    { to: '/provider/dropout', key: 'dropoutRisk' },
   ],
   admin: [
     { to: '/admin', key: 'overview', end: true },
@@ -44,6 +45,7 @@ const NAV = {
     { to: '/admin/review', key: 'reviewQueue' },
     { to: '/admin/impact', key: 'impactMap' },
     { to: '/admin/donations', key: 'donations' },
+    { to: '/admin/dropout', key: 'dropoutRisk' },
   ],
 };
 

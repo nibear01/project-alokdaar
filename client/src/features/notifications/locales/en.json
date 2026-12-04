@@ -1,0 +1,25 @@
+{
+  "subtitle_one": "{{n}} unread",
+  "subtitle_other": "{{n}} unread",
+  "all": "All",
+  "unread": "Unread",
+  "markAll": "Mark all as read",
+  "allRead": "All caught up",
+  "emptyTitle": "No notifications yet",
+  "emptyUnread": "You're all caught up",
+  "emptyBody": "Decisions, interview times, document checks and payments will show up here.",
+  "prev": "Previous",
+  "prefs": {
+    "title": "How we reach you",
+    "subtitle": "In-app notifications are always on. Choose the other channels.",
+    "inApp": "In-app",
+    "inAppHint": "Always on — this page and the dashboard",
+    "email": "Email",
+    "emailHint": "Decisions, interviews and payment confirmations",
+    "sms": "SMS",
+    "smsHint": "Short alerts to your registered mobile number",
+    "saved": "Preferences saved",
+    "statusTitle": "Check status by SMS",
+    "statusBody": "Text STATUS followed by your application number (e.g. STATUS 4812) from your registered phone to get the current status."
+  }
+}
