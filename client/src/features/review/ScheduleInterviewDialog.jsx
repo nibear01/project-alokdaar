@@ -1,0 +1,118 @@
+/**
+ * OWNER: Naved Abrar Nibir (22201025)
+ * FEATURE: ③ Application Review & Smart Selection
+ * FR: FR-RS-06 (new interview → calendar event + Meet link + student SMS), FR-RS-07 (reschedule)
+ * FIGMA: N1-6 Interview scheduling (slot picker + new interview form + toast)
+ * API: GET /api/programs/:id/slots/available · POST /api/applications/:id/interview ·
+ *      POST /api/interviews/:id/reschedule
+ * PURPOSE: Pick one of the programme's free weekly slots (grouped by day) and
+ *          create — or move — an interview. SLOT_CONFLICT details are shown.
+ */
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { Button, Field, Select, Textarea, cx } from '../../common/components/ui.jsx';
+import { Banner, Skeleton, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import { displayName, formatDate, localDigits } from '../../common/lib/format.js';
+
+function groupByDay(slots) {
+  const days = new Map();
+  slots.forEach((s) => {
+    const key = new Date(s.slot_start).toDateString();
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(s);
+  });
+  return [...days.entries()].slice(0, 6);
+}
+
+/** application = { id, name } for a new interview; interview = existing row for reschedule. */
+export default function ScheduleInterviewDialog({ open, onClose, programId, application, interview, onDone }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [slots, setSlots] = useState(null);
+  const [picked, setPicked] = useState(null);
+  const [mode, setMode] = useState('online');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setPicked(null); setFailure(null); setNotes(interview?.notes || ''); setMode(interview?.mode || 'online'); setSlots(null);
+    const from = new Date().toISOString();
+    const to = new Date(Date.now() + 21 * 86400000).toISOString();
+    api(`/programs/${programId}/slots/available`, { query: { from, to } })
+      .then((r) => setSlots(r.slots || []))
+      .catch((err) => { setFailure(err); setSlots([]); });
+  }, [open, programId, interview]);
+
+  const submit = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const body = { slot_start: picked, mode, ...(notes.trim() ? { notes: notes.trim() } : {}) };
+      if (interview) await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body });
+      else await api(`/applications/${application.id}/interview`, { method: 'POST', body });
+      toast(interview ? t('review:interviews.rescheduled') : t('review:interviews.created'));
+      onClose();
+      onDone?.();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const name = displayName(interview?.student_name || application?.name);
+  return (
+    <Dialog open={open} onClose={onClose} size="lg" icon="calendar"
+      title={interview ? t('review:interviews.rescheduleTitle', { name }) : t('review:interviews.newTitle', { name })}
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose}>{t('actions.cancel')}</Button>
+          <Button disabled={!picked} loading={busy} onClick={submit}>{interview ? t('review:interviews.reschedule') : t('review:interviews.create')}</Button>
+        </>
+      )}>
+      {failure && (
+        <Banner className="mb-3" title={failure.message}>
+          {(failure.details?.conflicts || []).map((c) => new Date(c.slot_start).toLocaleString()).join(', ') || failure.code}
+        </Banner>
+      )}
+      <p className="text-muted">{t('review:interviews.pickSlot')}</p>
+      {slots === null ? <Skeleton className="mt-3 h-40" /> : slots.length === 0 ? (
+        <Banner tone="warn" className="mt-3">{t('review:interviews.noSlots')}</Banner>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {groupByDay(slots).map(([day, list]) => (
+            <div key={day}>
+              <div className="rounded-xl bg-sage-soft px-3 py-2 text-center">
+                <p className="text-[11px] uppercase text-muted">{formatDate(list[0].slot_start, { weekday: 'short' })}</p>
+                <p className="font-display font-semibold">{formatDate(list[0].slot_start, { day: 'numeric', month: 'short' })}</p>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {list.slice(0, 6).map((s) => (
+                  <button key={s.slot_start} type="button" onClick={() => setPicked(s.slot_start)} aria-pressed={picked === s.slot_start}
+                    className={cx('w-full rounded-full border py-1.5 text-xs', picked === s.slot_start ? 'border-info bg-info-soft font-semibold text-info' : 'border-line hover:border-forest/30')}>
+                    {localDigits(new Date(s.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-4 grid gap-3 sm:grid-cols-[160px_1fr]">
+        <Field label={t('review:interviews.mode')} htmlFor="iv-mode">
+          <Select id="iv-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+            {['online', 'in_person', 'phone'].map((m) => <option key={m} value={m}>{t(`review:interviews.modes.${m}`)}</option>)}
+          </Select>
+        </Field>
+        <Field label={t('review:interviews.notes')} htmlFor="iv-notes">
+          <Textarea id="iv-notes" value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-[42px]" />
+        </Field>
+      </div>
+      <p className="mt-3 text-xs text-muted">{t('review:interviews.meetNote')}</p>
+    </Dialog>
+  );
+}

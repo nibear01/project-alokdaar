@@ -1,0 +1,130 @@
+/**
+ * OWNER: Naved Abrar Nibir (22201025)
+ * FEATURE: ③ Application Review & Smart Selection
+ * FR: FR-RS-09 (student interview view: countdown, Join Meet, request another slot, tips)
+ * FIGMA: N1-9 Student interview view
+ * API: GET /api/interviews/mine · POST /api/interviews/:id/request-slot
+ * PURPOSE: The student side of the interview flow (lives with the review
+ *          feature that creates interviews; mounted in the student shell).
+ */
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, Field, Input, PageHeader, Pill, StatusPill } from '../../common/components/ui.jsx';
+import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { formatDateTime, localDigits } from '../../common/lib/format.js';
+
+function useNow(ms = 30000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
+  return now;
+}
+
+function Countdown({ at }) {
+  const { t } = useTranslation();
+  const now = useNow();
+  const diff = Math.max(0, new Date(at).getTime() - now);
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor((diff % 86400000) / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  return (
+    <div className="flex gap-3" aria-label={t('review:student.countdown')}>
+      {[[d, t('review:student.days')], [h, t('review:student.hours')], [m, t('review:student.mins')]].map(([v, l]) => (
+        <div key={l} className="min-w-[64px] rounded-xl bg-white/15 px-3 py-2 text-center">
+          <p className="font-display text-2xl font-semibold">{localDigits(String(v).padStart(2, '0'))}</p>
+          <p className="text-[11px] opacity-80">{l}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function StudentInterviews() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi('/interviews/mine');
+  const [requesting, setRequesting] = useState(null);
+  const [when, setWhen] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  const list = (data?.interviews || []).sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
+  const next = list.find((i) => i.status === 'scheduled' && new Date(i.slot_start) > Date.now());
+  const others = list.filter((i) => i !== next);
+
+  const request = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: new Date(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
+      toast(t('review:student.requested'));
+      setRequesting(null); setWhen(''); setNote('');
+      reload();
+    } catch (err) { setFailure(err); } finally { setBusy(false); }
+  };
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  return (
+    <>
+      <PageHeader title={t('nav.interviews')} subtitle={t('review:student.subtitle')} />
+      {loading ? <SkeletonRows rows={3} /> : list.length === 0 ? (
+        <EmptyState icon="calendar" title={t('review:student.empty')} body={t('review:student.emptyBody')} action={<Button to="/student/applications">{t('nav.myApplications')}</Button>} />
+      ) : (
+        <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+          <div className="space-y-5">
+            {next && (
+              <Card className="border-forest bg-forest p-6 text-white">
+                <Pill tone="info" dot>{t('status.interview')}</Pill>
+                <h2 className="mt-3 text-2xl font-semibold">{next.program_title}</h2>
+                <p className="mt-1 text-white/75">{formatDateTime(next.slot_start)} · {t(`review:interviews.modes.${next.mode}`)}</p>
+                <div className="mt-5"><Countdown at={next.slot_start} /></div>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {next.meet_link && <Button variant="amber" href={next.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
+                  <Button variant="ghost" className="bg-white/10 text-white hover:bg-white/20" onClick={() => setRequesting(next)}>{t('review:student.request')}</Button>
+                </div>
+                {next.notes && <p className="mt-4 rounded-xl bg-white/10 p-3 text-sm">{next.notes}</p>}
+                {next.proposed_slot_start && <p className="mt-3 text-xs text-amber">{t('review:interviews.proposed', { when: formatDateTime(next.proposed_slot_start) })}</p>}
+              </Card>
+            )}
+            {others.length > 0 && (
+              <Card className="p-5">
+                <h2 className="text-lg font-semibold">{t('review:student.all')}</h2>
+                <ul className="mt-3 divide-y divide-line">
+                  {others.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                      <div className="min-w-0 flex-1"><p className="font-medium">{i.program_title}</p><p className="text-xs text-muted">{formatDateTime(i.slot_start)}</p></div>
+                      <StatusPill status={i.status} />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </div>
+          <Card className="h-fit bg-sage-soft/60 p-5">
+            <p className="font-semibold">{t('review:student.tipsTitle')}</p>
+            <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-forest/80">
+              {[1, 2, 3, 4].map((n) => <li key={n}>{t(`review:student.tip${n}`)}</li>)}
+            </ul>
+          </Card>
+        </div>
+      )}
+
+      <Dialog open={Boolean(requesting)} onClose={() => setRequesting(null)} title={t('review:student.requestTitle')} icon="calendar"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setRequesting(null)}>{t('actions.cancel')}</Button>
+            <Button loading={busy} disabled={!when} onClick={request}>{t('review:student.send')}</Button>
+          </>
+        )}>
+        {failure && <p className="mb-3 text-sm text-danger">{failure.message}</p>}
+        <p className="text-muted">{t('review:student.requestBody')}</p>
+        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        <Field label={t('review:student.note')} htmlFor="req-note" className="mt-3"><Input id="req-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      </Dialog>
+    </>
+  );
+}

@@ -1,0 +1,214 @@
+/**
+ * OWNER: Naved Abrar Nibir (22201025)
+ * FEATURE: ③ Application Review & Smart Selection
+ * FR: FR-RS-03 (applicant detail: "Why this rank?", academic trend, household,
+ *     AI statement summary slot, Approve / Reject / Waitlist), FR-RS-06 entry
+ *     (schedule interview for shortlisted)
+ * FIGMA: N1-3 Applicant detail
+ * API: GET /api/applications/:id · GET /api/programs/:id/applications (prev/next) ·
+ *      POST /api/applications/:id/decide (shortlist) · GET /api/programs/:id/waitlist
+ * PURPOSE: Everything a provider needs to decide on one applicant, with an
+ *          explainable score. The AI summary/originality panel belongs to the
+ *          AI feature (FR-AI-04) and renders here when `ai_summary` exists.
+ */
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, Pill, StatusPill, cx } from '../../common/components/ui.jsx';
+import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
+import DecisionDialogs from './DecisionDialogs.jsx';
+import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
+import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
+
+const DECIDABLE = ['submitted', 'under_review', 'shortlisted', 'waitlisted'];
+
+export default function ApplicantDetail() {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const toast = useToast();
+  const base = useAreaBase();
+  const navigate = useNavigate();
+  const { data, error, loading, reload } = useApi(`/applications/${id}`);
+  const programId = data?.program?.id;
+  const queue = useApi(programId ? `/programs/${programId}/applications` : null, { limit: 100, sort: 'rank' });
+  const waitlist = useApi(programId ? `/programs/${programId}/waitlist` : null);
+  const [mode, setMode] = useState(null);
+  const [scheduling, setScheduling] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading || !data) return <div className="space-y-4"><Skeleton className="h-36" /><Skeleton className="h-72" /></div>;
+
+  const { application: a, student, program, academic_trend: trend, household, timeline } = data;
+  const parts = scoreParts(a.score_breakdown);
+  const total = Number(a.score || 0);
+  const ids = (queue.data?.applications || []).map((r) => String(r.id));
+  const idx = ids.indexOf(String(a.id));
+  const prev = idx > 0 ? ids[idx - 1] : null;
+  const next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
+  const decidable = DECIDABLE.includes(a.status);
+  const strongest = [...parts].sort((x, y) => y.points - x.points)[0];
+  const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
+  const maxCgpa = Math.max(4, ...trend.map((x) => Number(x.cgpa || 0)));
+  const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); };
+
+  const shortlist = async () => {
+    setBusy(true);
+    try {
+      await api(`/applications/${a.id}/decide`, { method: 'POST', body: { decision: 'shortlist' } });
+      toast(t('review:decide.done.shortlist', { name: displayName(student.name) }));
+      reloadAll();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {/* Action bar */}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" to={`${base}/review/${program.id}`}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.reviewQueue')}</Button>
+        {idx >= 0 && <span className="text-sm text-muted">{t('review:detail.position', { n: formatNumber(idx + 1), total: formatNumber(ids.length) })}</span>}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={!prev} onClick={() => navigate(`${base}/applicants/${prev}`)}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('review:detail.prev')}</Button>
+          <Button variant="outline" size="sm" disabled={!next} onClick={() => navigate(`${base}/applicants/${next}`)}>{t('review:detail.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+          {decidable && <Button variant="danger-outline" size="sm" onClick={() => setMode('reject')}>{t('review:decide.reject')}</Button>}
+          {['submitted', 'under_review', 'shortlisted'].includes(a.status) && <Button variant="outline" size="sm" onClick={() => setMode('waitlist')}>{t('review:decide.waitlist')}</Button>}
+          {decidable && <Button size="sm" onClick={() => setMode('approve')}>{t('review:decide.approve')}</Button>}
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
+        <div className="space-y-5">
+          <Card className="flex flex-wrap items-center gap-5 p-6">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sage font-display text-xl font-semibold">{initials(student.name)}</span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-3xl font-semibold">{displayName(student.name)}</h1>
+              <p className="mt-1 text-sm text-muted">{student.email}{student.phone ? ` · ${student.phone}` : ''} · {program.title}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <StatusPill status={a.status} />
+                {a.duplicate_aid && <Pill tone="warn" icon="alert">{t('review:queue.duplicate')}</Pill>}
+                <Pill>{t('review:detail.applied', { date: formatDate(a.submitted_at) })}</Pill>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="label-caps">{t('review:queue.col.rank')}</p>
+              <p className="font-display text-5xl font-bold">#{formatNumber(a.rank ?? '—')}</p>
+              <p className="text-sm text-muted">{t('review:detail.score', { n: formatNumber(total, 1) })}</p>
+            </div>
+          </Card>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              [t('review:queue.col.cgpa'), a.score_breakdown?.merit?.cgpa ?? '—', trend.at(-1)?.term],
+              [t('review:queue.col.attendance'), parts[2].normalized ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
+              [t('review:detail.needScore'), formatNumber(Math.round(parts[1].normalized)), t('review:detail.of100')],
+              [t('review:detail.income'), household ? formatTaka(household.monthly_income) : '—', household ? t('review:detail.members', { n: formatNumber(household.family_size) }) : ''],
+            ].map(([label, value, hint]) => (
+              <Card key={label} className="p-5"><p className="label-caps">{label}</p><p className="mt-2 font-display text-3xl font-semibold">{value}</p><p className="mt-1 text-xs text-muted">{hint}</p></Card>
+            ))}
+          </div>
+
+          <Card className="p-6">
+            <h2 className="text-xl font-semibold">{t('review:detail.trend')}</h2>
+            {trend.length === 0 ? <p className="mt-3 text-sm text-muted">{t('review:detail.noTrend')}</p> : (
+              <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${x.term} ${x.cgpa}`).join(', ')}>
+                {trend.map((x, i) => (
+                  <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
+                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}</span>
+                    <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][Math.min(3, i + (4 - trend.length))])}
+                      style={{ height: `${(Number(x.cgpa) / maxCgpa) * 140}px` }} />
+                    <span className="text-[11px] text-muted">{x.term}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card className="p-6">
+              <h2 className="text-lg font-semibold">{t('review:detail.household')}</h2>
+              {household ? (
+                <dl className="mt-3 divide-y divide-line text-sm">
+                  {[
+                    [t('review:detail.income'), formatTaka(household.monthly_income)],
+                    [t('review:detail.familySize'), formatNumber(household.family_size)],
+                    [t('review:detail.earners'), formatNumber(household.earners ?? household.earning_members ?? 0)],
+                    [t('review:detail.perHead'), formatTaka(perHead)],
+                    [t('review:detail.source'), household.source || '—'],
+                  ].map(([k, v]) => <div key={k} className="flex justify-between py-2"><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+                </dl>
+              ) : <p className="mt-3 text-sm text-muted">{t('review:detail.noHousehold')}</p>}
+            </Card>
+            <Card className="p-6">
+              <h2 className="text-lg font-semibold">{t('review:detail.history')}</h2>
+              <ol className="mt-3 space-y-3 text-sm">
+                {timeline.filter((e) => e.to_status !== 'draft').map((e, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />
+                    <div>
+                      <p className="font-medium">{t(`status.${e.to_status}`)} <span className="font-normal text-muted">· {displayName(e.actor_name)}</span></p>
+                      <p className="text-xs text-muted">{formatDateTime(e.created_at)}{e.note && !e.note.startsWith('submitted') ? ` · ${e.note}` : ''}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
+
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold">{t('review:detail.statement')}</h2>
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-forest/80">{a.statement || '—'}</p>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card className="border-leaf/20 bg-sage-soft/40 p-5">
+            <div className="flex items-center gap-2"><Pill tone="good">{t('review:detail.aiSummary')}</Pill><span className="text-[11px] text-muted">{t('review:detail.aiOwner')}</span></div>
+            {a.ai_summary ? (
+              <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm">{String(a.ai_summary).split('\n').filter(Boolean).map((l, i) => <li key={i}>{l.replace(/^[•-]\s*/, '')}</li>)}</ul>
+            ) : <p className="mt-3 text-sm text-muted">{t('review:detail.aiPending')}</p>}
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="text-lg font-semibold">{t('review:detail.whyRank')}</h2>
+            <p className="mt-1 text-xs text-muted">{t('review:detail.whySub', { score: formatNumber(total, 1), rank: formatNumber(a.rank ?? '—') })}</p>
+            <div className="mt-4 space-y-4">
+              {parts.map((p) => (
+                <div key={p.key}>
+                  <div className="flex justify-between text-sm"><span>{t(`review:part.long.${p.key}`)} ({localDigits(p.weight)}%)</span><span className="font-semibold">{formatNumber(p.points, 1)}</span></div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line"><div className={PART_COLORS[p.key]} style={{ width: `${p.normalized}%`, height: '100%' }} /></div>
+                  <p className="mt-0.5 text-[11px] text-muted">{t('review:detail.normalised', { n: formatNumber(p.normalized, 1) })}</p>
+                </div>
+              ))}
+            </div>
+            {strongest && <p className="mt-4 rounded-xl bg-cream p-3 text-xs text-muted">{t(`review:detail.driver.${strongest.key}`, { perHead: formatTaka(perHead) })}</p>}
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="text-lg font-semibold">{t('review:detail.actions')}</h2>
+            <div className="mt-3 space-y-2">
+              {decidable && <Button className="w-full" onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
+              {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
+              {a.status === 'shortlisted' && <Button variant="outline" className="w-full" onClick={() => setScheduling(true)}><Icon name="calendar" /> {t('review:detail.schedule')}</Button>}
+              {!decidable && <p className="text-sm text-muted">{t('review:detail.decided', { status: t(`status.${a.status}`) })}</p>}
+              {a.decision_remarks && <p className="rounded-xl bg-cream p-3 text-xs">{a.decision_remarks}</p>}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <DecisionDialogs mode={mode} onClose={() => setMode(null)} onDone={reloadAll}
+        waitlistSize={waitlist.data?.total ?? 0}
+        app={{ id: a.id, name: student.name, program }} />
+      <ScheduleInterviewDialog open={scheduling} onClose={() => setScheduling(false)} programId={program.id}
+        application={{ id: a.id, name: student.name }} onDone={reloadAll} />
+    </>
+  );
+}

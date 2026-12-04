@@ -24,6 +24,14 @@ import { errorHandler, notFound } from './middleware/error.js';
 
 dotenv.config();
 
+// Deploy guard: several dev-only fallbacks (simulated payment IPN, direct document
+// URLs, console OTPs) switch off only when NODE_ENV=production. Render sets RENDER=true,
+// so refuse to boot a hosted instance that would leave them open.
+if (process.env.RENDER && process.env.NODE_ENV !== 'production') {
+  console.error('[server] Refusing to start on Render without NODE_ENV=production (dev fallbacks would be exposed).');
+  process.exit(1);
+}
+
 const app = express();
 const PORT = process.env.PORT || 4000;
 

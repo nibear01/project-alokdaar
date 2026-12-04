@@ -1,0 +1,136 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ② Online Donations to Programs
+ * FR: FR-DN-04 (redirect + verifying; success / pending / failed), FR-DN-09 (IPN-gated)
+ * FIGMA: R2-4 SSLCommerz redirect + "Verifying your payment" · R2-5 Payment results
+ * API: GET /api/donations/:id/status?tran_id= · POST /api/donations/:id/dev-confirm (dev only)
+ * PURPOSE: The gateway sends the donor back here. We poll the server until the
+ *          IPN has been validated — success is shown ONLY when the server says
+ *          `confirmed`, never on the redirect alone (RULES §2 Money).
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { Button, Card } from '../../common/components/ui.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { formatDateTime, formatTaka } from '../../common/lib/format.js';
+import { recallTran } from './donationUi.jsx';
+
+const POLL_MS = 2500;
+const GIVE_UP_MS = 90000;
+
+export default function PaymentStatus() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const tranId = params.get('tran_id') || recallTran(id);
+  const [donation, setDonation] = useState(null);
+  const [phase, setPhase] = useState('verifying'); // verifying | confirmed | pending | failed | error
+  const [error, setError] = useState(null);
+  const [simulating, setSimulating] = useState(false);
+  const started = useRef(Date.now());
+
+  const check = useCallback(async () => {
+    try {
+      const d = await api(`/donations/${id}/status`, { query: { tran_id: tranId } });
+      setDonation(d);
+      if (d.status === 'confirmed') setPhase('confirmed');
+      else if (d.status === 'failed') setPhase('failed');
+      else if (Date.now() - started.current > GIVE_UP_MS) setPhase('pending');
+      return d.status;
+    } catch (err) {
+      setError(err);
+      setPhase('error');
+      return 'error';
+    }
+  }, [id, tranId]);
+
+  useEffect(() => {
+    let timer;
+    let alive = true;
+    const loop = async () => {
+      const status = await check();
+      if (alive && status === 'pending' && Date.now() - started.current <= GIVE_UP_MS) timer = setTimeout(loop, POLL_MS);
+    };
+    loop();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [check]);
+
+  // Dev-only: stand in for the SSLCommerz IPN when no sandbox keys exist.
+  const simulate = async () => {
+    setSimulating(true);
+    try {
+      await api(`/donations/${id}/dev-confirm`, { method: 'POST' });
+      await check();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const retryPoll = () => { started.current = Date.now(); setPhase('verifying'); check(); };
+
+  const views = {
+    verifying: {
+      icon: <span className="h-10 w-10 animate-spin rounded-full border-4 border-leaf border-r-transparent" aria-hidden />,
+      title: t('donations:status.verifyingTitle'),
+      body: t('donations:status.verifyingBody'),
+    },
+    confirmed: {
+      icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-sage-soft text-leaf"><Icon name="check" className="h-7 w-7" strokeWidth={3} /></span>,
+      title: t('donations:status.successTitle'),
+      body: t('donations:status.successBody', { amount: formatTaka(donation?.amount), program: donation?.program_title || t('landing.generalFund') }),
+    },
+    pending: {
+      icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-soft text-amber-ink"><Icon name="clock" className="h-7 w-7" /></span>,
+      title: t('donations:status.pendingTitle'),
+      body: t('donations:status.pendingBody'),
+    },
+    failed: {
+      icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-danger-soft text-danger"><Icon name="x" className="h-7 w-7" strokeWidth={3} /></span>,
+      title: t('donations:status.failedTitle'),
+      body: t('donations:status.failedBody'),
+    },
+    error: {
+      icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-danger-soft text-danger"><Icon name="alert" className="h-7 w-7" /></span>,
+      title: t('states.errorTitle'),
+      body: error?.message,
+    },
+  };
+  const v = views[phase];
+
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center bg-sage px-4 py-12">
+      <Card className="w-full max-w-md p-8 text-center" aria-live="polite">
+        <div className="flex justify-center">{v.icon}</div>
+        <h1 className="mt-5 text-3xl font-semibold">{v.title}</h1>
+        <p className="mt-2 text-sm text-muted">{v.body}</p>
+
+        {donation && (
+          <dl className="mt-6 space-y-1.5 rounded-xl bg-cream p-4 text-left text-xs">
+            <div className="flex justify-between"><dt className="text-muted">{t('donations:status.amount')}</dt><dd>{formatTaka(Number(donation.amount) + Number(donation.tip_amount || 0))}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">{t('donations:status.type')}</dt><dd>{donation.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</dd></div>
+            {donation.receipt_no && <div className="flex justify-between"><dt className="text-muted">{t('donations:status.receiptNo')}</dt><dd className="font-mono">{donation.receipt_no}</dd></div>}
+            {donation.confirmed_at && <div className="flex justify-between"><dt className="text-muted">{t('donations:status.confirmedAt')}</dt><dd>{formatDateTime(donation.confirmed_at)}</dd></div>}
+            {tranId && <div className="flex justify-between gap-3"><dt className="text-muted">{t('donations:status.ref')}</dt><dd className="truncate font-mono">{tranId}</dd></div>}
+          </dl>
+        )}
+
+        <div className="mt-6 flex flex-col gap-2">
+          {phase === 'confirmed' && user && <Button to={`/donate/receipt/${id}`}><Icon name="print" /> {t('donations:status.viewReceipt')}</Button>}
+          {phase === 'confirmed' && !user && <p className="text-xs text-muted">{t('donations:status.receiptEmailed')}</p>}
+          {phase === 'pending' && <Button variant="outline" onClick={retryPoll}><Icon name="refresh" /> {t('donations:status.checkAgain')}</Button>}
+          {phase === 'failed' && <Button variant="amber" to="/donate">{t('donations:status.tryAgain')}</Button>}
+          {phase === 'verifying' && import.meta.env.DEV && (
+            <Button variant="outline" size="sm" loading={simulating} onClick={simulate}>{t('donations:status.simulate')}</Button>
+          )}
+          <Button variant="ghost" to="/donate">{t('donations:status.backToCampaigns')}</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

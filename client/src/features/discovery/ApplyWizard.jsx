@@ -1,0 +1,523 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ① Scholarship Discovery & Application
+ * FR: FR-DA-04 (4-step wizard + confirm dialog + success screen), FR-M1-03 (records in step 1)
+ * FIGMA: R1-4 Step 1 Confirm details · R1-5 Step 2 Attach documents ·
+ *        R1-6 Step 3 Personal statement · R1-7 Step 4 Review & submit (+ confirm) ·
+ *        R1-8 Application sent
+ * API: GET /api/discovery/programs/:id · POST /api/discovery/applications (draft)
+ *      GET/PATCH /api/discovery/applications/:id (autosave) · POST …/:id/submit ·
+ *      DELETE …/:id (discard draft) · GET /api/me/profile · PUT /api/me/profile ·
+ *      POST /api/me/academic · POST /api/me/household
+ * PURPOSE: Full-screen guided application. A server-side draft is created on
+ *          entry so the statement autosaves; submit re-checks everything on the
+ *          server and any refusal (missing docs, short statement…) is shown verbatim.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { Button, Card, Field, Input, Logo, Pill, Select, Textarea, cx } from '../../common/components/ui.jsx';
+import { Banner, ErrorState, FullPageSpinner, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import LangToggle from '../../common/components/LangToggle.jsx';
+import { appCode, displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
+import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../common/lib/districts.js';
+import { failReason } from './shared.jsx';
+
+const MIN_WORDS = 50;
+const MAX_WORDS = 500;
+const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
+const draftInit = new Map(); // programId → in-flight wizard init promise
+
+/* ── Step 1 · Confirm details ─────────────────────────────────────────── */
+function StepDetails({ profile, onSaved }) {
+  const { t, i18n } = useTranslation();
+  const a = profile.academic || {};
+  const h = profile.household || {};
+  const [form, setForm] = useState({
+    institution: profile.institution || a.institution || '',
+    education_level: profile.education_level || '',
+    district: profile.district || '',
+    upazila: profile.upazila || '',
+    term: a.term || '',
+    cgpa: a.cgpa ?? '',
+    attendance_pct: a.attendance_pct ?? '',
+    family_size: h.family_size ?? '',
+    earners: h.earners ?? '',
+    monthly_income: h.monthly_income ?? '',
+  });
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const save = async () => {
+    const errs = {};
+    if (!form.district) errs.district = t('discovery:wizard.required');
+    if (!form.education_level) errs.education_level = t('discovery:wizard.required');
+    if (form.cgpa === '' || Number(form.cgpa) < 0 || Number(form.cgpa) > 4) errs.cgpa = t('discovery:wizard.cgpaRange');
+    if (!form.term) errs.term = t('discovery:wizard.required');
+    if (form.monthly_income === '' || Number(form.monthly_income) < 0) errs.monthly_income = t('discovery:wizard.required');
+    if (!form.family_size || Number(form.family_size) < 1) errs.family_size = t('discovery:wizard.required');
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    setBusy(true);
+    setFailure(null);
+    try {
+      await api('/me/profile', { method: 'PUT', body: {
+        district: form.district, upazila: form.upazila || null,
+        education_level: form.education_level, institution: form.institution || null,
+      } });
+      const academicChanged = Number(form.cgpa) !== Number(a.cgpa) || Number(form.attendance_pct) !== Number(a.attendance_pct) || form.term !== a.term;
+      if (academicChanged) {
+        await api('/me/academic', { method: 'POST', body: {
+          term: form.term, cgpa: Number(form.cgpa),
+          attendance_pct: form.attendance_pct === '' ? null : Number(form.attendance_pct),
+          institution: form.institution || null,
+        } });
+      }
+      const householdChanged = Number(form.monthly_income) !== Number(h.monthly_income) || Number(form.family_size) !== Number(h.family_size) || Number(form.earners) !== Number(h.earners);
+      if (householdChanged) {
+        await api('/me/household', { method: 'POST', body: {
+          family_size: Number(form.family_size), earners: Number(form.earners || 0),
+          monthly_income: Number(form.monthly_income), source: 'Application wizard',
+        } });
+      }
+      await onSaved();
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s1.title')}</h1>
+      <p className="mt-2 text-sm text-muted">{t('discovery:wizard.s1.sub')}</p>
+      {failure && <Banner className="mt-4" title={failure.message}>{failure.code}</Banner>}
+
+      <Card className="mt-6 p-6">
+        <h2 className="text-lg font-semibold">{t('discovery:wizard.s1.academic')}</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label={t('discovery:records.institution')} htmlFor="w-inst"><Input id="w-inst" value={form.institution} onChange={set('institution')} /></Field>
+          <Field label={t('discovery:records.level')} htmlFor="w-level" error={errors.education_level}>
+            <Select id="w-level" value={form.education_level} onChange={set('education_level')}>
+              <option value="">—</option>
+              {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{t(`discovery:level.${l}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('discovery:records.cgpa')} htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.cgpaHint')}>
+            <Input id="w-cgpa" type="number" step="0.01" min="0" max="4" value={form.cgpa} onChange={set('cgpa')} />
+          </Field>
+          <Field label={t('discovery:records.term')} htmlFor="w-term" error={errors.term}><Input id="w-term" value={form.term} onChange={set('term')} placeholder="2026-spring" /></Field>
+          <Field label={t('discovery:records.attendance')} htmlFor="w-att"><Input id="w-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
+        </div>
+      </Card>
+
+      <Card className="mt-5 p-6">
+        <h2 className="text-lg font-semibold">{t('discovery:wizard.s1.household')}</h2>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label={t('discovery:records.income')} htmlFor="w-inc" error={errors.monthly_income}>
+            <Input id="w-inc" type="number" min="0" value={form.monthly_income} onChange={set('monthly_income')} />
+          </Field>
+          <Field label={t('discovery:records.familySize')} htmlFor="w-fam" error={errors.family_size}>
+            <Input id="w-fam" type="number" min="1" value={form.family_size} onChange={set('family_size')} />
+          </Field>
+          <Field label={t('discovery:records.earners')} htmlFor="w-earn"><Input id="w-earn" type="number" min="0" value={form.earners} onChange={set('earners')} /></Field>
+          <Field label={t('discovery:records.district')} htmlFor="w-dist" error={errors.district}>
+            <Select id="w-dist" value={form.district} onChange={set('district')}>
+              <option value="">—</option>
+              {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('discovery:records.upazila')} htmlFor="w-upa"><Input id="w-upa" value={form.upazila} onChange={set('upazila')} /></Field>
+        </div>
+      </Card>
+
+      <div className="mt-6 flex justify-end">
+        <Button onClick={save} loading={busy}>{t('discovery:wizard.saveContinue')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+      </div>
+    </>
+  );
+}
+
+/* ── Step 2 · Attach documents (pulled from the vault — RULES §2) ─────── */
+function StepDocuments({ eligibility, onRefresh, onBack, onNext }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const docs = eligibility.required_docs;
+  const missing = eligibility.missing_docs.length;
+  return (
+    <>
+      <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s2.title')}</h1>
+      <p className="mt-2 text-sm text-muted">{t('discovery:wizard.s2.sub')}</p>
+      {missing > 0 && (
+        <Banner tone="warn" className="mt-5" title={t('discovery:wizard.s2.missingTitle', { count: missing, n: formatNumber(missing) })}
+          action={<Button size="sm" variant="outline" to="/student/vault">{t('discovery:detail.openVault')}</Button>}>
+          {t('discovery:wizard.s2.missingBody')}
+        </Banner>
+      )}
+      <Card className="mt-5 divide-y divide-line">
+        {docs.length === 0 && <p className="p-5 text-sm text-muted">{t('discovery:wizard.s2.none')}</p>}
+        {docs.map((d) => (
+          <div key={d.kind} className="flex items-center gap-4 p-5">
+            <span className={cx('flex h-9 w-9 items-center justify-center rounded-full', d.in_vault ? 'bg-sage-soft text-leaf' : 'bg-amber-soft text-amber-ink')}>
+              <Icon name={d.in_vault ? 'check' : 'file'} />
+            </span>
+            <div className="flex-1">
+              <p className="font-medium">{t(`discovery:doc.${d.kind}`, { defaultValue: d.kind })}</p>
+              <p className="text-xs text-muted">{d.in_vault ? t('discovery:wizard.s2.attached') : t('discovery:wizard.s2.notInVault')}</p>
+            </div>
+            {d.in_vault ? <Pill tone="good" icon="check">{t('discovery:detail.inVault')}</Pill> : <Button size="sm" variant="outline" to="/student/vault">{t('discovery:wizard.s2.upload')}</Button>}
+          </div>
+        ))}
+      </Card>
+      <div className="mt-6 flex flex-wrap justify-between gap-2">
+        <Button variant="outline" onClick={onBack}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('actions.back')}</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" loading={busy} onClick={async () => { setBusy(true); await onRefresh(); setBusy(false); }}>
+            <Icon name="refresh" className="h-3.5 w-3.5" /> {t('discovery:wizard.s2.recheck')}
+          </Button>
+          <Button onClick={onNext}>{t('actions.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ── Step 3 · Personal statement (counter + autosave + tips) ──────────── */
+function StepStatement({ app, onSaved, onBack, onNext }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(app.statement || '');
+  const [state, setState] = useState({ saving: false, savedAt: null, error: null });
+  const timer = useRef(null);
+  const words = countWords(text);
+  const tooShort = words < MIN_WORDS;
+  const tooLong = words > MAX_WORDS;
+
+  const persist = useCallback(async (value) => {
+    setState((s) => ({ ...s, saving: true, error: null }));
+    try {
+      const saved = await api(`/discovery/applications/${app.id}`, { method: 'PATCH', body: { statement: value } });
+      setState({ saving: false, savedAt: saved.autosaved_at || new Date().toISOString(), error: null });
+      onSaved(value);
+    } catch (err) {
+      setState({ saving: false, savedAt: null, error: err });
+    }
+  }, [app.id, onSaved]);
+
+  const onChange = (e) => {
+    const value = e.target.value;
+    setText(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => persist(value), 1200);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const next = async () => {
+    clearTimeout(timer.current);
+    if (text !== app.statement) await persist(text);
+    onNext();
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+      <div>
+        <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s3.title')}</h1>
+        <p className="mt-2 text-sm text-muted">{t('discovery:wizard.s3.sub')}</p>
+        <Card className="mt-5 p-5">
+          <label htmlFor="statement" className="sr-only">{t('discovery:wizard.s3.title')}</label>
+          <Textarea id="statement" value={text} onChange={onChange} className="min-h-[280px] border-0 p-0 focus:ring-0" placeholder={t('discovery:wizard.s3.placeholder')} aria-describedby="statement-meta" />
+          <div id="statement-meta" className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
+            <span className={cx(tooShort || tooLong ? 'text-danger' : 'text-leaf')}>
+              {t('discovery:wizard.s3.words', { n: formatNumber(words), min: formatNumber(MIN_WORDS), max: formatNumber(MAX_WORDS) })}
+            </span>
+            <span className="text-muted" aria-live="polite">
+              {state.saving ? t('discovery:wizard.s3.saving')
+                : state.error ? <span className="text-danger">{state.error.message}</span>
+                  : state.savedAt ? t('discovery:wizard.s3.saved', { time: new Date(state.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : ''}
+            </span>
+          </div>
+        </Card>
+        {tooShort && words > 0 && <Banner tone="warn" className="mt-3">{t('discovery:wizard.s3.tooShort', { n: formatNumber(MIN_WORDS - words) })}</Banner>}
+        {tooLong && <Banner className="mt-3">{t('discovery:wizard.s3.tooLong', { max: formatNumber(MAX_WORDS) })}</Banner>}
+        <div className="mt-6 flex justify-between">
+          <Button variant="outline" onClick={onBack}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('actions.back')}</Button>
+          <Button onClick={next} disabled={tooShort || tooLong}>{t('actions.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+        </div>
+      </div>
+      <Card className="h-fit bg-sage-soft/60 p-5">
+        <p className="font-semibold">{t('discovery:wizard.s3.tipsTitle')}</p>
+        <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-forest/80">
+          {[1, 2, 3, 4].map((n) => <li key={n}>{t(`discovery:wizard.s3.tip${n}`)}</li>)}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+/* ── Step 4 · Review & submit ─────────────────────────────────────────── */
+function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubmitted }) {
+  const { t, i18n } = useTranslation();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+  const words = countWords(app.statement);
+  const missing = eligibility.missing_docs;
+  const blocked = missing.length > 0 || words < MIN_WORDS || !eligibility.eligible;
+
+  const submit = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const result = await api(`/discovery/applications/${app.id}/submit`, { method: 'POST' });
+      setConfirm(false);
+      onSubmitted(result);
+    } catch (err) {
+      setConfirm(false);
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const Section = ({ title, step, children }) => (
+    <Card className="p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">{title}</h2>
+        <button type="button" onClick={() => onEdit(step)} className="text-xs font-medium text-leaf hover:underline">{t('discovery:wizard.s4.edit')}</button>
+      </div>
+      <div className="mt-3 text-sm">{children}</div>
+    </Card>
+  );
+
+  return (
+    <>
+      <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s4.title')}</h1>
+      <p className="mt-2 text-sm text-muted">{t('discovery:wizard.s4.sub')}</p>
+      {failure && (
+        <Banner className="mt-5" title={failure.message}>
+          {failure.code === 'DOCUMENTS_MISSING' && t('discovery:wizard.s4.docsHint')}
+          {failure.code === 'NOT_ELIGIBLE' && (failure.details?.checks || []).map((c) => failReason(c, t, i18n.language)).join(' · ')}
+        </Banner>
+      )}
+      <div className="mt-5 space-y-4">
+        <Section title={t('discovery:wizard.s4.details')} step={0}>
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {[
+              [t('discovery:records.institution'), profile.institution || '—'],
+              [t('discovery:records.level'), profile.education_level ? t(`discovery:level.${profile.education_level}`) : '—'],
+              [t('discovery:records.cgpa'), profile.academic?.cgpa ?? '—'],
+              [t('discovery:records.income'), profile.household ? formatTaka(profile.household.monthly_income) : '—'],
+              [t('discovery:records.district'), profile.district ? districtLabel(profile.district, i18n.language) : '—'],
+              [t('discovery:records.familySize'), profile.household?.family_size ?? '—'],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 border-b border-line/60 py-1"><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
+            ))}
+          </dl>
+        </Section>
+        <Section title={t('discovery:wizard.s4.documents')} step={1}>
+          <div className="flex flex-wrap gap-2">
+            {eligibility.required_docs.map((d) => (
+              <Pill key={d.kind} tone={d.in_vault ? 'good' : 'bad'} icon={d.in_vault ? 'check' : 'x'}>{t(`discovery:doc.${d.kind}`, { defaultValue: d.kind })}</Pill>
+            ))}
+            {eligibility.required_docs.length === 0 && <span className="text-muted">{t('discovery:wizard.s2.none')}</span>}
+          </div>
+        </Section>
+        <Section title={t('discovery:wizard.s4.statement')} step={2}>
+          <p className="line-clamp-4 whitespace-pre-line text-forest/80">{app.statement || '—'}</p>
+          <p className="mt-2 text-xs text-muted">{t('discovery:wizard.s3.words', { n: formatNumber(words), min: formatNumber(MIN_WORDS), max: formatNumber(MAX_WORDS) })}</p>
+        </Section>
+      </div>
+      {blocked && !failure && (
+        <Banner tone="warn" className="mt-4">
+          {!eligibility.eligible ? t('discovery:wizard.s4.notEligible') : missing.length ? t('discovery:wizard.s4.docsHint') : t('discovery:wizard.s3.tooShort', { n: formatNumber(MIN_WORDS - words) })}
+        </Banner>
+      )}
+      <div className="mt-6 flex justify-between">
+        <Button variant="outline" onClick={onBack}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('actions.back')}</Button>
+        <Button variant="amber" disabled={blocked} onClick={() => setConfirm(true)}>{t('discovery:wizard.s4.submit')}</Button>
+      </div>
+
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title={t('discovery:wizard.s4.confirmTitle')} icon="info"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setConfirm(false)}>{t('discovery:wizard.s4.keepEditing')}</Button>
+            <Button variant="primary" loading={busy} onClick={submit}>{t('discovery:wizard.s4.yesSubmit')}</Button>
+          </>
+        )}>
+        <p className="text-muted">{t('discovery:wizard.s4.confirmBody', { program: program.title, date: formatDate(program.deadline) })}</p>
+      </Dialog>
+    </>
+  );
+}
+
+/* ── Success (R1-8) ───────────────────────────────────────────────────── */
+function Success({ program, app }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const code = appCode(app.id, app.submitted_at);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(code); toast(t('actions.copied')); } catch { /* clipboard blocked — the id is visible on screen */ }
+  };
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center bg-sage px-4 py-10">
+      <Card className="w-full max-w-lg p-8 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sage-soft text-leaf"><Icon name="check" className="h-7 w-7" strokeWidth={3} /></div>
+        <h1 className="mt-5 text-4xl font-bold">{t('discovery:wizard.success.title')}<span className="text-amber">.</span></h1>
+        <p className="mt-3 text-muted">{t('discovery:wizard.success.body', { provider: displayName(program.provider_name), program: program.title })}</p>
+        <div className="mx-auto mt-5 flex w-fit items-center gap-4 rounded-xl border border-line bg-cream px-4 py-2 text-left">
+          <div>
+            <p className="label-caps">{t('discovery:wizard.success.appId')}</p>
+            <p className="font-mono text-sm">{code}</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={copy}>{t('actions.copy')}</Button>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <Button to={`/student/applications/${app.id}`}>{t('discovery:wizard.success.track')}</Button>
+          <Button variant="outline" to="/student/scholarships">{t('discovery:wizard.success.more')}</Button>
+        </div>
+        <p className="mt-5 text-xs text-muted">{t('discovery:wizard.success.note')}</p>
+      </Card>
+    </div>
+  );
+}
+
+/* ── Wizard frame ─────────────────────────────────────────────────────── */
+export default function ApplyWizard() {
+  const { programId } = useParams();
+  const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const [step, setStep] = useState(0);
+  const [state, setState] = useState({ loading: true, error: null, program: null, app: null, profile: null, submitted: null });
+  const [discard, setDiscard] = useState(false);
+
+  const loadProgram = useCallback(async () => {
+    const [{ program }, { profile }] = await Promise.all([
+      api(`/discovery/programs/${programId}`),
+      api('/me/profile'),
+    ]);
+    return { program, profile };
+  }, [programId]);
+
+  useEffect(() => {
+    let alive = true;
+    // One shared promise per programme so StrictMode's double effect (dev) or a
+    // fast re-mount never creates two drafts.
+    if (!draftInit.has(programId)) {
+      draftInit.set(programId, (async () => {
+        const { program, profile } = await loadProgram();
+        if (program.application_id) {
+          if (program.application_status !== 'draft') return { redirect: program.application_id };
+          const { application } = await api(`/discovery/applications/${program.application_id}`);
+          return { program, profile, app: application };
+        }
+        const created = await api('/discovery/applications', { method: 'POST', body: { program_id: Number(programId) } });
+        return { program, profile, app: created.application ?? created };
+      })().finally(() => setTimeout(() => draftInit.delete(programId), 1000)));
+    }
+    draftInit.get(programId)
+      .then((r) => {
+        if (!alive) return;
+        if (r.redirect) navigate(`/student/applications/${r.redirect}`, { replace: true });
+        else setState({ loading: false, error: null, submitted: null, ...r });
+      })
+      .catch((err) => alive && setState((s) => ({ ...s, loading: false, error: err })));
+    return () => { alive = false; };
+  }, [programId, loadProgram, navigate]);
+
+  const refresh = useCallback(async () => {
+    const { program, profile } = await loadProgram();
+    setState((s) => ({ ...s, program, profile }));
+  }, [loadProgram]);
+
+  const onStatementSaved = useCallback((statement) => {
+    setState((s) => ({ ...s, app: { ...s.app, statement } }));
+  }, []);
+
+  const discardDraft = async () => {
+    await api(`/discovery/applications/${state.app.id}`, { method: 'DELETE' }).catch(() => {});
+    navigate(`/student/scholarships/${programId}`);
+  };
+
+  if (state.loading) return <FullPageSpinner />;
+  if (state.error) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <ErrorState error={state.error}>
+          <Button variant="outline" to={`/student/scholarships/${programId}`}>{t('actions.back')}</Button>
+        </ErrorState>
+      </div>
+    );
+  }
+  if (state.submitted) return <Success program={state.program} app={state.submitted} />;
+
+  const { program, profile, app } = state;
+  const steps = [
+    [t('discovery:wizard.step1'), t('discovery:wizard.step1Sub')],
+    [t('discovery:wizard.step2'), t('discovery:wizard.step2Sub')],
+    [t('discovery:wizard.step3'), t('discovery:wizard.step3Sub')],
+    [t('discovery:wizard.step4'), t('discovery:wizard.step4Sub')],
+  ];
+
+  return (
+    <div className="min-h-screen bg-cream">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+          <Button variant="outline" size="sm" to={`/student/scholarships/${programId}`}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('discovery:wizard.exit')}</Button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{program.title}</p>
+            <p className="truncate text-xs text-muted">{displayName(program.provider_name)} · {t('discovery:wizard.draftSaved')}</p>
+          </div>
+          <button type="button" onClick={() => setDiscard(true)} className="hidden text-xs text-danger hover:underline sm:block">{t('discovery:wizard.discard')}</button>
+          <LangToggle />
+          <Link to="/" className="hidden md:block" aria-label="Alokdaar"><Logo /></Link>
+        </div>
+        <ol className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 pb-3" aria-label={t('discovery:wizard.progress')}>
+          {steps.map(([label, sub], i) => (
+            <li key={label} className="flex min-w-[150px] flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
+              <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                i < step ? 'bg-leaf text-white' : i === step ? 'bg-forest text-white' : 'bg-line text-muted')}>
+                {i < step ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : formatNumber(i + 1)}
+              </span>
+              <span className="leading-tight">
+                <span className={cx('block text-xs font-medium', i > step && 'text-muted')}>{label}</span>
+                <span className="block text-[10px] text-muted">{sub}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </header>
+
+      <main className="mx-auto max-w-3xl px-4 py-8">
+        {!program.eligibility.eligible && step > 0 && (
+          <Banner className="mb-5" title={t('discovery:wizard.noLongerEligible')}>
+            {program.eligibility.checks.filter((c) => !c.pass).map((c) => failReason(c, t, i18n.language)).join(' · ')}
+          </Banner>
+        )}
+        {step === 0 && <StepDetails profile={profile} onSaved={async () => { await refresh(); setStep(1); }} />}
+        {step === 1 && <StepDocuments eligibility={program.eligibility} onRefresh={refresh} onBack={() => setStep(0)} onNext={() => setStep(2)} />}
+        {step === 2 && <StepStatement app={app} onSaved={onStatementSaved} onBack={() => setStep(1)} onNext={() => setStep(3)} />}
+        {step === 3 && (
+          <StepReview program={program} profile={profile} app={app} eligibility={program.eligibility}
+            onBack={() => setStep(2)} onEdit={setStep}
+            onSubmitted={(res) => setState((s) => ({ ...s, submitted: { ...s.app, ...(res.application ?? res) } }))} />
+        )}
+      </main>
+
+      <Dialog open={discard} onClose={() => setDiscard(false)} title={t('discovery:wizard.discardTitle')} icon="alert" tone="bad"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setDiscard(false)}>{t('actions.cancel')}</Button>
+            <Button variant="danger" onClick={discardDraft}>{t('discovery:wizard.discard')}</Button>
+          </>
+        )}>
+        <p className="text-muted">{t('discovery:wizard.discardBody')}</p>
+      </Dialog>
+    </div>
+  );
+}

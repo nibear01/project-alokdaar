@@ -1,0 +1,23 @@
+# CI (TASKS M1.8): server unit tests + client production build on every PR and push to main.
+# No secrets needed — the tests are pure logic and the build does not call the API.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Server unit tests
+        run: npm test
+      - name: Client build
+        run: npm run build -w client

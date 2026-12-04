@@ -1,0 +1,160 @@
+/**
+ * OWNER: Naved Abrar Nibir (22201025)
+ * FEATURE: ③ Application Review & Smart Selection
+ * FR: FR-RS-04 (duplicate-aid conflict modal, reason required to force-approve),
+ *     FR-RS-05 (Approve: seats + committed amount + message · Reject: required
+ *     remarks + quick chips · Waitlist: position)
+ * FIGMA: N1-4 Duplicate-aid conflict modal · N1-5 Decision modals
+ * API: POST /api/applications/:id/pre-approve-check · POST /api/applications/:id/decide
+ * PURPOSE: One component that walks approve → (conflict?) → confirm, or opens
+ *          the reject / waitlist modal. The server re-checks everything; any
+ *          refusal (SEATS_EXHAUSTED, DUPLICATE_AID…) is shown verbatim.
+ */
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { Button, Chip, Field, Input, Pill, Select, Textarea } from '../../common/components/ui.jsx';
+import { Banner, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
+import { REJECT_CHIPS } from './ReviewQueue.jsx';
+
+/**
+ * @param mode 'approve' | 'reject' | 'waitlist' | null
+ * @param app  { id, name, program: { amount_per_student, seats } }
+ */
+export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, onDone }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [check, setCheck] = useState(null);
+  const [step, setStep] = useState(null); // conflict | approve | reject | waitlist
+  const [message, setMessage] = useState('');
+  const [forceReason, setForceReason] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [position, setPosition] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState(null);
+
+  useEffect(() => {
+    setFailure(null); setMessage(''); setForceReason(''); setRemarks(''); setPosition('');
+    if (mode !== 'approve') { setStep(mode); return; }
+    setStep(null);
+    api(`/applications/${app.id}/pre-approve-check`, { method: 'POST' })
+      .then((c) => { setCheck(c); setStep(c.conflict ? 'conflict' : 'approve'); })
+      .catch((err) => { setFailure(err); setStep('approve'); });
+  }, [mode, app.id]);
+
+  const close = () => { setStep(null); onClose(); };
+
+  const decide = async (body) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
+      toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
+      close();
+      onDone(res);
+    } catch (err) {
+      setFailure(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const name = displayName(app.name);
+  const amount = check?.amount_per_student ?? app.program?.amount_per_student;
+  const seatsLeft = check?.seats_available ?? app.program?.seats_available;
+  const failureBanner = failure && <Banner className="mb-3" title={failure.message}>{failure.code}</Banner>;
+
+  return (
+    <>
+      {/* Duplicate-aid conflict (N1-4) */}
+      <Dialog open={step === 'conflict'} onClose={close} size="lg" icon="alert" tone="warn"
+        title={t('review:decide.conflictTitle', { name })}
+        footer={(
+          <>
+            <Button variant="outline" onClick={close}>{t('review:decide.dontApprove')}</Button>
+            <Button disabled={forceReason.trim().length < 3} onClick={() => setStep('approve')}>{t('review:decide.continueApprove')}</Button>
+          </>
+        )}>
+        <Pill tone="warn" icon="alert">{t('review:queue.duplicate')}</Pill>
+        {check?.existing && (
+          <dl className="mt-4 space-y-2 rounded-xl border border-amber/30 bg-amber-soft/50 p-4">
+            {[
+              [t('review:decide.c.programme'), check.existing.program_title],
+              [t('review:decide.c.amount'), formatTaka(check.existing.amount_per_student)],
+              [t('review:decide.c.since'), formatDate(check.existing.decided_at)],
+              [t('review:decide.c.ref'), <span key="r" className="font-mono text-xs">APP-{String(check.existing.application_id).padStart(6, '0')}</span>],
+            ].map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
+          </dl>
+        )}
+        <p className="mt-4 text-muted">{t('review:decide.conflictPolicy')}</p>
+        <Field label={t('review:decide.forceReason')} htmlFor="force-reason" className="mt-4">
+          <Input id="force-reason" value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t('review:decide.forcePlaceholder')} />
+        </Field>
+      </Dialog>
+
+      {/* Approve */}
+      <Dialog open={step === 'approve'} onClose={close} title={t('review:decide.approveTitle', { name })}
+        footer={(
+          <>
+            <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
+            <Button loading={busy} onClick={() => decide({ decision: 'approve', ...(message.trim() ? { message: message.trim() } : {}), ...(forceReason.trim() ? { force_reason: forceReason.trim() } : {}) })}>
+              {t('review:decide.approve')}
+            </Button>
+          </>
+        )}>
+        <Pill tone="good">{t('review:decide.approve')}</Pill>
+        {failureBanner}
+        <p className="mt-3 text-muted">{t('review:decide.approveBody', { amount: formatTaka(amount) })}</p>
+        <dl className="mt-4 space-y-2 rounded-xl border border-leaf/20 bg-sage-soft p-4">
+          <div className="flex justify-between"><dt className="text-leaf">{t('review:decide.seatsAfter')}</dt><dd className="font-semibold">{seatsLeft != null ? t('review:decide.seatsLeft', { n: formatNumber(Math.max(0, seatsLeft - 1)) }) : '—'}</dd></div>
+          <div className="flex justify-between"><dt className="text-leaf">{t('review:decide.committed')}</dt><dd className="font-semibold">{formatTaka(amount)}</dd></div>
+        </dl>
+        {forceReason && <p className="mt-3 text-xs text-amber-ink">{t('review:decide.forceNote', { reason: forceReason })}</p>}
+        <Field label={t('review:decide.message')} htmlFor="approve-msg" className="mt-4">
+          <Input id="approve-msg" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('review:decide.messagePlaceholder')} />
+        </Field>
+      </Dialog>
+
+      {/* Reject */}
+      <Dialog open={step === 'reject'} onClose={close} title={t('review:decide.rejectTitle', { name })} tone="bad"
+        footer={(
+          <>
+            <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
+            <Button variant="danger" loading={busy} disabled={remarks.trim().length < 3} onClick={() => decide({ decision: 'reject', remarks: remarks.trim() })}>{t('review:decide.reject')}</Button>
+          </>
+        )}>
+        <Pill tone="bad">{t('review:decide.reject')}</Pill>
+        {failureBanner}
+        <p className="mt-3 text-muted">{t('review:decide.rejectBody')}</p>
+        <Field className="mt-4" htmlFor="reject-remarks" label={<>{t('review:decide.remarks')} <span className="text-danger">· {t('review:decide.required')}</span></>}
+          error={remarks.trim().length < 3 ? t('review:decide.remarksRequired') : null}>
+          <Textarea id="reject-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="min-h-[90px]" />
+        </Field>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {REJECT_CHIPS.map((c) => <Chip key={c} onClick={() => setRemarks(t(`review:decide.chip.${c}`))}>{t(`review:decide.chipLabel.${c}`)}</Chip>)}
+        </div>
+      </Dialog>
+
+      {/* Waitlist */}
+      <Dialog open={step === 'waitlist'} onClose={close} title={t('review:decide.waitlistTitle', { name })}
+        footer={(
+          <>
+            <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
+            <Button loading={busy} onClick={() => decide({ decision: 'waitlist', ...(position ? { position: Number(position) } : {}) })}>{t('review:decide.addWaitlist')}</Button>
+          </>
+        )}>
+        <Pill>{t('status.waitlisted')}</Pill>
+        {failureBanner}
+        <p className="mt-3 text-muted">{t('review:decide.waitlistBody')}</p>
+        <Field label={t('review:decide.position')} htmlFor="wl-pos" className="mt-4">
+          <Select id="wl-pos" value={position} onChange={(e) => setPosition(e.target.value)}>
+            <option value="">{t('review:decide.nextPosition', { n: formatNumber(waitlistSize + 1) })}</option>
+            {Array.from({ length: waitlistSize }).map((_, i) => <option key={i} value={i + 1}>{t('review:decide.positionN', { n: formatNumber(i + 1) })}</option>)}
+          </Select>
+        </Field>
+      </Dialog>
+    </>
+  );
+}

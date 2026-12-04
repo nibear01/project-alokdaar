@@ -14,8 +14,10 @@
     "build": "npm run build -w server && npm run build -w client",
     "start": "npm run start -w server",
     "lint": "npm run lint -w server && npm run lint -w client",
+    "test": "npm test -w server",
     "db:migrate": "npm run db:migrate -w server",
-    "db:seed": "npm run db:seed -w server"
+    "db:seed": "npm run db:seed -w server",
+    "db:seed:demo": "npm run db:seed:demo -w server"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

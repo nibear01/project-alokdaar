@@ -1,0 +1,118 @@
+/**
+ * OWNER: Rafi Uddin Auntik (22201075)
+ * FEATURE: ② Online Donations to Programs
+ * FR: FR-DN-06 (my donations: totals, recurring pause / resume / cancel, history)
+ * FIGMA: R2-7 My donations
+ * API: GET /api/donations/mine · POST /api/donations/:id/recurring/pause|resume|cancel
+ * PURPOSE: Donor's giving history with receipts, and control of monthly gifts.
+ */
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Button, Card, PageHeader, Pill, StatCard, StatusPill } from '../../common/components/ui.jsx';
+import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
+import Dialog from '../../common/components/Dialog.jsx';
+import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
+
+export default function MyDonations() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi('/donations/mine', { limit: 100 });
+  const [busy, setBusy] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+
+  const items = data?.items || [];
+  const confirmed = items.filter((d) => d.status === 'confirmed');
+  const total = confirmed.reduce((s, d) => s + Number(d.amount), 0);
+  const programmes = new Set(confirmed.map((d) => d.program_id ?? 'general')).size;
+  const recurring = data?.recurring || [];
+  const monthly = recurring.filter((d) => d.recurring_state === 'active').reduce((s, d) => s + Number(d.amount), 0);
+
+  const act = async (d, action) => {
+    setBusy(`${d.id}:${action}`);
+    try {
+      await api(`/donations/${d.id}/recurring/${action}`, { method: 'POST' });
+      toast(t({ pause: 'donations:mine.pausedToast', resume: 'donations:mine.resumedToast', cancel: 'donations:mine.cancelledToast' }[action]));
+      setCancelling(null);
+      reload();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+
+  return (
+    <>
+      <PageHeader title={t('nav.myDonations')} subtitle={t('donations:mine.subtitle')}
+        actions={<><Button variant="outline" to="/student/my-impact">{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
+      {loading ? <SkeletonRows rows={5} /> : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard label={t('donations:mine.totalGiven')} value={formatTaka(total)} hint={t('donations:mine.gifts', { count: confirmed.length, n: formatNumber(confirmed.length) })} />
+            <StatCard label={t('donations:mine.programmes')} value={formatNumber(programmes)} />
+            <StatCard label={t('donations:mine.monthly')} value={formatTaka(monthly)} hint={t('donations:mine.activePlans', { count: recurring.filter((d) => d.recurring_state === 'active').length, n: formatNumber(recurring.filter((d) => d.recurring_state === 'active').length) })} hintTone="good" />
+          </div>
+
+          {recurring.length > 0 && (
+            <Card className="mt-6 p-6">
+              <h2 className="text-lg font-semibold">{t('donations:mine.recurring')}</h2>
+              <ul className="mt-3 divide-y divide-line">
+                {recurring.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">{d.program_title || t('landing.generalFund')}</p>
+                      <p className="text-xs text-muted">{formatTaka(d.amount)} {t('donations:checkout.perMonth')} · {t('donations:mine.since', { date: formatDate(d.created_at) })}</p>
+                    </div>
+                    <Pill tone={d.recurring_state === 'active' ? 'good' : 'warn'} dot>{t(`donations:mine.state.${d.recurring_state}`)}</Pill>
+                    {d.recurring_state === 'active' && <Button size="sm" variant="outline" loading={busy === `${d.id}:pause`} onClick={() => act(d, 'pause')}>{t('donations:mine.pause')}</Button>}
+                    {d.recurring_state === 'paused' && <Button size="sm" variant="outline" loading={busy === `${d.id}:resume`} onClick={() => act(d, 'resume')}>{t('donations:mine.resume')}</Button>}
+                    <Button size="sm" variant="danger-outline" onClick={() => setCancelling(d)}>{t('donations:mine.cancel')}</Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <Card className="mt-6 p-6">
+            <h2 className="text-lg font-semibold">{t('donations:mine.history')}</h2>
+            {items.length === 0 ? (
+              <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:mine.emptyTitle')} action={<Button variant="amber" to="/donate">{t('landing.donateNow')}</Button>} />
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead><tr className="label-caps text-left"><th className="py-2">{t('donations:mine.date')}</th><th>{t('donations:mine.programme')}</th><th>{t('donations:status.amount')}</th><th>{t('donations:status.type')}</th><th>{t('donations:mine.status')}</th><th /></tr></thead>
+                  <tbody className="divide-y divide-line">
+                    {items.map((d) => (
+                      <tr key={d.id}>
+                        <td className="py-2.5">{formatDate(d.confirmed_at || d.created_at)}</td>
+                        <td>{d.program_title || t('landing.generalFund')}</td>
+                        <td className="font-medium">{formatTaka(d.amount)}</td>
+                        <td>{d.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td><StatusPill status={d.status} /></td>
+                        <td className="text-right">{d.status === 'confirmed' && <Button size="sm" variant="ghost" to={`/donate/receipt/${d.id}`}>{t('donations:mine.receipt')}</Button>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      <Dialog open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={t('donations:mine.cancelTitle')} icon="alert" tone="bad"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setCancelling(null)}>{t('donations:mine.keep')}</Button>
+            <Button variant="danger" loading={busy === `${cancelling?.id}:cancel`} onClick={() => act(cancelling, 'cancel')}>{t('donations:mine.cancel')}</Button>
+          </>
+        )}>
+        <p className="text-muted">{t('donations:mine.cancelBody', { amount: formatTaka(cancelling?.amount), program: cancelling?.program_title || t('landing.generalFund') })}</p>
+      </Dialog>
+    </>
+  );
+}

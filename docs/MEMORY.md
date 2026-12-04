@@ -73,6 +73,16 @@ project-alokdaar/
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
 
+## Session state (2026-12-03 · frontend)
+
+Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key decisions:
+- **Feature folders are named by feature, never by person** (team request): `features/discovery`, `donations` (Rafi), `review`, `impact` (Naved), `vault`, `helpdesk` (Hemel, placeholders). Ownership lives in each file's `OWNER:` header and next to each import in `src/app/router.jsx`.
+- Features never import each other; shared code only via `client/src/common/`. Each feature registers its own i18n namespace.
+- Client calls relative `/api` (Vite proxy → :4000) so the httpOnly refresh cookie works; access token kept in memory only.
+- Impact map is a **real district choropleth** (replaced the Figma tile cartogram, decision 6 / FR-IM-08): `features/impact/bdDistricts.js` holds pre-projected, simplified SVG paths generated from geoBoundaries BGD ADM2 (BBS/OCHA, **CC BY 3.0 IGO — keep the attribution line under the map**). Names mapped to app spellings (Barisal→Barishal, Bogra→Bogura, Chittagong→Chattogram…).
+- `npm run db:seed:demo` (server/src/db/seed-demo.js) seeds realistic data via the HTTP API; resumable/idempotent.
+- API shape gotchas: discovery draft/submit responses are wrapped in `{ application }`; stored `score_breakdown` parts use `normalized` (not `raw` as review-queue.md says).
+
 ## Session state (2026-11-14 · Hemel)
 
 **All six backend feature branches merged into `main`** (merge commits c1c67c7..d673399, in stack order: documents → notifications → donations → impact-dropout → discovery → disbursements). `main` now has migrations 001–013, 11 modules, the seed script, and all flow docs; everything below referring to feature branches is history. Backend remaining: third-party keys and client UI only — tickets + AI assistant landed 2026-11-14 (modules/tickets, modules/assistant, services/gemini.js with dev fallback, 014_tickets_ai.sql; flow doc tickets-ai.md). M6.12/15 stay in_progress until a real GEMINI_API_KEY is exercised.

@@ -1,0 +1,63 @@
+{
+  "title": "Regional impact map",
+  "subtitle": "Where support is reaching students — and where the need is still unmet.",
+  "mapTitle": "Bangladesh · {{metric}} by district",
+  "filters": { "programme": "Programme", "allProgrammes": "Programme: all", "from": "From", "to": "To" },
+  "metric": {
+    "funds_committed": "Funds committed",
+    "students_supported": "Students supported",
+    "unfunded_eligible": "Unfunded eligible",
+    "funds_raised": "Donations raised"
+  },
+  "cards": {
+    "committedHint": "approved awards · disbursed amounts follow the ledger",
+    "raisedHint": "{{amount}} raised from donors",
+    "reached": "Districts reached",
+    "ofDistricts": "{{n}} of 64",
+    "highestIn": "highest in {{district}}"
+  },
+  "view": { "label": "View", "map": "Map", "table": "Table" },
+  "legend": {
+    "low": "Low",
+    "high": "High",
+    "note": "Districts shaded by the selected metric",
+    "source": "Boundaries:",
+    "unmapped": "{{n}} rows without a matching district: {{list}}"
+  },
+  "table": { "district": "District" },
+  "top": "Top districts",
+  "noTop": "No activity for this metric yet.",
+  "unmet": {
+    "badge": "Gap",
+    "title": "Where the need is unmet",
+    "body": "{{district}} has {{n}} eligible applicants with no funding this cycle — the highest in the country.",
+    "create": "Create a campaign for {{district}}"
+  },
+  "empty": {
+    "title": "No data for these filters",
+    "body": "Try a wider date range or another programme.",
+    "reset": "Reset filters"
+  },
+  "panel": {
+    "breadcrumb": "Map location",
+    "bangladesh": "Bangladesh",
+    "upazilas": "Upazila breakdown",
+    "upazila": "Upazila",
+    "disbursed": "Committed",
+    "unfunded": "Unfunded",
+    "unknown": "Not specified",
+    "noUpazilas": "No upazila data yet.",
+    "programmes": "Active programmes here"
+  },
+  "landing": {
+    "eyebrow": "Regional impact",
+    "title": "See where your support lands",
+    "body": "Every award and donation is tagged with a district, so gaps are visible — and new campaigns go where the need is greatest.",
+    "committed": "committed to students",
+    "students": "students supported",
+    "districts": "districts reached",
+    "unfunded": "eligible students still waiting",
+    "openMap": "Open full map",
+    "mapNote": "64 districts · per-district figures are available to verified providers"
+  }
+}
