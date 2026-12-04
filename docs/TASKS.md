@@ -65,9 +65,9 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M3.1 | Cloudinary upload API (replace/delete) | FR-DV-01 | Hemel | done |
 | M3.2 | Google Vision extract + mismatch compare job | FR-DV-02 | Hemel | in_progress |
 | M3.3 | Status pipeline pending/verified/rejected + re-upload | FR-DV-03 | Hemel | done |
-| M3.4 | Vault UI: list, upload, processing, check-what-we-read, error states | FR-DV-04 | Hemel | todo |
-| M3.5 | Admin verification queue + document detail actions | FR-DV-05 | Hemel | in_progress |
-| M3.6 | Mobile vault screens | FR-DV-06 | Hemel | todo |
+| M3.4 | Vault UI: list, upload, processing, check-what-we-read, error states | FR-DV-04 | Hemel | done |
+| M3.5 | Admin verification queue + document detail actions | FR-DV-05 | Hemel | done |
+| M3.6 | Mobile vault screens | FR-DV-06 | Hemel | review |
 
 **M3 notes (2026-11-13)**
 - **Backend APIs complete** for M3.1–M3.3 and M3.5 (queue + verify/reject) on `feature/documents` — see `documents/api-flows/documents.md`. Migration `008_documents.sql` (documents + document_events, one active doc per student×kind).
@@ -137,14 +137,14 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M6.6 | Map loading/empty/error states | FR-IM-07 | Naved | review |
 | M6.7 | Heatmap layer option (Google Maps or Leaflet) | FR-IM-08 | Naved | review |
 | M6.8 | Analytics dashboard + report configs + PDF/CSV export | FR-M3-04 | Naved (overview API + CSV: Hemel) | in_progress |
-| M6.9 | Notification center (in-app/email/SMS) + preferences + STATUS shortcode | FR-M2-03 | Hemel | in_progress |
+| M6.9 | Notification center (in-app/email/SMS) + preferences + STATUS shortcode | FR-M2-03 | Hemel | done |
 | M6.10 | Deadline reminder cron | FR-M2-03 | Hemel | done |
-| M6.11 | Dropout risk scoring + follow-up notes + program suggestions | FR-M3-05 | Hemel | in_progress |
-| M6.12 | Gemini assistant (live data) + suggest-before-ticket | FR-AI-01 | Hemel | todo |
-| M6.13 | Tickets: create, thread, My tickets | FR-AI-02/03 | Hemel | todo |
-| M6.14 | Admin help desk queue + resolve/close | FR-AI-03 | Hemel | todo |
-| M6.15 | AI reviewer: 3-line summary + originality flag | FR-AI-04 | Hemel | todo |
-| M6.16 | Mobile assistant/tickets screens | FR-AI-05 | Hemel | todo |
+| M6.11 | Dropout risk scoring + follow-up notes + program suggestions | FR-M3-05 | Hemel | done |
+| M6.12 | Gemini assistant (live data) + suggest-before-ticket | FR-AI-01 | Hemel | in_progress |
+| M6.13 | Tickets: create, thread, My tickets | FR-AI-02/03 | Hemel | done |
+| M6.14 | Admin help desk queue + resolve/close | FR-AI-03 | Hemel | done |
+| M6.15 | AI reviewer: 3-line summary + originality flag | FR-AI-04 | Hemel | in_progress |
+| M6.16 | Mobile assistant/tickets screens | FR-AI-05 | Hemel | review |
 
 ---
 
@@ -164,6 +164,14 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 
 **M6.1/M6.8/M6.11 notes (2026-11-13)** — backend APIs on `feature/impact-dropout` (stacked on `feature/donations`): `011_impact_dropout.sql` (`student_profiles`, `dropout_cases`, `dropout_notes`), `modules/profiles` (GET/PUT /api/me/profile — also unblocks M2.9), `modules/impact` (public headline, per-district summary + CSV, district/upazila drill-down, analytics overview), `modules/dropout` (pure scoring, recompute, cases, notes, status, programme recommendations + notify). Flow doc `documents/api-flows/impact-dropout.md`. Remaining: map/analytics UI (Naved), report configs + PDF (M6.8), funds_disbursed once the M5.9 ledger exists, Bangla map strings (client).
 
+**Hemel frontend (2026-12-05, branch `feature/vault-helpdesk-ui`)** — every placeholder from `docs/HANDOFF_VAULT_HELPDESK.md` replaced and browser-tested against the shared Neon DB:
+- `features/vault/` — My vault (H1-1), upload dialog with client checks + OCR "reading" state + replace-on-409 (H1-2/3/5), check-what-we-read with per-field choice (H1-4), preview / delete / history / rejected + re-upload (H1-6/7), admin queue (H1-8) and review with verify / reject-with-reason chips (H1-9).
+- `features/notifications/` (moved out of helpdesk, handoff §3) — centre with unread filter, mark read / all, deep links; email/SMS preferences; STATUS-shortcode hint.
+- `features/helpdesk/` — assistant chat with programme cards + "Not the answer? Create a ticket" carrying the transcript (H2-1/2), My tickets (H2-3), shared thread with rating / reopen (H2-4), admin inbox (H2-5) and thread with internal notes, assign-to-me, status (H2-6). Server: intent-aware bilingual fallback answers (stipend dates from real installments, document status, application status, ranking explained) when no Gemini key.
+- `features/dropout/` — provider + admin risk list with re-score, factors, case detail with trend, household, follow-up notes, status, send-recommendations. Sidebar links added for provider + admin (`common/layouts/AppShell.jsx`, `nav.dropoutRisk`).
+- FR-AI-04: applicant detail now returns `ai_summary` as newline text (Naved's panel) + `ai_originality` { flagged, confidence, note, advisory } — **Naved: render the flag from `application.ai_originality`**. Summaries are pre-generated on submit.
+- Remaining: M6.12/M6.15 stay in_progress until a real `GEMINI_API_KEY` is exercised; M3.6/M6.16 mobile are built responsive (tables → cards) but not yet checked on a 390 px device; Cloudinary keys for real file previews.
+
 ## Deferred DB smoke tests — RUN 2026-11-13 ✅ (Neon URL now in server/.env; migrations 008–012 applied; 15-stage E2E all green)
 
 - [x] Migrations 008–012 apply cleanly on the shared Neon DB
@@ -172,6 +180,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 - [x] Notifications: list + unread badge, `:id/read`, `read-all`, preferences round-trip (`notifications.md` happy path)
 - [x] `notify()` respects `sms_enabled=false` / `email_enabled=false` (rows logged `skipped`)
 - [x] STATUS shortcode with a seeded application + matching phone; foreign phone gets the no-enumeration reply
+- [x] Tickets/AI happy path (documents/api-flows/tickets-ai.md): chat → escalate with transcript → inbox/assign → internal note hidden → resolve → rate → reopen → reviewer summary cached + role-guarded
 - [x] Disbursements happy path (documents/api-flows/disbursements.md): approve (duplicate-aid force) → schedule → disburse → ledger verify → SQL tamper detected + restored → void → award letter QR → public verify → confirm receipt
 - [x] Jobs tick against real rows (auto-closed 1 stale past-deadline programme): auto-close past-deadline programme, 48h provider reminder, 24h re-upload nudge (dedup on second tick)
 - [x] Discovery happy path (documents/api-flows/discovery.md): records + profile → search eligibility badge → bookmark → draft → autosave → submit blocked on missing docs → vault upload → submit → provider queue shows it (and never shows drafts)

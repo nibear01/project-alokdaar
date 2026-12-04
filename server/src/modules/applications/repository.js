@@ -44,6 +44,10 @@ export async function findDetail(applicationId) {
     `SELECT a.id, a.program_id, a.student_id, a.statement, a.status, a.score, a.rank,
             a.score_breakdown, a.duplicate_aid, a.decision_remarks, a.force_reason,
             a.submitted_at, a.decided_at,
+            -- FR-AI-04 (Hemel): stored as JSON {summary[], originality}; the panel reads text lines
+            (SELECT string_agg(regexp_replace(x, '^[•-]\\s*', ''), E'\\n')
+               FROM jsonb_array_elements_text(a.ai_summary->'summary') x) AS ai_summary,
+            a.ai_summary->'originality' AS ai_originality,
             u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
             u.locale AS student_locale,
             p.title AS program_title, p.amount_per_student, p.seats, p.deadline,

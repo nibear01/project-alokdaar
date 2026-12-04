@@ -33,8 +33,10 @@ import review from '../features/review/routes.jsx';       // ③ Naved Abrar Nib
 import impact from '../features/impact/routes.jsx';       // ④ Naved Abrar Nibir (22201025)
 import vault from '../features/vault/routes.jsx';         // ⑤ Hemel Uddin Chowdhury (22299367)
 import helpdesk from '../features/helpdesk/routes.jsx';   // ⑥ Hemel Uddin Chowdhury (22299367)
+import notifications from '../features/notifications/routes.jsx'; // FR-M2-03 Hemel Uddin Chowdhury (22299367)
+import dropout from '../features/dropout/routes.jsx';     // FR-M3-05 Hemel Uddin Chowdhury (22299367)
 
-const FEATURES = [discovery, donations, review, impact, vault, helpdesk];
+const FEATURES = [discovery, donations, review, impact, vault, helpdesk, notifications, dropout];
 const collect = (area) => FEATURES.flatMap((m) => m[area] || []);
 const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />);
 

@@ -90,7 +90,7 @@ export async function getDetail(applicationId, actor) {
     program_title, amount_per_student, seats, deadline, program_status, provider_id,
     statement, score_breakdown, score, rank, status, duplicate_aid,
     decision_remarks, force_reason, submitted_at, decided_at,
-    program_id, student_id,
+    program_id, student_id, ai_summary, ai_originality,
     id,
   } = detail;
 
@@ -99,6 +99,7 @@ export async function getDetail(applicationId, actor) {
       id, program_id, student_id, statement, status, score, rank,
       score_breakdown, duplicate_aid, decision_remarks, force_reason,
       submitted_at, decided_at,
+      ai_summary, ai_originality, // FR-AI-04: text lines + { flagged, confidence, note, advisory }
     },
     student: {
       id: student_id, name: student_name, email: student_email,
