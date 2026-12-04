@@ -1,5 +1,6 @@
 import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
+import { generateSummaryInBackground } from '../assistant/service.js';
 import { evaluate } from './eligibility.js';
 import * as repo from './repository.js';
 
@@ -208,6 +209,7 @@ export async function submit(user, id) {
       body: `A new application arrived and is ready for review.`,
     });
     await client.query('COMMIT');
+    generateSummaryInBackground(id); // FR-AI-04: reviewer panel ready before the provider opens it
     return submitted;
   } catch (e) {
     await client.query('ROLLBACK');
