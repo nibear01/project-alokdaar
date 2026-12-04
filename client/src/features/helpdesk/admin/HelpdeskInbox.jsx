@@ -1,0 +1,110 @@
+/**
+ * OWNER: Hemel Uddin Chowdhury (22299367)
+ * FEATURE: ⑥ AI Assistant & Help Desk
+ * FR: FR-AI-03 (admin help desk queue)
+ * FIGMA: H2-5 Admin help desk inbox
+ * API: GET /api/tickets
+ * PURPOSE: All tickets ordered open → in progress → resolved, high priority
+ *          first; stat cards (open, in progress, overdue > 48 h, average
+ *          rating); filters by status, category, priority and assignee.
+ */
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '../../../common/api/useApi.js';
+import { EmptyState, ErrorState, SkeletonRows } from '../../../common/components/Feedback.jsx';
+import { Button, Card, Chip, PageHeader, Pill, StatCard } from '../../../common/components/ui.jsx';
+import { formatDateTime, formatNumber } from '../../../common/lib/format.js';
+import { CATEGORIES, PriorityPill, STATUSES, TicketStatusPill, ticketCode } from '../helpdeskUi.jsx';
+
+export default function HelpdeskInbox() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState('');
+  const [category, setCategory] = useState('');
+  const [priority, setPriority] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const { data, error, loading, reload } = useApi('/tickets', { status, category, priority, assignee, limit: 50 });
+  const c = data?.counts || {};
+  const items = data?.items || [];
+
+  return (
+    <>
+      <PageHeader title={t('helpdesk:inbox.title')} subtitle={t('helpdesk:inbox.subtitle')}
+        actions={<Button variant="outline" onClick={() => setAssignee(assignee === 'me' ? '' : 'me')}>{assignee === 'me' ? t('helpdesk:inbox.everyone') : t('helpdesk:inbox.mine')}</Button>} />
+
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label={t('helpdesk:status.open')} value={data ? formatNumber(c.open) : '—'} />
+        <StatCard label={t('helpdesk:status.in_progress')} value={data ? formatNumber(c.in_progress) : '—'} />
+        <StatCard label={t('helpdesk:inbox.overdue')} value={data ? formatNumber(c.overdue) : '—'} hint={t('helpdesk:inbox.overdueHint')} hintTone="bad" />
+        <StatCard label={t('helpdesk:inbox.rating')} value={data && c.avg_rating ? `${formatNumber(c.avg_rating, 1)} ★` : '—'} />
+      </div>
+
+      <div className="mb-4 space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <Chip active={!status} onClick={() => setStatus('')}>{t('helpdesk:tickets.all')}</Chip>
+          {STATUSES.map((s) => <Chip key={s} active={status === s} onClick={() => setStatus(s)}>{t(`helpdesk:status.${s}`)}</Chip>)}
+          <Chip active={assignee === 'unassigned'} onClick={() => setAssignee(assignee === 'unassigned' ? '' : 'unassigned')}>{t('helpdesk:inbox.unassigned')}</Chip>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Chip active={!category} onClick={() => setCategory('')}>{t('helpdesk:inbox.allCategories')}</Chip>
+          {CATEGORIES.map((x) => <Chip key={x} active={category === x} onClick={() => setCategory(x)}>{t(`helpdesk:category.${x}`)}</Chip>)}
+          <Chip active={priority === 'high'} onClick={() => setPriority(priority === 'high' ? '' : 'high')}>{t('helpdesk:inbox.highOnly')}</Chip>
+        </div>
+      </div>
+
+      {error && <ErrorState error={error} onRetry={reload} />}
+      {!error && loading && <SkeletonRows rows={6} />}
+      {!error && !loading && items.length === 0 && <EmptyState icon="check" title={t('helpdesk:inbox.emptyTitle')} body={t('helpdesk:inbox.emptyBody')} />}
+
+      {!error && !loading && items.length > 0 && (
+        <>
+          <Card className="hidden overflow-x-auto md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-sage-soft/60 text-left text-xs uppercase tracking-wide text-forest/70">
+                <tr>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.ticket')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.requester')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.category')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.priority')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.created')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.assignee')}</th>
+                  <th className="px-4 py-3">{t('helpdesk:inbox.col.status')}</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((tk) => (
+                  <tr key={tk.id} className="border-t border-line">
+                    <td className="px-4 py-3"><p className="font-semibold">{tk.subject}</p><p className="font-mono text-[11px] text-muted">{ticketCode(tk.id, tk.created_at)}</p></td>
+                    <td className="px-4 py-3">{tk.user_name}</td>
+                    <td className="px-4 py-3">{t(`helpdesk:category.${tk.category}`)}</td>
+                    <td className="px-4 py-3"><PriorityPill priority={tk.priority} /></td>
+                    <td className={tk.overdue ? 'px-4 py-3 font-semibold text-danger' : 'px-4 py-3 text-muted'}>
+                      {formatDateTime(tk.created_at)}{tk.overdue && <span className="block text-[11px]">{t('helpdesk:inbox.overdueTag')}</span>}
+                    </td>
+                    <td className="px-4 py-3">{tk.assignee_name || <Pill>{t('helpdesk:inbox.unassigned')}</Pill>}</td>
+                    <td className="px-4 py-3"><TicketStatusPill status={tk.status} /></td>
+                    <td className="px-4 py-3 text-right"><Button size="sm" variant={tk.status === 'open' ? 'primary' : 'outline'} to={`/admin/helpdesk/${tk.id}`}>{t('actions.open')}</Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+          <div className="space-y-3 md:hidden">
+            {items.map((tk) => (
+              <Card key={tk.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="font-semibold">{tk.subject}</p><p className="text-xs text-muted">{tk.user_name} · {formatDateTime(tk.created_at)}</p></div>
+                  <TicketStatusPill status={tk.status} />
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <PriorityPill priority={tk.priority} />
+                  <Button size="sm" to={`/admin/helpdesk/${tk.id}`}>{t('actions.open')}</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

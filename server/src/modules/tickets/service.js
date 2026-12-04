@@ -2,6 +2,9 @@ import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
 import * as repo from './repository.js';
 
+/** Same display code as the client (helpdesk/helpdeskUi.jsx ticketCode). */
+const code = (id, date) => `TKT-${new Date(date || Date.now()).getFullYear()}-${String(id).padStart(5, '0')}`;
+
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -29,7 +32,7 @@ export async function create(user, data) {
     await notify(client, {
       userId: user.id,
       kind: `ticket_created:${ticket.id}`,
-      title: `Ticket TKT-${ticket.id} created`,
+      title: `Ticket ${code(ticket.id, ticket.created_at)} created`,
       body: `"${data.subject}" — the help desk usually replies within one working day.`,
     });
     await client.query('COMMIT');
@@ -82,7 +85,7 @@ export async function reply(user, id, { body, internal = false, attachments = []
         await notify(client, {
           userId: t.user_id,
           kind: `ticket_reply:${id}:${message.id}`,
-          title: `Help desk replied — TKT-${id}`,
+          title: `Help desk replied — ${code(id, t.created_at)}`,
           body: body.slice(0, 200),
         });
       }
@@ -109,7 +112,7 @@ export async function setStatus(admin, id, { status }) {
       await notify(client, {
         userId: t.user_id,
         kind: `ticket_resolved:${id}`,
-        title: `TKT-${id} resolved`,
+        title: `${code(id, t.created_at)} resolved`,
         body: `"${t.subject}" was marked resolved. Rate the help you got, or reply to reopen it.`,
       });
     }

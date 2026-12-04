@@ -1,0 +1,226 @@
+/**
+ * OWNER: Hemel Uddin Chowdhury (22299367)
+ * FEATURE: ⑥ AI Assistant & Help Desk
+ * FR: FR-AI-02 (thread, rating), FR-AI-03 (admin reply / assign / resolve / close)
+ * FIGMA: H2-4 Ticket thread + satisfaction rating · H2-6 Admin ticket detail
+ * API: GET /api/tickets/:id · POST /api/tickets/:id/messages · POST /api/tickets/:id/rate
+ *      POST /api/tickets/:id/assign · POST /api/tickets/:id/status
+ * PURPOSE: One thread screen for both sides. Students see public messages,
+ *          can reply (which reopens a resolved ticket) and rate after resolve.
+ *          Admins also see internal notes and the chat transcript, and can
+ *          reply, add internal notes, assign to themselves and change status.
+ */
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../common/api/client.js';
+import { useApi } from '../../common/api/useApi.js';
+import { Banner, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { Button, Card, Chip, Pill, Tabs, Textarea, cx } from '../../common/components/ui.jsx';
+import { formatDateTime } from '../../common/lib/format.js';
+import { PriorityPill, STATUSES, TicketStatusPill, ticketCode } from './helpdeskUi.jsx';
+
+const CANNED = ['received', 'provisional', 'resolved'];
+
+function Stars({ value, onChange }) {
+  return (
+    <div className="flex gap-1" role="radiogroup">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n}`}
+          onClick={() => onChange(n)} className={cx('text-3xl leading-none transition-colors', n <= value ? 'text-amber' : 'text-line hover:text-amber/60')}>
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function TicketThread({ admin = false }) {
+  const { id } = useParams();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi(`/tickets/${id}`);
+  const [mode, setMode] = useState('reply'); // reply | internal
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [actionError, setActionError] = useState(null);
+
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading || !data) return <SkeletonRows rows={6} />;
+
+  const tk = data.ticket;
+  const back = admin ? '/admin/helpdesk' : '/student/assistant?tab=tickets';
+  const closed = tk.status === 'closed';
+
+  const run = async (key, fn, okMsg) => {
+    setBusy(key); setActionError(null);
+    try {
+      await fn();
+      if (okMsg) toast(okMsg);
+      reload();
+    } catch (err) {
+      setActionError(err);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const send = () => run('send', async () => {
+    await api(`/tickets/${id}/messages`, { method: 'POST', body: { body: text.trim(), internal: admin && mode === 'internal' } });
+    setText('');
+  }, admin && mode === 'internal' ? t('helpdesk:thread.noteSaved') : t('helpdesk:thread.sent'));
+
+  return (
+    <>
+      <button type="button" onClick={() => navigate(back)} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+        <Icon name="chevronLeft" /> {admin ? t('helpdesk:inbox.title') : t('helpdesk:tabs.tickets')}
+      </button>
+
+      <div className={cx('grid gap-5', admin && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
+        <div className="space-y-4">
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-muted">{ticketCode(tk.id, tk.created_at)}</span>
+              <TicketStatusPill status={tk.status} />
+              <Pill>{t(`helpdesk:category.${tk.category}`)}</Pill>
+              <PriorityPill priority={tk.priority} />
+            </div>
+            <h1 className="mt-2 text-2xl font-semibold">{tk.subject}</h1>
+            <p className="mt-1 text-xs text-muted">
+              {t('helpdesk:thread.opened', { date: formatDateTime(tk.created_at) })}
+              {tk.resolved_at ? ` · ${t('helpdesk:thread.resolvedOn', { date: formatDateTime(tk.resolved_at) })}` : ''}
+              {admin ? ` · ${tk.user_name}` : ''}
+            </p>
+            {tk.chat_transcript?.length > 0 && (
+              <div className="mt-3">
+                <button type="button" className="text-xs font-semibold text-leaf hover:underline" onClick={() => setShowTranscript((v) => !v)}>
+                  {showTranscript ? t('helpdesk:thread.hideTranscript') : t('helpdesk:thread.showTranscript', { count: tk.chat_transcript.length })}
+                </button>
+                {showTranscript && (
+                  <div className="mt-2 space-y-1.5 rounded-xl bg-cream/70 p-3 text-xs">
+                    {tk.chat_transcript.map((m, i) => (
+                      <p key={i}><span className="font-semibold">{m.role === 'user' ? t('helpdesk:thread.student') : t('helpdesk:thread.assistant')}:</span> {m.content}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+
+          {data.messages.map((m) => {
+            const staff = m.author_role === 'admin';
+            return (
+              <div key={m.id} className={cx('flex gap-3', staff && !m.internal && 'sm:pl-8')}>
+                <span className={cx('mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+                  m.internal ? 'bg-amber-soft text-amber-ink' : staff ? 'bg-leaf text-white' : 'bg-sage text-forest')}>
+                  {(m.author_name || '?').slice(0, 1)}
+                </span>
+                <Card className={cx('min-w-0 flex-1 p-4', m.internal ? 'border-amber/40 bg-amber-soft/40' : staff && 'border-leaf/20 bg-sage-soft/40')}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">
+                      {m.author_name}{staff ? ` · ${t('helpdesk:thread.helpDesk')}` : ''}
+                      {m.internal && <Pill tone="warn" className="ml-2">{t('helpdesk:thread.internal')}</Pill>}
+                    </p>
+                    <p className="text-xs text-muted">{formatDateTime(m.created_at)}</p>
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-line text-sm">{m.body}</p>
+                  {m.attachments?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {m.attachments.map((a, i) => (
+                        <a key={i} href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs hover:border-forest/30">
+                          <Icon name="file" className="h-3.5 w-3.5" /> {a.name}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
+            );
+          })}
+
+          {!admin && tk.status === 'resolved' && !tk.rating && (
+            <Card className="border-amber/40 bg-amber-soft/30 p-5">
+              <h2 className="text-lg font-semibold">{t('helpdesk:thread.rateTitle')}</h2>
+              <p className="mt-1 text-sm text-muted">{t('helpdesk:thread.rateBody')}</p>
+              <div className="mt-3"><Stars value={rating} onChange={setRating} /></div>
+              <Textarea className="mt-3 min-h-[72px]" value={comment} maxLength={1000} placeholder={t('helpdesk:thread.rateComment')} onChange={(e) => setComment(e.target.value)} />
+              <Button className="mt-3" disabled={!rating} loading={busy === 'rate'}
+                onClick={() => run('rate', () => api(`/tickets/${id}/rate`, { method: 'POST', body: { rating, ...(comment.trim() ? { comment: comment.trim() } : {}) } }), t('helpdesk:thread.rated'))}>
+                {t('helpdesk:thread.submitRating')}
+              </Button>
+            </Card>
+          )}
+          {tk.rating && (
+            <p className="text-sm text-muted">{t('helpdesk:thread.ratedAs')} <span className="text-amber">{'★'.repeat(tk.rating)}</span>{tk.rating_comment ? ` — “${tk.rating_comment}”` : ''}</p>
+          )}
+
+          {closed ? (
+            <Banner tone="info" icon="info">{t('helpdesk:thread.closedNote')}</Banner>
+          ) : (
+            <Card className="overflow-hidden">
+              {admin && (
+                <Tabs className="px-4 pt-3" value={mode} onChange={setMode}
+                  tabs={[{ value: 'reply', label: t('helpdesk:thread.replyTab') }, { value: 'internal', label: t('helpdesk:thread.noteTab') }]} />
+              )}
+              <div className="space-y-3 p-4">
+                {admin && mode === 'reply' && (
+                  <div className="flex flex-wrap gap-2">
+                    {CANNED.map((c) => <Chip key={c} onClick={() => setText(t(`helpdesk:canned.${c}`))}>{t(`helpdesk:cannedLabel.${c}`)}</Chip>)}
+                  </div>
+                )}
+                <Textarea className={cx('min-h-[96px]', mode === 'internal' && 'bg-amber-soft/30')} value={text} maxLength={5000}
+                  placeholder={mode === 'internal' ? t('helpdesk:thread.notePlaceholder') : t('helpdesk:thread.replyPlaceholder')}
+                  onChange={(e) => setText(e.target.value)} />
+                {!admin && tk.status === 'resolved' && <p className="text-xs text-muted">{t('helpdesk:thread.reopenNote')}</p>}
+                <div className="flex justify-end">
+                  <Button loading={busy === 'send'} disabled={!text.trim()} onClick={send}>
+                    {mode === 'internal' ? t('helpdesk:thread.saveNote') : t('helpdesk:thread.send')}
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+          {actionError && <Banner>{actionError.message}</Banner>}
+        </div>
+
+        {admin && (
+          <div className="space-y-4">
+            <Card className="p-5">
+              <h2 className="text-lg font-semibold">{t('helpdesk:thread.manage')}</h2>
+              <div className="mt-3 space-y-3 text-sm">
+                <div className="flex justify-between gap-2"><span className="text-muted">{t('helpdesk:thread.assignee')}</span>
+                  <span className="font-medium">{tk.assignee_name || t('helpdesk:inbox.unassigned')}</span></div>
+                <Button size="sm" variant="outline" className="w-full" loading={busy === 'assign'}
+                  onClick={() => run('assign', () => api(`/tickets/${id}/assign`, { method: 'POST', body: {} }), t('helpdesk:thread.assigned'))}>
+                  {t('helpdesk:thread.assignMe')}
+                </Button>
+                <div>
+                  <p className="label-caps mb-1.5">{t('helpdesk:thread.status')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {STATUSES.map((s) => (
+                      <Chip key={s} active={tk.status === s}
+                        onClick={() => tk.status !== s && run(`status-${s}`, () => api(`/tickets/${id}/status`, { method: 'POST', body: { status: s } }), t('helpdesk:thread.statusChanged', { status: t(`helpdesk:status.${s}`) }))}>
+                        {t(`helpdesk:status.${s}`)}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+            <Card className="p-5 text-sm">
+              <h2 className="text-lg font-semibold">{t('helpdesk:thread.requester')}</h2>
+              <p className="mt-2 font-medium">{tk.user_name}</p>
+              <p className="text-xs text-muted">{tk.user_email} · {tk.user_role}</p>
+              {tk.rating && <p className="mt-3">{t('helpdesk:thread.ratedAs')} <span className="text-amber">{'★'.repeat(tk.rating)}</span></p>}
+            </Card>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
