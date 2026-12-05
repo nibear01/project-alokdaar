@@ -19,6 +19,7 @@ import discoveryRoutes from './modules/discovery/routes.js';
 import recordRoutes from './modules/records/routes.js';
 import disbursementRoutes from './modules/disbursements/routes.js';
 import ticketRoutes from './modules/tickets/routes.js';
+import integrationRoutes from './modules/integrations/routes.js';
 import { startJobs } from './jobs/scheduler.js';
 import { errorHandler, notFound } from './middleware/error.js';
 
@@ -51,6 +52,9 @@ app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 app.use('/api/auth', authRoutes);
+// Google Calendar connect + OAuth callback (Module 2). Mounted before the /api-wide routers
+// so Google's browser redirect to /api/integrations/google/callback is never auth-gated.
+app.use('/api/integrations', integrationRoutes);
 app.use('/api/programs', programRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api', interviewRoutes);

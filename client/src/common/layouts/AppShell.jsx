@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { Logo, SearchInput, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
+import { LiveNotificationsProvider, NotificationBell } from '../notifications/LiveNotifications.jsx';
 import { displayName, initials } from '../lib/format.js';
 
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */
@@ -36,6 +37,7 @@ const NAV = {
     { to: '/provider/donations', key: 'donations' },
     { to: '/provider/impact', key: 'impactMap' },
     { to: '/provider/dropout', key: 'dropoutRisk' },
+    { to: '/provider/notifications', key: 'notifications' },
   ],
   admin: [
     { to: '/admin', key: 'overview', end: true },
@@ -46,6 +48,7 @@ const NAV = {
     { to: '/admin/impact', key: 'impactMap' },
     { to: '/admin/donations', key: 'donations' },
     { to: '/admin/dropout', key: 'dropoutRisk' },
+    { to: '/admin/notifications', key: 'notifications' },
   ],
 };
 
@@ -122,6 +125,7 @@ export default function AppShell({ role }) {
   };
 
   return (
+    <LiveNotificationsProvider role={role}>
     <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
       <aside className="no-print hidden bg-forest lg:block">
         <div className="sticky top-0 h-screen"><Sidebar role={role} /></div>
@@ -144,6 +148,7 @@ export default function AppShell({ role }) {
           </form>
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
+            <NotificationBell role={role} />
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu}>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(user?.name)}</span>
@@ -167,5 +172,6 @@ export default function AppShell({ role }) {
         </main>
       </div>
     </div>
+    </LiveNotificationsProvider>
   );
 }

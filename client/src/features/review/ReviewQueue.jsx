@@ -17,6 +17,7 @@ import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../co
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
+import { formatGrade } from '../../common/lib/grades.js';
 import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } from './shared.jsx';
 
 const PAGE = 25;
@@ -182,7 +183,7 @@ export default function ReviewQueue() {
                         <p className="text-xs text-muted">{a.student.email}</p>
                         {a.duplicate_aid && <Pill tone="warn" icon="alert" className="mt-1">{t('review:queue.duplicate')}</Pill>}
                       </td>
-                      <td>{a.breakdown?.merit?.cgpa ?? '—'}</td>
+                      <td>{formatGrade(a.breakdown?.merit?.cgpa, a.breakdown?.merit?.grade_scale)}</td>
                       <td>{att.normalized ? `${formatNumber(att.normalized)}%` : '—'}</td>
                       <td>{formatNumber(Math.round(need.normalized))}</td>
                       <td className="pr-4"><ScoreBar breakdown={a.breakdown} /></td>

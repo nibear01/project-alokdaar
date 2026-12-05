@@ -89,3 +89,24 @@ export async function applicationForShortcode(applicationId) {
   );
   return rows[0] || null;
 }
+
+/** In-app rows newer than `afterId` (for the live pop-ups), oldest first, capped. */
+export async function newerThan(userId, afterId, limit = 5) {
+  const { rows } = await query(
+    `SELECT id, kind, title, body, application_id, interview_id, read_at, created_at
+     FROM notifications
+     WHERE user_id = $1 AND channel = 'in_app' AND id > $2
+     ORDER BY id DESC
+     LIMIT $3`,
+    [userId, afterId, limit],
+  );
+  return rows.reverse();
+}
+
+export async function latestId(userId) {
+  const { rows } = await query(
+    `SELECT COALESCE(max(id), 0)::bigint AS id FROM notifications WHERE user_id = $1 AND channel = 'in_app'`,
+    [userId],
+  );
+  return Number(rows[0].id);
+}

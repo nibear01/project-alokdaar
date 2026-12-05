@@ -1,5 +1,6 @@
 import * as repo from './repository.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import * as calendar from '../../services/calendar.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -146,6 +147,28 @@ export async function preApproveCheck(applicationId, actor) {
 
 // --- decide (FR-RS-05) ---
 
+/** What the student is told about a decision (sent once the decision has committed). */
+export function decisionNotice(row, decision, { remarks, message, waitlistPosition } = {}) {
+  const title = row.program_title;
+  const base = { userId: row.student_id, applicationId: row.id, kind: `application_${DECISION_TO[decision]}:${row.id}` };
+  switch (decision) {
+    case 'shortlist':
+      return { ...base, title: `Shortlisted — ${title}`,
+        body: `Good news: you've been shortlisted for "${title}". Watch for an interview invitation.${remarks ? ` Note from the provider: ${remarks}` : ''}` };
+    case 'approve':
+      return { ...base, title: `Approved — ${title}`,
+        body: `Congratulations! Your application for "${title}" was approved.${message ? ` Message from the provider: ${message}` : ''}` };
+    case 'reject':
+      return { ...base, title: `Not selected — ${title}`,
+        body: `Your application for "${title}" was not selected this time.${remarks ? ` Reason: ${remarks}` : ''} Other open scholarships are listed under Find scholarships.` };
+    case 'waitlist':
+      return { ...base, title: `Waitlisted — ${title}`,
+        body: `You're on the waitlist for "${title}"${waitlistPosition ? ` at position #${waitlistPosition}` : ''}. If a seat opens up you'll be approved automatically.` };
+    default:
+      return null;
+  }
+}
+
 async function applyDecision(client, row, input, actor) {
   const toStatus = DECISION_TO[input.decision];
   const allowedFrom = DECISION_FROM[input.decision];
@@ -244,6 +267,9 @@ export async function decide(applicationId, actor, input) {
     await client.query('BEGIN');
     const result = await applyDecision(client, row, input, actor);
     await client.query('COMMIT');
+    notifyAfterCommit(decisionNotice(row, input.decision, {
+      remarks: input.remarks, message: input.message, waitlistPosition: result.waitlist_position,
+    }));
     return result;
   } catch (e) {
     await client.query('ROLLBACK');
@@ -266,6 +292,7 @@ export async function bulkDecide(programId, actor, input) {
   const client = await getClient();
   const updated = [];
   const skipped = [];
+  const notices = [];
 
   try {
     await client.query('BEGIN');
@@ -284,12 +311,14 @@ export async function bulkDecide(programId, actor, input) {
           actor,
         );
         updated.push(result.application);
+        notices.push(decisionNotice(row, input.decision, { remarks: input.remarks, waitlistPosition: result.waitlist_position }));
       } catch (e) {
         skipped.push({ id: appId, reason: e.code || 'ERROR', message: e.message });
       }
     }
 
     await client.query('COMMIT');
+    notifyAfterCommit(notices);
     return { decision: input.decision, updated, skipped, counts: { updated: updated.length, skipped: skipped.length } };
   } catch (e) {
     await client.query('ROLLBACK');
@@ -350,7 +379,8 @@ export async function withdraw(applicationId, actor, input) {
       note: input.reason ?? null,
     });
     await repo.removeFromWaitlist(client, row.id);
-    const cancelledInterviews = await repo.cancelOpenInterviews(client, row.id);
+    const cancelledRows = await repo.cancelOpenInterviews(client, row.id);
+    const cancelledInterviews = cancelledRows.length;
 
     let promoted = null;
     let seatsAvailable = row.seats_available;
@@ -393,6 +423,21 @@ export async function withdraw(applicationId, actor, input) {
     }
 
     await client.query('COMMIT');
+    notifyAfterCommit({
+      userId: row.provider_id, applicationId: row.id, kind: `application_withdrawn:${row.id}`,
+      title: `Application withdrawn — ${row.program_title}`,
+      body: `Application #${row.id} was withdrawn by the student${wasApproved ? ' after approval, so a seat was freed' : ''}.`
+        + (promoted ? ` The next waitlisted applicant (#${promoted.id}) was approved automatically.` : '')
+        + (input.reason ? ` Reason given: ${input.reason}` : ''),
+    });
+    // The withdrawal cancelled the interviews in our DB — also cancel their Google Calendar
+    // events (guests get a cancellation email). Best effort: never undo a committed withdrawal.
+    for (const iv of cancelledRows) {
+      if (iv.calendar_event_id && calendar.isConfigured()) {
+        calendar.cancelInterviewEvent(iv.calendar_event_id)
+          .catch((e) => console.error('[calendar] cancel after withdraw failed', iv.id, e.message));
+      }
+    }
     const { rows: finalRow } = await client.query(
       `SELECT id, program_id, student_id, status, rank, score FROM applications WHERE id = $1`,
       [row.id],

@@ -24,6 +24,8 @@ function checkValue(check, t, lang) {
   if (check.criterion === 'max_household_income') return formatTaka(a);
   if (check.criterion === 'districts') return districtLabel(a, lang);
   if (check.criterion === 'education_levels') return t(`discovery:level.${a}`, { defaultValue: a });
+  if (check.criterion === 'min_gpa') return `${a}/5`;
+  if (check.criterion === 'grade_scale') return `${a.name} ${a.value}/${a.scale}`;
   return String(a);
 }
 
@@ -31,6 +33,8 @@ function ruleLabel(check, t, lang) {
   const r = check.required;
   switch (check.criterion) {
     case 'min_cgpa': return t('discovery:detail.rule.min_cgpa', { v: r });
+    case 'min_gpa': return t('discovery:detail.rule.min_gpa', { v: r });
+    case 'grade_scale': return t('discovery:detail.rule.grade_scale', { name: r.name, v: r.min, scale: r.scale });
     case 'max_household_income': return t('discovery:detail.rule.max_household_income', { v: formatTaka(r) });
     case 'districts': return t('discovery:detail.rule.districts', { v: r.slice(0, 3).map((d) => districtLabel(d, lang)).join(', ') + (r.length > 3 ? ` +${r.length - 3}` : '') });
     case 'education_levels': return t('discovery:detail.rule.education_levels', { v: r.map((l) => t(`discovery:level.${l}`, { defaultValue: l })).join(' / ') });

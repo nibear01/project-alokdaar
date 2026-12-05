@@ -48,9 +48,13 @@ export async function findConflicts({ slotStart, durationMinutes, providerId, st
 export async function findContext(applicationId) {
   const { rows } = await query(
     `SELECT a.id AS application_id, a.program_id, a.student_id, a.status,
-            p.provider_id, p.title AS program_title
+            p.provider_id, p.title AS program_title,
+            su.email AS student_email, su.name AS student_name,
+            pu.email AS provider_email, pu.name AS provider_name
      FROM applications a
      JOIN programs p ON p.id = a.program_id
+     JOIN users su ON su.id = a.student_id
+     JOIN users pu ON pu.id = p.provider_id
      WHERE a.id = $1`,
     [applicationId],
   );
@@ -60,24 +64,28 @@ export async function findContext(applicationId) {
 // --- interviews ---
 
 export async function createInterview(client, {
-  programId, applicationId, slotStart, durationMinutes, mode, meetLink, notes, createdBy,
+  programId, applicationId, slotStart, durationMinutes, mode, meetLink, notes, createdBy, calendarEventId,
 }) {
   const { rows } = await client.query(
     `INSERT INTO interviews
-       (program_id, application_id, slot_start, duration_minutes, mode, meet_link, notes, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       (program_id, application_id, slot_start, duration_minutes, mode, meet_link, notes, created_by, calendar_event_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING *`,
-    [programId, applicationId, slotStart, durationMinutes, mode, meetLink, notes ?? null, createdBy],
+    [programId, applicationId, slotStart, durationMinutes, mode, meetLink, notes ?? null, createdBy, calendarEventId ?? null],
   );
   return rows[0];
 }
 
 export async function findById(id) {
   const { rows } = await query(
-    `SELECT i.*, a.student_id, a.status AS application_status, p.provider_id, p.title AS program_title
+    `SELECT i.*, a.student_id, a.status AS application_status, p.provider_id, p.title AS program_title,
+            su.email AS student_email, su.name AS student_name,
+            pu.email AS provider_email, pu.name AS provider_name
      FROM interviews i
      JOIN applications a ON a.id = i.application_id
      JOIN programs p ON p.id = i.program_id
+     JOIN users su ON su.id = a.student_id
+     JOIN users pu ON pu.id = p.provider_id
      WHERE i.id = $1`,
     [id],
   );

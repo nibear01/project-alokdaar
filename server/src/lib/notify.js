@@ -86,3 +86,40 @@ export async function notify(
 
   return { in_app: 'sent', email: emailStatus, sms: smsStatus };
 }
+
+/**
+ * Every admin gets the notification (help-desk tickets, documents waiting for
+ * verification, newly published programmes). Same fan-out rules as notify().
+ */
+export async function notifyAdmins(client, payload) {
+  const { rows } = await client.query(`SELECT id FROM users WHERE role = 'admin' ORDER BY id`);
+  for (const { id } of rows) await notify(client, { ...payload, userId: id });
+  return rows.length;
+}
+
+/**
+ * Fire-and-forget fan-out after the caller's transaction has committed, on its own
+ * connection: a slow email/SMS gateway never delays the response, and a failed send
+ * never undoes the action that caused it. Each item is a notify() payload; an item
+ * with `toAdmins: true` goes to every admin instead of `userId`.
+ */
+export function notifyAfterCommit(items) {
+  const list = (Array.isArray(items) ? items : [items]).filter(Boolean);
+  if (!list.length) return Promise.resolve();
+  return (async () => {
+    const { getClient } = await import('../config/db.js');
+    const client = await getClient();
+    try {
+      for (const { toAdmins, ...payload } of list) {
+        try {
+          if (toAdmins) await notifyAdmins(client, payload);
+          else if (payload.userId) await notify(client, payload);
+        } catch (e) {
+          console.error('[notify] failed', payload.kind, e.message);
+        }
+      }
+    } finally {
+      client.release();
+    }
+  })().catch((e) => console.error('[notify] fan-out failed', e.message));
+}

@@ -235,5 +235,18 @@
       "notFound": "No active code for this email — press Resend code.",
       "noUser": "No account uses this email. Create an account first."
     }
+  },
+  "live": {
+    "open": "Open",
+    "dismiss": "Dismiss",
+    "region": "New notifications",
+    "bellUnread_one": "{{count}} unread notification",
+    "bellUnread_other": "{{count}} unread notifications",
+    "unreadCount_one": "{{count}} unread",
+    "unreadCount_other": "{{count}} unread",
+    "loading": "Loading…",
+    "empty": "You're all caught up",
+    "viewAll": "View all notifications",
+    "markAll": "Mark all read"
   }
 }

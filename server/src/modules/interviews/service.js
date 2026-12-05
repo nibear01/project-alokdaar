@@ -1,5 +1,6 @@
 import * as repo from './repository.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import * as calendar from '../../services/calendar.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -16,7 +17,11 @@ function assertProvider(context, actor) {
   }
 }
 
-/** Deterministic-looking Meet stub (real Google Calendar API when creds exist). */
+/**
+ * Placeholder Meet link — used ONLY when Google Calendar is not configured (local demo).
+ * With GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN set, interviews get a
+ * real Calendar event + Meet link from services/calendar.js instead.
+ */
 function generateMeetLink() {
   const chars = 'abcdefghijkmnpqrstuvwxyz';
   const part = (n) =>
@@ -132,11 +137,27 @@ export async function schedule(applicationId, actor, input) {
     });
   }
 
+  // Google Calendar first: if it fails, nothing is saved and the provider sees why (502
+  // CALENDAR_UNAVAILABLE) — a student never gets a made-up link while Calendar is configured.
+  const online = input.mode === 'online';
+  let event = null;
+  if (calendar.isConfigured()) {
+    event = await calendar.createInterviewEvent({
+      programTitle: context.program_title,
+      student: { email: context.student_email, name: context.student_name },
+      provider: { email: context.provider_email, name: context.provider_name },
+      start: input.slot_start,
+      durationMinutes: duration,
+      online,
+      notes: input.notes,
+    });
+  }
+
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const meetLink = input.mode === 'online' ? generateMeetLink() : null;
+    const meetLink = event ? event.meetLink : online ? generateMeetLink() : null;
     const interview = await repo.createInterview(client, {
       programId: context.program_id,
       applicationId,
@@ -146,6 +167,7 @@ export async function schedule(applicationId, actor, input) {
       meetLink,
       notes: input.notes,
       createdBy: actor.id,
+      calendarEventId: event?.eventId,
     });
 
     const start = new Date(input.slot_start);
@@ -161,9 +183,11 @@ export async function schedule(applicationId, actor, input) {
     });
 
     await client.query('COMMIT');
-    return { interview, meet_link: meetLink };
+    return { interview, meet_link: meetLink, calendar: event ? 'google' : 'placeholder', calendar_link: event?.htmlLink ?? null };
   } catch (e) {
     await client.query('ROLLBACK');
+    // DB write failed after Google created the event — don't leave an orphan invite behind.
+    if (event?.eventId) calendar.cancelInterviewEvent(event.eventId).catch(() => {});
     throw e;
   } finally {
     client.release();
@@ -215,6 +239,25 @@ export async function reschedule(interviewId, actor, input) {
     throw err('Time slot conflicts with an existing interview', 'SLOT_CONFLICT', 409, { conflicts });
   }
 
+  // Move (or, for interviews made before Calendar was connected, create) the Google event first.
+  const online = (input.mode ?? iv.mode) === 'online';
+  let meetLink = online && !iv.meet_link ? generateMeetLink() : (online ? iv.meet_link : null);
+  let calendarEventId = iv.calendar_event_id;
+  if (calendar.isConfigured()) {
+    const ev = iv.calendar_event_id
+      ? await calendar.updateInterviewEvent(iv.calendar_event_id, {
+        start: input.slot_start, durationMinutes: duration, online, hasMeet: Boolean(iv.meet_link),
+      })
+      : await calendar.createInterviewEvent({
+        programTitle: iv.program_title,
+        student: { email: iv.student_email, name: iv.student_name },
+        provider: { email: iv.provider_email, name: iv.provider_name },
+        start: input.slot_start, durationMinutes: duration, online, notes: input.notes ?? iv.notes,
+      });
+    calendarEventId = ev.eventId;
+    meetLink = online ? (ev.meetLink || iv.meet_link) : null;
+  }
+
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
@@ -227,7 +270,8 @@ export async function reschedule(interviewId, actor, input) {
       status: 'scheduled',
       reschedule_note: null,
       proposed_slot_start: null,
-      meet_link: (input.mode ?? iv.mode) === 'online' && !iv.meet_link ? generateMeetLink() : iv.meet_link,
+      meet_link: meetLink,
+      calendar_event_id: calendarEventId,
     });
 
     const when = new Date(input.slot_start).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
@@ -272,6 +316,12 @@ export async function requestSlot(interviewId, actor, input) {
       reschedule_note: input.note ?? null,
     },
   );
+  notifyAfterCommit({
+    userId: iv.provider_id, applicationId: iv.application_id, interviewId: iv.id,
+    kind: `interview_reschedule_requested:${iv.id}`,
+    title: `Reschedule requested — ${iv.student_name || 'an applicant'}`,
+    body: `${iv.student_name || 'The applicant'} asked to move their interview to ${new Date(input.proposed_slot_start).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}.${input.note ? ` Note: ${input.note}` : ''}`,
+  });
   return { interview: updated };
 }
 
@@ -290,5 +340,19 @@ export async function setStatus(interviewId, actor, input) {
     status: input.status,
     notes: input.notes,
   });
+  // A cancelled interview also cancels the Google event (guests are emailed). Completed /
+  // no-show keep the event as a record. Best effort — the status change already happened.
+  if (input.status === 'cancelled') {
+    notifyAfterCommit({
+      userId: iv.student_id, applicationId: iv.application_id, interviewId: iv.id,
+      kind: `interview_cancelled:${iv.id}`,
+      title: `Interview cancelled — ${iv.program_title || 'your application'}`,
+      body: `Your interview was cancelled by the provider.${input.notes ? ` Note: ${input.notes}` : ''} Your application is still active.`,
+    });
+  }
+  if (input.status === 'cancelled' && iv.calendar_event_id && calendar.isConfigured()) {
+    calendar.cancelInterviewEvent(iv.calendar_event_id)
+      .catch((e) => console.error('[calendar] cancel failed', iv.id, e.message));
+  }
   return { interview: updated };
 }

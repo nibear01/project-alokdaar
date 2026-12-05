@@ -19,13 +19,16 @@
       "min_cgpa": "সিজিপিএ {{have}} < {{need}}",
       "max_household_income": "পারিবারিক আয় {{have}}, সীমা {{need}}",
       "districts": "{{have}} যোগ্য জেলা নয়",
-      "education_levels": "{{have}} যোগ্য স্তর নয়"
+      "education_levels": "{{have}} যোগ্য স্তর নয়",
+      "min_gpa": "জিপিএ {{have}} < {{need}}",
+      "grade_scale": "{{needScale}}-এর মধ্যে {{need}} প্রয়োজন; আপনার সর্বশেষ ফল {{haveScale}}-এর মধ্যে {{have}}"
     },
     "missing": {
       "min_cgpa": "সিজিপিএ যাচাইয়ের জন্য একাডেমিক তথ্য দিন",
       "max_household_income": "আয় যাচাইয়ের জন্য পারিবারিক তথ্য দিন",
       "districts": "আমার তথ্যে আপনার জেলা দিন",
-      "education_levels": "আমার তথ্যে শিক্ষার স্তর দিন"
+      "education_levels": "আমার তথ্যে শিক্ষার স্তর দিন",
+      "min_gpa": "জিপিএ যাচাইয়ের জন্য একাডেমিক তথ্য দিন"
     }
   },
   "bookmark": {
@@ -98,10 +101,12 @@
     },
     "yourEligibility": "আপনার যোগ্যতা",
     "rule": {
-      "min_cgpa": "সিজিপিএ ≥ {{v}}",
+      "min_cgpa": "সিজিপিএ ≥ {{v}} (৪-এর মধ্যে)",
       "max_household_income": "পারিবারিক আয় ≤ {{v}}/মাস",
       "districts": "জেলা: {{v}}",
-      "education_levels": "স্তর: {{v}}"
+      "education_levels": "স্তর: {{v}}",
+      "min_gpa": "জিপিএ ≥ {{v}} (৫-এর মধ্যে)",
+      "grade_scale": "{{name}} ≥ {{v}} ({{scale}}-এর মধ্যে)"
     },
     "meetAll_one": "আপনি শর্তটি পূরণ করেন।",
     "meetAll_other": "আপনি {{n}}টি শর্তই পূরণ করেন।",
@@ -196,7 +201,9 @@
       "track": "আবেদন ট্র্যাক করুন",
       "more": "আরও বৃত্তি খুঁজুন",
       "note": "আপনার ফোন ও বিজ্ঞপ্তি কেন্দ্রে নিশ্চিতকরণ পাঠানো হয়েছে।"
-    }
+    },
+    "gradeRange": "০ থেকে {{max}}-এর মধ্যে {{name}} দিন",
+    "gradeHint": "এসএসসি/এইচএসসি: জিপিএ ৫-এর মধ্যে · ডিপ্লোমা/বিশ্ববিদ্যালয়: সিজিপিএ ৪-এর মধ্যে"
   },
   "myapps": {
     "subtitle": "{{total}}টি আবেদন · {{shortlisted}}টি শর্টলিস্টেড · {{interviews}}টি সাক্ষাৎকার নির্ধারিত",
@@ -266,6 +273,8 @@
     "addSnapshot": "নতুন তথ্য সংরক্ষণ",
     "householdSaved": "পারিবারিক তথ্য সংরক্ষিত",
     "history_one": "{{count}}টি তথ্য",
-    "history_other": "ইতিহাস ({{count}}টি তথ্য)"
+    "history_other": "ইতিহাস ({{count}}টি তথ্য)",
+    "gradeCol": "সিজিপিএ / জিপিএ",
+    "gradeLabel": "{{name}} ({{scale}}-এর মধ্যে)"
   }
 }

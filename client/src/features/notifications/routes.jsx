@@ -15,4 +15,12 @@ export default {
   student: [
     { path: 'notifications', element: <NotificationCenter /> },
   ],
+  // Providers and admins get notifications too (new applications, withdrawals,
+  // reschedule requests, donations, tickets, documents to verify…).
+  provider: [
+    { path: 'notifications', element: <NotificationCenter /> },
+  ],
+  admin: [
+    { path: 'notifications', element: <NotificationCenter /> },
+  ],
 };

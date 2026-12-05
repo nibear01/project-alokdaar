@@ -182,11 +182,11 @@ export async function donorImpact(donorId) {
          JOIN programs p ON p.id = mp.program_id
          WHERE p.location_district IS NOT NULL) AS districts_reached,
        (SELECT round(avg(first_cgpa)::numeric, 2) FROM (
-          SELECT (SELECT ar.cgpa FROM academic_records ar
+          SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
                   WHERE ar.student_id = s.student_id ORDER BY ar.term ASC LIMIT 1) AS first_cgpa
           FROM scholars s) t WHERE first_cgpa IS NOT NULL) AS avg_cgpa_first_term,
        (SELECT round(avg(last_cgpa)::numeric, 2) FROM (
-          SELECT (SELECT ar.cgpa FROM academic_records ar
+          SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
                   WHERE ar.student_id = s.student_id ORDER BY ar.term DESC LIMIT 1) AS last_cgpa
           FROM scholars s) t WHERE last_cgpa IS NOT NULL) AS avg_cgpa_latest_term`,
     [donorId],

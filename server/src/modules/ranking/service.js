@@ -33,7 +33,7 @@ async function computeRanking(programId) {
         ? { family_size: a.family_size, earners: a.earners, monthly_income: a.monthly_income }
         : null;
     const { score, breakdown } = computeScore(
-      { cgpa: a.cgpa, attendance_pct: a.attendance_pct, household },
+      { cgpa: a.cgpa, grade_scale: a.grade_scale, attendance_pct: a.attendance_pct, household },
       weights,
       config,
     );

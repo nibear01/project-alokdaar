@@ -4,7 +4,7 @@ import { query } from '../../config/db.js';
 export async function studentSnapshot(studentId) {
   const { rows } = await query(
     `SELECT u.id, u.name,
-            la.cgpa, la.attendance_pct, la.institution AS record_institution,
+            la.cgpa, la.grade_scale, la.attendance_pct, la.institution AS record_institution,
             lh.monthly_income, lh.family_size,
             sp.district, sp.upazila, sp.education_level,
             COALESCE((SELECT array_agg(d.kind::text) FROM documents d

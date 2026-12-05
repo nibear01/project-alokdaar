@@ -46,3 +46,8 @@ export function validate(schema, data) {
   }
   return result.data;
 }
+
+/** GET /api/notifications/poll?after=<id> */
+export const pollQuerySchema = z.object({
+  after: z.coerce.number().int().min(0).optional(),
+});

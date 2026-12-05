@@ -13,6 +13,7 @@ import { weightsSchema } from '../src/modules/ranking/schemas.js';
 import { scoreStudent } from '../src/modules/dropout/scoring.js';
 import { GENESIS, entryHash, verifyChain } from '../src/lib/ledger.js';
 import { errorHandler } from '../src/middleware/error.js';
+import { gradeCriteriaError, scaleForLevel } from '../src/lib/grades.js';
 
 /* ── Eligibility (FR-DA-02) ───────────────────────────────────────────── */
 
@@ -44,6 +45,57 @@ test('eligibility: district match is case-insensitive', () => {
   assert.equal(evaluate({ districts: ['Kurigram'] }, [], { district: 'kurigram' }).eligible, true);
 });
 
+/* ── GPA (out of 5, SSC/HSC) vs CGPA (out of 4, diploma/university) ─── */
+
+test('grade scale follows the education level (SSC/HSC = 5, others and unknown = 4)', () => {
+  assert.equal(scaleForLevel('hsc'), 5);
+  assert.equal(scaleForLevel('SSC'), 5);
+  assert.equal(scaleForLevel('undergraduate'), 4);
+  assert.equal(scaleForLevel(null), 4); // stricter cap until a level is set
+});
+
+test('programme thresholds must match the levels it admits', () => {
+  assert.equal(gradeCriteriaError({ min_cgpa: 3, education_levels: ['undergraduate'] }), null);
+  assert.equal(gradeCriteriaError({ min_gpa: 4.5, education_levels: ['hsc'] }), null);
+  assert.equal(gradeCriteriaError({ min_cgpa: 3, min_gpa: 4, education_levels: [] }), null);
+  assert.match(gradeCriteriaError({ min_cgpa: 3, education_levels: ['hsc'] }), /only for SSC\/HSC/);
+  assert.match(gradeCriteriaError({ min_gpa: 4, education_levels: ['diploma'] }), /only for diploma\/university/);
+  // admits both groups (no level restriction) → one threshold alone is a loophole
+  assert.match(gradeCriteriaError({ min_cgpa: 3 }), /set their minimum GPA/);
+  assert.match(gradeCriteriaError({ min_gpa: 4, education_levels: ['hsc', 'undergraduate'] }), /set their minimum CGPA/);
+});
+
+test('an HSC student is checked against the minimum GPA (out of 5)', () => {
+  const c = { min_cgpa: 3.0, min_gpa: 4.5 };
+  assert.equal(evaluate(c, [], { cgpa: 4.8, grade_scale: 5, education_level: 'hsc' }).eligible, true);
+  const low = evaluate(c, [], { cgpa: 4.2, grade_scale: 5, education_level: 'hsc' });
+  assert.equal(low.eligible, false);
+  assert.equal(low.checks[0].criterion, 'min_gpa');
+  assert.match(low.checks[0].reason, /GPA 4.2 < 4.5/);
+});
+
+test('a GPA out of 5 can never satisfy a CGPA-only rule (no scale conversion)', () => {
+  const r = evaluate({ min_cgpa: 3.5, education_levels: ['undergraduate'] }, [], { cgpa: 4.8, grade_scale: 5, education_level: 'undergraduate' });
+  assert.equal(r.eligible, false);
+  assert.equal(r.checks[0].criterion, 'grade_scale');
+  assert.match(r.checks[0].reason, /Needs a CGPA \(out of 4\); your latest result is a GPA \(out of 5\)/);
+});
+
+test('ranking merit uses each record\'s own scale (no >100% from a 5-point GPA)', () => {
+  const w = { merit: 100, need: 0, attendance: 0 };
+  assert.equal(computeScore({ cgpa: 4.8, grade_scale: 5 }, w, {}).breakdown.merit.normalized, 96);
+  assert.equal(computeScore({ cgpa: 3.6, grade_scale: 4 }, w, {}).breakdown.merit.normalized, 90);
+  assert.equal(computeScore({ cgpa: 4.8 }, w, {}).breakdown.merit.normalized, 100); // legacy scale-4 value is capped
+});
+
+test('dropout measures GPAs on the 4-point basis', () => {
+  // raw 5.0 → 4.85 is a 0.15 drop (would be flagged), but on the 4-point basis it is only 0.12
+  const steady = scoreStudent([{ term: 'a', cgpa: 5.0, grade_scale: 5 }, { term: 'b', cgpa: 4.85, grade_scale: 5 }], null);
+  assert.equal(steady.factors.some((f) => f.factor === 'cgpa_drop'), false);
+  const drop = scoreStudent([{ term: 'a', cgpa: 5.0, grade_scale: 5 }, { term: 'b', cgpa: 4.5, grade_scale: 5 }], null);
+  assert.equal(drop.factors.find((f) => f.factor === 'cgpa_drop')?.value, '5/5 → 4.5/5');
+});
+
 /* ── Ranking weights + score (FR-RS-02) ───────────────────────────────── */
 
 test('weights must sum to exactly 100', () => {
@@ -62,6 +114,31 @@ test('score = weighted normalised parts, with a stored breakdown', () => {
   assert.equal(breakdown.merit.normalized, 95);
   assert.equal(breakdown.need.normalized, 70);
   assert.equal(score, (50 * 95 + 30 * 70 + 20 * 92) / 100);
+});
+
+test('need score uses income per member, earning members and family size', () => {
+  const cfg = resolveScoringConfig({});
+  const w = { merit: 0, need: 100, attendance: 0 };
+  // 5 people, 1 earner, ৳7,000: income part 86, dependency part 80 → 0.7·86 + 0.3·80 = 84.2
+  const one = computeScore({ household: { family_size: 5, earners: 1, monthly_income: 7000 } }, w, cfg).breakdown.need;
+  assert.equal(one.income_component, 86);
+  assert.equal(one.dependency_component, 80);
+  assert.equal(one.members_per_earner, 5);
+  assert.equal(one.normalized, 84.2);
+  // same family and income but 2 earners → less dependency → lower need
+  const two = computeScore({ household: { family_size: 5, earners: 2, monthly_income: 7000 } }, w, cfg).breakdown.need;
+  assert.equal(two.dependency_component, 30);
+  assert.ok(two.normalized < one.normalized);
+  // nobody earning → dependency part is maximal
+  const none = computeScore({ household: { family_size: 3, earners: 0, monthly_income: 0 } }, w, cfg).breakdown.need;
+  assert.equal(none.dependency_component, 100);
+  assert.equal(none.normalized, 100);
+});
+
+test('need score falls back to income per member when earners are unknown', () => {
+  const r = computeScore({ household: { family_size: 4, monthly_income: 12000 } }, { merit: 0, need: 100, attendance: 0 }, {});
+  assert.equal(r.breakdown.need.dependency_component, null);
+  assert.equal(r.breakdown.need.normalized, 70); // 1 − 3000/10000
 });
 
 test('scoring config ignores junk and falls back to defaults', () => {

@@ -99,3 +99,14 @@ export function assertWebhookSecret(req) {
   const got = req.get('x-webhook-secret') || req.query.secret;
   if (got !== expected) throw err('Bad webhook secret', 'UNAUTHENTICATED', 401);
 }
+
+/**
+ * Live poll for the header bell + top-of-screen pop-ups. Without `after` it only
+ * returns the cursor (so a fresh page never replays old notifications as pop-ups).
+ */
+export async function poll(user, { after }) {
+  const unread = await repo.unreadCount(user.id);
+  if (after == null) return { unread, cursor: await repo.latestId(user.id), items: [] };
+  const items = await repo.newerThan(user.id, after);
+  return { unread, cursor: items.length ? Number(items[items.length - 1].id) : after, items };
+}

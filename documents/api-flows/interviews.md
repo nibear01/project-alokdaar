@@ -192,3 +192,34 @@ GET  /api/programs/3/interviews?bucket=upcoming
 # provider: POST /api/interviews/1/reschedule { "slot_start": "…" } → student notified
 # provider: POST /api/interviews/1/status { "status": "completed" }
 ```
+
+---
+
+## Google Calendar + Meet (real invites)
+
+`server/src/services/calendar.js` · Module 2 "External API: Google Calendar".
+
+| When Calendar is… | Schedule | Reschedule | Cancel / withdraw |
+|---|---|---|---|
+| **connected** (3 env vars set) | creates a Calendar event with a **real Meet link**, invites the **student and provider** (Google emails them); stores `calendar_event_id` | moves the event (guests get an update); creates one if the interview predates the connection | deletes the event (guests get a cancellation) — best effort |
+| **not connected** | placeholder Meet link (demo only), in-app/SMS notice | keeps the link | DB only |
+
+If Calendar is connected but Google fails, scheduling is refused with **502 `CALENDAR_UNAVAILABLE`** and
+nothing is saved — a fake link is never shown while real invites are expected. Responses include
+`calendar: "google" | "placeholder"` (and `calendar_link`).
+
+### One-time setup
+
+1. Google Cloud Console → create/select a project → **APIs & Services → Library → Google Calendar API → Enable**.
+2. **OAuth consent screen**: User type *External*; add scope `.../auth/calendar.events`; while in *Testing*
+   add the calendar account as a **Test user**. *Testing* refresh tokens expire after **7 days** — click
+   **Publish app** (no verification needed for your own account; Google shows an "unverified app" warning you can accept).
+3. **Credentials → Create credentials → OAuth client ID → Web application**, Authorized redirect URIs:
+   - local: `http://localhost:4000/api/integrations/google/callback`
+   - production: `https://<render-service>.onrender.com/api/integrations/google/callback`
+4. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`, start the API, run
+   **`npm run google:connect`**, open the printed link, sign in with the calendar account, allow access.
+   The callback page shows `GOOGLE_REFRESH_TOKEN=…` → paste into `server/.env`, restart the API.
+5. Production: copy the same three values (+ `GOOGLE_OAUTH_REDIRECT_URI` if you reconnect there) into Render's environment.
+
+Admin check: `GET /api/integrations/google/status` → `{ configured, calendar_id, redirect_uri }`.

@@ -16,6 +16,7 @@ import { Button, Card, Field, Input, PageHeader, Select } from '../../../common/
 import { Banner, ErrorState, SkeletonRows, useToast } from '../../../common/components/Feedback.jsx';
 import { formatDate, formatTaka } from '../../../common/lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../../common/lib/districts.js';
+import { formatGrade, gradeName, scaleForLevel } from '../../../common/lib/grades.js';
 
 function ProfileCard({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
@@ -72,7 +73,12 @@ function ProfileCard({ profile, onSaved }) {
   );
 }
 
-function AcademicCard({ rows, onSaved }) {
+/**
+ * Academic terms. The grade scale comes from the education level (SSC/HSC → GPA out of 5,
+ * otherwise CGPA out of 4); the server decides and enforces it, this only labels the input.
+ */
+function AcademicCard({ rows, level, onSaved }) {
+  const scale = scaleForLevel(level);
   const { t } = useTranslation();
   const toast = useToast();
   const [form, setForm] = useState({ term: '', cgpa: '', attendance_pct: '', institution: '' });
@@ -107,10 +113,10 @@ function AcademicCard({ rows, onSaved }) {
       <p className="mt-1 text-xs text-muted">{t('discovery:records.academicHint')}</p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="label-caps text-left"><th className="py-2">{t('discovery:records.term')}</th><th>{t('discovery:records.cgpa')}</th><th>{t('discovery:records.attendance')}</th><th>{t('discovery:records.institution')}</th></tr></thead>
+          <thead><tr className="label-caps text-left"><th className="py-2">{t('discovery:records.term')}</th><th>{t('discovery:records.gradeCol')}</th><th>{t('discovery:records.attendance')}</th><th>{t('discovery:records.institution')}</th></tr></thead>
           <tbody className="divide-y divide-line">
             {sorted.map((r) => (
-              <tr key={r.id}><td className="py-2 font-medium">{r.term}</td><td>{r.cgpa ?? '—'}</td><td>{r.attendance_pct != null ? `${Number(r.attendance_pct)}%` : '—'}</td><td className="text-muted">{r.institution || '—'}</td></tr>
+              <tr key={r.id}><td className="py-2 font-medium">{r.term}</td><td>{formatGrade(r.cgpa, r.grade_scale)}</td><td>{r.attendance_pct != null ? `${Number(r.attendance_pct)}%` : '—'}</td><td className="text-muted">{r.institution || '—'}</td></tr>
             ))}
             {sorted.length === 0 && <tr><td colSpan={4} className="py-4 text-muted">{t('discovery:records.noTerms')}</td></tr>}
           </tbody>
@@ -119,7 +125,7 @@ function AcademicCard({ rows, onSaved }) {
       <form onSubmit={add} className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-[1fr_100px_120px_1.4fr_auto] sm:items-end">
         {failure && <Banner className="sm:col-span-5" title={failure.message} />}
         <Field label={t('discovery:records.term')} htmlFor="a-term"><Input id="a-term" required value={form.term} onChange={set('term')} placeholder="2026-fall" /></Field>
-        <Field label={t('discovery:records.cgpa')} htmlFor="a-cgpa"><Input id="a-cgpa" type="number" step="0.01" min="0" max="4" value={form.cgpa} onChange={set('cgpa')} /></Field>
+        <Field label={t('discovery:records.gradeLabel', { name: gradeName(scale), scale })} htmlFor="a-cgpa"><Input id="a-cgpa" type="number" step="0.01" min="0" max={scale} value={form.cgpa} onChange={set('cgpa')} /></Field>
         <Field label={t('discovery:records.attendance')} htmlFor="a-att"><Input id="a-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
         <Field label={t('discovery:records.institution')} htmlFor="a-inst"><Input id="a-inst" value={form.institution} onChange={set('institution')} /></Field>
         <Button type="submit" loading={busy}>{t('discovery:records.addTerm')}</Button>
@@ -204,7 +210,7 @@ export default function MyRecords() {
         <div className="grid gap-5 xl:grid-cols-2">
           <ProfileCard profile={profile.data.profile} onSaved={reloadAll} />
           <HouseholdCard rows={records.data.household} onSaved={reloadAll} />
-          <div className="xl:col-span-2"><AcademicCard rows={records.data.academic} onSaved={reloadAll} /></div>
+          <div className="xl:col-span-2"><AcademicCard rows={records.data.academic} level={profile.data.profile.education_level} onSaved={reloadAll} /></div>
         </div>
       )}
     </>

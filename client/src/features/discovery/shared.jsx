@@ -23,6 +23,12 @@ export function failReason(check, t, lang) {
   switch (check.criterion) {
     case 'min_cgpa':
       return t('discovery:elig.fail.min_cgpa', { have: check.actual, need: check.required });
+    case 'min_gpa':
+      return t('discovery:elig.fail.min_gpa', { have: check.actual, need: check.required });
+    case 'grade_scale': // result on the other scale — GPA/5 and CGPA/4 are never converted
+      return t('discovery:elig.fail.grade_scale', {
+        need: check.required.name, needScale: check.required.scale, have: check.actual.name, haveScale: check.actual.scale,
+      });
     case 'max_household_income':
       return t('discovery:elig.fail.max_household_income', { have: formatTaka(check.actual), need: formatTaka(check.required) });
     case 'districts':

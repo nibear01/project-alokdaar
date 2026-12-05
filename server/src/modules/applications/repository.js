@@ -64,7 +64,7 @@ export async function findDetail(applicationId) {
 /** Academic trend (all terms, oldest first) — FR-RS-03. */
 export async function academicTrend(studentId) {
   const { rows } = await query(
-    `SELECT term, cgpa, attendance_pct, institution, created_at
+    `SELECT term, cgpa, grade_scale, attendance_pct, institution, created_at
      FROM academic_records
      WHERE student_id = $1
      ORDER BY term ASC, created_at ASC`,
@@ -237,12 +237,13 @@ export async function freeSeat(client, programId) {
   return rows[0]?.seats_available ?? null;
 }
 
-/** Cancel open interviews tied to a withdrawn application. */
+/** Cancel open interviews tied to a withdrawn application. Returns the cancelled rows (for their calendar events). */
 export async function cancelOpenInterviews(client, applicationId) {
-  const { rowCount } = await client.query(
+  const { rows } = await client.query(
     `UPDATE interviews SET status = 'cancelled', updated_at = now()
-     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')`,
+     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')
+     RETURNING id, calendar_event_id`,
     [applicationId],
   );
-  return rowCount;
+  return rows;
 }

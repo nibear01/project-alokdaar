@@ -8,8 +8,11 @@
  * PURPOSE: Everything Alokdaar told the student (decisions, interviews,
  *          document checks, payments, tickets) with unread state, deep links to
  *          the related screen, and email / SMS toggles (in-app is always on).
+ * NOTE: Also mounted for providers and admins; deep links and icons come from
+ *       common/notifications/targets.js so the header bell, the top-of-screen
+ *       pop-ups and this page agree. (Extended by Naved Abrar Nibir, 22201025.)
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -18,29 +21,11 @@ import { Banner, EmptyState, ErrorState, Skeleton, SkeletonRows, useToast } from
 import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Chip, PageHeader, cx } from '../../common/components/ui.jsx';
 import { formatDateTime, formatNumber } from '../../common/lib/format.js';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { refreshNotifications, useLiveNotifications } from '../../common/notifications/LiveNotifications.jsx';
+import { notificationLook, notificationTarget } from '../../common/notifications/targets.js';
 
-/** Where a notification leads, from its kind / ids. */
-function targetFor(n) {
-  const kind = String(n.kind || '');
-  if (kind.startsWith('document_')) return '/student/vault';
-  if (kind.startsWith('ticket_')) {
-    const id = kind.split(':')[1];
-    return id ? `/student/assistant/tickets/${id}` : '/student/assistant';
-  }
-  if (kind.startsWith('donation_')) return '/student/donations';
-  if (n.interview_id) return '/student/interviews';
-  if (n.application_id) return `/student/applications/${n.application_id}`;
-  return null;
-}
-
-function iconFor(kind) {
-  const k = String(kind || '');
-  if (k.startsWith('document_')) return 'file';
-  if (k.startsWith('ticket_')) return 'info';
-  if (k.startsWith('donation_') || k.startsWith('disbursement_') || k.startsWith('installments_')) return 'heart';
-  if (k.startsWith('interview')) return 'calendar';
-  return 'check';
-}
+const iconFor = (kind) => notificationLook(kind).icon;
 
 function Toggle({ checked, onChange, label, hint, disabled }) {
   return (
@@ -108,11 +93,18 @@ export default function NotificationCenter() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
+  const role = user?.role || 'student';
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
   const { data, error, loading, reload, setData } = useApi('/notifications', { unread: unreadOnly ? 'true' : '', page, limit: 20 });
   const items = data?.items || [];
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  // Stay in sync with the header bell (e.g. "Mark all read" there, or a new notification arriving).
+  const live = useLiveNotifications();
+  useEffect(() => {
+    if (data && live.unread !== data.unread) reload();
+  }, [live.unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = async (n) => {
     if (!n.read_at) {
@@ -123,10 +115,11 @@ export default function NotificationCenter() {
           unread: res.unread,
           items: d.items.map((x) => (x.id === n.id ? { ...x, read_at: res.read_at } : x)),
         }));
+        refreshNotifications();
       } catch { /* opening still works even if marking read fails */ }
     }
-    const to = targetFor(n);
-    if (to) navigate(to);
+    const to = notificationTarget(n, role);
+    if (to && to !== `/${role}/notifications`) navigate(to);
   };
 
   const readAll = async () => {
@@ -134,6 +127,7 @@ export default function NotificationCenter() {
       await api('/notifications/read-all', { method: 'POST' });
       toast(t('notifications:allRead'));
       reload();
+      refreshNotifications();
     } catch (err) {
       toast(err.message, 'bad');
     }

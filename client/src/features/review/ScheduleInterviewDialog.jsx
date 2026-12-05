@@ -52,9 +52,14 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
     setFailure(null);
     try {
       const body = { slot_start: picked, mode, ...(notes.trim() ? { notes: notes.trim() } : {}) };
-      if (interview) await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body });
-      else await api(`/applications/${application.id}/interview`, { method: 'POST', body });
-      toast(interview ? t('review:interviews.rescheduled') : t('review:interviews.created'));
+      const res = interview
+        ? await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body })
+        : await api(`/applications/${application.id}/interview`, { method: 'POST', body });
+      // The API says whether a real Google Calendar invite + Meet link was made, or the
+      // placeholder used while Calendar isn't connected (server .env).
+      const viaGoogle = res?.calendar ? res.calendar === 'google' : Boolean(res?.interview?.calendar_event_id);
+      if (interview) toast(viaGoogle ? t('review:interviews.rescheduled') : t('review:interviews.rescheduledLocal'));
+      else toast(viaGoogle ? t('review:interviews.created') : t('review:interviews.createdLocal'));
       onClose();
       onDone?.();
     } catch (err) {

@@ -19,13 +19,16 @@
       "min_cgpa": "CGPA {{have}} < {{need}}",
       "max_household_income": "Household income {{have}} exceeds {{need}}",
       "districts": "{{have}} is not an eligible district",
-      "education_levels": "{{have}} is not an eligible level"
+      "education_levels": "{{have}} is not an eligible level",
+      "min_gpa": "GPA {{have}} < {{need}}",
+      "grade_scale": "Needs a {{need}} (out of {{needScale}}); your latest result is a {{have}} (out of {{haveScale}})"
     },
     "missing": {
       "min_cgpa": "Add your academic record to check CGPA",
       "max_household_income": "Add your household record to check income",
       "districts": "Set your district in My records",
-      "education_levels": "Set your education level in My records"
+      "education_levels": "Set your education level in My records",
+      "min_gpa": "Add your academic record to check GPA"
     }
   },
   "bookmark": {
@@ -98,10 +101,12 @@
     },
     "yourEligibility": "Your eligibility",
     "rule": {
-      "min_cgpa": "CGPA ≥ {{v}}",
+      "min_cgpa": "CGPA ≥ {{v}} (out of 4)",
       "max_household_income": "Household income ≤ {{v}}/month",
       "districts": "District: {{v}}",
-      "education_levels": "Level: {{v}}"
+      "education_levels": "Level: {{v}}",
+      "min_gpa": "GPA ≥ {{v}} (out of 5)",
+      "grade_scale": "{{name}} ≥ {{v}} (out of {{scale}})"
     },
     "meetAll_one": "You meet the criterion.",
     "meetAll_other": "You meet all {{n}} criteria.",
@@ -196,7 +201,9 @@
       "track": "Track application",
       "more": "Find more scholarships",
       "note": "A confirmation has been sent to your phone and your notification centre."
-    }
+    },
+    "gradeRange": "Enter a {{name}} between 0 and {{max}}",
+    "gradeHint": "SSC/HSC: GPA out of 5 · diploma/university: CGPA out of 4"
   },
   "myapps": {
     "subtitle": "{{total}} applications · {{shortlisted}} shortlisted · {{interviews}} interview scheduled",
@@ -266,6 +273,8 @@
     "addSnapshot": "Save new snapshot",
     "householdSaved": "Household record saved",
     "history_one": "{{count}} snapshot",
-    "history_other": "History ({{count}} snapshots)"
+    "history_other": "History ({{count}} snapshots)",
+    "gradeCol": "CGPA / GPA",
+    "gradeLabel": "{{name}} (out of {{scale}})"
   }
 }

@@ -1,5 +1,5 @@
 import { getClient } from '../../config/db.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as cloudinary from '../../services/cloudinary.js';
 import * as ocr from '../../services/ocr.js';
 import * as repo from './repository.js';
@@ -153,6 +153,13 @@ export async function runOcr(documentId) {
     note: note ?? (mismatch.length ? `ocr_mismatch: ${mismatch.map((m) => m.field).join(', ')}` : 'ocr_clean'),
   });
 
+  if (status === 'pending') {
+    notifyAfterCommit({
+      toAdmins: true, kind: `document_review:${documentId}`, dedupHours: 24,
+      title: `Document to verify — ${KIND_LABELS[doc.kind]}`,
+      body: `A student's ${KIND_LABELS[doc.kind]} is waiting for verification.`,
+    });
+  }
   if (status === 'action_required') {
     const client = await getClient();
     try {

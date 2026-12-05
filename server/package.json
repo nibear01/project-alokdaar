@@ -12,7 +12,8 @@
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
     "db:seed:demo": "node src/db/seed-demo.js",
-    "test": "node --test"
+    "test": "node --test",
+    "google:connect": "node src/scripts/google-connect.js"
   },
   "dependencies": {
     "@sendgrid/mail": "^8.1.6",

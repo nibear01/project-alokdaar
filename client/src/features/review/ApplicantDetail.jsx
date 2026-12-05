@@ -20,6 +20,7 @@ import { Button, Card, Pill, StatusPill, cx } from '../../common/components/ui.j
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
+import { formatGrade } from '../../common/lib/grades.js';
 import DecisionDialogs from './DecisionDialogs.jsx';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
@@ -53,6 +54,7 @@ export default function ApplicantDetail() {
   const decidable = DECIDABLE.includes(a.status);
   const strongest = [...parts].sort((x, y) => y.points - x.points)[0];
   const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
+  const needInfo = a.score_breakdown?.need; // stored need sub-parts (income / dependency)
   const maxCgpa = Math.max(4, ...trend.map((x) => Number(x.cgpa || 0)));
   const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); };
 
@@ -106,7 +108,7 @@ export default function ApplicantDetail() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              [t('review:queue.col.cgpa'), a.score_breakdown?.merit?.cgpa ?? '—', trend.at(-1)?.term],
+              [t('review:queue.col.cgpa'), formatGrade(a.score_breakdown?.merit?.cgpa, a.score_breakdown?.merit?.grade_scale), trend.at(-1)?.term],
               [t('review:queue.col.attendance'), parts[2].normalized ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
               [t('review:detail.needScore'), formatNumber(Math.round(parts[1].normalized)), t('review:detail.of100')],
               [t('review:detail.income'), household ? formatTaka(household.monthly_income) : '—', household ? t('review:detail.members', { n: formatNumber(household.family_size) }) : ''],
@@ -121,7 +123,7 @@ export default function ApplicantDetail() {
               <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${x.term} ${x.cgpa}`).join(', ')}>
                 {trend.map((x, i) => (
                   <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
-                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}</span>
+                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}{Number(x.grade_scale) === 5 ? '/5' : ''}</span>
                     <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][Math.min(3, i + (4 - trend.length))])}
                       style={{ height: `${(Number(x.cgpa) / maxCgpa) * 140}px` }} />
                     <span className="text-[11px] text-muted">{x.term}</span>
@@ -185,10 +187,22 @@ export default function ApplicantDetail() {
                   <div className="flex justify-between text-sm"><span>{t(`review:part.long.${p.key}`)} ({localDigits(p.weight)}%)</span><span className="font-semibold">{formatNumber(p.points, 1)}</span></div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line"><div className={PART_COLORS[p.key]} style={{ width: `${p.normalized}%`, height: '100%' }} /></div>
                   <p className="mt-0.5 text-[11px] text-muted">{t('review:detail.normalised', { n: formatNumber(p.normalized, 1) })}</p>
+                  {p.key === 'need' && needInfo?.income_component != null && (
+                    // Need = income per member + people per earner (FR-RS-01: income, earning members, family size)
+                    <ul className="mt-1.5 space-y-0.5 rounded-lg bg-cream px-2.5 py-1.5 text-[11px] text-muted">
+                      <li>{t('review:detail.needIncome', { perHead: formatTaka(needInfo.income_per_member), n: formatNumber(needInfo.income_component, 0), share: localDigits(Math.round((needInfo.income_share ?? 0.7) * 100)) })}</li>
+                      {needInfo.dependency_component != null && (
+                        <li>{needInfo.earners > 0
+                          ? t('review:detail.needDependency', { size: localDigits(needInfo.family_size), earners: localDigits(needInfo.earners), per: formatNumber(needInfo.members_per_earner, 1), n: formatNumber(needInfo.dependency_component, 0), share: localDigits(100 - Math.round((needInfo.income_share ?? 0.7) * 100)) })
+                          : t('review:detail.needNoEarner', { size: localDigits(needInfo.family_size), share: localDigits(100 - Math.round((needInfo.income_share ?? 0.7) * 100)) })}
+                        </li>
+                      )}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
-            {strongest && <p className="mt-4 rounded-xl bg-cream p-3 text-xs text-muted">{t(`review:detail.driver.${strongest.key}`, { perHead: formatTaka(perHead) })}</p>}
+            {strongest && <p className="mt-4 rounded-xl bg-cream p-3 text-xs text-muted">{t(`review:detail.driver.${strongest.key}`, { perHead: formatTaka(perHead), per: needInfo?.members_per_earner != null ? formatNumber(needInfo.members_per_earner, 1) : '—' })}</p>}
           </Card>
 
           <Card className="p-5">

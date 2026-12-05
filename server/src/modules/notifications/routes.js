@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authJwt } from '../../middleware/auth.js';
 import {
   listQuerySchema,
+  pollQuerySchema,
   preferencesSchema,
   inboundSmsSchema,
   validate,
@@ -27,6 +28,16 @@ router.get(
   handle(async (req, res) => {
     const filters = validate(listQuerySchema, req.query);
     res.json(await service.listMine(req.user, filters));
+  }),
+);
+
+/** GET /api/notifications/poll?after=<id> — unread badge + new items for live pop-ups */
+router.get(
+  '/poll',
+  authJwt,
+  handle(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await service.poll(req.user, validate(pollQuerySchema, req.query)));
   }),
 );
 

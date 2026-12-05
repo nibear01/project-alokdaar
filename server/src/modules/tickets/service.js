@@ -1,5 +1,5 @@
 import { getClient } from '../../config/db.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as repo from './repository.js';
 
 /** Same display code as the client (helpdesk/helpdeskUi.jsx ticketCode). */
@@ -36,6 +36,11 @@ export async function create(user, data) {
       body: `"${data.subject}" — the help desk usually replies within one working day.`,
     });
     await client.query('COMMIT');
+    notifyAfterCommit({
+      toAdmins: true, kind: `ticket_new:${ticket.id}`,
+      title: `New help-desk ticket ${code(ticket.id, ticket.created_at)}`,
+      body: `${user.name || 'A user'}: "${data.subject}"${data.priority ? ` (priority: ${data.priority})` : ''}`,
+    });
     return ticket;
   } catch (e) {
     await client.query('ROLLBACK');
@@ -91,6 +96,13 @@ export async function reply(user, id, { body, internal = false, attachments = []
       }
     }
     await client.query('COMMIT');
+    if (!internal && !isAdmin) {
+      notifyAfterCommit({
+        toAdmins: true, kind: `ticket_user_reply:${id}:${message.id}`,
+        title: `New reply on ${code(id, t.created_at)}`,
+        body: body.slice(0, 200),
+      });
+    }
     return { message, status };
   } catch (e) {
     await client.query('ROLLBACK');
