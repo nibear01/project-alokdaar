@@ -49,6 +49,30 @@ const NAV = {
   ],
 };
 
+/** One icon per nav key (common/components/Icon.jsx) so each destination is recognisable at a glance. */
+const NAV_ICONS = {
+  dashboard: 'home',
+  overview: 'home',
+  findScholarships: 'search',
+  bookmarked: 'bookmark',
+  myApplications: 'clipboard',
+  interviews: 'video',
+  myRecords: 'graduation',
+  documentVault: 'folder',
+  myDonations: 'heart',
+  notifications: 'bell',
+  aiAssistant: 'sparkles',
+  programmes: 'layers',
+  reviewQueue: 'list',
+  donations: 'handHeart',
+  impactMap: 'map',
+  dropoutRisk: 'trendingDown',
+  documentVerification: 'fileCheck',
+  helpDesk: 'lifebuoy',
+  analytics: 'chart',
+  providers: 'users',
+  ledger: 'link',
+};
 
 function Sidebar({ role, onNavigate }) {
   const { t } = useTranslation();
@@ -70,7 +94,7 @@ function Sidebar({ role, onNavigate }) {
           >
             {({ isActive }) => (
               <>
-                <span className={cx('h-3.5 w-3.5 rounded', isActive ? 'bg-leaf' : 'bg-white/80')} aria-hidden />
+                <Icon name={NAV_ICONS[item.key] || 'grid'} className={cx('h-[18px] w-[18px] shrink-0', isActive ? 'text-leaf' : 'text-amber/90')} />
                 {t(`nav.${item.key}`)}
               </>
             )}

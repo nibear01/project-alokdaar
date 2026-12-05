@@ -8,6 +8,7 @@ import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
+import BrandMark from './BrandMark.jsx';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 export { cx };
@@ -54,11 +55,30 @@ export function Card({ className, children, as: Tag = 'div', ...rest }) {
 }
 
 /** Eyebrow label + big number + context line (DESIGN §3 Stat card). */
-export function StatCard({ label, value, hint, hintTone = 'muted', className, children }) {
+const ICON_TONES = {
+  good: 'bg-sage-soft text-leaf',
+  warn: 'bg-amber-soft text-amber-ink',
+  bad: 'bg-danger-soft text-danger',
+  info: 'bg-info-soft text-info',
+  dark: 'bg-forest text-amber',
+};
+
+/** Round icon badge used on stat cards, quick links and section headings. */
+export function IconBadge({ name, tone = 'good', size = 'md', className }) {
+  const sizes = { sm: 'h-8 w-8 [&>svg]:h-4 [&>svg]:w-4', md: 'h-10 w-10 [&>svg]:h-5 [&>svg]:w-5', lg: 'h-12 w-12 [&>svg]:h-6 [&>svg]:w-6' };
+  return (
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-xl', ICON_TONES[tone], sizes[size], className)} aria-hidden>
+      <Icon name={name} />
+    </span>
+  );
+}
+
+export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children }) {
   const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
   return (
-    <Card className={cx('p-5', className)}>
-      <p className="label-caps">{label}</p>
+    <Card className={cx('relative p-5 transition-shadow hover:shadow-md', className)}>
+      {icon && <IconBadge name={icon} tone={iconTone} size="sm" className="absolute right-4 top-4" />}
+      <p className={cx('label-caps', icon && 'pr-10')}>{label}</p>
       <p className="mt-2 font-display text-3xl font-semibold">{value}</p>
       {hint && <p className={cx('mt-1 text-xs', tones[hintTone])}>{hint}</p>}
       {children}
@@ -71,12 +91,12 @@ export function Photo({ className, children }) {
   return <div className={cx('photo relative overflow-hidden', className)}>{children}</div>;
 }
 
-export function Logo({ dark = false, suffix }) {
+export function Logo({ dark = false, suffix, size = 30 }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-6 w-6 rounded-md bg-amber" aria-hidden />
-      <span className={cx('font-display text-lg font-semibold', dark ? 'text-white' : 'text-forest')}>
+    <span className="group inline-flex items-center gap-2">
+      <BrandMark size={size} onDark={dark} className="shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105" />
+      <span className={cx('font-display text-lg font-bold tracking-tight', dark ? 'text-white' : 'text-forest')}>
         {t('brand')}
       </span>
       {suffix && <span className={cx('text-xs', dark ? 'text-white/60' : 'text-muted')}>{suffix}</span>}

@@ -9,7 +9,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Button, Card, PageHeader, StatCard } from '../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { Card, IconBadge, PageHeader, StatCard } from '../components/ui.jsx';
+import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
 
@@ -54,21 +56,25 @@ function StudentDashboard({ name }) {
     <>
       <PageHeader title={t('dashboard.welcome', { name: displayName(name).split(' ')[0] })} subtitle={t('dashboard.studentSub')} />
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" />
-        <StatCard label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} />
-        <StatCard label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} />
+        <StatCard label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
+        <StatCard label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
+        <StatCard label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
         <StatCard
           label={t('dashboard.nextDeadline')}
           value={upcoming ? t('dashboard.days', { count: daysUntil(upcoming.deadline) }) : '—'}
           hint={upcoming?.title || upcoming?.program_title}
           hintTone="warn"
+          icon="clock"
+          iconTone="warn"
         />
       </StatGrid>
       <QuickLinks links={[
-        ['/student/scholarships', 'nav.findScholarships'],
-        ['/student/applications', 'nav.myApplications'],
-        ['/student/records', 'nav.myRecords'],
-        ['/student/interviews', 'nav.interviews'],
+        ['/student/scholarships', 'nav.findScholarships', 'search'],
+        ['/student/applications', 'nav.myApplications', 'clipboard'],
+        ['/student/records', 'nav.myRecords', 'graduation'],
+        ['/student/interviews', 'nav.interviews', 'video'],
+        ['/student/vault', 'nav.documentVault', 'folder'],
+        ['/donate', 'nav.donate', 'heart'],
       ]} />
     </>
   );
@@ -89,20 +95,25 @@ function ProviderDashboard({ name, admin }) {
         subtitle={admin ? t('dashboard.adminSub') : t('dashboard.providerSub')}
       />
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" />
-        <StatCard label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} />
-        <StatCard label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} />
-        <StatCard label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={`${formatNumber(impact?.summary?.unfunded_eligible || 0)} unfunded eligible`} hintTone="warn" />
+        <StatCard label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" icon="layers" />
+        <StatCard label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} icon="users" iconTone="info" />
+        <StatCard label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
+        <StatCard label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={`${formatNumber(impact?.summary?.unfunded_eligible || 0)} unfunded eligible`} hintTone="warn" icon="graduation" iconTone="warn" />
       </StatGrid>
       <QuickLinks links={admin ? [
-        ['/admin/programmes', 'nav.programmes'],
-        ['/admin/impact', 'nav.impactMap'],
-        ['/admin/donations', 'nav.donations'],
+        ['/admin/documents', 'nav.documentVerification', 'fileCheck'],
+        ['/admin/helpdesk', 'nav.helpDesk', 'lifebuoy'],
+        ['/admin/programmes', 'nav.programmes', 'layers'],
+        ['/admin/impact', 'nav.impactMap', 'map'],
+        ['/admin/donations', 'nav.donations', 'handHeart'],
+        ['/admin/dropout', 'nav.dropoutRisk', 'trendingDown'],
       ] : [
-        ['/provider/programmes', 'nav.programmes'],
-        ['/provider/review', 'nav.reviewQueue'],
-        ['/provider/donations', 'nav.donations'],
-        ['/provider/impact', 'nav.impactMap'],
+        ['/provider/programmes', 'nav.programmes', 'layers'],
+        ['/provider/review', 'nav.reviewQueue', 'list'],
+        ['/provider/interviews', 'nav.interviews', 'video'],
+        ['/provider/donations', 'nav.donations', 'handHeart'],
+        ['/provider/impact', 'nav.impactMap', 'map'],
+        ['/provider/dropout', 'nav.dropoutRisk', 'trendingDown'],
       ]} />
     </>
   );
@@ -113,8 +124,14 @@ function QuickLinks({ links }) {
   return (
     <Card className="mt-6 p-6">
       <h2 className="text-lg font-semibold">{t('dashboard.quickLinks')}</h2>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {links.map(([to, key]) => <Button key={to} variant="outline" size="sm" to={to}>{t(key)}</Button>)}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {links.map(([to, key, icon]) => (
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-xl border border-line bg-cream/40 p-3 transition-all hover:-translate-y-0.5 hover:border-leaf/40 hover:bg-sage-soft/60 hover:shadow-sm">
+            <IconBadge name={icon} size="sm" tone="good" className="transition-colors group-hover:bg-forest group-hover:text-amber" />
+            <span className="flex-1 text-sm font-medium">{t(key)}</span>
+            <Icon name="chevronRight" className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        ))}
       </div>
     </Card>
   );

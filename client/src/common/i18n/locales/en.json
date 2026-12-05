@@ -135,7 +135,18 @@
     "trust3Body": "We flag students already receiving aid so funds reach new families.",
     "trust4": "Anonymised impact",
     "trust4Body": "Donors see outcomes without ever seeing a student's private data.",
-    "noCampaigns": "No open campaigns right now — check back soon."
+    "noCampaigns": "No open campaigns right now — check back soon.",
+    "chipOcr": "OCR-verified documents",
+    "chipLedger": "Every taka on the ledger",
+    "howTitle": "How Alokdaar works",
+    "how1": "Find your match",
+    "how1Body": "Search open scholarships and see instantly whether you are eligible — and why.",
+    "how2": "Apply in one flow",
+    "how2Body": "Confirm your records, attach documents from your vault and write your statement.",
+    "how3": "Fair, explained ranking",
+    "how3Body": "Providers rank by merit, need and attendance — every score shows its breakdown.",
+    "how4": "Aid you can trace",
+    "how4Body": "Donations and payments land on a tamper-evident ledger that anyone can verify."
   },
   "footer": {
     "address": "House 42, Road 11, Banani, Dhaka 1213",

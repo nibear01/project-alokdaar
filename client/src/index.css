@@ -46,6 +46,15 @@
   }
 }
 
+/* Gentle bob for the landing hero's floating chips (animate-[float_6s_…]). */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
