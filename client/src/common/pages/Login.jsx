@@ -10,7 +10,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
-import { Button, Card, Field, Input, Logo } from '../components/ui.jsx';
+import { Button, Card, Field, Input, Logo, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import LangToggle from '../components/LangToggle.jsx';
 
@@ -69,7 +69,7 @@ export default function Login() {
             <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label={t('login.password')} htmlFor="password">
-            <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" className="w-full" loading={busy}>{t('login.submit')}</Button>
         </form>

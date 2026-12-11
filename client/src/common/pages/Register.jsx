@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, Field, Input, Logo, cx } from '../components/ui.jsx';
+import { Button, Card, cx, Field, Input, Logo, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import LangToggle from '../components/LangToggle.jsx';
 
@@ -107,10 +107,10 @@ export default function Register() {
             <Input id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" value={form.phone} onChange={set('phone')} />
           </Field>
           <Field label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={t('register.passwordHint')}>
-            <Input id="r-pass" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+            <PasswordInput id="r-pass" autoComplete="new-password" value={form.password} onChange={set('password')} />
           </Field>
           <Field label={t('register.confirm')} htmlFor="r-confirm" error={errors.confirm}>
-            <Input id="r-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+            <PasswordInput id="r-confirm" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
           </Field>
 
           <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>

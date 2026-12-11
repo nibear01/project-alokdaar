@@ -4,7 +4,7 @@
  *   Button, Card, Pill / StatusPill, Chip, StatCard, ProgressBar, Tabs,
  *   PageHeader, Photo placeholder, Logo, form fields.
  */
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
@@ -228,6 +228,22 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
 
 export const Input = forwardRef(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx('input', className)} {...rest} />;
+});
+
+/** Password input with a show/hide eye button (same props as Input). */
+export const PasswordInput = forwardRef(function PasswordInput({ className, ...rest }, ref) {
+  const { t } = useTranslation();
+  const [show, setShow] = useState(false);
+  const label = show ? t('actions.hidePassword') : t('actions.showPassword');
+  return (
+    <div className="relative">
+      <input ref={ref} {...rest} type={show ? 'text' : 'password'} className={cx('input pr-11', className)} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={label} title={label} aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-muted hover:text-forest focus-visible:text-forest">
+        <Icon name={show ? 'eyeOff' : 'eye'} className="h-[18px] w-[18px]" />
+      </button>
+    </div>
+  );
 });
 
 export const Textarea = forwardRef(function Textarea({ className, ...rest }, ref) {

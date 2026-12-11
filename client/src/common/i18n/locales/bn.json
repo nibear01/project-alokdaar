@@ -56,7 +56,9 @@
     "clearAll": "সব মুছুন",
     "confirm": "নিশ্চিত করুন",
     "next": "পরবর্তী",
-    "search": "খুঁজুন"
+    "search": "খুঁজুন",
+    "showPassword": "পাসওয়ার্ড দেখান",
+    "hidePassword": "পাসওয়ার্ড লুকান"
   },
   "states": {
     "loading": "লোড হচ্ছে…",

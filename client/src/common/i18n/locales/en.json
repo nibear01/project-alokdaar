@@ -56,7 +56,9 @@
     "clearAll": "Clear all",
     "confirm": "Confirm",
     "next": "Next",
-    "search": "Search"
+    "search": "Search",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "states": {
     "loading": "Loading…",
