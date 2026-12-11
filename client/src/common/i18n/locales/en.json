@@ -39,7 +39,16 @@
     "settings": "Settings",
     "menu": "Open menu",
     "close": "Close menu",
-    "renewals": "Renewals"
+    "renewals": "Renewals",
+    "section": {
+      "scholarships": "Scholarships",
+      "profile": "My profile",
+      "more": "More",
+      "selection": "Selection",
+      "funding": "Funding & impact",
+      "queues": "Queues",
+      "platform": "Platform"
+    }
   },
   "actions": {
     "retry": "Try again",
@@ -58,7 +67,8 @@
     "next": "Next",
     "search": "Search",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "more": "More actions"
   },
   "states": {
     "loading": "Loading…",
@@ -82,7 +92,10 @@
     "searchProgrammes": "Programmes",
     "searching": "Searching…",
     "searchNone": "Nothing found for “{{q}}”",
-    "searchAll": "See all scholarships matching “{{q}}”"
+    "searchAll": "See all scholarships matching “{{q}}”",
+    "role_student": "Student",
+    "role_provider": "Provider",
+    "role_admin": "Administrator"
   },
   "login": {
     "title": "Sign in to Alokdaar",

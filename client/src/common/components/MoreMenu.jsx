@@ -1,0 +1,59 @@
+/**
+ * OWNER: Common (shared by all members)
+ * PURPOSE: "⋯" overflow menu so rows show one main action and tuck the rest
+ *          away. items: [{ label, icon?, to? | onClick?, danger? }].
+ *          Closes on outside click, Esc, or after choosing an item.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import Icon from './Icon.jsx';
+import { cx } from './ui.jsx';
+
+export default function MoreMenu({ items, label, className }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const visible = items.filter(Boolean);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  // Keep row layouts aligned when a row has nothing extra to offer.
+  if (!visible.length) return <span className={cx('inline-block h-8 w-8', className)} aria-hidden />;
+  const cls = (danger) => cx('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm',
+    danger ? 'text-danger hover:bg-danger-soft' : 'text-forest hover:bg-cream');
+
+  return (
+    <div className={cx('relative', className)} ref={box}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+        aria-label={label || t('actions.more')} title={label || t('actions.more')}
+        className={cx('flex h-8 w-8 items-center justify-center rounded-full border border-line text-forest hover:bg-cream', open && 'bg-cream')}>
+        <Icon name="moreH" className="h-4 w-4" strokeWidth={3} />
+      </button>
+      {open && (
+        <div role="menu" className="card absolute right-0 z-30 mt-1.5 w-48 origin-top-right animate-[pop-in_140ms_ease-out] p-1 shadow-lg">
+          {visible.map((it, i) => (
+            <div key={it.label} className={cx(it.danger && i > 0 && 'mt-1 border-t border-line pt-1')}>
+              {it.to ? (
+                <Link role="menuitem" to={it.to} className={cls(it.danger)} onClick={() => setOpen(false)}>
+                  {it.icon && <Icon name={it.icon} className="h-4 w-4" />} {it.label}
+                </Link>
+              ) : (
+                <button role="menuitem" type="button" className={cls(it.danger)} onClick={() => { setOpen(false); it.onClick(); }}>
+                  {it.icon && <Icon name={it.icon} className="h-4 w-4" />} {it.label}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

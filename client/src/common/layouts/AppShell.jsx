@@ -5,7 +5,7 @@
  *          The nav lists every member's screens; the screens themselves live in
  *          features/<feature>/.
  */
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -20,37 +20,37 @@ import { displayName, initials } from '../lib/format.js';
 const NAV = {
   student: [
     { to: '/student', key: 'dashboard', end: true },
-    { to: '/student/scholarships', key: 'findScholarships' },
+    { to: '/student/scholarships', key: 'findScholarships', section: 'scholarships' },
     { to: '/student/bookmarks', key: 'bookmarked' },
     { to: '/student/applications', key: 'myApplications' },
     { to: '/student/interviews', key: 'interviews' },
-    { to: '/student/records', key: 'myRecords' },
+    { to: '/student/records', key: 'myRecords', section: 'profile' },
     { to: '/student/vault', key: 'documentVault' },
-    { to: '/student/donations', key: 'myDonations' },
+    { to: '/student/donations', key: 'myDonations', section: 'more' },
     { to: '/student/notifications', key: 'notifications' },
     { to: '/student/assistant', key: 'aiAssistant' },
   ],
   provider: [
     { to: '/provider', key: 'dashboard', end: true },
-    { to: '/provider/programmes', key: 'programmes' },
+    { to: '/provider/programmes', key: 'programmes', section: 'selection' },
     { to: '/provider/review', key: 'reviewQueue' },
     { to: '/provider/interviews', key: 'interviews' },
     { to: '/provider/renewals', key: 'renewals' },
-    { to: '/provider/donations', key: 'donations' },
+    { to: '/provider/donations', key: 'donations', section: 'funding' },
     { to: '/provider/impact', key: 'impactMap' },
     { to: '/provider/dropout', key: 'dropoutRisk' },
-    { to: '/provider/notifications', key: 'notifications' },
+    { to: '/provider/notifications', key: 'notifications', section: 'more' },
   ],
   admin: [
     { to: '/admin', key: 'overview', end: true },
-    { to: '/admin/documents', key: 'documentVerification' },
+    { to: '/admin/documents', key: 'documentVerification', section: 'queues' },
     { to: '/admin/helpdesk', key: 'helpDesk' },
-    { to: '/admin/programmes', key: 'programmes' },
+    { to: '/admin/programmes', key: 'programmes', section: 'platform' },
     { to: '/admin/review', key: 'reviewQueue' },
     { to: '/admin/impact', key: 'impactMap' },
     { to: '/admin/donations', key: 'donations' },
     { to: '/admin/dropout', key: 'dropoutRisk' },
-    { to: '/admin/notifications', key: 'notifications' },
+    { to: '/admin/notifications', key: 'notifications', section: 'more' },
   ],
 };
 
@@ -87,10 +87,13 @@ function Sidebar({ role, onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-forest px-4 py-5 text-white">
       <Link to="/" className="px-2" onClick={onNavigate}><Logo dark suffix={suffix} /></Link>
-      <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Main">
+      <nav className="mt-7 flex flex-1 flex-col gap-0.5 overflow-y-auto" aria-label="Main">
         {NAV[role].map((item) => (
+          <Fragment key={item.to}>
+          {item.section && (
+            <p className="mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{t(`nav.section.${item.section}`)}</p>
+          )}
           <NavLink
-            key={item.to}
             to={item.to}
             end={item.end}
             onClick={onNavigate}
@@ -113,6 +116,7 @@ function Sidebar({ role, onNavigate }) {
               </>
             )}
           </NavLink>
+          </Fragment>
         ))}
       </nav>
     </div>
@@ -153,15 +157,16 @@ export default function AppShell({ role }) {
             <LangToggle />
             <NotificationBell role={role} />
             <div className="relative">
-              <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu}>
+              <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu} title={user?.email}>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(user?.name)}</span>
                 <span className="hidden text-left text-xs leading-tight md:block">
                   <span className="block font-semibold">{displayName(user?.name)}</span>
-                  <span className="text-muted">{user?.email}</span>
+                  <span className="text-muted">{t(`shell.role_${user?.role}`, { defaultValue: '' })}</span>
                 </span>
               </button>
               {menu && (
-                <div role="menu" className="card absolute right-0 mt-2 w-44 p-1">
+                <div role="menu" className="card absolute right-0 mt-2 w-56 p-1">
+                  <p className="truncate border-b border-line px-3 pb-2 pt-1.5 text-xs text-muted">{user?.email}</p>
                   <button type="button" role="menuitem" onClick={async () => { await logout(); navigate('/'); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
                     <Icon name="logout" /> {t('nav.signOut')}
                   </button>

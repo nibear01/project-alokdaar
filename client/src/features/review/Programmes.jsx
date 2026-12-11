@@ -14,6 +14,7 @@ import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Button, Card, Chip, Field, Input, PageHeader, ProgressBar, Select, StatusPill, Textarea } from '../../common/components/ui.jsx';
+import MoreMenu from '../../common/components/MoreMenu.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
@@ -36,6 +37,7 @@ function calcTotal(amount, seats) {
 
 const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 const ACTIONS = { draft: ['publish'], open: ['pause', 'close'], paused: ['resume', 'close'], closed: [] };
+const ACTION_ICONS = { pause: 'pause', resume: 'play', close: 'lock' };
 
 export function ProgrammeList() {
   const { t } = useTranslation();
@@ -92,14 +94,20 @@ export function ProgrammeList() {
                 <div className="mt-2 flex justify-between text-xs"><span>{t('review:programmes.raised', { amount: formatTaka(p.fund_raised) })}</span><span className="text-muted">{formatTaka(p.total_fund)}</span></div>
                 <ProgressBar value={pct(p.fund_raised, p.total_fund)} tone="amber" className="mt-1" />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {p.status !== 'draft' && <Button size="sm" to={`${base}/review/${p.id}`}>{t('nav.reviewQueue')}</Button>}
-                {p.status !== 'closed' && user.role === 'provider' && <Button size="sm" variant="outline" to={`${base}/programmes/${p.id}/edit`}><Icon name="sliders" className="h-3.5 w-3.5" /> {t('review:programmes.edit')}</Button>}
-                {ACTIONS[p.status].map((a) => (
-                  <Button key={a} size="sm" variant={a === 'close' ? 'danger-outline' : 'outline'} onClick={() => setConfirm({ program: p, action: a })}>
-                    {t(`review:programmes.action.${a}`)}
-                  </Button>
-                ))}
+              {/* One main action per row; the rest live in the ⋯ menu. */}
+              <div className="flex items-center gap-2">
+                {p.status === 'draft'
+                  ? <Button size="sm" onClick={() => setConfirm({ program: p, action: 'publish' })}>{t('review:programmes.action.publish')}</Button>
+                  : <Button size="sm" variant={p.status === 'closed' ? 'outline' : 'primary'} to={`${base}/review/${p.id}`}>{t('nav.reviewQueue')}</Button>}
+                <MoreMenu items={[
+                  p.status !== 'closed' && user.role === 'provider' && { label: t('review:programmes.edit'), icon: 'sliders', to: `${base}/programmes/${p.id}/edit` },
+                  ...ACTIONS[p.status].filter((a) => a !== 'publish').map((a) => ({
+                    label: t(`review:programmes.action.${a}`),
+                    icon: ACTION_ICONS[a],
+                    danger: a === 'close',
+                    onClick: () => setConfirm({ program: p, action: a }),
+                  })),
+                ]} />
               </div>
             </Card>
           );

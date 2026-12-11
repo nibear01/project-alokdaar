@@ -337,7 +337,8 @@
       "academic": "Academic",
       "household": "Household"
     },
-    "membersEarners": "{{members}} members, {{earners}} earning"
+    "membersEarners": "{{members}} members, {{earners}} earning",
+    "updateHousehold": "Update household details"
   },
   "renewal": {
     "title": "Scholarship renewal",

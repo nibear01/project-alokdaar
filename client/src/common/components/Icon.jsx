@@ -39,6 +39,9 @@ const PATHS = {
   // navigation & feature icons
   home: 'M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5',
   bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8m4.3 13a2 2 0 0 0 3.4 0',
+  moreH: 'M5 12h.01M12 12h.01M19 12h.01',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M7 4v16l13-8L7 4Z',
   bellOff: 'M8.7 3A6 6 0 0 1 18 8c0 2.4.4 4.2.9 5.5M17 17H3s3-1 3-8c0-.7.1-1.4.4-2M10.3 21a2 2 0 0 0 3.4 0M2 2l20 20',
   checkCheck: 'm2 12 5 5L17 7m-5 10 1 1 9-9',
   mail: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 1 9 7 9-7',

@@ -337,7 +337,8 @@
       "academic": "শিক্ষা",
       "household": "পরিবার"
     },
-    "membersEarners": "{{members}} সদস্য, {{earners}} উপার্জনকারী"
+    "membersEarners": "{{members}} সদস্য, {{earners}} উপার্জনকারী",
+    "updateHousehold": "পরিবারের তথ্য হালনাগাদ করুন"
   },
   "renewal": {
     "title": "বৃত্তি নবায়ন",

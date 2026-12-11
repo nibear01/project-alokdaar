@@ -147,14 +147,7 @@ function StudentDashboard({ name }) {
           iconTone="warn"
         />
       </StatGrid>
-      <QuickLinks links={[
-        ['/student/scholarships', 'nav.findScholarships', 'search'],
-        ['/student/applications', 'nav.myApplications', 'clipboard'],
-        ['/student/records', 'nav.myRecords', 'graduation'],
-        ['/student/interviews', 'nav.interviews', 'video'],
-        ['/student/vault', 'nav.documentVault', 'folder'],
-        ['/donate', 'nav.donate', 'heart'],
-      ]} />
+      {/* No quick links here: the next-step card + tiles cover it and the sidebar has the rest. */}
     </>
   );
 }

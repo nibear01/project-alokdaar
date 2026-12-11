@@ -322,7 +322,9 @@ function HouseholdCard({ rows, onSaved }) {
     setFailure(null);
     setForm({ family_size: r.family_size, earners: r.earners, monthly_income: Number(r.monthly_income), source: r.source || '' });
   };
-  const cancelEdit = () => { setEditing(null); setForm(EMPTY_HH); setFailure(null); };
+  // The form stays hidden until asked for (or when there is nothing on file yet).
+  const [adding, setAdding] = useState(false);
+  const cancelEdit = () => { setEditing(null); setAdding(false); setForm(EMPTY_HH); setFailure(null); };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -391,6 +393,12 @@ function HouseholdCard({ rows, onSaved }) {
           </ul>
         </details>
       )}
+      {!(editing || adding || !latest) && (
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => setAdding(true)}>
+          <Icon name="plus" className="h-3.5 w-3.5" /> {t('discovery:records.updateHousehold')}
+        </Button>
+      )}
+      {(editing || adding || !latest) && (
       <form onSubmit={submit} className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2">
         <p className="text-sm font-semibold sm:col-span-2">{editing ? t('discovery:records.editingSnapshot', { date: formatDate(editing.created_at) }) : t('discovery:records.addSnapshotTitle')}</p>
         {failure && <Banner className="sm:col-span-2" title={failure.message} />}
@@ -399,10 +407,11 @@ function HouseholdCard({ rows, onSaved }) {
         <Field label={t('discovery:records.earners')} htmlFor="h-earn"><Input id="h-earn" type="number" min="0" value={form.earners} onChange={set('earners')} /></Field>
         <Field label={t('discovery:records.source')} htmlFor="h-src"><Input id="h-src" value={form.source} onChange={set('source')} /></Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          {editing && <Button variant="outline" onClick={cancelEdit}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>}
+          {(editing || (adding && latest)) && <Button variant="outline" onClick={cancelEdit}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>}
           <Button type="submit" loading={busy}>{editing ? t('discovery:records.saveChanges') : t('discovery:records.addSnapshot')}</Button>
         </div>
       </form>
+      )}
       <ConfirmDelete target={toDelete} busy={deleting} onCancel={() => setToDelete(null)} onConfirm={confirmDelete} />
     </Card>
   );

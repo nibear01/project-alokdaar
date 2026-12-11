@@ -39,7 +39,16 @@
     "settings": "সেটিংস",
     "menu": "মেনু খুলুন",
     "close": "মেনু বন্ধ করুন",
-    "renewals": "নবায়ন"
+    "renewals": "নবায়ন",
+    "section": {
+      "scholarships": "বৃত্তি",
+      "profile": "আমার প্রোফাইল",
+      "more": "আরও",
+      "selection": "নির্বাচন",
+      "funding": "তহবিল ও প্রভাব",
+      "queues": "কাজের তালিকা",
+      "platform": "প্ল্যাটফর্ম"
+    }
   },
   "actions": {
     "retry": "আবার চেষ্টা করুন",
@@ -58,7 +67,8 @@
     "next": "পরবর্তী",
     "search": "খুঁজুন",
     "showPassword": "পাসওয়ার্ড দেখান",
-    "hidePassword": "পাসওয়ার্ড লুকান"
+    "hidePassword": "পাসওয়ার্ড লুকান",
+    "more": "আরও কাজ"
   },
   "states": {
     "loading": "লোড হচ্ছে…",
@@ -82,7 +92,10 @@
     "searchProgrammes": "প্রোগ্রাম",
     "searching": "খোঁজা হচ্ছে…",
     "searchNone": "“{{q}}”-এর জন্য কিছু পাওয়া যায়নি",
-    "searchAll": "“{{q}}” মিলে যাওয়া সব বৃত্তি দেখুন"
+    "searchAll": "“{{q}}” মিলে যাওয়া সব বৃত্তি দেখুন",
+    "role_student": "শিক্ষার্থী",
+    "role_provider": "প্রদানকারী",
+    "role_admin": "প্রশাসক"
   },
   "login": {
     "title": "আলোকদারে সাইন ইন করুন",
