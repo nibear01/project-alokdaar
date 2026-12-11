@@ -45,8 +45,12 @@ export async function notify(
   await insert('in_app', 'sent');
 
   // email — SendGrid REST v3 with timeout; no SDK import inside the transaction
+  // Seeded/demo accounts use reserved domains (alokdaar.local, *.test, example.com):
+  // never send to them — bounces hurt the sender's reputation and can get the
+  // SendGrid account suspended.
+  const undeliverable = /@(?:[^@]+\.)?(?:local|localhost|test|invalid|example)$|@example\.(?:com|org|net)$/i.test(user.email || '');
   let emailStatus = 'skipped';
-  if (!user.email_enabled) emailStatus = 'skipped';
+  if (!user.email_enabled || undeliverable) emailStatus = 'skipped';
   else if (process.env.SENDGRID_API_KEY && user.email) {
     try {
       const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
