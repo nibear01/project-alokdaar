@@ -92,6 +92,21 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
   };
 }
 
+/**
+ * Keep the review queue current without anyone pressing "save weights": re-rank the
+ * given programmes (new submission, withdrawal, record change) and re-check the
+ * duplicate-aid flag for the given students (approval, withdrawal). Best effort —
+ * a scoring failure is logged and never undoes the action that triggered it.
+ */
+export async function refreshRanking({ programIds = [], studentIds = [] } = {}) {
+  try {
+    for (const id of [...new Set(programIds.filter(Boolean).map(Number))]) await computeRanking(id);
+    await repo.refreshDuplicateAidForStudents(studentIds);
+  } catch (e) {
+    console.error('[ranking] refresh failed', { programIds, studentIds }, e.message);
+  }
+}
+
 /** Recompute ranks for a program (manual refresh / after new submissions). */
 export async function rerankProgram(programId) {
   const { weights, config, count } = await computeRanking(programId);

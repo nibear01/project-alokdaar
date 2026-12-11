@@ -114,3 +114,17 @@ need      = (1 − 12000/30000) = 0.6 → 60 × 0.30 = 18.0
 attendance= 92/100 × 100 = 92    → 92 × 0.20 = 18.4
 total     = 83.9
 ```
+
+## When scores are recomputed
+
+Scores are stored on each application and refreshed automatically (`refreshRanking` in `modules/ranking/service.js`):
+
+- **Application submitted:** that programme is re-ranked before the response, so the new applicant shows up in the queue with a rank and a score breakdown straight away.
+- **Student edits records** (academic or household): every programme where the student has an open application is re-ranked.
+- **Approval:** the duplicate-aid flag is rechecked on all of that student's other applications.
+- **Withdrawal:** the programme is re-ranked, and flags are rechecked for the withdrawn and the promoted student.
+- **Weights saved:** the programme is re-ranked, as before.
+
+## Auto-promotion and duplicate aid
+
+When an approved student withdraws, the freed seat goes to the first waitlisted applicant who does **not** already hold an active scholarship. Waitlisted applicants with a conflict are skipped: they stay on the waitlist, flagged, for the provider to decide manually. The provider's withdrawal notification lists them, and the withdraw response includes `skipped_duplicate_aid`. If nobody conflict-free is left, the seat stays open.

@@ -1,5 +1,6 @@
 import * as repo from './repository.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import { refreshRanking } from '../ranking/service.js';
 import * as calendar from '../../services/calendar.js';
 
 function err(message, code, status = 400, details) {
@@ -267,6 +268,8 @@ export async function decide(applicationId, actor, input) {
     await client.query('BEGIN');
     const result = await applyDecision(client, row, input, actor);
     await client.query('COMMIT');
+    // an approval makes this student's applications elsewhere a duplicate-aid conflict
+    if (input.decision === 'approve') await refreshRanking({ studentIds: [row.student_id] });
     notifyAfterCommit(decisionNotice(row, input.decision, {
       remarks: input.remarks, message: input.message, waitlistPosition: result.waitlist_position,
     }));
@@ -318,6 +321,7 @@ export async function bulkDecide(programId, actor, input) {
     }
 
     await client.query('COMMIT');
+    if (input.decision === 'approve') await refreshRanking({ studentIds: updated.map((a) => a.student_id) });
     notifyAfterCommit(notices);
     return { decision: input.decision, updated, skipped, counts: { updated: updated.length, skipped: skipped.length } };
   } catch (e) {
@@ -383,12 +387,18 @@ export async function withdraw(applicationId, actor, input) {
     const cancelledInterviews = cancelledRows.length;
 
     let promoted = null;
+    let skipped = [];
     let seatsAvailable = row.seats_available;
 
     if (wasApproved) {
       seatsAvailable = await repo.freeSeat(client, row.program_id);
 
-      const next = await repo.findNextWaitlist(client, row.program_id);
+      // Duplicate-aid check also applies to automatic promotion: waitlisted students who
+      // already hold an active scholarship are skipped (they stay on the waitlist, flagged)
+      // and the provider decides them manually. The first conflict-free one is promoted.
+      const queue = await repo.waitlistWithConflicts(client, row.program_id);
+      const next = queue.find((w) => !w.conflicts?.length) || null;
+      skipped = queue.slice(0, next ? queue.indexOf(next) : queue.length).filter((w) => w.conflicts?.length);
       if (next) {
         // consume the freed seat for the promote — net seat change zero
         const seats = await repo.decrementSeats(client, row.program_id);
@@ -423,11 +433,16 @@ export async function withdraw(applicationId, actor, input) {
     }
 
     await client.query('COMMIT');
+    // ranks shift once the applicant leaves; flags change for the withdrawn + promoted students
+    await refreshRanking({ programIds: [row.program_id], studentIds: [row.student_id, promoted?.student_id] });
     notifyAfterCommit({
       userId: row.provider_id, applicationId: row.id, kind: `application_withdrawn:${row.id}`,
       title: `Application withdrawn — ${row.program_title}`,
       body: `Application #${row.id} was withdrawn by the student${wasApproved ? ' after approval, so a seat was freed' : ''}.`
         + (promoted ? ` The next waitlisted applicant (#${promoted.id}) was approved automatically.` : '')
+        + (skipped.length ? ` Skipped ${skipped.length} waitlisted applicant${skipped.length > 1 ? 's' : ''} who already hold${skipped.length > 1 ? '' : 's'} another active scholarship (#${skipped.map((s) => s.application_id).join(', #')}) — review them manually.` : '')
+        + (wasApproved && !promoted && !skipped.length ? ' The waitlist is empty, so the seat is open.' : '')
+        + (wasApproved && !promoted && skipped.length ? ' No conflict-free applicant was left, so the seat is open.' : '')
         + (input.reason ? ` Reason given: ${input.reason}` : ''),
     });
     // The withdrawal cancelled the interviews in our DB — also cancel their Google Calendar
@@ -445,6 +460,7 @@ export async function withdraw(applicationId, actor, input) {
     return {
       application: finalRow[0],
       promoted,
+      skipped_duplicate_aid: skipped.map((s) => ({ application_id: s.application_id, position: s.position, conflicts: s.conflicts })),
       seats_available: seatsAvailable,
       cancelled_interviews: cancelledInterviews,
     };

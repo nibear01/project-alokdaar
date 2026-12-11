@@ -67,7 +67,7 @@ export async function academicTrend(studentId) {
     `SELECT term, cgpa, grade_scale, attendance_pct, institution, created_at
      FROM academic_records
      WHERE student_id = $1
-     ORDER BY term ASC, created_at ASC`,
+     ORDER BY academic_term_key(term) ASC, created_at ASC`,
     [studentId],
   );
   return rows;
@@ -206,6 +206,26 @@ export async function listWaitlist(programId) {
      JOIN users u ON u.id = a.student_id
      WHERE w.program_id = $1
      ORDER BY w.position ASC`,
+    [programId],
+  );
+  return rows;
+}
+
+/**
+ * Waitlist in order with each student's active scholarships elsewhere (duplicate-aid
+ * check for auto-promotion). Locks the waitlist rows for the caller's transaction.
+ */
+export async function waitlistWithConflicts(client, programId) {
+  const { rows } = await client.query(
+    `SELECT w.application_id, w.position, a.student_id, a.rank, a.score,
+            (SELECT json_agg(json_build_object('application_id', o.id, 'program_title', op.title))
+               FROM applications o JOIN programs op ON op.id = o.program_id
+              WHERE o.student_id = a.student_id AND o.status = 'approved' AND o.id <> a.id) AS conflicts
+     FROM waitlist w
+     JOIN applications a ON a.id = w.application_id
+     WHERE w.program_id = $1
+     ORDER BY w.position ASC
+     FOR UPDATE OF w`,
     [programId],
   );
   return rows;

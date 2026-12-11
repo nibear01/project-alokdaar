@@ -1,6 +1,7 @@
 import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
 import { generateSummaryInBackground } from '../assistant/service.js';
+import { refreshRanking } from '../ranking/service.js';
 import { evaluate } from './eligibility.js';
 import * as repo from './repository.js';
 
@@ -209,6 +210,9 @@ export async function submit(user, id) {
       body: `A new application arrived and is ready for review.`,
     });
     await client.query('COMMIT');
+    // Score + rank the new applicant right away so the provider's queue shows it in place
+    // with its breakdown (FR-RS-02) — not only after the next weights save.
+    await refreshRanking({ programIds: [app.program_id], studentIds: [user.id] });
     generateSummaryInBackground(id); // FR-AI-04: reviewer panel ready before the provider opens it
     return submitted;
   } catch (e) {
