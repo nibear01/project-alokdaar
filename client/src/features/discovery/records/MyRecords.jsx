@@ -152,7 +152,12 @@ function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
 /* ── Academic terms ─────────────────────────────────────────────────────── */
 
 const thisYear = new Date().getFullYear();
-const YEARS = Array.from({ length: 10 }, (_, i) => String(thisYear + 1 - i));
+// No future terms: the server rejects them (records/routes.js termField), so the picker
+// stops at this year and, for this year, at the current season.
+const YEARS = Array.from({ length: 10 }, (_, i) => String(thisYear - i));
+const thisMonth = new Date().getMonth();
+const CURRENT_SEASON_INDEX = thisMonth < 4 ? 0 : thisMonth < 8 ? 1 : 2;
+const seasonsFor = (year) => (Number(year) >= thisYear ? SEASONS.slice(0, CURRENT_SEASON_INDEX + 1) : SEASONS);
 const EMPTY_TERM = { year: String(thisYear), season: '', cgpa: '', attendance_pct: '', institution: '' };
 
 /**
@@ -276,7 +281,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
           <Field label={t('discovery:records.season')} htmlFor="a-season">
             <Select id="a-season" value={form.season} onChange={set('season')} required>
               <option value="">—</option>
-              {SEASONS.map((s) => <option key={s} value={s}>{t(`discovery:records.seasons.${s}`)}</option>)}
+              {seasonsFor(form.year).map((s) => <option key={s} value={s}>{t(`discovery:records.seasons.${s}`)}</option>)}
             </Select>
           </Field>
           <Field label={t('discovery:records.gradeLabel', { name: gradeName(scale), scale })} htmlFor="a-cgpa">

@@ -48,7 +48,7 @@ export default function DonationsReceived() {
 
   return (
     <>
-      <PageHeader title={t('donations:received.title')} subtitle={t('donations:received.subtitle')}
+      <PageHeader title={t('donations:received.title')} subtitle={t(user.role === 'admin' ? 'donations:received.subtitleAdmin' : 'donations:received.subtitle')}
         actions={<Button variant="outline" loading={exporting} onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
 
       <Card className="mb-5 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">

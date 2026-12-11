@@ -335,6 +335,7 @@
     "note": "Note (optional)",
     "send": "Send request",
     "requested": "Request sent to the provider",
+    "pastTime": "Pick a time in the future.",
     "all": "All interviews",
     "tipsTitle": "Interview tips",
     "tip1": "Join five minutes early from a quiet place with a charged phone.",

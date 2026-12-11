@@ -306,6 +306,10 @@ export async function requestSlot(interviewId, actor, input) {
   if (iv.status !== 'scheduled') {
     throw err(`Cannot request a slot in status "${iv.status}"`, 'INVALID_TRANSITION', 409);
   }
+  // Same rule as provider scheduling: a proposed time must be in the future.
+  if (Date.parse(input.proposed_slot_start) <= Date.now()) {
+    throw err('The proposed time must be in the future', 'PAST_SLOT');
+  }
 
   const updated = await repo.updateInterview(
     (await import('../../config/db.js')).pool,

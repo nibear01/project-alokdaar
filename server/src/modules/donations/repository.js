@@ -194,10 +194,14 @@ export async function donorImpact(donorId) {
   return rows[0];
 }
 
-/** Provider dashboard: totals + rows for the received-donations table (FR-DN-08). */
+/**
+ * Provider dashboard: totals + rows for the received-donations table (FR-DN-08).
+ * providerId null = platform-wide (admin).
+ */
 export async function providerDonations(providerId, f) {
-  const where = [`p.provider_id = $1`, `d.status = 'confirmed'`];
-  const params = [providerId];
+  const where = [`d.status = 'confirmed'`];
+  const params = [];
+  if (providerId) { params.push(providerId); where.push(`p.provider_id = $${params.length}`); }
   if (f.program_id) { params.push(f.program_id); where.push(`d.program_id = $${params.length}`); }
   if (f.from) { params.push(f.from); where.push(`d.confirmed_at >= $${params.length}`); }
   if (f.to) { params.push(f.to); where.push(`d.confirmed_at <= $${params.length}`); }

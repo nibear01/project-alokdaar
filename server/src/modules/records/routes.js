@@ -52,8 +52,30 @@ const idParam = (v) => {
   return id;
 };
 
+/**
+ * Terms are "YYYY-spring|summer|fall" (the client's year + season picker). Stray
+ * spaces/case are normalised ("2028- Spring" → "2028-spring"); anything else, or a
+ * term that has not started yet, is rejected so ordering and renewals stay sane.
+ */
+const SEASON_ORDER = { spring: 1, summer: 2, fall: 3 };
+export function currentTermKey(now = new Date()) {
+  const m = now.getMonth(); // Jan–Apr spring, May–Aug summer, Sep–Dec fall
+  return now.getFullYear() * 10 + (m < 4 ? 1 : m < 8 ? 2 : 3);
+}
+export const termField = z
+  .string()
+  .trim()
+  .transform((s) => s.toLowerCase().replace(/\s*-\s*/, '-').replace(/\s+/g, ''))
+  .superRefine((s, ctx) => {
+    const m = s.match(/^(\d{4})-(spring|summer|fall)$/);
+    const issue = (message) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (!m) return issue('Term must look like 2026-spring, 2026-summer or 2026-fall');
+    if (Number(m[1]) < 1990) return issue('Term year is too old');
+    if (Number(m[1]) * 10 + SEASON_ORDER[m[2]] > currentTermKey()) issue('Term cannot be in the future');
+  });
+
 const academicSchema = z.object({
-  term: z.string().trim().min(2).max(40),
+  term: termField,
   // upper bound depends on the student's scale (4 or 5) — checked below
   cgpa: z.number().min(0).max(5).nullable().optional(),
   attendance_pct: z.number().min(0).max(100).nullable().optional(),

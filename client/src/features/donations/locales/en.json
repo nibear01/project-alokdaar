@@ -171,6 +171,7 @@
   "received": {
     "title": "Donations received",
     "subtitle": "Confirmed donations to your programmes.",
+    "subtitleAdmin": "Confirmed donations to every programme on the platform.",
     "programme": "Programme",
     "allProgrammes": "All programmes",
     "from": "From",

@@ -232,7 +232,8 @@ export async function receipt(user, id) {
 
 /** Provider "Donations received" + CSV (FR-DN-08). */
 export async function providerReceived(user, filters) {
-  const rows = await repo.providerDonations(user.id, filters);
+  // Admins see donations to every programme; providers only their own.
+  const rows = await repo.providerDonations(user.role === 'admin' ? null : user.id, filters);
   const first = rows[0];
   const summary = {
     total_raised: first ? Number(first.sum_amount) : 0,

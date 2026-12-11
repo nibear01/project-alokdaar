@@ -17,6 +17,12 @@ import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, localDigits } from '../../common/lib/format.js';
 
+/** "YYYY-MM-DDTHH:mm" in local time — the min for a datetime-local input. */
+function nowLocalInput() {
+  const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
@@ -57,8 +63,10 @@ export default function StudentInterviews() {
   const others = list.filter((i) => i !== next);
 
   const request = async () => {
-    setBusy(true);
     setFailure(null);
+    // Typed dates can bypass the picker's min — never send a time in the past.
+    if (new Date(when) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
+    setBusy(true);
     try {
       await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: new Date(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
       toast(t('review:student.requested'));
@@ -122,7 +130,7 @@ export default function StudentInterviews() {
         )}>
         {failure && <p className="mb-3 text-sm text-danger">{failure.message}</p>}
         <p className="text-muted">{t('review:student.requestBody')}</p>
-        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" min={nowLocalInput()} value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         <Field label={t('review:student.note')} htmlFor="req-note" className="mt-3"><Input id="req-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </Dialog>
     </>
