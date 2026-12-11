@@ -93,6 +93,14 @@ export async function saveRankedScores(programId, ranked) {
   }
 }
 
+/** Re-check the duplicate-aid flag on every application of these students (after an approval / withdrawal). */
+export async function refreshDuplicateAidForStudents(studentIds) {
+  const ids = [...new Set(studentIds.filter(Boolean).map(Number))];
+  if (!ids.length) return 0;
+  const { rows } = await query('SELECT id FROM applications WHERE student_id = ANY($1::bigint[])', [ids]);
+  return refreshDuplicateAidFlags(rows.map((r) => r.id));
+}
+
 /** Duplicate-aid flag: student holds an approved scholarship on ANOTHER program. */
 export async function refreshDuplicateAidFlags(studentIds) {
   if (!studentIds.length) return;

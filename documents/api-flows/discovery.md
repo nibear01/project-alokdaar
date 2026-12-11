@@ -44,9 +44,11 @@ of that kind is `pending` or `verified`.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/me/records` | Full academic history + household snapshots |
-| `POST /api/me/academic { term, cgpa, attendance_pct, institution }` | Upsert by (student, term). **Renewal hook:** providers of this student's `approved` applications get a notification (24h dedup) so they can review before the next installment |
+| `GET /api/me/records` | Full academic history + household snapshots + change history |
+| `POST /api/me/academic { term, cgpa, attendance_pct, institution }` | Add a term (same term = edit unless locked). **Renewal:** the newest term opens a renewal per approved scholarship — see [renewals.md](renewals.md) |
+| `PUT/DELETE /api/me/academic/:id` | Edit / delete a term (`409 RECORD_LOCKED` once sent for renewal) |
 | `POST /api/me/household { family_size, earners, monthly_income, source }` | Appends a snapshot; `latest_household` view feeds need scoring |
+| `PUT/DELETE /api/me/household/:id` | Edit / delete a snapshot (history kept in `record_history`) |
 
 ## Touched shared code
 

@@ -3,6 +3,7 @@ import { getClient } from '../../config/db.js';
 import { GENESIS, entryHash, verifyChain } from '../../lib/ledger.js';
 import { notify } from '../../lib/notify.js';
 import * as repo from './repository.js';
+import { assertPayable } from '../renewals/service.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -110,6 +111,9 @@ export async function disburse(actor, installmentId, data) {
     assertProviderOwns(inst, actor);
     if (inst.status === 'paid') throw err('Installment is already paid', 'ALREADY_PAID', 409);
     if (inst.status === 'void') throw err('Installment is void', 'INVALID_STATUS', 409);
+    // FR-M1-03 renewal hold: a held installment, or any installment of a scholarship whose
+    // renewal is on hold / ended, cannot be paid (applies to admins too).
+    await assertPayable(client, inst);
 
     const amount = data.amount ?? Number(inst.amount);
     const total = Number(inst.total_fund);

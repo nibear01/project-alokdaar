@@ -12,7 +12,7 @@ export async function scoringInputs(studentId) {
     `SELECT ar.student_id,
             jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
                                          'attendance_pct', ar.attendance_pct)
-                      ORDER BY ar.term) AS academic,
+                      ORDER BY academic_term_key(ar.term), ar.created_at) AS academic,
             (SELECT to_jsonb(lh) FROM latest_household lh
               WHERE lh.student_id = ar.student_id) AS household
      FROM academic_records ar
@@ -61,7 +61,7 @@ export async function caseDetail(id) {
     `SELECT c.*, u.name AS student_name, u.email AS student_email,
             sp.district, sp.upazila, sp.education_level,
             (SELECT jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
-                    'attendance_pct', ar.attendance_pct) ORDER BY ar.term)
+                    'attendance_pct', ar.attendance_pct) ORDER BY academic_term_key(ar.term), ar.created_at)
              FROM academic_records ar WHERE ar.student_id = c.student_id) AS academic_trend,
             (SELECT to_jsonb(lh) FROM latest_household lh WHERE lh.student_id = c.student_id) AS household
      FROM dropout_cases c

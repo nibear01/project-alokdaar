@@ -6,6 +6,7 @@
 const PATHS = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4.35-4.35',
   check: 'm5 12 5 5L20 7',
+  lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z',
   x: 'M6 6l12 12M18 6 6 18',
   bookmark: 'M6 4h12v17l-6-4-6 4V4Z',
   chevronLeft: 'm15 18-6-6 6-6',

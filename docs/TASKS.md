@@ -50,7 +50,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M2.7 | My Applications list + detail timeline + interview block | FR-DA-06 | Rafi (API: Hemel) | review |
 | M2.8 | Loading / empty / error states for discovery | FR-DA-07 | Rafi | review |
 | M2.9 | Academic & household records CRUD + history | FR-M1-03 | Rafi (API: Hemel) | review |
-| M2.10 | Renewal: semester upload → CGPA hold + provider notify | FR-M1-03 | Rafi (API: Hemel) | review |
+| M2.10 | Renewal: semester upload → CGPA hold + provider notify | FR-M1-03 | Rafi (API: Hemel) | done — record edit/delete + history, renewal threshold, auto installment hold + payout guard, provider-only Renewals page (`documents/api-flows/renewals.md`) |
 | M2.11 | Mobile responsive pass for all student screens | — | Rafi | review |
 
 

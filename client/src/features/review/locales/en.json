@@ -55,7 +55,9 @@
       "levels": "Eligible education levels",
       "docs": "Required documents",
       "districts": "Eligible districts",
-      "minGpa": "Minimum GPA (out of 5)"
+      "minGpa": "Minimum GPA (out of 5)",
+      "renewalCgpa": "Renewal minimum CGPA (out of 4)",
+      "renewalGpa": "Renewal minimum GPA (out of 5)"
     },
     "action": {
       "publish": "Publish",
@@ -105,7 +107,10 @@
     "cgpaRange": "CGPA must be between 0 and 4.",
     "gpaRange": "GPA must be between 0 and 5.",
     "needGpaToo": "This programme also admits SSC/HSC students — set their minimum GPA too (0 = no minimum).",
-    "needCgpaToo": "This programme also admits diploma/university students — set their minimum CGPA too (0 = no minimum)."
+    "needCgpaToo": "This programme also admits diploma/university students — set their minimum CGPA too (0 = no minimum).",
+    "renewalTitle": "Renewal each semester",
+    "renewalHint": "Scholars upload every semester’s result. Below this minimum their next installment is put on hold automatically and you’re notified.",
+    "renewalDefault": "Empty = same as the eligibility minimum ({{v}})"
   },
   "queue": {
     "subtitle": "{{total}} applications · ranked by the weights you set · {{seats}} seats available",
