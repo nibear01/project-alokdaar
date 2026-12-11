@@ -49,6 +49,15 @@ export function urlFor(publicId) {
   return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/${publicId}`;
 }
 
+/**
+ * JPEG rendition for OCR: Google Vision images:annotate can't read a PDF by URL,
+ * so ask Cloudinary for page 1 as a JPEG (capped at 2000px, plenty for text).
+ * Works for PDFs and images alike, and even when raw PDF delivery is disabled.
+ */
+export function ocrUrlFor(publicId) {
+  return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/pg_1,w_2000,c_limit/${publicId}.jpg`;
+}
+
 /** Best-effort destroy on replace/delete; never throws (timeout 10s). */
 export async function destroy(publicId) {
   if (!isConfigured() || !publicId) return { skipped: true };

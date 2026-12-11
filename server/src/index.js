@@ -22,6 +22,7 @@ import disbursementRoutes from './modules/disbursements/routes.js';
 import ticketRoutes from './modules/tickets/routes.js';
 import integrationRoutes from './modules/integrations/routes.js';
 import { startJobs } from './jobs/scheduler.js';
+import { warmUp as warmUpOcr } from './services/ocr.js';
 import { errorHandler, notFound } from './middleware/error.js';
 
 dotenv.config();
@@ -215,4 +216,5 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`[server] http://localhost:${PORT} (${process.env.NODE_ENV || 'development'})`);
   startJobs();
+  warmUpOcr();
 });

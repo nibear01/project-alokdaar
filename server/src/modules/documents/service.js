@@ -129,7 +129,9 @@ export async function runOcr(documentId) {
   try {
     const result = await ocr.extract({
       kind: doc.kind,
-      fileUrl: doc.file_url,
+      fileUrl: doc.cloudinary_public_id && cloudinary.isConfigured()
+        ? cloudinary.ocrUrlFor(doc.cloudinary_public_id)
+        : doc.file_url,
       fileName: doc.file_name,
       profile,
     });

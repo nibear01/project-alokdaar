@@ -13,8 +13,60 @@ const FIELD_LABELS = {
   institution_id: ['full_name', 'institution', 'student_id_no'],
 };
 
+/**
+ * Which OCR engine runs (OCR_PROVIDER in .env):
+ *   vision    — Google Vision (needs GOOGLE_VISION_API_KEY + billing on the GCP project)
+ *   tesseract — free, local, no account (tesseract.js; English + Bangla)
+ *   dev       — no real OCR; fields built from the profile (demo only)
+ * Unset: vision if a key is present, otherwise dev.
+ */
+export function provider() {
+  const p = (process.env.OCR_PROVIDER || '').trim().toLowerCase();
+  if (['vision', 'tesseract', 'dev'].includes(p)) return p;
+  return process.env.GOOGLE_VISION_API_KEY ? 'vision' : 'dev';
+}
+
 export function isConfigured() {
-  return Boolean(process.env.GOOGLE_VISION_API_KEY);
+  return provider() !== 'dev';
+}
+
+/* ── Tesseract (local) ─────────────────────────────────────────────── */
+
+// One worker for the whole process: loading the language models takes a few
+// seconds, recognising a page after that is ~1–3 s. Models are downloaded once
+// (internet needed the first time) and cached in server/.ocr-cache.
+let workerPromise = null;
+async function tesseractWorker() {
+  if (!workerPromise) {
+    workerPromise = (async () => {
+      const { createWorker } = await import('tesseract.js');
+      const path = await import('path');
+      const { fileURLToPath } = await import('url');
+      const cachePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.ocr-cache');
+      return createWorker(['eng', 'ben'], 1, { cachePath });
+    })().catch((e) => {
+      workerPromise = null; // let the next document retry
+      throw e;
+    });
+  }
+  return workerPromise;
+}
+
+async function tesseractText(fileUrl) {
+  const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`Image fetch HTTP ${res.status}`);
+  const image = Buffer.from(await res.arrayBuffer());
+  const worker = await tesseractWorker();
+  const { data } = await worker.recognize(image);
+  return data.text || '';
+}
+
+/** Warm the local engine at startup so the first upload isn't slow (no-op otherwise). */
+export function warmUp() {
+  if (provider() !== 'tesseract') return;
+  tesseractWorker()
+    .then(() => console.log('[ocr] tesseract ready (eng+ben)'))
+    .catch((e) => console.warn('[ocr] tesseract failed to load:', e.message));
 }
 
 /** Pull raw text via the Vision REST API (API-key auth). */
@@ -97,12 +149,19 @@ function devExtract(kind, fileName, profile) {
 
 /**
  * Extract OCR fields for a document.
- * @returns {{ provider: 'google_vision'|'dev', fields: object }}
+ * @returns {{ provider: 'google_vision'|'tesseract'|'dev', fields: object, text?: string }}
  */
 export async function extract({ kind, fileUrl, fileName, profile }) {
-  if (isConfigured() && fileUrl) {
+  // Placeholder dev URLs (no Cloudinary) can't be fetched — keep the dev path for them.
+  const realFile = fileUrl && !fileUrl.includes('dev.alokdaar.local');
+  const engine = provider();
+  if (engine === 'vision' && realFile) {
     const text = await visionText(fileUrl);
-    return { provider: 'google_vision', fields: parseFields(kind, text) };
+    return { provider: 'google_vision', fields: parseFields(kind, text), text };
+  }
+  if (engine === 'tesseract' && realFile) {
+    const text = await tesseractText(fileUrl);
+    return { provider: 'tesseract', fields: parseFields(kind, text), text };
   }
   return { provider: 'dev', fields: devExtract(kind, fileName, profile) };
 }
