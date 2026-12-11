@@ -61,6 +61,8 @@
     "eligibleForMe": "Eligible for me",
     "district": "District",
     "anyDistrict": "Any district",
+    "provider": "Provider",
+    "anyProvider": "Any provider",
     "minAmount": "{{amount}}+",
     "closing30": "Closing in 30 days",
     "emptyTitle": "No programmes match these filters",

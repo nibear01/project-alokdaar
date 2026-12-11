@@ -70,6 +70,41 @@ export async function getQueue(programId, actor, filters) {
  * Applicant detail (FR-RS-03).
  * Access: owning provider, the student themselves, or admin.
  */
+/** submitted → under_review, once (the WHERE makes concurrent opens a no-op). Mutates `detail`. */
+async function markUnderReview(detail, actor) {
+  const { getClient } = await import('../../config/db.js');
+  const client = await getClient();
+  const appId = detail.application_id ?? detail.id;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE applications SET status = 'under_review', updated_at = now()
+       WHERE id = $1 AND status = 'submitted' RETURNING id`,
+      [appId],
+    );
+    if (rows.length) {
+      await repo.insertEvent(client, {
+        applicationId: appId, fromStatus: 'submitted', toStatus: 'under_review',
+        actorId: actor.id, actorRole: 'provider', note: 'Opened by the provider',
+      });
+    }
+    await client.query('COMMIT');
+    if (rows.length) {
+      detail.status = 'under_review';
+      notifyAfterCommit({
+        userId: detail.student_id, applicationId: appId, kind: `application_under_review:${appId}`,
+        title: `Under review — ${detail.program_title}`,
+        body: `The provider has started reviewing your application for "${detail.program_title}". You can still edit or withdraw it until the deadline.`,
+      });
+    }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[applications] mark under_review failed', appId, e.message); // never blocks opening the page
+  } finally {
+    client.release();
+  }
+}
+
 export async function getDetail(applicationId, actor) {
   const detail = await repo.findDetail(applicationId);
   if (!detail) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
@@ -79,6 +114,13 @@ export async function getDetail(applicationId, actor) {
   }
   if (actor.role === 'provider' && Number(detail.provider_id) !== actor.id) {
     throw err('Forbidden', 'FORBIDDEN', 403);
+  }
+
+  // FR-DA-06 timeline: the first time the programme's provider opens a submitted
+  // application it moves to "under review" (the student is told). Only the owning
+  // provider triggers this — an admin looking at it does not.
+  if (actor.role === 'provider' && detail.status === 'submitted') {
+    await markUnderReview(detail, actor);
   }
 
   const [trend, household, events] = await Promise.all([

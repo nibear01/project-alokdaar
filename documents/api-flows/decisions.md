@@ -12,6 +12,8 @@ submitted ──▶ under_review ──▶ shortlisted ──▶ approved | wait
                                withdraw (student) ────┴────────────┘──▶ withdrawn
 ```
 
+`submitted → under_review` happens automatically the first time the **owning provider** opens the applicant detail (`GET /api/applications/:id`): an event ("Opened by the provider") is logged and the student is notified. Admins opening it don't change the status.
+
 Allowed transitions per decision:
 
 | Decision | Allowed from | To |

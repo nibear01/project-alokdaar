@@ -30,6 +30,7 @@ function validate(schema, data) {
 const searchSchema = z.object({
   search: z.string().trim().max(200).optional(),
   district: z.string().trim().max(100).optional(),
+  provider_id: z.coerce.number().int().positive().optional(),
   education_level: z.string().trim().max(50).optional(),
   min_amount: z.coerce.number().positive().optional(),
   deadline_within_days: z.coerce.number().int().min(1).max(365).optional(),

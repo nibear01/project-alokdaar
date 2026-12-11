@@ -21,6 +21,17 @@ export async function studentSnapshot(studentId) {
   return rows[0] || null;
 }
 
+/** Providers with at least one open programme (for the provider filter). */
+export async function openProviders() {
+  const { rows } = await query(
+    `SELECT u.id, u.name, count(*)::int AS open_programs
+     FROM programs p JOIN users u ON u.id = p.provider_id
+     WHERE p.status = 'open'
+     GROUP BY u.id, u.name ORDER BY u.name`,
+  );
+  return rows;
+}
+
 /** Open programmes matching the base filters (eligibility is computed in JS). */
 export async function openPrograms(studentId, f) {
   const where = [`p.status = 'open'`];
@@ -31,7 +42,15 @@ export async function openPrograms(studentId, f) {
                  OR u.name ILIKE $${params.length})`);
   }
   if (f.district) { params.push(f.district); where.push(`p.location_district = $${params.length}`); }
-  if (f.education_level) { params.push(f.education_level); where.push(`p.education_level = $${params.length}`); }
+  if (f.provider_id) { params.push(f.provider_id); where.push(`p.provider_id = $${params.length}`); }
+  // Level filter uses the eligible-levels list (criteria.education_levels), not the single
+  // headline level: a diploma + undergraduate programme shows up for either. Programmes with
+  // no level restriction admit everyone, so they match any level.
+  if (f.education_level) {
+    params.push(f.education_level);
+    where.push(`(COALESCE(jsonb_array_length(p.criteria->'education_levels'), 0) = 0
+                 OR p.criteria->'education_levels' ? $${params.length})`);
+  }
   if (f.min_amount) { params.push(f.min_amount); where.push(`p.amount_per_student >= $${params.length}`); }
   if (f.deadline_within_days) {
     params.push(f.deadline_within_days);

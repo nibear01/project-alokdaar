@@ -32,6 +32,7 @@ export default function FindScholarships() {
     search: params.get('search') || undefined,
     eligible: params.get('eligible') || undefined,
     district: params.get('district') || undefined,
+    provider_id: params.get('provider_id') || undefined,
     education_level: params.get('education_level') || undefined,
     min_amount: params.get('min_amount') || undefined,
     deadline_within_days: params.get('deadline_within_days') || undefined,
@@ -49,7 +50,7 @@ export default function FindScholarships() {
   };
   const clearAll = () => { setSearchText(''); setParams({}, { replace: true }); };
   const active = (key, value) => params.get(key) === String(value);
-  const hasFilters = ['search', 'eligible', 'district', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
+  const hasFilters = ['search', 'eligible', 'district', 'provider_id', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
 
   const onSearch = (e) => {
     e.preventDefault();
@@ -57,6 +58,9 @@ export default function FindScholarships() {
   };
 
   const items = data?.items || [];
+  // Keep the last provider list while a new page loads so the dropdown doesn't flicker.
+  const [providers, setProviders] = useState([]);
+  useEffect(() => { if (data?.providers) setProviders(data.providers); }, [data]);
 
   return (
     <>
@@ -97,6 +101,16 @@ export default function FindScholarships() {
         >
           <option value="">{t('discovery:find.anyDistrict')}</option>
           {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="provider-filter">{t('discovery:find.provider')}</label>
+        <select
+          id="provider-filter"
+          value={filters.provider_id || ''}
+          onChange={(e) => setFilter('provider_id', e.target.value || undefined)}
+          className={cx('rounded-full border px-3 py-1.5 text-xs font-medium', filters.provider_id ? 'border-leaf/40 bg-sage-soft' : 'border-line bg-surface')}
+        >
+          <option value="">{t('discovery:find.anyProvider')}</option>
+          {providers.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatNumber(p.open_programs)})</option>)}
         </select>
         <Chip active={active('min_amount', 10000)} onClick={() => setFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
         {LEVELS.map((lvl) => (
