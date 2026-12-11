@@ -12,7 +12,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { Logo, SearchInput, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
-import { LiveNotificationsProvider, NotificationBell } from '../notifications/LiveNotifications.jsx';
+import { LiveNotificationsProvider, NotificationBell, useLiveNotifications } from '../notifications/LiveNotifications.jsx';
 import { displayName, initials } from '../lib/format.js';
 
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */
@@ -82,6 +82,7 @@ const NAV_ICONS = {
 function Sidebar({ role, onNavigate }) {
   const { t } = useTranslation();
   const suffix = role === 'provider' ? t('shell.roleProvider') : role === 'admin' ? t('shell.roleAdmin') : undefined;
+  const { unread } = useLiveNotifications(); // same live count as the header bell
   return (
     <div className="flex h-full flex-col bg-forest px-4 py-5 text-white">
       <Link to="/" className="px-2" onClick={onNavigate}><Logo dark suffix={suffix} /></Link>
@@ -100,7 +101,14 @@ function Sidebar({ role, onNavigate }) {
             {({ isActive }) => (
               <>
                 <Icon name={NAV_ICONS[item.key] || 'grid'} className={cx('h-[18px] w-[18px] shrink-0', isActive ? 'text-leaf' : 'text-amber/90')} />
-                {t(`nav.${item.key}`)}
+                <span className="flex-1">{t(`nav.${item.key}`)}</span>
+                {item.key === 'notifications' && unread > 0 && (
+                  <span className={cx('flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+                    isActive ? 'bg-forest text-white' : 'bg-amber text-forest')}
+                    aria-label={t('live.bellUnread', { count: unread })}>
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
               </>
             )}
           </NavLink>
