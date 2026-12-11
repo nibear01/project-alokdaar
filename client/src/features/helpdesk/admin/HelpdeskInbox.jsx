@@ -38,17 +38,16 @@ export default function HelpdeskInbox() {
         <StatCard label={t('helpdesk:inbox.rating')} value={data && c.avg_rating ? `${formatNumber(c.avg_rating, 1)} ★` : '—'} />
       </div>
 
-      <div className="mb-4 space-y-2">
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
           <Chip active={!status} onClick={() => setStatus('')}>{t('helpdesk:tickets.all')}</Chip>
           {STATUSES.map((s) => <Chip key={s} active={status === s} onClick={() => setStatus(s)}>{t(`helpdesk:status.${s}`)}</Chip>)}
           <Chip active={assignee === 'unassigned'} onClick={() => setAssignee(assignee === 'unassigned' ? '' : 'unassigned')}>{t('helpdesk:inbox.unassigned')}</Chip>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Chip active={!category} onClick={() => setCategory('')}>{t('helpdesk:inbox.allCategories')}</Chip>
-          {CATEGORIES.map((x) => <Chip key={x} active={category === x} onClick={() => setCategory(x)}>{t(`helpdesk:category.${x}`)}</Chip>)}
+          <span className="mx-1 h-5 w-px bg-line" aria-hidden />
           <Chip active={priority === 'high'} onClick={() => setPriority(priority === 'high' ? '' : 'high')}>{t('helpdesk:inbox.highOnly')}</Chip>
-        </div>
+          <select className="input ml-auto w-auto min-w-[11rem] py-1.5 text-xs" value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('helpdesk:inbox.col.category')}>
+            <option value="">{t('helpdesk:inbox.allCategories')}</option>
+            {CATEGORIES.map((x) => <option key={x} value={x}>{t(`helpdesk:category.${x}`)}</option>)}
+          </select>
       </div>
 
       {error && <ErrorState error={error} onRetry={reload} />}

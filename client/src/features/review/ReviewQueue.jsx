@@ -139,11 +139,13 @@ export default function ReviewQueue() {
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('review:queue.search')} aria-label={t('review:queue.search')} />
         </form>
         {query && <Chip active onClick={() => { setSearch(''); setQuery(''); }}>{query} <Icon name="x" className="h-3 w-3" /></Chip>}
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-sm text-muted">{t('review:queue.selected', { n: formatNumber(selected.length) })}</span>
+        {selected.length > 0 && (
+        <div className="ml-auto flex animate-[pop-in_140ms_ease-out] items-center gap-2 rounded-full bg-sage-soft py-1 pl-4 pr-1">
+          <span className="text-sm font-medium">{t('review:queue.selected', { n: formatNumber(selected.length) })}</span>
           <Button size="sm" variant="outline" disabled={!selected.length} loading={busy && !rejectOpen} onClick={() => bulk('shortlist')}>{t('review:queue.bulkShortlist')}</Button>
           <Button size="sm" variant="danger-outline" disabled={!selected.length} onClick={() => setRejectOpen(true)}>{t('review:queue.bulkReject')}</Button>
         </div>
+        )}
       </div>
 
       {result?.skipped?.length > 0 && (

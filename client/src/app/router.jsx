@@ -15,6 +15,7 @@
  * This file only composes them, so every screen stays in its feature folder
  * (with the owner named in each file's header comment).
  */
+import Profile from '../common/pages/Profile.jsx';
 import { Route, Routes } from 'react-router-dom';
 import RequireRole from '../common/auth/RequireRole.jsx';
 import AppShell from '../common/layouts/AppShell.jsx';
@@ -59,6 +60,7 @@ export default function AppRoutes() {
         <Route path="/student" element={<AppShell role="student" />}>
           <Route index element={<Dashboard />} />
           {mount(collect('student'))}
+          <Route path="profile" element={<Profile />} />
         </Route>
         {mount(collect('studentBare'))}
       </Route>
@@ -67,6 +69,7 @@ export default function AppRoutes() {
         <Route path="/provider" element={<AppShell role="provider" />}>
           <Route index element={<Dashboard />} />
           {mount(collect('provider'))}
+          <Route path="profile" element={<Profile />} />
         </Route>
       </Route>
 
@@ -74,6 +77,7 @@ export default function AppRoutes() {
         <Route path="/admin" element={<AppShell role="admin" />}>
           <Route index element={<Dashboard />} />
           {mount(collect('admin'))}
+          <Route path="profile" element={<Profile />} />
         </Route>
       </Route>
 

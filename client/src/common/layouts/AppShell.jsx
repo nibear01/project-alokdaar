@@ -167,6 +167,9 @@ export default function AppShell({ role }) {
               {menu && (
                 <div role="menu" className="card absolute right-0 mt-2 w-56 p-1">
                   <p className="truncate border-b border-line px-3 pb-2 pt-1.5 text-xs text-muted">{user?.email}</p>
+                  <Link role="menuitem" to={`/${role}/profile`} onClick={() => setMenu(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
+                    <Icon name="user" /> {t('nav.myProfile')}
+                  </Link>
                   <button type="button" role="menuitem" onClick={async () => { await logout(); navigate('/'); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
                     <Icon name="logout" /> {t('nav.signOut')}
                   </button>

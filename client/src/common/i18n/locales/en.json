@@ -32,7 +32,7 @@
     "donations": "Donations",
     "analytics": "Analytics",
     "overview": "Overview",
-    "documentVerification": "Document verification",
+    "documentVerification": "Verify documents",
     "helpDesk": "Help desk",
     "providers": "Providers",
     "ledger": "Ledger",
@@ -48,7 +48,8 @@
       "funding": "Funding & impact",
       "queues": "Queues",
       "platform": "Platform"
-    }
+    },
+    "myProfile": "My profile"
   },
   "actions": {
     "retry": "Try again",
@@ -318,5 +319,35 @@
     "mismatch": "The two passwords don't match.",
     "doneTitle": "Password updated",
     "doneBody": "Sign in with your new password. Other devices were signed out."
+  },
+  "profile": {
+    "title": "My profile",
+    "subtitle": "Your account details and where you are signed in.",
+    "verified": "Email verified",
+    "unverified": "Email not verified",
+    "editRecords": "Edit in My records",
+    "account": "Account",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "language": "Language",
+    "memberSince": "Member since",
+    "studentDetails": "Student details",
+    "district": "District",
+    "level": "Education level",
+    "institution": "Institution",
+    "latestResult": "Latest result",
+    "household": "Household",
+    "householdValue": "{{income}}/month · {{size}} members",
+    "devices": "Signed-in devices",
+    "unknownDevice": "Unknown device",
+    "lastActive": "Last active {{when}}",
+    "thisDevice": "Most recent",
+    "signOutAll": "Sign out everywhere",
+    "signOutAllTitle": "Sign out of every device?",
+    "signOutAllBody": "You will be signed out here and on every other device, and will need to sign in again.",
+    "notifications": "Notifications",
+    "notificationsBody": "Choose whether decisions, interviews and payments also reach you by email or SMS.",
+    "manageNotifications": "Notification settings"
   }
 }

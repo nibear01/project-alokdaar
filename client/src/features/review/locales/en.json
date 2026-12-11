@@ -318,7 +318,8 @@
     "slotAdded": "Weekly slot added",
     "createdLocal": "Interview created (Google Calendar not connected — placeholder Meet link, student notified in the app)",
     "rescheduledLocal": "Interview rescheduled (Google Calendar not connected — student notified in the app)",
-    "emptyBody": "Shortlist applicants in the review queue, then schedule their interviews here."
+    "emptyBody": "Shortlist applicants in the review queue, then schedule their interviews here.",
+    "openApplicant": "Open applicant"
   },
   "waitlist": {
     "title": "Waitlist",

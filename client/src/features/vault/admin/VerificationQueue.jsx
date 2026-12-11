@@ -49,14 +49,14 @@ export default function VerificationQueue() {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput className="lg:w-64 lg:shrink-0" placeholder={t('vault:queue.search')} value={search}
+        <SearchInput className="lg:w-80 lg:shrink-0" placeholder={t('vault:queue.search')} value={search}
           onChange={(e) => set(setSearch)(e.target.value)} />
-        <div className="flex flex-wrap gap-2">
-          <Chip active={!kind} onClick={() => set(setKind)('')}>{t('vault:queue.allKinds')}</Chip>
-          {KINDS.map((k) => <Chip key={k} active={kind === k} onClick={() => set(setKind)(k)}>{t(`vault:kind.${k}`)}</Chip>)}
-          <Chip active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
-        </div>
-        <div className="flex gap-2 lg:ml-auto">
+        <Chip active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
+        <div className="flex flex-wrap gap-2 lg:ml-auto">
+          <select className="input w-auto min-w-[9rem] py-1.5 text-xs" value={kind} onChange={(e) => set(setKind)(e.target.value)} aria-label={t('vault:queue.allKinds')}>
+            <option value="">{t('vault:queue.allKinds')}</option>
+            {KINDS.map((k) => <option key={k} value={k}>{t(`vault:kind.${k}`)}</option>)}
+          </select>
           <select className="input w-auto min-w-[9rem] py-1.5 text-xs" value={status} onChange={(e) => set(setStatus)(e.target.value)} aria-label={t('vault:queue.status')}>
             <option value="">{t('vault:queue.openItems')}</option>
             {['pending', 'action_required', 'verified', 'rejected'].map((s) => <option key={s} value={s}>{t(`vault:status.${s}`)}</option>)}

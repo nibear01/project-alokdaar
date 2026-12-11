@@ -16,6 +16,7 @@ import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, Field, Input, PageHeader, Pill, Select, StatusPill, Tabs } from '../../common/components/ui.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import MoreMenu from '../../common/components/MoreMenu.jsx';
 import { displayName, formatDateTime, formatNumber, localDigits } from '../../common/lib/format.js';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
@@ -142,16 +143,18 @@ export default function Interviews() {
                   {iv.proposed_slot_start && <Pill tone="warn" className="mt-1">{t('review:interviews.proposed', { when: formatDateTime(iv.proposed_slot_start) })}</Pill>}
                 </div>
                 <StatusPill status={iv.status} />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {iv.meet_link && iv.status === 'scheduled' && <Button size="sm" href={iv.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
-                  {iv.status === 'scheduled' && <Button size="sm" variant="outline" onClick={() => setScheduleFor({ interview: iv })}>{t('review:interviews.reschedule')}</Button>}
                   {iv.status === 'scheduled' && bucket !== 'upcoming' && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => outcome(iv, 'completed')}>{t('review:interviews.markDone')}</Button>
                       <Button size="sm" variant="danger-outline" onClick={() => outcome(iv, 'no_show')}>{t('review:interviews.markNoShow')}</Button>
                     </>
                   )}
-                  <Button size="sm" variant="ghost" to={`${base}/applicants/${iv.application_id}`}>{t('actions.open')}</Button>
+                  <MoreMenu items={[
+                    iv.status === 'scheduled' && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
+                    { label: t('review:interviews.openApplicant'), icon: 'user', to: `${base}/applicants/${iv.application_id}` },
+                  ]} />
                 </div>
               </Card>
             ))}
