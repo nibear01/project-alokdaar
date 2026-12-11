@@ -104,33 +104,67 @@ export function Banner({ tone = 'bad', icon = 'alert', title, children, classNam
 
 const ToastContext = createContext(() => {});
 
+const TOAST_STYLE = {
+  good: { box: 'bg-forest text-white', bar: 'bg-white/60', icon: 'check' },
+  warn: { box: 'bg-amber text-forest', bar: 'bg-forest/50', icon: 'alert' },
+  bad: { box: 'bg-danger text-white', bar: 'bg-white/70', icon: 'alert' },
+};
+
+/**
+ * Toasts show a countdown bar. Warnings/errors (or any toast with a title) are the
+ * large variant and stay longer, so they are hard to miss.
+ */
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
-  const push = useCallback((message, tone = 'good') => {
+  const dismiss = useCallback((id) => setToasts((ts) => ts.filter((x) => x.id !== id)), []);
+  const push = useCallback((message, tone = 'good', opts = {}) => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((ts) => [...ts, { id, message, tone }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000);
-  }, []);
+    const big = tone !== 'good' || Boolean(opts.title);
+    const duration = opts.duration ?? (big ? 7000 : 4000);
+    setToasts((ts) => [...ts, { id, message, tone: TOAST_STYLE[tone] ? tone : 'good', title: opts.title, big, duration }]);
+    setTimeout(() => dismiss(id), duration);
+  }, [dismiss]);
   const value = useMemo(() => push, [push]);
+  const { t } = useTranslation();
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="no-print pointer-events-none fixed bottom-5 left-1/2 z-[60] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4" aria-live="polite">
-        {toasts.map((toast) => (
-          <div key={toast.id} className={cx(
-            'pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg',
-            toast.tone === 'bad' ? 'bg-danger text-white' : 'bg-forest text-white',
-          )}>
-            <Icon name={toast.tone === 'bad' ? 'alert' : 'check'} className="h-4 w-4 shrink-0" />
-            {toast.message}
-          </div>
-        ))}
+      <div className="no-print pointer-events-none fixed bottom-5 left-1/2 z-[60] flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4" aria-live="assertive">
+        {toasts.map((toast) => {
+          const st = TOAST_STYLE[toast.tone];
+          return (
+            <div key={toast.id} role={toast.tone === 'good' ? 'status' : 'alert'} className={cx(
+              'pointer-events-auto relative overflow-hidden rounded-2xl shadow-xl',
+              st.box,
+              toast.big ? 'px-5 pb-5 pt-4' : 'px-4 pb-3.5 pt-3 text-sm font-medium',
+            )}>
+              <div className="flex items-start gap-3">
+                <span className={cx('flex shrink-0 items-center justify-center rounded-full',
+                  toast.big ? 'h-9 w-9 bg-white/20' : 'h-4 w-4')}>
+                  <Icon name={st.icon} className={toast.big ? 'h-5 w-5' : 'h-4 w-4'} strokeWidth={toast.big ? 2.5 : 2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  {toast.title && <p className="text-base font-bold leading-snug">{toast.title}</p>}
+                  <p className={toast.big ? cx('text-sm', !toast.title && 'text-base font-semibold', toast.title && 'mt-0.5 opacity-95') : ''}>{toast.message}</p>
+                </div>
+                {toast.big && (
+                  <button type="button" onClick={() => dismiss(toast.id)} aria-label={t('actions.close', { defaultValue: 'Close' })}
+                    className="-mr-1 rounded-full p-1 opacity-80 hover:bg-white/15 hover:opacity-100">
+                    <Icon name="x" className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              <span className={cx('toast-countdown absolute bottom-0 left-0 w-full origin-left', toast.big ? 'h-1.5' : 'h-1', st.bar)}
+                style={{ animationDuration: `${toast.duration}ms` }} aria-hidden="true" />
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );
 }
 
-/** const toast = useToast(); toast('Saved'); toast('Failed', 'bad'); */
+/** const toast = useToast(); toast('Saved'); toast('Failed', 'bad'); toast('Body', 'bad', { title: 'Heading', duration: 8000 }); */
 export function useToast() {
   return useContext(ToastContext);
 }

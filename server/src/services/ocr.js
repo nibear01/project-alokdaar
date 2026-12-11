@@ -97,10 +97,27 @@ async function visionText(fileUrl) {
 /** Best-effort field extraction from raw OCR text, per document kind. */
 export function parseFields(kind, text) {
   const fields = {};
-  const line = (re) => text.match(re)?.[1]?.trim();
+  // Real certificates often put two labels on one line ("Name: X   PROGRAM: Y"),
+  // so a value stops where the next "Label:" begins.
+  // Cut at the single word before the next colon, then drop trailing words that
+  // belong to a multi-word label ("Date of Birth:", "Father's Name:").
+  const LABEL_WORDS = /^(date|of|father'?s|mother'?s|program|programme|session|roll|reg|registration|student|id|no\.?|number|issue|issued|by|department|dept|faculty|semester|term|year|birth|class|group|level|course)$/i;
+  const cutAtNextLabel = (v) => {
+    if (!v) return undefined;
+    const parts = v.split(/\s+[^\s:]+\s*:/);
+    const words = parts[0].trim().split(/\s+/);
+    // only when another label followed on this line — "Test Student" alone stays whole
+    if (parts.length > 1) while (words.length > 1 && LABEL_WORDS.test(words[words.length - 1])) words.pop();
+    return words.join(' ').trim();
+  };
+  const line = (re) => cutAtNextLabel(text.match(re)?.[1]) || undefined;
 
+  // Prefer the student's own name: "Name:" / "Student Name:" at the start of a
+  // line, not "Father's Name:" or "Programme Name:" mid-document.
   fields.full_name =
-    line(/name\s*[:\-]\s*(.+)/i) || line(/নাম\s*[:\-]\s*(.+)/);
+    line(/(?:^|\n)\s*(?:student'?s?\s+|candidate'?s?\s+)?name\s*[:\-]\s*(.+)/i) ||
+    line(/(?:^|\n)\s*(?:ছাত্র|শিক্ষার্থী|পরীক্ষার্থী)?\s*(?:র\s*)?নাম\s*[:\-]\s*(.+)/) ||
+    line(/(?<![a-z'’]\s?)name\s*[:\-]\s*(.+)/i);
 
   if (kind === 'birth_certificate') {
     fields.birth_certificate_no = line(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)\.?|No)\s*[:\-]?\s*([0-9]{10,20})/i);

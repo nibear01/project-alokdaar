@@ -43,11 +43,29 @@ export function FilePreview({ doc }) {
       </div>
     );
   }
-  if (isImage) return <img src={doc.file_url} alt={doc.file_name} className="w-full rounded-xl border border-line object-contain" />;
-  return (
-    <a href={doc.file_url} target="_blank" rel="noreferrer" className="flex aspect-[4/3] flex-col items-center justify-center rounded-xl border border-line bg-cream/50 text-sm font-medium text-leaf">
-      <Icon name="file" className="mb-2 h-8 w-8" /> {t('vault:detail.openPdf')}
+  const openLink = (
+    <a href={doc.file_url} target="_blank" rel="noreferrer"
+      className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-leaf hover:underline">
+      <Icon name="file" className="h-4 w-4" /> {t(isImage ? 'vault:detail.openImage' : 'vault:detail.openPdf')}
     </a>
+  );
+  if (isImage) {
+    return (
+      <div>
+        <a href={doc.file_url} target="_blank" rel="noreferrer" title={t('vault:detail.openImage')}>
+          <img src={doc.file_url} alt={doc.file_name} className="w-full cursor-zoom-in rounded-xl border border-line object-contain" />
+        </a>
+        {openLink}
+      </div>
+    );
+  }
+  // PDFs render inline (browser viewer); the link opens them full-size in a new tab.
+  return (
+    <div>
+      <iframe src={doc.file_url} title={doc.file_name}
+        className="h-[28rem] w-full rounded-xl border border-line bg-cream/50" />
+      {openLink}
+    </div>
   );
 }
 
@@ -114,9 +132,15 @@ export default function DocumentDetail() {
       </div>
 
       {needsConfirm && (
-        <Banner tone="warn" className="mb-5" title={t('vault:detail.mismatchBanner', { count: mismatch.length })}>
-          {t('vault:detail.mismatchBannerBody')}
-        </Banner>
+        <div className="mb-5 flex items-start gap-4 rounded-2xl border-2 border-danger bg-danger-soft px-5 py-4 text-danger shadow-sm" role="alert">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger text-white">
+            <Icon name="alert" className="h-6 w-6" strokeWidth={2.5} />
+          </span>
+          <div>
+            <p className="text-lg font-bold">{t('vault:detail.mismatchBanner', { count: mismatch.length })}</p>
+            <p className="mt-0.5 text-sm font-medium text-danger/90">{t('vault:detail.mismatchBannerBody')}</p>
+          </div>
+        </div>
       )}
       {d.status === 'rejected' && (
         <Banner className="mb-5" title={t('vault:list.rejectedTitle')}
@@ -154,14 +178,14 @@ export default function DocumentDetail() {
             {fields.map((f) => {
               const m = mismatchByField[f];
               return (
-                <div key={f} className={cx('border-b border-line px-5 py-4 last:border-0', m && !m.resolution && 'bg-amber-soft/40')}>
+                <div key={f} className={cx('border-b border-line px-5 py-4 last:border-0', m && !m.resolution && 'border-l-4 border-l-danger bg-danger-soft/50')}>
                   <p className="label-caps">{t(`vault:field.${f}`, { defaultValue: f })}</p>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-                    <p className={cx('font-medium', m && 'text-amber-ink')}>{fieldValue(f, d.ocr_fields[f])}</p>
-                    {m ? <Pill tone={m.resolution ? 'neutral' : 'warn'} icon="alert">{t('vault:detail.mismatch')}</Pill>
+                    <p className={cx('font-medium', m && !m.resolution && 'font-semibold text-danger')}>{fieldValue(f, d.ocr_fields[f])}</p>
+                    {m ? <Pill tone={m.resolution ? 'neutral' : 'bad'} icon="alert" className={m.resolution ? '' : '!bg-danger px-3 py-1 text-sm font-semibold !text-white'}>{t('vault:detail.mismatch')}</Pill>
                       : COMPARED.includes(f) ? <Pill tone="good" icon="check">{t('vault:detail.match')}</Pill>
                         : <Pill tone="neutral">{t('vault:detail.readOnly')}</Pill>}
-                    <p className={cx('text-right text-sm', m ? 'text-amber-ink' : 'text-muted')}>
+                    <p className={cx('text-right text-sm', m && !m.resolution ? 'font-semibold text-danger' : 'text-muted')}>
                       {m ? fieldValue(f, m.profile_value) : COMPARED.includes(f) ? t('vault:detail.sameAsProfile') : t('vault:detail.notInProfile')}
                     </p>
                   </div>

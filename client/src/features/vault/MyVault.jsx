@@ -35,6 +35,9 @@ export default function MyVault() {
     setUpload(null);
     reload();
     if (doc.status === 'action_required') {
+      const count = (doc.mismatch || []).length;
+      toast(t('vault:toast.mismatchBody', { kind: t(`vault:kind.${doc.kind}`) }), 'bad',
+        { title: t('vault:toast.mismatchTitle', { count }), duration: 8000 });
       navigate(`/student/vault/${doc.id}`);
     } else {
       toast(t('vault:toast.uploaded', { kind: t(`vault:kind.${doc.kind}`) }));

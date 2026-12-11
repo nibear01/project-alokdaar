@@ -16,11 +16,33 @@ import Icon from '../../common/components/Icon.jsx';
 import { Button, Field, Select, cx } from '../../common/components/ui.jsx';
 import { KINDS, checkFile, formatBytes, uploadDocument, waitForOcr } from './vaultUi.jsx';
 
+const STAGES = ['signing', 'uploading', 'registering', 'reading'];
+
+/** Step-based progress bar: each stage fills its share; the current one pulses. */
+function UploadProgress({ stage, className }) {
+  const { t } = useTranslation();
+  const index = Math.max(0, STAGES.indexOf(stage));
+  const pct = Math.round(((index + 0.5) / STAGES.length) * 100);
+  return (
+    <div className={cx('rounded-xl border border-line bg-cream/50 px-4 py-3', className)} role="progressbar"
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={t(`vault:upload.progress.${STAGES[index]}`)}>
+      <div className="mb-2 flex items-center justify-between text-sm font-semibold">
+        <span>{t(`vault:upload.progress.${STAGES[index]}`)}…</span>
+        <span className="text-xs text-muted">{index + 1} / {STAGES.length}</span>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-line/70">
+        <div className="h-full animate-pulse rounded-full bg-leaf transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function UploadDialog({ open, onClose, initialKind, forceReplace = false, onDone }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState(initialKind || KINDS[0]);
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
+  const uploadedRef = useRef(null); // storage ref from an attempt that hit DOCUMENT_EXISTS
   const [stage, setStage] = useState('idle'); // idle | signing | uploading | registering | reading
   const [error, setError] = useState(null);
   const [needsReplace, setNeedsReplace] = useState(false);
@@ -29,7 +51,7 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
   useEffect(() => {
     if (open) {
       setKind(initialKind || KINDS[0]);
-      setFile(null); setError(null); setStage('idle'); setNeedsReplace(false);
+      setFile(null); setError(null); setStage('idle'); setNeedsReplace(false); uploadedRef.current = null;
     }
   }, [open, initialKind]);
 
@@ -38,6 +60,7 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
   const pick = (f) => {
     setFile(f || null);
     setNeedsReplace(false);
+    uploadedRef.current = null;
     const problem = f ? checkFile(f) : null;
     setError(problem ? { message: t(problem) } : null);
   };
@@ -47,13 +70,14 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
     if (problem) { setError({ message: t(problem) }); return; }
     setError(null);
     try {
-      const doc = await uploadDocument({ file, kind, replace, onStage: setStage });
+      const doc = await uploadDocument({ file, kind, replace, onStage: setStage, ref: uploadedRef.current });
+      uploadedRef.current = null;
       setStage('reading');
       const settled = await waitForOcr(doc.id);
       onDone?.(settled);
     } catch (err) {
       setStage('idle');
-      if (err.code === 'DOCUMENT_EXISTS') { setNeedsReplace(true); return; }
+      if (err.code === 'DOCUMENT_EXISTS') { uploadedRef.current = err.uploadedRef || null; setNeedsReplace(true); return; }
       setError(err);
     }
   };
@@ -81,6 +105,7 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
           <span className="h-12 w-12 animate-spin rounded-full border-4 border-leaf border-r-transparent" />
           <p className="mt-5 font-semibold">{t('vault:upload.reading')}</p>
           <p className="mt-1 max-w-sm text-sm text-muted">{t('vault:upload.readingBody', { name: file?.name })}</p>
+          <UploadProgress stage="reading" className="mt-5 w-full max-w-sm text-left" />
           <ul className="mt-5 space-y-1.5 text-left text-xs text-muted">
             <li className="flex items-center gap-2"><Icon name="check" className="h-3.5 w-3.5 text-leaf" /> {t('vault:upload.step.uploaded')}</li>
             <li className="flex items-center gap-2"><span className="h-3.5 w-3.5 animate-pulse rounded-full bg-amber" /> {t('vault:upload.step.extract')}</li>
@@ -90,7 +115,7 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
       ) : (
         <div className="space-y-4">
           <Field label={t('vault:upload.kind')} htmlFor="vault-kind">
-            <Select id="vault-kind" value={kind} disabled={busy || Boolean(initialKind)} onChange={(e) => { setKind(e.target.value); setNeedsReplace(false); }}>
+            <Select id="vault-kind" value={kind} disabled={busy || Boolean(initialKind)} onChange={(e) => { setKind(e.target.value); setNeedsReplace(false); uploadedRef.current = null; }}>
               {KINDS.map((k) => <option key={k} value={k}>{t(`vault:kind.${k}`)}</option>)}
             </Select>
           </Field>
@@ -120,11 +145,13 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
               <Icon name="file" className="h-5 w-5 shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{file.name}</p>
-                <p className="text-xs text-muted">{formatBytes(file.size)}{busy && ` · ${t(`vault:upload.stage.${stage}`)}`}</p>
+                <p className="text-xs text-muted">{formatBytes(file.size)}</p>
               </div>
               {!busy && <button type="button" className="rounded-full p-1 text-muted hover:bg-forest/5" onClick={() => pick(null)} aria-label={t('actions.cancel')}><Icon name="x" /></button>}
             </div>
           )}
+
+          {busy && <UploadProgress stage={stage} />}
 
           {needsReplace && (
             <Banner tone="warn" title={t('vault:upload.existsTitle', { kind: t(`vault:kind.${kind}`) })}>

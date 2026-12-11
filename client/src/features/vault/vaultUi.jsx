@@ -20,7 +20,7 @@ export const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/png', 'image/we
 
 const TONES = {
   processing: 'info',
-  action_required: 'warn',
+  action_required: 'bad',
   pending: 'warn',
   verified: 'good',
   rejected: 'bad',
@@ -57,13 +57,20 @@ export function checkFile(file) {
  * own profile, so the whole flow still runs.
  * Throws ApiError (e.g. 409 DOCUMENT_EXISTS when replace is false).
  */
-export async function uploadDocument({ file, kind, replace = false, onStage }) {
+export async function uploadDocument({ file, kind, replace = false, onStage, ref: uploadedRef = null }) {
   const meta = { kind, file_name: file.name, mime_type: file.type, file_size_bytes: file.size };
-  onStage?.('signing');
-  const signed = await api('/documents/upload-sign', { method: 'POST', body: meta });
 
-  let ref;
-  if (signed.dev) {
+  // `uploadedRef`: the file already went to storage on a first attempt that hit
+  // DOCUMENT_EXISTS — reuse it on "Replace" instead of uploading a second copy.
+  let ref = uploadedRef;
+  let signed = null;
+  if (!ref) {
+    onStage?.('signing');
+    signed = await api('/documents/upload-sign', { method: 'POST', body: meta });
+  }
+  if (ref) {
+    // already in storage — go straight to registering
+  } else if (signed.dev) {
     ref = { file_url: `https://dev.alokdaar.local/vault/${encodeURIComponent(file.name)}` };
   } else {
     onStage?.('uploading');
@@ -81,8 +88,13 @@ export async function uploadDocument({ file, kind, replace = false, onStage }) {
   }
 
   onStage?.('registering');
-  const { document } = await api('/documents', { method: 'POST', body: { ...meta, ...ref, replace } });
-  return document;
+  try {
+    const { document } = await api('/documents', { method: 'POST', body: { ...meta, ...ref, replace } });
+    return document;
+  } catch (err) {
+    err.uploadedRef = ref; // lets the caller retry (e.g. Replace) without re-uploading
+    throw err;
+  }
 }
 
 /** Poll a document until OCR leaves `processing` (≤ ~30 s). */

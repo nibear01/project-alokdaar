@@ -59,3 +59,10 @@
   .no-print { display: none !important; }
   body { background: white; }
 }
+
+/* Toast countdown bar (Feedback.jsx) — shrinks to zero over the toast's lifetime. */
+@keyframes toast-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.toast-countdown { animation-name: toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }

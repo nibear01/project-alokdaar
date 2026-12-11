@@ -89,6 +89,12 @@
       "noFile": "Choose a file first.",
       "wrongType": "That file type isn't supported — use PDF, JPG, PNG or WEBP.",
       "tooLarge": "That file is larger than 5 MB. Compress it or photograph the page instead."
+    },
+    "progress": {
+      "signing": "Preparing upload",
+      "uploading": "Uploading file",
+      "registering": "Saving to your vault",
+      "reading": "Reading the document"
     }
   },
   "detail": {
@@ -118,7 +124,8 @@
     "deleteTitle": "Delete this document?",
     "deleteBody": "Your {{kind}} will be removed from the vault. Applications that need it will show a missing-document warning until you upload it again.",
     "devPreview": "Preview appears once file storage (Cloudinary) is connected. In dev mode only the file details are kept.",
-    "openPdf": "Open the PDF"
+    "openPdf": "Open the PDF in a new tab",
+    "openImage": "Open the image in a new tab"
   },
   "queue": {
     "title": "Verification queue",
@@ -191,6 +198,9 @@
   "toast": {
     "uploaded": "{{kind}} uploaded and sent for review",
     "confirmed": "Thanks — sent for verification",
-    "deleted": "Document deleted"
+    "deleted": "Document deleted",
+    "mismatchTitle_one": "We found {{count}} mismatch",
+    "mismatchTitle_other": "We found {{count}} mismatches",
+    "mismatchBody": "Your {{kind}} doesn't match your profile. Check the highlighted fields before it can be verified."
   }
 }
