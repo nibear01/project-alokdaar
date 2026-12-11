@@ -28,9 +28,10 @@ function withEligibility(program, snapshot) {
 
 /** Find scholarships (FR-DA-01/02): filters + per-card eligibility badge. */
 export async function search(user, f) {
-  const [snapshot, programs] = await Promise.all([
+  const [snapshot, programs, providers] = await Promise.all([
     repo.studentSnapshot(user.id),
     repo.openPrograms(user.id, f),
+    repo.openProviders(),
   ]);
   let items = programs.map((p) => withEligibility(p, snapshot));
   const matching = items.filter((p) => p.eligibility.eligible).length;
@@ -44,6 +45,7 @@ export async function search(user, f) {
     limit: f.limit,
     total,
     matching_profile: matching,
+    providers, // for the provider filter (FR-DA-01)
   };
 }
 

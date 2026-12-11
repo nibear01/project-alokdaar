@@ -13,7 +13,7 @@ unique index.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/discovery/programs?search&district&education_level&min_amount&deadline_within_days&eligible=true&sort=deadline\|amount\|newest&page&limit` | Open programmes with a per-card `eligibility` object and `days_left`; `matching_profile` powers "12 match your profile". `eligible=true` keeps only full matches |
+| `GET /api/discovery/programs?search&district&provider_id&education_level&min_amount&deadline_within_days&eligible=true&sort=deadline\|amount\|newest&page&limit` | Open programmes with a per-card `eligibility` object and `days_left`; `matching_profile` powers "12 match your profile". `eligible=true` keeps only full matches. `education_level` matches the programme's eligible levels (`criteria.education_levels`; no list = open to all levels), not just its headline level. `providers` (id, name, open_programs) feeds the provider dropdown |
 | `GET /api/discovery/programs/:id` | Detail + eligibility checklist ✓/✗ with **exact fail reasons** ("CGPA 3.2 < 3.5"), required docs vs vault, `can_apply` |
 | `GET /api/discovery/bookmarks` · `PUT`/`DELETE /api/discovery/bookmarks/:programId` | Saved list re-evaluates eligibility live (FR-DA-03) |
 

@@ -61,6 +61,8 @@
     "eligibleForMe": "আমার জন্য যোগ্য",
     "district": "জেলা",
     "anyDistrict": "যেকোনো জেলা",
+    "provider": "প্রদানকারী",
+    "anyProvider": "যেকোনো প্রদানকারী",
     "minAmount": "{{amount}}+",
     "closing30": "৩০ দিনের মধ্যে শেষ",
     "emptyTitle": "এই ফিল্টারে কোনো প্রোগ্রাম নেই",
