@@ -44,9 +44,14 @@ function ProfileCard({ profile, onSaved }) {
     setBusy(true);
     setFailure(null);
     try {
-      const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim() || null]));
-      await api('/me/profile', { method: 'PUT', body });
-      toast(t('discovery:records.saved'));
+      // Only send what changed. Empty fields fill at once; changes to values
+      // already on file go to an admin for approval (My profile shows the status).
+      const body = Object.fromEntries(Object.entries(form)
+        .filter(([k, v]) => v.trim() !== (profile[k] || ''))
+        .map(([k, v]) => [k, v.trim()]));
+      if (!Object.keys(body).length) return;
+      const res = await api('/me/profile/requests', { method: 'POST', body });
+      toast(res.request ? t('profile.req.sent') : t('discovery:records.saved'));
       onSaved();
     } catch (err) {
       setFailure(err);
@@ -59,6 +64,7 @@ function ProfileCard({ profile, onSaved }) {
     <Card as="form" onSubmit={save} className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.profile')}</h2>
       {failure && <Banner className="mt-3" title={failure.message} />}
+      <p className="mt-1 text-xs text-muted">{t('profile.req.recordsNote')}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={t('discovery:records.district')} htmlFor="r-dist">
           <Select id="r-dist" value={form.district} onChange={set('district')}>

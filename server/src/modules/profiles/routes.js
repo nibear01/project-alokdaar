@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../../config/db.js';
 import { authJwt, requireRole } from '../../middleware/auth.js';
-import { SCHOOL_LEVELS, TERTIARY_LEVELS, isSchoolLevel, isTertiaryLevel } from '../../lib/grades.js';
+import { SCHOOL_LEVELS, TERTIARY_LEVELS } from '../../lib/grades.js';
+import { applyFields, currentProfile, splitChanges } from './changeRequests.js';
 
 /**
  * Student profile (district/upazila/level/institution) — the impact map and
@@ -66,9 +67,9 @@ router.put(
     }
     const d = result.data;
 
-    // Education level decides the grade scale (SSC/HSC → GPA out of 5, else CGPA out of 4).
-    // Only known levels are accepted, and a diploma/university student can't switch back to
-    // SSC/HSC — that would unlock the 5-point scale for new terms.
+    // Filling an empty field is allowed here (first-time setup). Changing or
+    // clearing a value already on file goes through an admin-approved request
+    // (POST /api/me/profile/requests, changeRequests.js).
     if (d.education_level != null) {
       d.education_level = d.education_level.trim().toLowerCase();
       if (![...SCHOOL_LEVELS, ...TERTIARY_LEVELS].includes(d.education_level)) {
@@ -78,27 +79,19 @@ router.put(
         err.details = { education_level: [`Use one of: ${[...SCHOOL_LEVELS, ...TERTIARY_LEVELS].join(', ')}`] };
         throw err;
       }
-      const { rows: current } = await query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]);
-      if (isTertiaryLevel(current[0]?.education_level) && isSchoolLevel(d.education_level)) {
-        const err = new Error('You can’t move from diploma/university back to SSC/HSC. Contact support if your level was set by mistake.');
-        err.status = 409;
-        err.code = 'LEVEL_DOWNGRADE';
-        throw err;
-      }
     }
-
-    const { rows } = await query(
-      `INSERT INTO student_profiles (user_id, district, upazila, education_level, institution)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (user_id) DO UPDATE SET
-         district        = COALESCE($2, student_profiles.district),
-         upazila         = COALESCE($3, student_profiles.upazila),
-         education_level = COALESCE($4, student_profiles.education_level),
-         institution     = COALESCE($5, student_profiles.institution),
-         updated_at      = now()
-       RETURNING *`,
-      [req.user.id, d.district ?? null, d.upazila ?? null, d.education_level ?? null, d.institution ?? null],
-    );
+    const wanted = Object.fromEntries(Object.entries(d).filter(([, v]) => v != null && v !== ''));
+    const current = await currentProfile({ query }, req.user.id);
+    const { direct, review } = splitChanges(current, wanted);
+    if (Object.keys(review).length) {
+      const err = new Error('Changing information already on file needs admin approval. Send a change request from My profile.');
+      err.status = 409;
+      err.code = 'NEEDS_APPROVAL';
+      err.details = { fields: Object.keys(review) };
+      throw err;
+    }
+    if (Object.keys(direct).length) await applyFields({ query }, req.user.id, direct);
+    const { rows } = await query('SELECT * FROM student_profiles WHERE user_id = $1', [req.user.id]);
     res.json({ profile: rows[0] });
   }),
 );

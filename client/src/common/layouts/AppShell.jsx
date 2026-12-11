@@ -45,6 +45,7 @@ const NAV = {
     { to: '/admin', key: 'overview', end: true },
     { to: '/admin/documents', key: 'documentVerification', section: 'queues' },
     { to: '/admin/helpdesk', key: 'helpDesk' },
+    { to: '/admin/profile-requests', key: 'profileRequests' },
     { to: '/admin/programmes', key: 'programmes', section: 'platform' },
     { to: '/admin/review', key: 'reviewQueue' },
     { to: '/admin/impact', key: 'impactMap' },
@@ -56,6 +57,7 @@ const NAV = {
 
 /** One icon per nav key (common/components/Icon.jsx) so each destination is recognisable at a glance. */
 const NAV_ICONS = {
+  profileRequests: 'user',
   dashboard: 'home',
   overview: 'home',
   findScholarships: 'search',

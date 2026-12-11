@@ -49,7 +49,8 @@
       "queues": "Queues",
       "platform": "Platform"
     },
-    "myProfile": "My profile"
+    "myProfile": "My profile",
+    "profileRequests": "Profile changes"
   },
   "actions": {
     "retry": "Try again",
@@ -154,7 +155,36 @@
       "findScholarships": "Find scholarships"
     },
     "unfundedEligible": "{{n}} unfunded eligible",
-    "noDeadline": "Nothing due — browse open programmes"
+    "noDeadline": "Nothing due — browse open programmes",
+    "up": {
+      "title": "Coming up",
+      "window": "Next {{n}} days",
+      "empty": "Nothing due in the next two weeks.",
+      "reupload": "Re-upload your {{kind}}",
+      "reuploadSub": "Needed before your applications can move on",
+      "interview": "Interview",
+      "finishDraft": "Finish your draft",
+      "bookmarkCloses": "Bookmarked programme closes",
+      "now": "Now",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "inDays": "in {{n}} days"
+    },
+    "pipe": {
+      "title": "Your applications",
+      "all": "View all",
+      "submitted": "Submitted",
+      "under_review": "In review",
+      "shortlisted": "Shortlisted",
+      "decided": "Decided",
+      "approved_one": "{{n}} approved",
+      "approved_other": "{{n}} approved"
+    },
+    "rec": {
+      "title": "Recommended for you",
+      "empty": "You've applied to everything you qualify for right now.",
+      "seeAll": "See all {{n}} you qualify for"
+    }
   },
   "landing": {
     "badge": "Education aid, made transparent",
@@ -348,6 +378,57 @@
     "signOutAllBody": "You will be signed out here and on every other device, and will need to sign in again.",
     "notifications": "Notifications",
     "notificationsBody": "Choose whether decisions, interviews and payments also reach you by email or SMS.",
-    "manageNotifications": "Notification settings"
+    "manageNotifications": "Notification settings",
+    "field": {
+      "name": "Name",
+      "phone": "Phone",
+      "district": "District",
+      "upazila": "Upazila",
+      "education_level": "Education level",
+      "institution": "Institution"
+    },
+    "req": {
+      "edit": "Edit details",
+      "editTitle": "Edit your details",
+      "intro": "Empty fields are saved right away. Changes to information already on file are checked by an admin first, because they decide which scholarships you qualify for.",
+      "willSave": "Saved right away",
+      "willReview": "Needs admin approval",
+      "reason": "Why the change? (optional)",
+      "reasonHint": "E.g. \"Moved to Dhaka for university\" — helps the admin approve faster.",
+      "send": "Send for approval",
+      "sent": "Sent for approval — you will be notified when an admin decides",
+      "saved": "Saved",
+      "pendingTitle": "Change request waiting for approval (sent {{date}})",
+      "pendingBody": "Your details stay as they are until an admin approves:",
+      "cancel": "Cancel request",
+      "cancelled": "Request cancelled",
+      "oneAtATime": "You already have a request waiting for approval",
+      "approvedTitle": "Your profile change was approved",
+      "approvedBody": "Approved on {{date}}. Your details below are up to date.",
+      "rejectedTitle": "Your last profile change was not approved",
+      "rejectedBody": "You can send a new request with the correct details.",
+      "recordsNote": "Changing details already on file sends a request to an admin; empty fields save straight away."
+    },
+    "admin": {
+      "title": "Profile changes",
+      "subtitle": "Students asking to change details that decide their eligibility. Approving updates their profile.",
+      "status": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Student says",
+      "decidedBy": "{{name}} · {{when}}",
+      "emptyPending": "No changes waiting for approval",
+      "empty": "Nothing here yet",
+      "approvedToast": "{{name}}'s profile updated",
+      "rejectedToast": "Request rejected; the student has been told why",
+      "rejectTitle": "Reject {{name}}'s change?",
+      "noteLabel": "Reason (sent to the student)",
+      "noteHint": "E.g. \"Upload proof of your new institution first.\""
+    }
   }
 }

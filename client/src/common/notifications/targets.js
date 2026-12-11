@@ -14,6 +14,7 @@ export function notificationTarget(n, role = 'student') {
 
   if (role === 'admin') {
     if (name.startsWith('ticket_')) return idFrom(kind) ? `/admin/helpdesk/${idFrom(kind)}` : '/admin/helpdesk';
+    if (name.startsWith('profile_change')) return '/admin/profile-requests';
     if (name === 'document_review') return idFrom(kind) ? `/admin/documents/${idFrom(kind)}` : '/admin/documents';
     if (name.startsWith('program_')) return '/admin/programmes';
     if (name.startsWith('donation_')) return '/admin/donations';
@@ -32,6 +33,7 @@ export function notificationTarget(n, role = 'student') {
   }
 
   // student
+  if (name.startsWith('profile_change')) return '/student/profile';
   if (name.startsWith('renewal_')) return '/student/records';
   if (name.startsWith('document_')) return '/student/vault';
   if (name.startsWith('ticket_')) return idFrom(kind) ? `/student/assistant/tickets/${idFrom(kind)}` : '/student/assistant';
@@ -58,6 +60,9 @@ export function notificationLook(kind) {
     document_rejected: { icon: 'alert', tone: 'bad' },
     dropout_recommendation: { icon: 'trendingDown', tone: 'warn' },
     ticket_resolved: { icon: 'check', tone: 'good' },
+    profile_change_requested: { icon: 'user', tone: 'info' },
+    profile_change_approved: { icon: 'check', tone: 'good' },
+    profile_change_rejected: { icon: 'alert', tone: 'bad' },
     ticket_reply: { icon: 'chat', tone: 'info' },
     program_published: { icon: 'layers', tone: 'good' },
     program_auto_closed: { icon: 'lock', tone: 'warn' },

@@ -71,7 +71,10 @@ function ProviderAvatar({ name }) {
 
 export default function MyApplications() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState(() => {
+    const want = new URLSearchParams(window.location.search).get('tab');
+    return TABS.some(([k]) => k === want) ? want : 'all';
+  });
   const { data, error, loading, reload } = useApi('/discovery/applications', { limit: 100 });
   const items = data?.items || [];
   const count = (key) => items.filter(TABS.find(([k]) => k === key)[1]).length;

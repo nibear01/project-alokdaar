@@ -7,7 +7,7 @@
  *          (students) the profile used for eligibility, and signed-in devices.
  *          Editing stays where it already lives (My records, notification prefs).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api, setAccessToken } from '../api/client.js';
@@ -20,6 +20,7 @@ import Icon from '../components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatTaka, initials } from '../lib/format.js';
 import { districtLabel } from '../lib/districts.js';
 import { formatGrade } from '../lib/grades.js';
+import { EditProfileDialog, RequestStatus } from './ProfileChange.jsx';
 
 function Row({ label, children }) {
   return (
@@ -53,12 +54,16 @@ function deviceName(ua = '') {
 
 export default function Profile() {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
   const role = user?.role;
   const student = role === 'student';
   const sp = useApi(student ? '/me/profile' : null);
+  const requests = useApi(student ? '/me/profile/requests' : null);
+  const [editing, setEditing] = useState(false);
   const sessions = useApi('/auth/sessions');
+  // Name/phone may have changed since sign-in (an admin approved a request).
+  useEffect(() => { refreshUser?.(); }, [refreshUser]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const p = sp.data?.profile;
@@ -91,8 +96,15 @@ export default function Profile() {
               : <Pill tone="warn">{t('profile.unverified')}</Pill>}
           </div>
         </div>
-        {student && <Button variant="outline" to="/student/records"><Icon name="sliders" className="h-4 w-4" /> {t('profile.editRecords')}</Button>}
+        {student && (
+          <Button variant="outline" disabled={!p || Boolean(requests.data?.pending)} onClick={() => setEditing(true)}
+            title={requests.data?.pending ? t('profile.req.oneAtATime') : undefined}>
+            <Icon name="sliders" className="h-4 w-4" /> {t('profile.req.edit')}
+          </Button>
+        )}
       </Card>
+
+      {student && <RequestStatus data={requests.data} onChanged={() => { requests.reload(); sp.reload(); }} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard icon="user" title={t('profile.account')}>
@@ -143,6 +155,11 @@ export default function Profile() {
           </div>
         </SectionCard>
       </div>
+
+      {student && (
+        <EditProfileDialog open={editing} onClose={() => setEditing(false)} profile={p}
+          onSaved={() => { requests.reload(); sp.reload(); refreshUser?.(); }} />
+      )}
 
       <Dialog open={confirm} onClose={() => setConfirm(false)} icon="alert" tone="bad"
         title={t('profile.signOutAllTitle')}

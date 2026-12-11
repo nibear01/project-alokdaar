@@ -200,7 +200,9 @@ async function main() {
   const adminDocs = [];
   for (const s of students) {
     const t = s.user.token;
-    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst });
+    // Re-runs: a profile the student has since changed (via an approved request) is left alone.
+    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst })
+      .catch((e) => { if (e.code !== 'NEEDS_APPROVAL') throw e; });
     const [t1, t2] = s.terms;
     await call(t, 'POST', '/me/academic', { term: '2025-fall', cgpa: t1[0], attendance_pct: t1[1], institution: s.inst });
     await call(t, 'POST', '/me/academic', { term: '2026-spring', cgpa: t2[0], attendance_pct: t2[1], institution: s.inst });

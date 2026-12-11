@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Link } from 'react-router-dom';
-import { Button, Card, IconBadge, PageHeader, StatCard } from '../components/ui.jsx';
+import { Button, Card, IconBadge, PageHeader, StatCard, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
@@ -51,7 +51,7 @@ function nextStep(t, apps, bookmarks, docs) {
     .filter((a) => a.interview_at && new Date(a.interview_at).getTime() > now && a.status === 'shortlisted')
     .sort((a, b) => new Date(a.interview_at) - new Date(b.interview_at))[0];
   if (interview) {
-    const days = daysUntil(interview.interview_at);
+    const days = calendarDays(interview.interview_at);
     return {
       icon: 'video', tone: 'info',
       title: days <= 0 ? t('dashboard.next.interviewToday') : t('dashboard.next.interview', { count: days, n: formatNumber(days) }),
@@ -112,10 +112,173 @@ function NextStepCard({ step }) {
   );
 }
 
+/* ── Student dashboard sections ─────────────────────────────────────────── */
+
+const WINDOW_DAYS = 14;
+
+/** Dated things in the next two weeks (interviews, deadlines) plus undated
+ *  document problems, which always come first because they block everything. */
+function comingUp(t, apps, bookmarks, docs) {
+  const now = Date.now();
+  const soon = (d) => d && new Date(d).getTime() >= now - 36e5 && daysUntil(d) <= WINDOW_DAYS;
+  const rows = [];
+  (docs?.documents || []).filter((d) => d.status === 'action_required' || d.status === 'rejected').forEach((d) => rows.push({
+    key: `doc-${d.id}`, icon: 'alert', tone: 'bad', when: null,
+    title: t('dashboard.up.reupload', { kind: t(`vault:kind.${d.kind}`, { defaultValue: d.kind }) }),
+    sub: t('dashboard.up.reuploadSub'), to: `/student/vault/${d.id}`,
+  }));
+  apps.filter((a) => a.status === 'shortlisted' && soon(a.interview_at)).forEach((a) => rows.push({
+    key: `iv-${a.id}`, icon: 'video', tone: 'info', when: a.interview_at, time: true,
+    title: t('dashboard.up.interview'), sub: a.program_title,
+    to: '/student/interviews', href: a.meet_link || undefined,
+  }));
+  apps.filter((a) => a.status === 'draft' && soon(a.deadline)).forEach((a) => rows.push({
+    key: `dr-${a.id}`, icon: 'clipboard', tone: 'warn', when: a.deadline,
+    title: t('dashboard.up.finishDraft'), sub: a.program_title, to: `/student/apply/${a.program_id}`,
+  }));
+  (bookmarks || []).filter((p) => !p.application_id && p.status === 'open' && soon(p.deadline)).forEach((p) => rows.push({
+    key: `bm-${p.id}`, icon: 'bookmark', tone: 'good', when: p.deadline,
+    title: t('dashboard.up.bookmarkCloses'), sub: p.title, to: `/student/scholarships/${p.id}`,
+  }));
+  return rows.sort((a, b) => (a.when ? new Date(a.when).getTime() : 0) - (b.when ? new Date(b.when).getTime() : 0)).slice(0, 5);
+}
+
+function WhenBadge({ when, time }) {
+  const { t } = useTranslation();
+  if (!when) return <span className="w-14 shrink-0 text-center text-[11px] font-semibold uppercase text-danger">{t('dashboard.up.now')}</span>;
+  const d = new Date(when);
+  const days = calendarDays(when);
+  return (
+    <span className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg py-1 leading-tight', days <= 2 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-forest')}>
+      <span className="text-[10px] font-semibold uppercase">{d.toLocaleDateString(undefined, { month: 'short' })}</span>
+      <span className="font-display text-lg font-semibold">{d.getDate()}</span>
+      {time && <span className="text-[10px]">{d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>}
+    </span>
+  );
+}
+
+function ComingUp({ rows }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="h-4 w-4 text-leaf" />{t('dashboard.up.title')}</h2>
+        <span className="text-xs text-muted">{t('dashboard.up.window', { n: formatNumber(WINDOW_DAYS) })}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.up.empty')}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={r.key}>
+              <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-cream">
+                <WhenBadge when={r.when} time={r.time} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-sm font-medium"><Icon name={r.icon} className={cx('h-3.5 w-3.5', TONE_TEXT[r.tone])} />{r.title}</span>
+                  <span className="block truncate text-xs text-muted">{r.sub}</span>
+                </span>
+                {r.when && <span className="shrink-0 text-xs text-muted">{relDays(t, r.when)}</span>}
+                <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const TONE_TEXT = { bad: 'text-danger', warn: 'text-amber-ink', good: 'text-leaf', info: 'text-info' };
+
+/** Calendar days from today (local time): something at 06:55 today is "Today", not "in 1 day". */
+function calendarDays(when) {
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((day(new Date(when)) - day(new Date())) / 86400000);
+}
+
+function relDays(t, when) {
+  const n = calendarDays(when);
+  return n <= 0 ? t('dashboard.up.today') : n === 1 ? t('dashboard.up.tomorrow') : t('dashboard.up.inDays', { n: formatNumber(n) });
+}
+
+/** Where every submitted application currently sits, left to right. */
+const STAGES = [
+  { key: 'submitted', statuses: ['submitted'], tab: 'active', color: 'bg-line' },
+  { key: 'under_review', statuses: ['under_review', 'waitlisted'], tab: 'active', color: 'bg-sage' },
+  { key: 'shortlisted', statuses: ['shortlisted'], tab: 'interviews', color: 'bg-amber' },
+  { key: 'decided', statuses: ['approved', 'rejected'], tab: 'decided', color: 'bg-leaf' },
+];
+
+function Pipeline({ apps }) {
+  const { t } = useTranslation();
+  const counts = STAGES.map((s) => apps.filter((a) => s.statuses.includes(a.status)).length);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const approved = apps.filter((a) => a.status === 'approved').length;
+  if (!total) return null;
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="trendingUp" className="h-4 w-4 text-leaf" />{t('dashboard.pipe.title')}</h2>
+        <Link to="/student/applications" className="text-xs font-medium text-leaf hover:underline">{t('dashboard.pipe.all')}</Link>
+      </div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-cream" role="img" aria-label={t('dashboard.pipe.title')}>
+        {STAGES.map((s, i) => counts[i] > 0 && <span key={s.key} className={cx(s.color, 'border-r-2 border-white last:border-0')} style={{ width: `${(counts[i] / total) * 100}%` }} />)}
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {STAGES.map((s, i) => (
+          <Link key={s.key} to={`/student/applications?tab=${s.tab}`} className="rounded-lg px-2 py-1.5 hover:bg-cream">
+            <span className="flex items-center gap-1.5 text-[11px] text-muted"><span className={cx('h-2 w-2 rounded-full', s.color)} />{t(`dashboard.pipe.${s.key}`)}</span>
+            <span className="font-display text-xl font-semibold">{formatNumber(counts[i])}</span>
+          </Link>
+        ))}
+      </div>
+      {approved > 0 && <p className="mt-2 text-xs text-leaf">{t('dashboard.pipe.approved', { count: approved, n: formatNumber(approved) })}</p>}
+    </Card>
+  );
+}
+
+/** A few open programmes the student qualifies for but hasn't applied to. */
+function Recommended({ programs, total }) {
+  const { t } = useTranslation();
+  const picks = (programs || []).filter((p) => !p.application_id).slice(0, 3);
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="star" className="h-4 w-4 text-amber-ink" />{t('dashboard.rec.title')}</h2>
+      </div>
+      {picks.length === 0 ? (
+        <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.rec.empty')}</p>
+      ) : (
+        <ul className="space-y-2">
+          {picks.map((p) => (
+            <li key={p.id}>
+              <Link to={`/student/scholarships/${p.id}`} className="block rounded-xl border border-line p-3 transition-colors hover:border-sage hover:bg-cream/60">
+                <p className="eyebrow truncate">{displayName(p.provider_name)}</p>
+                <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug">{p.title}</p>
+                <div className="mt-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold">{formatTaka(p.amount_per_student)}</span>
+                  {p.days_left != null && (
+                    <span className={cx('rounded-full px-2 py-0.5', p.days_left <= 7 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-muted')}>
+                      {t('dashboard.days', { count: p.days_left })}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/student/scholarships?eligible=true" className="mt-3 inline-flex items-center gap-1 self-start text-xs font-medium text-leaf hover:underline">
+        {t('dashboard.rec.seeAll', { n: formatNumber(total || 0) })} <Icon name="chevronRight" className="h-3.5 w-3.5" />
+      </Link>
+    </Card>
+  );
+}
+
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents']);
-  const [apps, bookmarks, docs] = results;
+  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6']);
+  const [apps, bookmarks, docs, recs] = results;
   const all = apps?.items || [];
   const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
@@ -147,7 +310,17 @@ function StudentDashboard({ name }) {
           iconTone="warn"
         />
       </StatGrid>
-      {/* No quick links here: the next-step card + tiles cover it and the sidebar has the rest. */}
+      {loading ? (
+        <div className="mt-6 grid gap-6 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div>
+      ) : (
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            <ComingUp rows={comingUp(t, all, bookmarks?.items, docs)} />
+            <Pipeline apps={items} />
+          </div>
+          <Recommended programs={recs?.items} total={recs?.total} />
+        </div>
+      )}
     </>
   );
 }
