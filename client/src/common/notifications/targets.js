@@ -48,6 +48,22 @@ export function notificationTarget(n, role = 'student') {
 /** Icon name (common/components/Icon.jsx) + tone for a notification kind. */
 export function notificationLook(kind) {
   const k = String(kind || '').split(':')[0];
+  const exact = {
+    application_shortlisted: { icon: 'star', tone: 'good' },
+    application_submitted: { icon: 'clipboard', tone: 'info' },
+    application_received: { icon: 'clipboard', tone: 'info' },
+    application_under_review: { icon: 'eye', tone: 'info' },
+    application_withdrawn: { icon: 'x', tone: 'warn' },
+    document_verified: { icon: 'fileCheck', tone: 'good' },
+    document_rejected: { icon: 'alert', tone: 'bad' },
+    dropout_recommendation: { icon: 'trendingDown', tone: 'warn' },
+    ticket_resolved: { icon: 'check', tone: 'good' },
+    ticket_reply: { icon: 'chat', tone: 'info' },
+    program_published: { icon: 'layers', tone: 'good' },
+    program_auto_closed: { icon: 'lock', tone: 'warn' },
+    interview_rescheduled: { icon: 'calendar', tone: 'warn' },
+  };
+  if (exact[k]) return exact[k];
   if (k === 'application_approved' || k === 'waitlist_promoted') return { icon: 'check', tone: 'good' };
   if (k === 'renewal_hold' || k === 'renewal_hold_student' || k === 'renewal_on_hold') return { icon: 'clock', tone: 'bad' };
   if (k === 'renewal_terminated') return { icon: 'alert', tone: 'bad' };

@@ -263,7 +263,8 @@
     "withdrawApproved": "You've been approved — withdrawing releases your seat to the next student on the waitlist.",
     "reason": "Reason (optional)",
     "keep": "Keep application",
-    "withdrawn": "Application withdrawn"
+    "withdrawn": "Application withdrawn",
+    "inProgress": "In progress"
   },
   "records": {
     "subtitle": "Eligibility and ranking are calculated from these records — keep them up to date.",

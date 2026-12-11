@@ -11,7 +11,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Pill, ProgressBar } from '../../common/components/ui.jsx';
+import { Button, Card, cx, Pill, ProgressBar } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
@@ -75,6 +75,7 @@ export default function ProgrammeDetail() {
       }
     : { label: t('discovery:detail.start'), to: data.can_apply ? `/student/apply/${p.id}` : undefined, disabled: !data.can_apply };
 
+  const phase = p.days_left != null && p.days_left >= 0 ? 0 : 1; // open → applications; closed → shortlisting
   const timeline = [
     [t('discovery:detail.tl.close'), formatDate(p.deadline)],
     [t('discovery:detail.tl.shortlist'), t('discovery:detail.tl.shortlistWhen')],
@@ -137,9 +138,9 @@ export default function ProgrammeDetail() {
             <h2 className="text-2xl font-semibold">{t('discovery:detail.timeline')}</h2>
             <ol className="mt-4 grid gap-4 sm:grid-cols-4">
               {timeline.map(([label, when], i) => (
-                <li key={label}>
-                  <span className="block rounded-full bg-cream px-3 py-0.5 text-xs text-muted">{formatNumber(i + 1)}</span>
-                  <p className="mt-2 text-sm font-medium">{label}</p>
+                <li key={label} aria-current={i === phase ? 'step' : undefined}>
+                  <span className={cx('block rounded-full px-3 py-0.5 text-xs', i === phase ? 'bar-flow bg-amber font-semibold text-forest' : i < phase ? 'bg-sage-soft text-leaf' : 'bg-cream text-muted')}>{formatNumber(i + 1)}</span>
+                  <p className={cx('mt-2 text-sm font-medium', i === phase && 'font-semibold')}>{label}</p>
                   <p className="text-xs text-muted">{when}</p>
                 </li>
               ))}

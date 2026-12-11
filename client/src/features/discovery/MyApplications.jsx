@@ -43,11 +43,13 @@ function ProgressTrack({ status }) {
     <ol className="mt-3 flex items-center gap-1.5" aria-label={t('discovery:myapps.track.label')}>
       {labels.map((label, i) => {
         const done = i <= reached;
-        const color = !done ? 'bg-line' : i === 3 ? DECISION_TONE[status] || 'bg-leaf' : 'bg-leaf';
+        const now = i === reached + 1; // the step the application is waiting on
+        const color = now ? 'bg-amber bar-flow' : !done ? 'bg-line' : i === 3 ? DECISION_TONE[status] || 'bg-leaf' : 'bg-leaf';
+        const here = now || (reached === 3 && i === 3);
         return (
-          <li key={label} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={i === reached ? 'step' : undefined}>
+          <li key={label} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={here ? 'step' : undefined}>
             <span className={cx('h-1.5 rounded-full', color)} />
-            <span className={cx('truncate text-[11px]', i === reached ? 'font-semibold text-forest' : done ? 'text-muted' : 'text-muted/60')}>{label}</span>
+            <span className={cx('truncate text-[11px]', now ? 'font-semibold text-amber-ink' : here ? 'font-semibold text-forest' : done ? 'text-muted' : 'text-muted/60')}>{label}</span>
           </li>
         );
       })}

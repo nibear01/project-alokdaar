@@ -487,7 +487,7 @@ export default function ApplyWizard() {
           {steps.map(([label, sub], i) => (
             <li key={label} className="flex min-w-[150px] flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
               <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                i < step ? 'bg-leaf text-white' : i === step ? 'bg-forest text-white' : 'bg-line text-muted')}>
+                i < step ? 'bg-leaf text-white' : i === step ? 'step-current bg-forest text-white' : 'bg-line text-muted')}>
                 {i < step ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : formatNumber(i + 1)}
               </span>
               <span className="leading-tight">

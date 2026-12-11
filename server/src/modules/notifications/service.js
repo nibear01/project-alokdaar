@@ -17,6 +17,7 @@ export async function listMine(user, filters) {
   return {
     items: rows.map(({ total_count, ...n }) => n),
     unread: await repo.unreadCount(user.id),
+    unread_by_category: await repo.unreadByCategory(user.id),
     page: filters.page,
     limit: filters.limit,
     total,
@@ -27,6 +28,12 @@ export async function markRead(user, id) {
   const row = await repo.markRead(user.id, id);
   if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
   return { id: row.id, read_at: row.read_at, unread: await repo.unreadCount(user.id) };
+}
+
+export async function markUnread(user, id) {
+  const row = await repo.markUnread(user.id, id);
+  if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
+  return { id: row.id, read_at: null, unread: await repo.unreadCount(user.id) };
 }
 
 export async function markAllRead(user) {

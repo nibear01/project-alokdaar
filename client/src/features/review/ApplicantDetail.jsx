@@ -151,9 +151,9 @@ export default function ApplicantDetail() {
             <Card className="p-6">
               <h2 className="text-lg font-semibold">{t('review:detail.history')}</h2>
               <ol className="mt-3 space-y-3 text-sm">
-                {timeline.filter((e) => e.to_status !== 'draft').map((e, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />
+                {timeline.filter((e) => e.to_status !== 'draft').map((e, i, list) => (
+                  <li key={i} className="flex gap-3" aria-current={i === list.length - 1 ? 'step' : undefined}>
+                    <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', i === list.length - 1 ? 'step-current bg-amber' : 'bg-leaf')} />
                     <div>
                       <p className="font-medium">{t(`status.${e.to_status}`)} <span className="font-normal text-muted">· {displayName(e.actor_name)}</span></p>
                       <p className="text-xs text-muted">{formatDateTime(e.created_at)}{e.note && !e.note.startsWith('submitted') ? ` · ${e.note}` : ''}</p>

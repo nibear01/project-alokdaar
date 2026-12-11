@@ -283,7 +283,10 @@
     "loading": "Loading…",
     "empty": "You're all caught up",
     "viewAll": "View all notifications",
-    "markAll": "Mark all read"
+    "markAll": "Mark all read",
+    "new": "New",
+    "settings": "Notification settings",
+    "emptyBody": "Decisions, interviews and document checks will show up here."
   },
   "forgot": {
     "title": "Reset your password",

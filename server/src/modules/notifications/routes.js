@@ -69,6 +69,15 @@ router.post(
   }),
 );
 
+/** POST /api/notifications/:id/unread — put it back in the unread list */
+router.post(
+  '/:id/unread',
+  authJwt,
+  handle(async (req, res) => {
+    res.json(await service.markUnread(req.user, Number(req.params.id)));
+  }),
+);
+
 /** POST /api/notifications/:id/read */
 router.post(
   '/:id/read',

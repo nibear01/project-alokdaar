@@ -51,6 +51,42 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
+/* ---- "You are here" in every progress tracker ----------------------------
+ * .step-current  on a round step dot: an amber ring pulses outward.
+ * .bar-flow      on a bar / segment that is in progress: a shine sweeps across.
+ * .line-flow     on a vertical connector leading into the current step.
+ * All three stop under prefers-reduced-motion (rule below). */
+.step-current { position: relative; }
+.step-current::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 9999px;
+  border: 2px solid #F0B429; opacity: 0; pointer-events: none;
+  animation: step-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes step-ping {
+  0% { transform: scale(0.85); opacity: 0.8; }
+  80%, 100% { transform: scale(1.55); opacity: 0; }
+}
+.bar-flow {
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  background-size: 250% 100%; background-repeat: no-repeat;
+  animation: bar-flow 1.6s linear infinite;
+}
+@keyframes bar-flow { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+.line-flow {
+  background-image: linear-gradient(to bottom, #4A7A35 0%, #F0B429 50%, #4A7A35 100%);
+  background-size: 100% 200%;
+  animation: line-flow 1.6s linear infinite;
+}
+@keyframes line-flow { from { background-position: 0 0; } to { background-position: 0 -200%; } }
+
+/* Bell wiggles when a new notification arrives; panels pop in. */
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); }
+}
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

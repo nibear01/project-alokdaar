@@ -31,7 +31,7 @@ function UploadProgress({ stage, className }) {
         <span className="text-xs text-muted">{index + 1} / {STAGES.length}</span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-line/70">
-        <div className="h-full animate-pulse rounded-full bg-leaf transition-[width] duration-500" style={{ width: `${pct}%` }} />
+        <div className="bar-flow h-full rounded-full bg-leaf transition-[width] duration-500" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

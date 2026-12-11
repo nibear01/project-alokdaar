@@ -13,19 +13,29 @@
  *       pop-ups and this page agree. (Extended by Naved Abrar Nibir, 22201025.)
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { Banner, EmptyState, ErrorState, Skeleton, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
-import { Button, Card, Chip, PageHeader, cx } from '../../common/components/ui.jsx';
-import { formatDateTime, formatNumber } from '../../common/lib/format.js';
+import { Button, Card, PageHeader, cx } from '../../common/components/ui.jsx';
+import { formatNumber } from '../../common/lib/format.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { refreshNotifications, useLiveNotifications } from '../../common/notifications/LiveNotifications.jsx';
-import { notificationLook, notificationTarget } from '../../common/notifications/targets.js';
+import { notificationTarget } from '../../common/notifications/targets.js';
+import NotificationItem, { CATEGORIES, collapse, groupByDay } from '../../common/notifications/NotificationItem.jsx';
 
-const iconFor = (kind) => notificationLook(kind).icon;
+const PAGE = 20;
+
+/** Mark every id of a (collapsed) row read or unread; returns the server's unread count. */
+export async function setRead(n, read) {
+  let res;
+  for (const id of n.ids || [n.id]) {
+    res = await api(`/notifications/${id}/${read ? 'read' : 'unread'}`, { method: 'POST' });
+  }
+  return res;
+}
 
 function Toggle({ checked, onChange, label, hint, disabled }) {
   return (
@@ -43,7 +53,7 @@ function Toggle({ checked, onChange, label, hint, disabled }) {
   );
 }
 
-function Preferences() {
+function Preferences({ role }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { data, error, loading, setData } = useApi('/notifications/preferences');
@@ -67,8 +77,11 @@ function Preferences() {
   };
 
   return (
-    <Card className="p-5">
-      <h2 className="text-lg font-semibold">{t('notifications:prefs.title')}</h2>
+    <Card id="preferences" className="scroll-mt-24 p-5">
+      <div className="flex items-center gap-2">
+        <Icon name="settings" className="h-4 w-4 text-leaf" />
+        <h2 className="text-lg font-semibold">{t('notifications:prefs.title')}</h2>
+      </div>
       <p className="mt-1 text-xs text-muted">{t('notifications:prefs.subtitle')}</p>
       {error && <Banner className="mt-3">{error.message}</Banner>}
       {loading && <div className="mt-3 space-y-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>}
@@ -81,10 +94,15 @@ function Preferences() {
             hint={t('notifications:prefs.smsHint')} onChange={(v) => update('sms_enabled', v)} />
         </div>
       )}
-      <div className="mt-4 rounded-xl bg-cream/70 px-4 py-3 text-xs text-muted">
-        <p className="font-semibold text-forest">{t('notifications:prefs.statusTitle')}</p>
-        <p className="mt-0.5">{t('notifications:prefs.statusBody')}</p>
-      </div>
+      {role === 'student' && (
+        <div className="mt-4 flex gap-3 rounded-xl bg-cream/70 px-4 py-3 text-xs text-muted">
+          <Icon name="chat" className="mt-0.5 h-4 w-4 shrink-0 text-leaf" />
+          <div>
+            <p className="font-semibold text-forest">{t('notifications:prefs.statusTitle')}</p>
+            <p className="mt-0.5">{t('notifications:prefs.statusBody')}</p>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
@@ -96,27 +114,52 @@ export default function NotificationCenter() {
   const { user } = useAuth();
   const role = user?.role || 'student';
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const { data, error, loading, reload, setData } = useApi('/notifications', { unread: unreadOnly ? 'true' : '', page, limit: 20 });
+  const [category, setCategory] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const { data, error, loading, reload, setData } = useApi('/notifications', {
+    unread: unreadOnly ? 'true' : undefined, category: category || undefined, limit,
+  });
   const items = data?.items || [];
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const byCat = data?.unread_by_category || {};
+  const groups = groupByDay(collapse(items));
+  const hasMore = data ? items.length < data.total && limit < 100 : false; // API caps limit at 100
+
   // Stay in sync with the header bell (e.g. "Mark all read" there, or a new notification arriving).
   const live = useLiveNotifications();
   useEffect(() => {
     if (data && live.unread !== data.unread) reload();
   }, [live.unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The bell's gear links to #preferences.
+  const location = useLocation();
+  useEffect(() => {
+    if (location.hash === '#preferences') document.getElementById('preferences')?.scrollIntoView({ behavior: 'smooth' });
+  }, [location.hash]);
+
+  const pick = (next) => { setCategory(next); setLimit(PAGE); };
+
+  const patch = (n, read) => setData((d) => d && ({
+    ...d,
+    items: d.items.map((x) => ((n.ids || [n.id]).includes(x.id) ? { ...x, read_at: read ? new Date().toISOString() : null } : x)),
+  }));
+
+  const toggleRead = async (n) => {
+    const read = !n.read_at;
+    patch(n, read);
+    try {
+      await setRead(n, read);
+      reload();
+      refreshNotifications();
+    } catch (err) {
+      patch(n, !read);
+      toast(err.message, 'bad');
+    }
+  };
+
   const open = async (n) => {
     if (!n.read_at) {
-      try {
-        const res = await api(`/notifications/${n.id}/read`, { method: 'POST' });
-        setData((d) => d && ({
-          ...d,
-          unread: res.unread,
-          items: d.items.map((x) => (x.id === n.id ? { ...x, read_at: res.read_at } : x)),
-        }));
-        refreshNotifications();
-      } catch { /* opening still works even if marking read fails */ }
+      patch(n, true);
+      try { await setRead(n, true); refreshNotifications(); } catch { /* opening still works */ }
     }
     const to = notificationTarget(n, role);
     if (to && to !== `/${role}/notifications`) navigate(to);
@@ -133,53 +176,72 @@ export default function NotificationCenter() {
     }
   };
 
+  const unread = data?.unread ?? 0;
+  const chip = (key, label, icon, count) => (
+    <button key={key || 'all'} type="button" onClick={() => pick(key)} aria-pressed={category === key}
+      className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+        category === key ? 'border-forest bg-forest text-white' : 'border-line bg-surface text-forest hover:border-leaf/50')}>
+      {icon && <Icon name={icon} className="h-3.5 w-3.5" />}
+      {label}
+      {count > 0 && (
+        <span className={cx('min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold',
+          category === key ? 'bg-amber text-forest' : 'bg-amber/25 text-amber-ink')}>{formatNumber(count)}</span>
+      )}
+    </button>
+  );
+
   return (
     <>
       <PageHeader
         title={t('nav.notifications')}
-        subtitle={data ? t('notifications:subtitle', { count: data.unread, n: formatNumber(data.unread) }) : ' '}
-        actions={data?.unread > 0 && <Button variant="outline" onClick={readAll}><Icon name="check" /> {t('notifications:markAll')}</Button>}
+        subtitle={data ? (unread ? t('notifications:subtitle', { count: unread, n: formatNumber(unread) }) : t('notifications:caughtUp')) : ' '}
+        actions={unread > 0 && <Button variant="outline" onClick={readAll}><Icon name="checkCheck" /> {t('notifications:markAll')}</Button>}
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div>
-          <div className="mb-4 flex gap-2">
-            <Chip active={!unreadOnly} onClick={() => { setUnreadOnly(false); setPage(1); }}>{t('notifications:all')}</Chip>
-            <Chip active={unreadOnly} onClick={() => { setUnreadOnly(true); setPage(1); }}>
-              {t('notifications:unread')}{data ? ` (${formatNumber(data.unread)})` : ''}
-            </Chip>
+        <div className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {chip('', t('notifications:all'), null, unread)}
+            {CATEGORIES.map(([key, icon]) => chip(key, t(`notifications:cat.${key}`), icon, byCat[key] || 0))}
+            <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
+              <button type="button" role="switch" aria-checked={unreadOnly} onClick={() => { setUnreadOnly((v) => !v); setLimit(PAGE); }}
+                className={cx('relative h-5 w-9 rounded-full transition-colors', unreadOnly ? 'bg-leaf' : 'bg-line')}>
+                <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', unreadOnly ? 'left-[18px]' : 'left-0.5')} />
+              </button>
+              {t('notifications:unreadOnly')}
+            </label>
           </div>
+
           {error && <ErrorState error={error} onRetry={reload} />}
-          {!error && loading && <SkeletonRows rows={6} />}
-          {!error && !loading && items.length === 0 && (
-            <EmptyState icon="check" title={unreadOnly ? t('notifications:emptyUnread') : t('notifications:emptyTitle')}
-              body={t('notifications:emptyBody')} />
+          {!error && loading && !data && <SkeletonRows rows={6} />}
+          {!error && data && items.length === 0 && (
+            <EmptyState icon={unreadOnly ? 'checkCheck' : 'bellOff'}
+              title={unreadOnly ? t('notifications:emptyUnread') : category ? t('notifications:emptyCategory') : t('notifications:emptyTitle')}
+              body={unreadOnly ? t('notifications:emptyUnreadBody') : t('notifications:emptyBody')}
+              action={(unreadOnly || category) && <Button variant="outline" onClick={() => { setUnreadOnly(false); pick(''); }}>{t('notifications:showAll')}</Button>} />
           )}
-          {!error && !loading && items.length > 0 && (
-            <Card className="divide-y divide-line overflow-hidden">
-              {items.map((n) => (
-                <button key={n.id} type="button" onClick={() => open(n)}
-                  className={cx('flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-cream/60', !n.read_at && 'bg-sage-soft/40')}>
-                  <span className={cx('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full', n.read_at ? 'bg-forest/5 text-forest/60' : 'bg-sage text-forest')}>
-                    <Icon name={iconFor(n.kind)} className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={cx('block text-sm', !n.read_at && 'font-semibold')}>{n.title}</span>
-                    {n.body && <span className="mt-0.5 line-clamp-2 block text-xs text-muted">{n.body}</span>}
-                    <span className="mt-1 block text-[11px] text-muted">{formatDateTime(n.created_at)}</span>
-                  </span>
-                  {!n.read_at && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-amber" aria-label={t('notifications:unread')} />}
-                </button>
-              ))}
-            </Card>
-          )}
-          {pages > 1 && (
-            <div className="mt-4 flex justify-end gap-2">
-              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('notifications:prev')}</Button>
-              <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('actions.next')}</Button>
+
+          <div className={cx('space-y-5 transition-opacity', loading && data && 'opacity-60')}>
+            {groups.map(([bucket, rows]) => (
+              <section key={bucket}>
+                <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{t(`notifications:day.${bucket}`)}</h2>
+                <Card className="overflow-hidden p-0">
+                  <ul className="divide-y divide-line">
+                    {rows.map((n) => <NotificationItem key={n.id} n={n} onOpen={open} onToggleRead={toggleRead} />)}
+                  </ul>
+                </Card>
+              </section>
+            ))}
+          </div>
+
+          {hasMore && (
+            <div className="mt-5 text-center">
+              <Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + PAGE)}>{t('notifications:showMore')}</Button>
             </div>
           )}
         </div>
-        <Preferences />
+        <div className="space-y-5 lg:sticky lg:top-20 lg:self-start">
+          <Preferences role={role} />
+        </div>
       </div>
     </>
   );

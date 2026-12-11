@@ -65,6 +65,9 @@ export default function ApplicationDetail() {
   const interviewAt = row?.interview_at;
   const meetLink = row?.meet_link;
   const timeline = buildTimeline(app, data.events, interviewAt, t);
+  // "You are here": the first step not yet done (none once the outcome is final).
+  const finished = ['rejected', 'withdrawn'].includes(app.status) || app.status === 'draft';
+  const currentStep = finished ? -1 : timeline.findIndex((s) => !s.done);
   const deadlinePassed = app.deadline && daysUntil(app.deadline) < 0;
   const locked = !data.can_edit && ['submitted', 'under_review'].includes(app.status) && deadlinePassed;
 
@@ -128,19 +131,27 @@ export default function ApplicationDetail() {
           <Card className="p-6">
             <h2 className="text-2xl font-semibold">{t('discovery:detailApp.progress')}</h2>
             <ol className="mt-5 space-y-5">
-              {timeline.map((s, i) => (
-                <li key={s.key} className="relative flex gap-4">
-                  {i < timeline.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-px bg-line" aria-hidden />}
-                  <span className={cx('relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-                    s.bad ? 'bg-danger-soft text-danger' : s.done ? 'bg-sage-soft text-leaf' : s.current ? 'bg-info-soft text-info' : 'border border-line bg-surface text-muted')}>
-                    {s.bad ? <Icon name="x" className="h-3.5 w-3.5" /> : s.done ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} /> : s.current ? <span className="h-2 w-2 rounded-full bg-info" /> : <span className="h-1.5 w-1.5 rounded-full border border-muted" />}
-                  </span>
-                  <div className={cx(!s.done && !s.current && 'text-muted')}>
-                    <p className="font-medium">{s.label}</p>
-                    <p className="text-xs text-muted">{s.date ? formatDateTime(s.date) : t('discovery:detailApp.pending')}</p>
-                  </div>
-                </li>
-              ))}
+              {timeline.map((s, i) => {
+                const now = i === currentStep;
+                return (
+                  <li key={s.key} className="relative flex gap-4" aria-current={now ? 'step' : undefined}>
+                    {i < timeline.length - 1 && (
+                      <span className={cx('absolute left-[13px] top-7 h-[calc(100%+4px)]',
+                        i + 1 === currentStep ? 'line-flow w-0.5 -translate-x-px' : s.done ? 'w-px bg-leaf/40' : 'w-px bg-line')} aria-hidden />
+                    )}
+                    <span className={cx('relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
+                      s.bad ? 'bg-danger-soft text-danger' : s.done ? 'bg-sage-soft text-leaf' : now ? 'step-current bg-amber-soft text-amber-ink' : 'border border-line bg-surface text-muted')}>
+                      {s.bad ? <Icon name="x" className="h-3.5 w-3.5" /> : s.done ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} /> : now ? <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber" /> : <span className="h-1.5 w-1.5 rounded-full border border-muted" />}
+                    </span>
+                    <div className={cx(!s.done && !now && 'text-muted')}>
+                      <p className={cx('font-medium', now && 'font-semibold')}>{s.label}</p>
+                      <p className={cx('text-xs', now ? 'font-medium text-amber-ink' : 'text-muted')}>
+                        {s.date ? formatDateTime(s.date) : now ? t('discovery:detailApp.inProgress') : t('discovery:detailApp.pending')}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </Card>
 
