@@ -121,8 +121,9 @@ export function ToastProvider({ children }) {
     const id = Math.random().toString(36).slice(2);
     const big = tone !== 'good' || Boolean(opts.title);
     const duration = opts.duration ?? (big ? 7000 : 4000);
-    setToasts((ts) => [...ts, { id, message, tone: TOAST_STYLE[tone] ? tone : 'good', title: opts.title, big, duration }]);
+    setToasts((ts) => [...ts, { id, message, tone: TOAST_STYLE[tone] ? tone : 'good', title: opts.title, big, duration, action: opts.action }]);
     setTimeout(() => dismiss(id), duration);
+    return id;
   }, [dismiss]);
   const value = useMemo(() => push, [push]);
   const { t } = useTranslation();
@@ -147,6 +148,12 @@ export function ToastProvider({ children }) {
                   {toast.title && <p className="text-base font-bold leading-snug">{toast.title}</p>}
                   <p className={toast.big ? cx('text-sm', !toast.title && 'text-base font-semibold', toast.title && 'mt-0.5 opacity-95') : ''}>{toast.message}</p>
                 </div>
+                {toast.action && (
+                  <button type="button" onClick={() => { toast.action.onClick(); dismiss(toast.id); }}
+                    className="shrink-0 self-center rounded-full bg-white px-4 py-1.5 text-sm font-bold text-forest shadow-sm hover:bg-cream">
+                    {toast.action.label}
+                  </button>
+                )}
                 {toast.big && (
                   <button type="button" onClick={() => dismiss(toast.id)} aria-label={t('actions.close', { defaultValue: 'Close' })}
                     className="-mr-1 rounded-full p-1 opacity-80 hover:bg-white/15 hover:opacity-100">
@@ -164,7 +171,7 @@ export function ToastProvider({ children }) {
   );
 }
 
-/** const toast = useToast(); toast('Saved'); toast('Failed', 'bad'); toast('Body', 'bad', { title: 'Heading', duration: 8000 }); */
+/** const toast = useToast(); toast('Saved'); toast('Failed', 'bad'); toast('Body', 'bad', { title: 'Heading', duration: 8000, action: { label: 'Undo', onClick } }); */
 export function useToast() {
   return useContext(ToastContext);
 }

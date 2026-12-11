@@ -31,6 +31,7 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const justVerified = Boolean(location.state?.verified);
+  const justReset = Boolean(location.state?.passwordReset);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -64,12 +65,18 @@ export default function Login() {
         <p className="mt-1 text-sm text-muted">{t('login.subtitle')}</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {justVerified && !error && <Banner tone="good" icon="check" title={t('login.verifiedTitle')}>{t('login.verifiedBody')}</Banner>}
+          {justReset && !error && <Banner tone="good" icon="check" title={t('forgot.doneTitle')}>{t('forgot.doneBody')}</Banner>}
           {error && <Banner title={t('login.failed')}>{error.message}</Banner>}
           <Field label={t('login.email')} htmlFor="email">
             <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label={t('login.password')} htmlFor="password">
             <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="mt-1.5 flex justify-end">
+              <Link to="/forgot-password" state={{ email: email.trim() }} className="text-xs font-semibold text-forest hover:underline">
+                {t('login.forgot')}
+              </Link>
+            </div>
           </Field>
           <Button type="submit" className="w-full" loading={busy}>{t('login.submit')}</Button>
         </form>

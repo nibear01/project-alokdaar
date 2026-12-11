@@ -140,7 +140,8 @@
       "breakdown": "Score breakdown",
       "total": "Total",
       "status": "Status"
-    }
+    },
+    "emptyBody": "No one has applied here yet. Check that the programme is open and its deadline is ahead."
   },
   "weights": {
     "title": "Ranking weights",
@@ -258,6 +259,16 @@
       "approve": "{{name}} approved",
       "reject": "{{name}} rejected",
       "waitlist": "{{name}} added to the waitlist"
+    },
+    "undo": {
+      "approve": "Approving {{name}}…",
+      "reject": "Rejecting {{name}}…",
+      "waitlist": "Waitlisting {{name}}…",
+      "shortlist": "Shortlisting {{name}}…",
+      "body": "The student is notified in a few seconds. Changed your mind?",
+      "action": "Undo",
+      "cancelled": "Cancelled — nothing was sent to {{name}}.",
+      "failed": "Couldn't save the decision for {{name}}"
     }
   },
   "interviews": {
@@ -306,7 +317,8 @@
     "addSlot": "Add slot",
     "slotAdded": "Weekly slot added",
     "createdLocal": "Interview created (Google Calendar not connected — placeholder Meet link, student notified in the app)",
-    "rescheduledLocal": "Interview rescheduled (Google Calendar not connected — student notified in the app)"
+    "rescheduledLocal": "Interview rescheduled (Google Calendar not connected — student notified in the app)",
+    "emptyBody": "Shortlist applicants in the review queue, then schedule their interviews here."
   },
   "waitlist": {
     "title": "Waitlist",

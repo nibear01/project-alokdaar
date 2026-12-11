@@ -30,7 +30,8 @@
     "noDistrict": "District not set",
     "scored": "scored {{date}}",
     "emptyTitle": "No risk cases yet",
-    "emptyBody": "Cases appear once students have academic records. Run a re-score to compute them."
+    "emptyBody": "Cases appear once students have academic records. Run a re-score to compute them.",
+    "viewCase": "View case"
   },
   "detail": {
     "outOf": "of 100",

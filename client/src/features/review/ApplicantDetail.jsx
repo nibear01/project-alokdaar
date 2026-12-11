@@ -101,7 +101,7 @@ export default function ApplicantDetail() {
             </div>
             <div className="text-right">
               <p className="label-caps">{t('review:queue.col.rank')}</p>
-              <p className="font-display text-5xl font-bold">#{formatNumber(a.rank ?? '—')}</p>
+              <p className="font-display text-5xl font-bold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</p>
               <p className="text-sm text-muted">{t('review:detail.score', { n: formatNumber(total, 1) })}</p>
             </div>
           </Card>
@@ -180,7 +180,7 @@ export default function ApplicantDetail() {
 
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('review:detail.whyRank')}</h2>
-            <p className="mt-1 text-xs text-muted">{t('review:detail.whySub', { score: formatNumber(total, 1), rank: formatNumber(a.rank ?? '—') })}</p>
+            <p className="mt-1 text-xs text-muted">{t('review:detail.whySub', { score: formatNumber(total, 1), rank: a.rank != null ? formatNumber(a.rank) : '—' })}</p>
             <div className="mt-4 space-y-4">
               {parts.map((p) => (
                 <div key={p.key}>

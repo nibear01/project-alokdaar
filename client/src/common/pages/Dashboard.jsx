@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Link } from 'react-router-dom';
-import { Card, IconBadge, PageHeader, StatCard } from '../components/ui.jsx';
+import { Button, Card, IconBadge, PageHeader, StatCard } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
@@ -40,29 +40,108 @@ function StatGrid({ loading, children }) {
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 }
 
+/**
+ * The single most useful next step for the student, in priority order:
+ * interview soon → document to re-upload → draft to finish → bookmarked
+ * programme to apply to → browse. Returns null while nothing applies.
+ */
+function nextStep(t, apps, bookmarks, docs) {
+  const now = Date.now();
+  const interview = apps
+    .filter((a) => a.interview_at && new Date(a.interview_at).getTime() > now && a.status === 'shortlisted')
+    .sort((a, b) => new Date(a.interview_at) - new Date(b.interview_at))[0];
+  if (interview) {
+    const days = daysUntil(interview.interview_at);
+    return {
+      icon: 'video', tone: 'info',
+      title: days <= 0 ? t('dashboard.next.interviewToday') : t('dashboard.next.interview', { count: days, n: formatNumber(days) }),
+      body: interview.program_title,
+      cta: interview.meet_link ? t('dashboard.next.join') : t('dashboard.next.seeInterview'),
+      href: interview.meet_link || undefined,
+      to: interview.meet_link ? undefined : '/student/interviews',
+    };
+  }
+  const redo = (docs?.documents || []).find((d) => d.status === 'action_required' || d.status === 'rejected');
+  if (redo) {
+    const kind = t(`vault:kind.${redo.kind}`, { defaultValue: redo.kind });
+    return { icon: 'alert', tone: 'bad', title: t('dashboard.next.reupload', { kind }), body: t('dashboard.next.reuploadBody'), cta: t('dashboard.next.openVault'), to: `/student/vault/${redo.id}` };
+  }
+  const draft = apps
+    .filter((a) => a.status === 'draft' && (!a.deadline || daysUntil(a.deadline) >= 0))
+    .sort((a, b) => new Date(a.deadline || 8.64e15) - new Date(b.deadline || 8.64e15))[0];
+  if (draft) {
+    return {
+      icon: 'clipboard', tone: 'warn', title: t('dashboard.next.finishDraft', { title: draft.program_title }),
+      body: draft.deadline ? t('dashboard.next.closesIn', { count: daysUntil(draft.deadline), n: formatNumber(daysUntil(draft.deadline)) }) : '',
+      cta: t('dashboard.next.continue'), to: `/student/apply/${draft.program_id}`,
+    };
+  }
+  const missing = docs?.missing_kinds?.[0];
+  const bookmark = (bookmarks || [])
+    .filter((p) => !p.application_id && p.status === 'open' && p.deadline && daysUntil(p.deadline) >= 0)
+    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
+  if (bookmark) {
+    return {
+      icon: 'bookmark', tone: 'good', title: t('dashboard.next.applyTo', { title: bookmark.title }),
+      body: t('dashboard.next.closesIn', { count: daysUntil(bookmark.deadline), n: formatNumber(daysUntil(bookmark.deadline)) }),
+      cta: t('dashboard.next.viewProgramme'), to: `/student/scholarships/${bookmark.id}`,
+    };
+  }
+  if (missing) {
+    const kind = t(`vault:kind.${missing}`, { defaultValue: missing });
+    return { icon: 'folder', tone: 'warn', title: t('dashboard.next.upload', { kind }), body: t('dashboard.next.uploadBody'), cta: t('dashboard.next.openVault'), to: '/student/vault' };
+  }
+  return { icon: 'search', tone: 'good', title: t('dashboard.next.browse'), body: t('dashboard.next.browseBody'), cta: t('dashboard.next.findScholarships'), to: '/student/scholarships' };
+}
+
+function NextStepCard({ step }) {
+  const { t } = useTranslation();
+  if (!step) return null;
+  return (
+    <Card className="mb-6 flex flex-col gap-4 border-forest bg-forest p-5 text-white sm:flex-row sm:items-center">
+      <IconBadge name={step.icon} tone="dark" className="shrink-0 bg-white/10 text-amber" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-amber">{t('dashboard.next.eyebrow')}</p>
+        <p className="mt-0.5 text-lg font-semibold leading-snug">{step.title}</p>
+        {step.body && <p className="mt-0.5 text-sm text-white/70">{step.body}</p>}
+      </div>
+      <Button variant="amber" className="shrink-0" to={step.to} href={step.href} target={step.href ? '_blank' : undefined} rel={step.href ? 'noreferrer' : undefined}>
+        {step.cta} <Icon name="chevronRight" className="h-4 w-4" />
+      </Button>
+    </Card>
+  );
+}
+
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/me/profile']);
-  const [apps, bookmarks] = results;
-  const items = (apps?.items || []).filter((a) => a.status !== 'draft');
+  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents']);
+  const [apps, bookmarks, docs] = results;
+  const all = apps?.items || [];
+  const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
   const approved = items.filter((a) => a.status === 'approved');
   const aid = approved.reduce((sum, a) => sum + Number(a.amount_per_student || 0), 0);
-  const upcoming = [...(bookmarks?.items || []), ...items]
+  // Deadlines that still matter: bookmarked programmes not applied to yet, and drafts.
+  const upcoming = [
+    ...(bookmarks?.items || []).filter((p) => !p.application_id).map((p) => ({ title: p.title, deadline: p.deadline, to: `/student/scholarships/${p.id}` })),
+    ...all.filter((a) => a.status === 'draft').map((a) => ({ title: a.program_title, deadline: a.deadline, to: `/student/apply/${a.program_id}` })),
+  ]
     .filter((p) => p.deadline && daysUntil(p.deadline) >= 0)
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
   return (
     <>
       <PageHeader title={t('dashboard.welcome', { name: displayName(name).split(' ')[0] })} subtitle={t('dashboard.studentSub')} />
+      {loading ? <Skeleton className="mb-6 h-24" /> : <NextStepCard step={nextStep(t, all, bookmarks?.items, docs)} />}
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
-        <StatCard label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
-        <StatCard label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
+        <StatCard to="/student/applications" label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
+        <StatCard to="/student/bookmarks" label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
+        <StatCard to="/student/records" label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
         <StatCard
+          to={upcoming?.to || '/student/scholarships'}
           label={t('dashboard.nextDeadline')}
           value={upcoming ? t('dashboard.days', { count: daysUntil(upcoming.deadline) }) : '—'}
-          hint={upcoming?.title || upcoming?.program_title}
+          hint={upcoming?.title || t('dashboard.noDeadline')}
           hintTone="warn"
           icon="clock"
           iconTone="warn"
@@ -87,6 +166,7 @@ function ProviderDashboard({ name, admin }) {
   const list = programs?.programs || programs?.items || [];
   const open = list.filter((p) => p.status === 'open');
   const seatsLeft = open.reduce((s, p) => s + Number(p.seats_available ?? p.seats ?? 0), 0);
+  const base = admin ? '/admin' : '/provider';
 
   return (
     <>
@@ -95,10 +175,10 @@ function ProviderDashboard({ name, admin }) {
         subtitle={admin ? t('dashboard.adminSub') : t('dashboard.providerSub')}
       />
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" icon="layers" />
-        <StatCard label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} icon="users" iconTone="info" />
-        <StatCard label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
-        <StatCard label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={`${formatNumber(impact?.summary?.unfunded_eligible || 0)} unfunded eligible`} hintTone="warn" icon="graduation" iconTone="warn" />
+        <StatCard to={`${base}/programmes`} label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" icon="layers" />
+        <StatCard to={`${base}/review`} label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} icon="users" iconTone="info" />
+        <StatCard to={`${base}/donations`} label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
+        <StatCard to={`${base}/impact`} label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={t('dashboard.unfundedEligible', { n: formatNumber(impact?.summary?.unfunded_eligible || 0) })} hintTone="warn" icon="graduation" iconTone="warn" />
       </StatGrid>
       <QuickLinks links={admin ? [
         ['/admin/documents', 'nav.documentVerification', 'fileCheck'],

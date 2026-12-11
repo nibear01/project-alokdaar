@@ -24,6 +24,7 @@ import Landing from '../common/pages/Landing.jsx';
 import Login from '../common/pages/Login.jsx';
 import Register from '../common/pages/Register.jsx';
 import VerifyEmail from '../common/pages/VerifyEmail.jsx';
+import ForgotPassword from '../common/pages/ForgotPassword.jsx';
 import { NotFound } from '../common/pages/Misc.jsx';
 
 // Feature modules (owner of each is in that folder's file headers):
@@ -52,6 +53,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
 
       <Route element={<RequireRole roles={['student']} />}>
         <Route path="/student" element={<AppShell role="student" />}>

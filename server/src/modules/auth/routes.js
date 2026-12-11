@@ -7,6 +7,8 @@ import {
   resendOtpSchema,
   loginSchema,
   validate,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from './schemas.js';
 import * as authService from './service.js';
 
@@ -86,6 +88,27 @@ router.post(
     const data = validate(resendOtpSchema, req.body);
     const result = await authService.resendOtp(data, requestMeta(req));
     res.json({ message: 'If an unverified account exists, a code was sent', ...result });
+  }),
+);
+
+/** POST /api/auth/forgot-password — { email } → emails a 6-digit reset code */
+router.post(
+  '/forgot-password',
+  otpLimiter,
+  handle(async (req, res) => {
+    const data = validate(forgotPasswordSchema, req.body);
+    const result = await authService.forgotPassword(data, requestMeta(req));
+    res.json({ message: 'If an account exists, a reset code was sent', ...result });
+  }),
+);
+
+/** POST /api/auth/reset-password — { email, otp, password } */
+router.post(
+  '/reset-password',
+  authLimiter,
+  handle(async (req, res) => {
+    const data = validate(resetPasswordSchema, req.body);
+    res.json({ message: 'Password updated — sign in with your new password', ...(await authService.resetPassword(data)) });
   }),
 );
 

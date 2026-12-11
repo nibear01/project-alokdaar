@@ -73,17 +73,21 @@ export function IconBadge({ name, tone = 'good', size = 'md', className }) {
   );
 }
 
-export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children }) {
+/** Number tile. Pass `to` to make the whole tile a link (with a hover arrow). */
+export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children, to }) {
   const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
-  return (
-    <Card className={cx('relative p-5 transition-shadow hover:shadow-md', className)}>
+  const body = (
+    <Card className={cx('relative h-full p-5 transition-all hover:shadow-md', to && 'group-hover:-translate-y-0.5 group-hover:border-leaf/40', className)}>
       {icon && <IconBadge name={icon} tone={iconTone} size="sm" className="absolute right-4 top-4" />}
       <p className={cx('label-caps', icon && 'pr-10')}>{label}</p>
       <p className="mt-2 font-display text-3xl font-semibold">{value}</p>
       {hint && <p className={cx('mt-1 text-xs', tones[hintTone])}>{hint}</p>}
       {children}
+      {to && <Icon name="chevronRight" className="absolute bottom-4 right-4 h-4 w-4 text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />}
     </Card>
   );
+  if (!to) return body;
+  return <Link to={to} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf">{body}</Link>;
 }
 
 /** Sage gradient placeholder used wherever Figma shows "photo — replace with licensed image". */
@@ -186,7 +190,7 @@ export function ProgressBar({ value = 0, className, tone = 'leaf', height = 'h-1
 /** Underlined tab row, e.g. "All (4) · Under review (1) …". */
 export function Tabs({ tabs, value, onChange, className }) {
   return (
-    <div className={cx('flex gap-5 overflow-x-auto border-b border-line', className)} role="tablist">
+    <div className={cx('flex gap-5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_theme(colors.line)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.value}
@@ -195,7 +199,7 @@ export function Tabs({ tabs, value, onChange, className }) {
           aria-selected={value === tab.value}
           onClick={() => onChange(tab.value)}
           className={cx(
-            '-mb-px whitespace-nowrap border-b-2 pb-2.5 text-sm transition-colors',
+            'whitespace-nowrap border-b-2 pb-2.5 text-sm transition-colors',
             value === tab.value ? 'border-forest font-semibold text-forest' : 'border-transparent text-muted hover:text-forest',
           )}
         >

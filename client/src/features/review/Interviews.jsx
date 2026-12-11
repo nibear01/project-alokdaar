@@ -128,7 +128,7 @@ export default function Interviews() {
           <Tabs className="mb-4" value={bucket} onChange={setBucket} tabs={BUCKETS.map((b) => ({ value: b, label: t(`review:interviews.bucket.${b}`) }))} />
           {error && <ErrorState error={error} onRetry={reload} />}
           {!error && loading && <SkeletonRows rows={4} />}
-          {!error && !loading && list.length === 0 && <EmptyState icon="calendar" title={t('review:interviews.empty')} />}
+          {!error && !loading && list.length === 0 && <EmptyState icon="calendar" title={t('review:interviews.empty')} body={t('review:interviews.emptyBody')} action={<Button variant="outline" to={programId ? `${base}/review/${programId}` : `${base}/review`}>{t('nav.reviewQueue')}</Button>} />}
           <div className="space-y-3">
             {list.map((iv) => (
               <Card key={iv.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">

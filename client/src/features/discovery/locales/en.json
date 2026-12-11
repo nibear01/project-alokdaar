@@ -216,7 +216,21 @@
     "continue": "Continue",
     "emptyTitle": "No applications here",
     "emptyBody": "Find a programme you're eligible for and apply in about 10 minutes.",
-    "draftNote": "Drafts are only visible to you until you submit them."
+    "draftNote": "Drafts are only visible to you until you submit them.",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "interviews": "Interviews",
+      "decided": "Decided",
+      "drafts": "Drafts"
+    },
+    "track": {
+      "label": "Application progress",
+      "submitted": "Submitted",
+      "review": "Review",
+      "shortlist": "Shortlist",
+      "decision": "Decision"
+    }
   },
   "detailApp": {
     "progress": "Progress",

@@ -17,7 +17,7 @@ import DistrictMap, { MapAttribution } from './DistrictMap.jsx';
 
 export default function LandingImpact() {
   const { t } = useTranslation();
-  const { data, loading } = useApi('/impact/public');
+  const { data, loading } = useApi('/impact/public', undefined, { cache: true });
   const s = data?.summary;
   const stats = s ? [
     [formatTakaShort(s.funds_committed), t('impact:landing.committed')],

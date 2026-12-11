@@ -155,7 +155,7 @@ export default function ReviewQueue() {
 
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && !data && <SkeletonRows rows={6} />}
-      {!error && data && rows.length === 0 && <EmptyState icon="user" title={t('review:queue.empty')} />}
+      {!error && data && rows.length === 0 && <EmptyState icon="user" title={t('review:queue.empty')} body={t('review:queue.emptyBody')} action={<Button variant="outline" to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />}
 
       {rows.length > 0 && (
         <>
@@ -177,7 +177,7 @@ export default function ReviewQueue() {
                   return (
                     <tr key={a.id} className={cx(selected.includes(id) && 'bg-cream/60')}>
                       <td className="py-3 pl-4"><input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} aria-label={displayName(a.student.name)} className="h-4 w-4 accent-leaf" /></td>
-                      <td className="font-semibold">#{formatNumber(a.rank ?? '—')}</td>
+                      <td className="font-semibold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</td>
                       <td>
                         <Link to={`${base}/applicants/${a.id}`} className="font-semibold hover:underline">{displayName(a.student.name)}</Link>
                         <p className="text-xs text-muted">{a.student.email}</p>
@@ -205,7 +205,7 @@ export default function ReviewQueue() {
                 <Card key={a.id} className="p-4">
                   <div className="flex items-start gap-3">
                     <input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} aria-label={displayName(a.student.name)} className="mt-1.5 h-4 w-4 accent-leaf" />
-                    <span className="font-display text-xl font-semibold">#{formatNumber(a.rank ?? '—')}</span>
+                    <span className="font-display text-xl font-semibold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</span>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{displayName(a.student.name)}</p>
                       <p className="truncate text-xs text-muted">{a.student.email}</p>

@@ -82,6 +82,17 @@ export async function clearOtp(userId) {
   );
 }
 
+/** Password reset: new hash, clear the code; proving the inbox also verifies the email. */
+export async function resetPasswordAndClearOtp(userId, passwordHash) {
+  await query(
+    `UPDATE users
+     SET password_hash = $2, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0,
+         email_verified = TRUE, updated_at = now()
+     WHERE id = $1`,
+    [userId, passwordHash],
+  );
+}
+
 // --- sessions ---
 
 export async function createSession({ id, userId, refreshTokenHash, userAgent, ip }) {

@@ -86,7 +86,7 @@ export default function RiskCases() {
             </div>
             <div className="flex items-center gap-3">
               <Pill tone={c.status === 'resolved' ? 'good' : c.status === 'monitoring' ? 'info' : 'neutral'}>{t(`dropout:status.${c.status}`)}</Pill>
-              <Button size="sm" variant={c.level === 'high' && c.status === 'open' ? 'primary' : 'outline'} to={`${base}/dropout/${c.id}`}>{t('actions.open')}</Button>
+              <Button size="sm" variant={c.level === 'high' && c.status === 'open' ? 'primary' : 'outline'} to={`${base}/dropout/${c.id}`}>{t('dropout:list.viewCase')}</Button>
             </div>
           </Card>
         ))}

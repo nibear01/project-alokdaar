@@ -7,6 +7,7 @@ import {
   incrementOtpAttempts,
   clearOtpAndMarkVerified,
   clearOtp,
+  resetPasswordAndClearOtp,
   createSession,
   findSessionById,
   touchSession,
@@ -176,6 +177,45 @@ export async function resendOtp({ email }, meta) {
 
   await issueOtp(user, meta);
   return { sent: true };
+}
+
+// --- forgot / reset password ---
+
+export async function forgotPassword({ email }, meta) {
+  const user = await findUserByEmail(email);
+  // Same answer whether or not the account exists (no enumeration).
+  if (user) await issueOtp(user, meta);
+  return { sent: true };
+}
+
+export async function resetPassword({ email, otp, password }) {
+  const user = await findUserByEmail(email);
+  const fail = (message, code, status = 400) => {
+    const err = new Error(message);
+    err.status = status;
+    err.code = code;
+    return err;
+  };
+  if (!user || !user.otp_hash || !user.otp_expires_at) {
+    throw fail('No reset code requested — request a new code', 'OTP_NOT_FOUND');
+  }
+  if (new Date(user.otp_expires_at) < new Date()) {
+    await clearOtp(user.id);
+    throw fail('Code expired — request a new one', 'OTP_EXPIRED');
+  }
+  if (user.otp_attempts >= MAX_OTP_ATTEMPTS) {
+    await clearOtp(user.id);
+    throw fail('Too many incorrect attempts — request a new code', 'OTP_LOCKED', 429);
+  }
+  if (hashOtp(otp) !== user.otp_hash) {
+    await incrementOtpAttempts(user.id);
+    const remaining = MAX_OTP_ATTEMPTS - (user.otp_attempts + 1);
+    throw fail(remaining > 0 ? `Incorrect code — ${remaining} attempt(s) left` : 'Too many incorrect attempts', 'OTP_INVALID');
+  }
+  await resetPasswordAndClearOtp(user.id, await hashPassword(password));
+  // Sign out every device that used the old password.
+  await revokeAllUserSessions(user.id);
+  return { reset: true };
 }
 
 // --- login ---

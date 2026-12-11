@@ -10,21 +10,62 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, PageHeader, Photo, Pill, StatusPill, Tabs } from '../../common/components/ui.jsx';
+import { Button, Card, cx, PageHeader, Pill, StatusPill, Tabs } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, SkeletonRows } from '../../common/components/Feedback.jsx';
 import { appCode, displayName, formatDate, formatDateTime, formatNumber } from '../../common/lib/format.js';
 
+const hasInterview = (a) => Boolean(a.interview_at) && a.status === 'shortlisted';
+
+/** Four groups instead of one tab per status: easier to scan. */
 const TABS = [
   ['all', () => true],
-  ['draft', (a) => a.status === 'draft'],
-  ['under_review', (a) => a.status === 'submitted' || a.status === 'under_review'],
-  ['shortlisted', (a) => a.status === 'shortlisted' && !a.interview_at],
-  ['interview', (a) => Boolean(a.interview_at) && a.status === 'shortlisted'],
-  ['approved', (a) => a.status === 'approved'],
-  ['waitlisted', (a) => a.status === 'waitlisted'],
-  ['rejected', (a) => a.status === 'rejected'],
-  ['withdrawn', (a) => a.status === 'withdrawn'],
+  ['active', (a) => ['submitted', 'under_review', 'shortlisted', 'waitlisted'].includes(a.status) && !hasInterview(a)],
+  ['interviews', hasInterview],
+  ['decided', (a) => ['approved', 'rejected', 'withdrawn'].includes(a.status)],
+  ['drafts', (a) => a.status === 'draft'],
 ];
+// Used for the header counts only.
+const COUNTS = {
+  shortlisted: (a) => a.status === 'shortlisted',
+  interview: hasInterview,
+};
+
+/** Submitted → Review → Shortlist → Decision; index of the step reached. */
+const STEP_OF = { submitted: 0, under_review: 1, shortlisted: 2, waitlisted: 3, approved: 3, rejected: 3 };
+const DECISION_TONE = { approved: 'bg-leaf', rejected: 'bg-danger', waitlisted: 'bg-amber' };
+
+function ProgressTrack({ status }) {
+  const { t } = useTranslation();
+  const reached = STEP_OF[status];
+  if (reached == null) return null;
+  const labels = [t('discovery:myapps.track.submitted'), t('discovery:myapps.track.review'), t('discovery:myapps.track.shortlist'), t('discovery:myapps.track.decision')];
+  return (
+    <ol className="mt-3 flex items-center gap-1.5" aria-label={t('discovery:myapps.track.label')}>
+      {labels.map((label, i) => {
+        const done = i <= reached;
+        const color = !done ? 'bg-line' : i === 3 ? DECISION_TONE[status] || 'bg-leaf' : 'bg-leaf';
+        return (
+          <li key={label} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={i === reached ? 'step' : undefined}>
+            <span className={cx('h-1.5 rounded-full', color)} />
+            <span className={cx('truncate text-[11px]', i === reached ? 'font-semibold text-forest' : done ? 'text-muted' : 'text-muted/60')}>{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const AVATAR_TONES = ['bg-sage-soft text-forest', 'bg-amber/20 text-amber-ink', 'bg-info-soft text-info', 'bg-forest text-amber'];
+function ProviderAvatar({ name }) {
+  const clean = displayName(name || '?');
+  const initials = clean.split(/\s+/).filter((w) => /^[A-Za-zঀ-৿]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  const tone = AVATAR_TONES[[...clean].reduce((h, c) => h + c.charCodeAt(0), 0) % AVATAR_TONES.length];
+  return (
+    <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-display text-base font-semibold', tone)} aria-hidden>
+      {initials}
+    </span>
+  );
+}
 
 export default function MyApplications() {
   const { t } = useTranslation();
@@ -32,12 +73,13 @@ export default function MyApplications() {
   const { data, error, loading, reload } = useApi('/discovery/applications', { limit: 100 });
   const items = data?.items || [];
   const count = (key) => items.filter(TABS.find(([k]) => k === key)[1]).length;
+  const countBy = (key) => items.filter(COUNTS[key]).length;
   const visible = items.filter(TABS.find(([k]) => k === tab)[1]);
 
   const subtitle = data ? t('discovery:myapps.subtitle', {
     total: formatNumber(items.length),
-    shortlisted: formatNumber(count('shortlisted') + count('interview')),
-    interviews: formatNumber(count('interview')),
+    shortlisted: formatNumber(countBy('shortlisted')),
+    interviews: formatNumber(countBy('interview')),
   }) : ' ';
 
   return (
@@ -47,7 +89,7 @@ export default function MyApplications() {
         className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={TABS.map(([key]) => ({ value: key, label: key === 'all' ? t('discovery:myapps.all') : t(`status.${key}`), count: data ? formatNumber(count(key)) : undefined }))}
+        tabs={TABS.map(([key]) => ({ value: key, label: t(`discovery:myapps.tabs.${key}`), count: data ? formatNumber(count(key)) : undefined }))}
       />
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonRows rows={4} />}
@@ -64,7 +106,7 @@ export default function MyApplications() {
           const href = a.status === 'draft' ? `/student/apply/${a.program_id}` : `/student/applications/${a.id}`;
           return (
             <Card key={a.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-              <Photo className="h-16 w-full shrink-0 rounded-xl sm:w-24" />
+              <ProviderAvatar name={a.provider_name} />
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">{displayName(a.provider_name)}</p>
                 <p className="mt-0.5 text-lg font-semibold">{a.program_title}</p>
@@ -72,6 +114,7 @@ export default function MyApplications() {
                   <span className="font-mono">{appCode(a.id, a.submitted_at || a.created_at)}</span>
                   {a.submitted_at && <> · {t('discovery:myapps.submitted', { date: formatDate(a.submitted_at) })}</>}
                 </p>
+                <ProgressTrack status={a.status} />
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-center">

@@ -74,7 +74,15 @@
     "searchPlaceholder": "Search scholarships, documents, tickets…",
     "profileComplete": "Profile {{pct}}% complete",
     "roleProvider": "provider",
-    "roleAdmin": "admin"
+    "roleAdmin": "admin",
+    "searchStudent": "Search scholarships or pages…",
+    "searchProvider": "Search programmes or pages…",
+    "searchPages": "Pages",
+    "searchScholarships": "Scholarships",
+    "searchProgrammes": "Programmes",
+    "searching": "Searching…",
+    "searchNone": "Nothing found for “{{q}}”",
+    "searchAll": "See all scholarships matching “{{q}}”"
   },
   "login": {
     "title": "Sign in to Alokdaar",
@@ -88,7 +96,8 @@
     "verifiedTitle": "Email verified",
     "verifiedBody": "Your account is ready — sign in to continue.",
     "noAccount": "New to Alokdaar?",
-    "createAccount": "Create an account"
+    "createAccount": "Create an account",
+    "forgot": "Forgot password?"
   },
   "dashboard": {
     "welcome": "Welcome back, {{name}}",
@@ -107,7 +116,31 @@
     "applicants": "Applicants",
     "fundRaised": "Funds raised",
     "seatsLeft": "Seats left",
-    "quickLinks": "Quick links"
+    "quickLinks": "Quick links",
+    "next": {
+      "eyebrow": "Your next step",
+      "interview": "Interview in {{n}} day",
+      "interview_other": "Interview in {{n}} days",
+      "interviewToday": "Your interview is today",
+      "join": "Join meeting",
+      "seeInterview": "See interview",
+      "reupload": "Re-upload your {{kind}}",
+      "reuploadBody": "A reviewer flagged this document. Fix it so your applications keep moving.",
+      "openVault": "Open vault",
+      "finishDraft": "Finish your application for {{title}}",
+      "closesIn": "Closes in {{n}} day",
+      "closesIn_other": "Closes in {{n}} days",
+      "continue": "Continue",
+      "applyTo": "Apply to {{title}}",
+      "viewProgramme": "View programme",
+      "upload": "Upload your {{kind}}",
+      "uploadBody": "Most programmes ask for it — upload once and reuse it everywhere.",
+      "browse": "Find a scholarship that fits you",
+      "browseBody": "We'll show you which programmes you're eligible for.",
+      "findScholarships": "Find scholarships"
+    },
+    "unfundedEligible": "{{n}} unfunded eligible",
+    "noDeadline": "Nothing due — browse open programmes"
   },
   "landing": {
     "badge": "Education aid, made transparent",
@@ -251,5 +284,23 @@
     "empty": "You're all caught up",
     "viewAll": "View all notifications",
     "markAll": "Mark all read"
+  },
+  "forgot": {
+    "title": "Reset your password",
+    "subtitle": "Enter your account email and we'll send you a 6-digit code.",
+    "codeSent": "We sent a 6-digit code to {{email}}. It expires in 10 minutes.",
+    "sendCode": "Send code",
+    "code": "6-digit code",
+    "newPassword": "New password",
+    "passwordHint": "At least 8 characters.",
+    "confirmPassword": "Confirm new password",
+    "submit": "Set new password",
+    "resend": "Resend code",
+    "changeEmail": "Use a different email",
+    "backToLogin": "Back to sign in",
+    "failed": "Couldn't reset password",
+    "mismatch": "The two passwords don't match.",
+    "doneTitle": "Password updated",
+    "doneBody": "Sign in with your new password. Other devices were signed out."
   }
 }

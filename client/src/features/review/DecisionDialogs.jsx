@@ -19,6 +19,13 @@ import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { REJECT_CHIPS } from './ReviewQueue.jsx';
 
+/** Decisions wait this long (with an Undo button) before they are sent — the
+ *  student is notified the moment the server records one. */
+export const UNDO_MS = 6000;
+const pending = new Set();
+const guardUnload = (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } };
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', guardUnload);
+
 /**
  * @param mode 'approve' | 'reject' | 'waitlist' | null
  * @param app  { id, name, program: { amount_per_student, seats } }
@@ -46,19 +53,34 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
 
   const close = () => { setStep(null); onClose(); };
 
-  const decide = async (body) => {
-    setBusy(true);
-    setFailure(null);
-    try {
-      const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
-      toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
-      close();
-      onDone(res);
-    } catch (err) {
-      setFailure(err);
-    } finally {
-      setBusy(false);
-    }
+  // Close the dialog now, send after UNDO_MS unless the provider clicks Undo.
+  const decide = (body) => {
+    const who = displayName(app.name);
+    close();
+    const send = async () => {
+      pending.delete(timer);
+      try {
+        const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
+        toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
+        onDone(res);
+      } catch (err) {
+        toast(err.message, 'bad', { title: t('review:decide.undo.failed', { name: who }) });
+      }
+    };
+    const timer = setTimeout(send, UNDO_MS);
+    pending.add(timer);
+    toast(t('review:decide.undo.body'), body.decision === 'reject' ? 'warn' : 'good', {
+      title: t(`review:decide.undo.${body.decision}`, { name: who }),
+      duration: UNDO_MS,
+      action: {
+        label: t('review:decide.undo.action'),
+        onClick: () => {
+          clearTimeout(timer);
+          pending.delete(timer);
+          toast(t('review:decide.undo.cancelled', { name: who }));
+        },
+      },
+    });
   };
 
   const name = displayName(app.name);

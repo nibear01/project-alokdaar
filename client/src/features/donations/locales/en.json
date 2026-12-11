@@ -64,7 +64,8 @@
     "verifiedProvider": "Verified provider",
     "publicLedger": "Public ledger",
     "publicLedgerBody": "The latest anonymised ledger entries. Each row carries the start of its chain hash.",
-    "ledgerEmpty": "No disbursements recorded yet."
+    "ledgerEmpty": "No disbursements recorded yet.",
+    "emptyBody": "Every open campaign is fully funded right now. The general fund sends your gift where it is needed most."
   },
   "checkout": {
     "title": "Your donation",
@@ -138,7 +139,11 @@
     "activePlans_other": "{{n}} active plans",
     "recurring": "Monthly donations",
     "since": "since {{date}}",
-    "state": { "active": "Active", "paused": "Paused", "cancelled": "Cancelled" },
+    "state": {
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    },
     "pause": "Pause",
     "resume": "Resume",
     "cancel": "Cancel plan",
@@ -182,6 +187,8 @@
     "splitHint": "{{n}} monthly donations",
     "donors": "Donors",
     "donor": "Donor",
-    "empty": "No donations in this range."
+    "empty": "No donations in this range.",
+    "emptyBody": "Gifts appear here as soon as a donor gives to one of these programmes.",
+    "seeCampaigns": "See public campaigns"
   }
 }

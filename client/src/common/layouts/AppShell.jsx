@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Logo, SearchInput, cx } from '../components/ui.jsx';
+import { Logo, cx } from '../components/ui.jsx';
+import GlobalSearch from '../components/GlobalSearch.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
 import { LiveNotificationsProvider, NotificationBell, useLiveNotifications } from '../notifications/LiveNotifications.jsx';
@@ -128,12 +129,6 @@ export default function AppShell({ role }) {
 
   useEffect(() => { setDrawer(false); setMenu(false); }, [location.pathname]);
 
-  const onSearch = (e) => {
-    e.preventDefault();
-    const q = new FormData(e.currentTarget).get('q');
-    if (role === 'student') navigate(`/student/scholarships?search=${encodeURIComponent(q || '')}`);
-  };
-
   return (
     <LiveNotificationsProvider role={role}>
     <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
@@ -153,9 +148,7 @@ export default function AppShell({ role }) {
           <button type="button" className="rounded-full p-2 lg:hidden" onClick={() => setDrawer(true)} aria-label={t('nav.menu')}>
             <Icon name="menu" className="h-5 w-5" />
           </button>
-          <form onSubmit={onSearch} className="hidden max-w-xs flex-1 sm:block">
-            <SearchInput name="q" placeholder={t('shell.searchPlaceholder')} aria-label={t('actions.search')} />
-          </form>
+          <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
             <NotificationBell role={role} />

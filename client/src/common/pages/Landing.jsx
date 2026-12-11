@@ -17,7 +17,7 @@ import { displayName, formatDate, formatNumber, formatTaka, formatTakaShort } fr
 
 function HeroStats() {
   const { t } = useTranslation();
-  const { data, loading } = useApi('/impact/public');
+  const { data, loading } = useApi('/impact/public', undefined, { cache: true });
   const s = data?.summary;
   const stats = [
     [s && formatNumber(s.students_supported), t('landing.studentsSupported')],
@@ -39,7 +39,7 @@ function HeroStats() {
 
 function CampaignStrip() {
   const { t } = useTranslation();
-  const { data, loading } = useApi('/campaigns', { closing_soon: true, limit: 2 });
+  const { data, loading } = useApi('/campaigns', { closing_soon: true, limit: 2 }, { cache: true });
   const items = data?.items || [];
 
   return (

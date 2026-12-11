@@ -85,7 +85,7 @@ export default function Campaigns() {
 
         {error && <ErrorState error={error} onRetry={reload} />}
         {!error && loading && !data && <SkeletonCards count={3} />}
-        {!error && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} />}
+        {!error && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} body={t('donations:donate.emptyBody')} action={<Button variant="amber" to="/donate/general/checkout">{t('landing.giveGeneral')}</Button>} />}
         {items.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}

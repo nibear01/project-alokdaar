@@ -67,6 +67,14 @@ export default function ProgrammeDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
 
+  // Primary action, repeated in the top bar so it is never below the fold.
+  const cta = p.application_id
+    ? {
+        label: p.application_status === 'draft' ? t('discovery:detail.continueDraft') : t('discovery:detail.viewApplication'),
+        to: p.application_status === 'draft' ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`,
+      }
+    : { label: t('discovery:detail.start'), to: data.can_apply ? `/student/apply/${p.id}` : undefined, disabled: !data.can_apply };
+
   const timeline = [
     [t('discovery:detail.tl.close'), formatDate(p.deadline)],
     [t('discovery:detail.tl.shortlist'), t('discovery:detail.tl.shortlistWhen')],
@@ -84,6 +92,7 @@ export default function ProgrammeDetail() {
         </p>
         <BookmarkButton program={p} withLabel className="border border-line shadow-none" />
         <Button variant="outline" size="sm" onClick={share}>{t('discovery:detail.share')}</Button>
+        <Button variant="amber" size="sm" disabled={cta.disabled} to={cta.to}>{cta.label}</Button>
       </div>
 
       <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${districtLabel(p.location_district, i18n.language)}` : ''}</p>
@@ -91,20 +100,20 @@ export default function ProgrammeDetail() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr_1fr]">
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.amount')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatTaka(p.amount_per_student)}</p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatTaka(p.amount_per_student)}</p>
               <p className="mt-1 text-xs text-muted">{t('discovery:card.perStudent')}</p>
             </Card>
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.seats')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
               <ProgressBar value={pct(p.seats - seatsLeft, p.seats)} className="mt-3" />
             </Card>
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.deadline')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
               {p.days_left != null && <Pill tone="warn" className="mt-2">{t('discovery:card.daysLeft', { count: p.days_left, n: formatNumber(p.days_left) })}</Pill>}
             </Card>
           </div>
@@ -185,10 +194,7 @@ export default function ProgrammeDetail() {
               <>
                 <h2 className="text-lg font-semibold">{t('discovery:detail.alreadyApplied')}</h2>
                 <p className="mt-1 text-sm text-white/70">{t(`status.${p.application_status}`)}</p>
-                <Button variant="amber" className="mt-4 w-full"
-                  to={p.application_status === 'draft' ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`}>
-                  {p.application_status === 'draft' ? t('discovery:detail.continueDraft') : t('discovery:detail.viewApplication')}
-                </Button>
+                <Button variant="amber" className="mt-4 w-full" to={cta.to}>{cta.label}</Button>
               </>
             ) : (
               <>
@@ -198,9 +204,7 @@ export default function ProgrammeDetail() {
                     : missing ? t('discovery:detail.readyMissing', { count: missing, n: formatNumber(missing) })
                       : t('discovery:detail.readyAll')}
                 </p>
-                <Button variant="amber" className="mt-4 w-full" disabled={!data.can_apply} to={data.can_apply ? `/student/apply/${p.id}` : undefined}>
-                  {t('discovery:detail.start')}
-                </Button>
+                <Button variant="amber" className="mt-4 w-full" disabled={cta.disabled} to={cta.to}>{cta.label}</Button>
               </>
             )}
           </Card>
