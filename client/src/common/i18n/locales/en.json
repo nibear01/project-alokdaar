@@ -38,7 +38,8 @@
     "ledger": "Ledger",
     "settings": "Settings",
     "menu": "Open menu",
-    "close": "Close menu"
+    "close": "Close menu",
+    "renewals": "Renewals"
   },
   "actions": {
     "retry": "Try again",

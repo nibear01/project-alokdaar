@@ -122,7 +122,7 @@ export function ProgrammeList() {
 
 const EMPTY = {
   title: '', description: '', total_fund: '', amount_per_student: '', seats: '', deadline: '',
-  location_district: '', education_level: '', min_cgpa: '', min_gpa: '', max_household_income: '', districts: [], education_levels: [], required_docs: [],
+  location_district: '', education_level: '', min_cgpa: '', min_gpa: '', renewal_min_cgpa: '', renewal_min_gpa: '', max_household_income: '', districts: [], education_levels: [], required_docs: [],
 };
 
 export function ProgrammeForm() {
@@ -158,7 +158,8 @@ export function ProgrammeForm() {
     setForm({
       title: p.title, description: p.description || '', total_fund: Number(p.total_fund) || '', amount_per_student: Number(p.amount_per_student) || '',
       seats: p.seats || '', deadline: p.deadline ? p.deadline.slice(0, 10) : '', location_district: p.location_district || '',
-      education_level: p.education_level || '', min_cgpa: c.min_cgpa ?? '', min_gpa: c.min_gpa ?? '', max_household_income: c.max_household_income ?? '',
+      education_level: p.education_level || '', min_cgpa: c.min_cgpa ?? '', min_gpa: c.min_gpa ?? '',
+      renewal_min_cgpa: c.renewal_min_cgpa ?? '', renewal_min_gpa: c.renewal_min_gpa ?? '', max_household_income: c.max_household_income ?? '',
       districts: c.districts || [], education_levels: c.education_levels || [], required_docs: p.required_docs || [],
     });
     setOrigDeadline(p.deadline ? p.deadline.slice(0, 10) : '');
@@ -198,6 +199,11 @@ export function ProgrammeForm() {
     const wantsGpa = groups.school && form.min_gpa !== '';
     if (wantsCgpa && (Number(form.min_cgpa) < 0 || Number(form.min_cgpa) > 4)) { setGradeError({ field: 'cgpa', msg: t('review:programmes.cgpaRange') }); return; }
     if (wantsGpa && (Number(form.min_gpa) < 0 || Number(form.min_gpa) > 5)) { setGradeError({ field: 'gpa', msg: t('review:programmes.gpaRange') }); return; }
+    // FR-M1-03 renewal minimums (same scales; empty = keep the eligibility minimum)
+    const wantsRenewCgpa = groups.tertiary && form.renewal_min_cgpa !== '';
+    const wantsRenewGpa = groups.school && form.renewal_min_gpa !== '';
+    if (wantsRenewCgpa && (Number(form.renewal_min_cgpa) < 0 || Number(form.renewal_min_cgpa) > 4)) { setGradeError({ field: 'rcgpa', msg: t('review:programmes.cgpaRange') }); return; }
+    if (wantsRenewGpa && (Number(form.renewal_min_gpa) < 0 || Number(form.renewal_min_gpa) > 5)) { setGradeError({ field: 'rgpa', msg: t('review:programmes.gpaRange') }); return; }
     if (groups.school && groups.tertiary && wantsCgpa !== wantsGpa) {
       setGradeError({ field: wantsCgpa ? 'gpa' : 'cgpa', msg: t(wantsCgpa ? 'review:programmes.needGpaToo' : 'review:programmes.needCgpaToo') });
       return;
@@ -208,6 +214,8 @@ export function ProgrammeForm() {
     // Only the thresholds that apply to the admitted levels are sent.
     if (wantsCgpa) criteria.min_cgpa = Number(form.min_cgpa);
     if (wantsGpa) criteria.min_gpa = Number(form.min_gpa);
+    if (wantsRenewCgpa) criteria.renewal_min_cgpa = Number(form.renewal_min_cgpa);
+    if (wantsRenewGpa) criteria.renewal_min_gpa = Number(form.renewal_min_gpa);
     if (form.max_household_income !== '') criteria.max_household_income = Number(form.max_household_income);
     if (form.districts.length) criteria.districts = form.districts;
     if (form.education_levels.length) criteria.education_levels = form.education_levels;
@@ -321,6 +329,25 @@ export function ProgrammeForm() {
                 <Input id="p-gpa" type="number" step="0.01" min="0" max="5" value={form.min_gpa} onChange={(e) => { setGradeError(null); set('min_gpa')(e); }} />
               </Field>
             )}
+          </div>
+          {/* FR-M1-03: grade a scholar must keep each semester; below it the next installment is held */}
+          <div className="rounded-xl border border-line bg-cream/50 p-4">
+            <p className="flex items-center gap-1.5 text-sm font-medium"><Icon name="refresh" className="h-4 w-4 text-leaf" />{t('review:programmes.renewalTitle')}</p>
+            <p className="mt-0.5 text-xs text-muted">{t('review:programmes.renewalHint')}</p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              {groups.tertiary && (
+                <Field label={t('review:programmes.f.renewalCgpa')} htmlFor="p-rcgpa" error={gradeError?.field === 'rcgpa' ? gradeError.msg : null}
+                  hint={t('review:programmes.renewalDefault', { v: form.min_cgpa === '' ? '—' : form.min_cgpa })}>
+                  <Input id="p-rcgpa" type="number" step="0.01" min="0" max="4" value={form.renewal_min_cgpa} onChange={(e) => { setGradeError(null); set('renewal_min_cgpa')(e); }} />
+                </Field>
+              )}
+              {groups.school && (
+                <Field label={t('review:programmes.f.renewalGpa')} htmlFor="p-rgpa" error={gradeError?.field === 'rgpa' ? gradeError.msg : null}
+                  hint={t('review:programmes.renewalDefault', { v: form.min_gpa === '' ? '—' : form.min_gpa })}>
+                  <Input id="p-rgpa" type="number" step="0.01" min="0" max="5" value={form.renewal_min_gpa} onChange={(e) => { setGradeError(null); set('renewal_min_gpa')(e); }} />
+                </Field>
+              )}
+            </div>
           </div>
           {ruleError('GRADE_CRITERIA_INVALID') && <p className="flex items-center gap-1 text-xs text-danger" role="alert">{ruleError('GRADE_CRITERIA_INVALID')}</p>}
           <div>

@@ -22,6 +22,7 @@ export function notificationTarget(n, role = 'student') {
   }
 
   if (role === 'provider') {
+    if (name.startsWith('renewal_')) return '/provider/renewals';
     if (name.startsWith('interview')) return '/provider/interviews';
     if (name.startsWith('donation_')) return '/provider/donations';
     if (name.startsWith('program_')) return '/provider/programmes';
@@ -31,6 +32,7 @@ export function notificationTarget(n, role = 'student') {
   }
 
   // student
+  if (name.startsWith('renewal_')) return '/student/records';
   if (name.startsWith('document_')) return '/student/vault';
   if (name.startsWith('ticket_')) return idFrom(kind) ? `/student/assistant/tickets/${idFrom(kind)}` : '/student/assistant';
   if (name.startsWith('donation_')) return '/student/donations';
@@ -47,6 +49,10 @@ export function notificationTarget(n, role = 'student') {
 export function notificationLook(kind) {
   const k = String(kind || '').split(':')[0];
   if (k === 'application_approved' || k === 'waitlist_promoted') return { icon: 'check', tone: 'good' };
+  if (k === 'renewal_hold' || k === 'renewal_hold_student' || k === 'renewal_on_hold') return { icon: 'clock', tone: 'bad' };
+  if (k === 'renewal_terminated') return { icon: 'alert', tone: 'bad' };
+  if (k === 'renewal_renewed') return { icon: 'check', tone: 'good' };
+  if (k.startsWith('renewal_')) return { icon: 'graduation', tone: 'info' };
   if (k === 'application_rejected' || k === 'disbursement_voided' || k === 'interview_cancelled') return { icon: 'alert', tone: 'bad' };
   if (k === 'application_waitlisted' || k.startsWith('program_deadline') || k === 'document_action_required') return { icon: 'clock', tone: 'warn' };
   if (k.startsWith('document_')) return { icon: 'file', tone: 'info' };

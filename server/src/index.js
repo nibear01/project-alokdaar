@@ -17,6 +17,7 @@ import impactRoutes from './modules/impact/routes.js';
 import profileRoutes from './modules/profiles/routes.js';
 import discoveryRoutes from './modules/discovery/routes.js';
 import recordRoutes from './modules/records/routes.js';
+import renewalRoutes from './modules/renewals/routes.js';
 import disbursementRoutes from './modules/disbursements/routes.js';
 import ticketRoutes from './modules/tickets/routes.js';
 import integrationRoutes from './modules/integrations/routes.js';
@@ -63,6 +64,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api', donationRoutes);
 app.use('/api/dropout', dropoutRoutes);
 app.use('/api', impactRoutes);
+app.use('/api', renewalRoutes); // FR-M1-03 renewal (provider-only decisions, student read)
 app.use('/api/me', profileRoutes);
 app.use('/api/me', recordRoutes);
 app.use('/api/discovery', discoveryRoutes);
@@ -163,6 +165,13 @@ app.get('/api', (_req, res) => {
       'GET  /api/me/records',
       'POST /api/me/academic',
       'POST /api/me/household',
+      'PUT  /api/me/academic/:id',
+      'DELETE /api/me/academic/:id',
+      'PUT  /api/me/household/:id',
+      'DELETE /api/me/household/:id',
+      'GET  /api/me/renewals',
+      'GET  /api/renewals',
+      'POST /api/renewals/:id/decision',
       'GET  /api/discovery/programs',
       'GET  /api/discovery/programs/:id',
       'GET  /api/discovery/bookmarks',

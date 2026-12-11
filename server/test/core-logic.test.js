@@ -222,3 +222,33 @@ test('domain errors keep their status and code', () => {
   assert.equal(res.statusCode, 403);
   assert.equal(res.body.code, 'FORBIDDEN');
 });
+
+/* ── Renewal hold (FR-M1-03) ──────────────────────────────────────────── */
+import { decisionError, evaluateRenewal, renewalThreshold } from '../src/modules/renewals/rules.js';
+
+test('renewal threshold: explicit renewal minimum wins, else the eligibility minimum, per scale', () => {
+  assert.deepEqual(renewalThreshold({ min_cgpa: 3.0, renewal_min_cgpa: 3.2 }, 4), { threshold: 3.2, source: 'renewal_min_cgpa' });
+  assert.deepEqual(renewalThreshold({ min_cgpa: 3.0 }, 4), { threshold: 3.0, source: 'min_cgpa' });
+  assert.deepEqual(renewalThreshold({ min_cgpa: 3.0, min_gpa: 4.5 }, 5), { threshold: 4.5, source: 'min_gpa' });
+  // a GPA (out of 5) is never compared with a CGPA minimum
+  assert.equal(renewalThreshold({ min_cgpa: 3.0 }, 5).threshold, null);
+  assert.equal(renewalThreshold({}, 4).threshold, null);
+});
+
+test('renewal evaluation: below threshold → on_hold, at/above → pending, missing grade → on_hold', () => {
+  const criteria = { renewal_min_cgpa: 3.0 };
+  assert.equal(evaluateRenewal({ grade: 2.95, scale: 4, criteria }).status, 'on_hold');
+  assert.equal(evaluateRenewal({ grade: 3.0, scale: 4, criteria }).status, 'pending');
+  assert.equal(evaluateRenewal({ grade: 3.6, scale: 4, criteria }).below, false);
+  assert.equal(evaluateRenewal({ grade: null, scale: 4, criteria }).status, 'on_hold');
+  assert.equal(evaluateRenewal({ grade: 1.0, scale: 4, criteria: {} }).status, 'pending'); // no threshold set
+});
+
+test('renewal decisions: reasons required for terminate, hold, and renewing a below-threshold result', () => {
+  assert.match(decisionError({ status: 'on_hold', below_threshold: true }, 'renew', ''), /below the renewal threshold/);
+  assert.equal(decisionError({ status: 'on_hold', below_threshold: true }, 'renew', 'Medical leave, documented'), null);
+  assert.equal(decisionError({ status: 'pending', below_threshold: false }, 'renew'), null);
+  assert.match(decisionError({ status: 'pending' }, 'terminate', 'no'), /reason/);
+  assert.match(decisionError({ status: 'terminated' }, 'renew', 'anything here'), /Cannot renew/);
+  assert.match(decisionError({ status: 'on_hold' }, 'hold', 'already held'), /Cannot hold/);
+});

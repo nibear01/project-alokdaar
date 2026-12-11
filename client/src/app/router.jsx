@@ -29,6 +29,7 @@ import { NotFound } from '../common/pages/Misc.jsx';
 // Feature modules (owner of each is in that folder's file headers):
 import discovery from '../features/discovery/routes.jsx'; // ① Rafi Uddin Auntik (22201075)
 import donations from '../features/donations/routes.jsx'; // ② Rafi Uddin Auntik (22201075)
+import renewals from '../features/renewals/routes.jsx';   // FR-M1-03 Rafi Uddin Auntik (22201075)
 import review from '../features/review/routes.jsx';       // ③ Naved Abrar Nibir (22201025)
 import impact from '../features/impact/routes.jsx';       // ④ Naved Abrar Nibir (22201025)
 import vault from '../features/vault/routes.jsx';         // ⑤ Hemel Uddin Chowdhury (22299367)
@@ -36,7 +37,7 @@ import helpdesk from '../features/helpdesk/routes.jsx';   // ⑥ Hemel Uddin Cho
 import notifications from '../features/notifications/routes.jsx'; // FR-M2-03 Hemel Uddin Chowdhury (22299367)
 import dropout from '../features/dropout/routes.jsx';     // FR-M3-05 Hemel Uddin Chowdhury (22299367)
 
-const FEATURES = [discovery, donations, review, impact, vault, helpdesk, notifications, dropout];
+const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout];
 const collect = (area) => FEATURES.flatMap((m) => m[area] || []);
 const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />);
 
