@@ -35,4 +35,6 @@ test('time: messages show Dhaka time on a 12-hour clock with AM/PM', () => {
   assert.match(formatInAppZone('2026-12-13T10:30:00Z'), /4:30 PM \(Dhaka time\)$/);
   assert.match(formatInAppZone('2026-12-13T04:00:00Z'), /10:00 AM \(Dhaka time\)$/);
   assert.match(formatInAppZone('2026-12-12T18:15:00Z'), /12:15 AM \(Dhaka time\)$/);
+  // Node 20's ICU puts a narrow no-break space before am/pm; we always send a plain space.
+  assert.doesNotMatch(formatInAppZone('2026-12-13T10:30:00Z'), /[  ]/);
 });

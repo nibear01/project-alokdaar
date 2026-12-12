@@ -53,7 +53,8 @@ export function formatDate(value, opts = { day: 'numeric', month: 'short', year:
 export const APP_TIME_ZONE = 'Asia/Dhaka';
 
 // Times use a 12-hour clock with AM/PM ("4:30 PM"), never "16:30".
-const upperAmPm = (s) => s.replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
+// Browsers differ on the gap before am/pm (some use a narrow no-break space, U+202F).
+const upperAmPm = (s) => s.replace(/[  ]/g, ' ').replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
 
 export function formatDateTime(value) {
   if (!value) return '—';

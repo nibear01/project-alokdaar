@@ -61,7 +61,10 @@ export function addMinutesToTime(time, minutes) {
 export function formatInAppZone(value, tz = APP_TIME_ZONE) {
   const text = new Date(value).toLocaleString('en-GB', {
     timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
-  }).replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
+  })
+    // Node/ICU versions differ: some put a narrow no-break space (U+202F) before am/pm.
+    .replace(/[  ]/g, ' ')
+    .replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
   const city = tz.split('/').pop().replace(/_/g, ' ');
   return `${text} (${city} time)`;
 }
