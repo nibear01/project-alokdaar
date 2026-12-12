@@ -78,6 +78,20 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the tests and the client build 
   so the login refresh cookie stays first-party (browsers block cross-site cookies) — leave
   `VITE_API_BASE` unset. The same file serves `index.html` for deep links like `/student/applications/20`.
 
+### Live notifications (WebSocket)
+
+The API serves a WebSocket at `/api/ws` (`server/src/realtime/`). `notify()` sends a Postgres
+`NOTIFY` inside the caller's transaction; the API `LISTEN`s and pushes the new notification to the
+user's open tabs on COMMIT (never on rollback). Nothing polls while the socket is up; the client
+falls back to one check a minute only while it can't connect.
+
+- **LISTEN needs a direct Neon connection.** If `DATABASE_URL` is the `-pooler` host, the server
+  strips `-pooler` automatically, or set `DATABASE_URL_DIRECT` explicitly.
+- **Vercel can't proxy WebSockets.** When the client is on Vercel, set `VITE_WS_URL` to the Render
+  API, e.g. `wss://<render-service>.onrender.com/api/ws`, and make sure `CLIENT_URL` on Render lists
+  the Vercel origin (sockets from other origins are refused). Same-origin deploys need nothing.
+- `REALTIME_ENABLED=false` turns it off (the client then just uses the fallback check).
+
 ## Rules for the team
 
 - Never commit `.env` — only `*.env.example`.

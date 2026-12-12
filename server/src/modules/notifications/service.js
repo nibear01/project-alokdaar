@@ -1,6 +1,7 @@
 import { query } from '../../config/db.js';
 import * as sms from '../../services/sms.js';
 import * as repo from './repository.js';
+import { publishUnread } from '../../realtime/publish.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -27,17 +28,20 @@ export async function listMine(user, filters) {
 export async function markRead(user, id) {
   const row = await repo.markRead(user.id, id);
   if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
+  publishUnread(user.id).catch(() => {});
   return { id: row.id, read_at: row.read_at, unread: await repo.unreadCount(user.id) };
 }
 
 export async function markUnread(user, id) {
   const row = await repo.markUnread(user.id, id);
   if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
+  publishUnread(user.id).catch(() => {});
   return { id: row.id, read_at: null, unread: await repo.unreadCount(user.id) };
 }
 
 export async function markAllRead(user) {
   const marked = await repo.markAllRead(user.id);
+  publishUnread(user.id).catch(() => {});
   return { marked, unread: 0 };
 }
 

@@ -330,7 +330,10 @@
     "markAll": "Mark all read",
     "new": "New",
     "settings": "Notification settings",
-    "emptyBody": "Decisions, interviews and document checks will show up here."
+    "emptyBody": "Decisions, interviews and document checks will show up here.",
+    "burst_one": "{{count}} new notification",
+    "burst_other": "{{count}} new notifications",
+    "burstBody": "Open your notifications to see what changed."
   },
   "forgot": {
     "title": "Reset your password",
