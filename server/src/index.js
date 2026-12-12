@@ -27,6 +27,7 @@ import { startJobs } from './jobs/scheduler.js';
 import { warmUp as warmUpOcr } from './services/ocr.js';
 import { realtimeStats, startRealtime } from './realtime/index.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { apiLimiter, heavyLimiter } from './middleware/rateLimit.js';
 
 dotenv.config();
 
@@ -59,6 +60,12 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false })); // SSLCommerz IPN posts form-encoded
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+
+// Rate limits: a generous cap on every /api call, a tight one on the endpoints that
+// burn CPU or money (document upload → OCR, AI assistant). See middleware/rateLimit.js.
+app.use('/api', apiLimiter);
+app.post('/api/documents', heavyLimiter);
+app.post('/api/assistant/chat', heavyLimiter);
 
 app.use('/api/auth', authRoutes);
 // Google Calendar connect + OAuth callback (Module 2). Mounted before the /api-wide routers

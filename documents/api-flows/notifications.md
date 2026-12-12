@@ -41,6 +41,10 @@ x-webhook-secret: <SMS_WEBHOOK_SECRET>     # enforced only when the env var is s
 Student-side "unfinished application" reminders join `tick()` once M2 adds
 drafts/bookmarks. Last run per job is recorded in `job_runs`.
 
+With several API copies, only one runs each 15-minute round: the first to tick claims the
+`__scheduler_lease` row in `job_runs`, and the others skip while it's under 10 minutes old.
+If that copy dies, another claims the lease on its next tick.
+
 ## Migration
 
 `009_notifications_center.sql` — `notifications.read_at` + partial unread index,
