@@ -10,9 +10,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, Field, Input, Logo } from '../components/ui.jsx';
+import { Button, Field, Input } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 import { localDigits } from '../lib/format.js';
 
 const COOLDOWN = 60;
@@ -80,12 +80,7 @@ export default function VerifyEmail() {
   }[failure?.code];
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
-      </div>
-      <Card className="w-full max-w-md p-8">
+    <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('verify.title')}</h1>
         <p className="mt-1 text-sm text-muted">{email ? t('verify.subtitle', { email }) : t('verify.subtitleNoEmail')}</p>
 
@@ -121,7 +116,6 @@ export default function VerifyEmail() {
         <p className="mt-5 text-center text-sm text-muted">
           <Link to="/register" className="hover:underline">{t('verify.wrongEmail')}</Link>
         </p>
-      </Card>
-    </div>
+    </AuthLayout>
   );
 }

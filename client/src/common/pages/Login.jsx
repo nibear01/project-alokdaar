@@ -1,8 +1,8 @@
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: Sign-in page so the app is usable end to end. NOTE: not a Figma lab
- *          screen (login screens are excluded from the lab — RULES §1); kept
- *          deliberately plain. Lists the seeded demo accounts in development.
+ *          screen (login screens are excluded from the lab — RULES §1). Framed by
+ *          layouts/AuthLayout.jsx. Lists the seeded demo accounts in development.
  *          Links to sign-up; an unverified account is sent to /verify-email.
  */
 import { useState } from 'react';
@@ -10,9 +10,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
-import { Button, Card, Field, Input, Logo, PasswordInput } from '../components/ui.jsx';
+import { Button, Field, Input, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 
 const DEMO = [
   { role: 'student', email: 'student@alokdaar.local' },
@@ -55,12 +55,7 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
-      </div>
-      <Card className="w-full max-w-md p-8">
+    <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('login.title')}</h1>
         <p className="mt-1 text-sm text-muted">{t('login.subtitle')}</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -98,7 +93,6 @@ export default function Login() {
             </div>
           </div>
         )}
-      </Card>
-    </div>
+    </AuthLayout>
   );
 }

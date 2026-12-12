@@ -5,7 +5,7 @@
  *          The nav lists every member's screens; the screens themselves live in
  *          features/<feature>/.
  */
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -135,6 +135,18 @@ export default function AppShell({ role }) {
 
   useEffect(() => { setDrawer(false); setMenu(false); }, [location.pathname]);
 
+  // Account menu closes on a click/tap anywhere outside it, or Escape (same as the bell
+  // and the "…" menus).
+  const menuBox = useRef(null);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const onDoc = (e) => { if (menuBox.current && !menuBox.current.contains(e.target)) setMenu(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setMenu(false); };
+    document.addEventListener('pointerdown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey); };
+  }, [menu]);
+
   return (
     <LiveNotificationsProvider role={role}>
     <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
@@ -158,7 +170,7 @@ export default function AppShell({ role }) {
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
             <NotificationBell role={role} />
-            <div className="relative">
+            <div className="relative" ref={menuBox}>
               <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu} title={user?.email}>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(user?.name)}</span>
                 <span className="hidden text-left text-xs leading-tight md:block">

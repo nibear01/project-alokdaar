@@ -10,9 +10,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, cx, Field, Input, Logo, PasswordInput } from '../components/ui.jsx';
+import { Button, cx, Field, Input, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 
 const ROLES = ['student', 'provider'];
 
@@ -66,12 +66,7 @@ export default function Register() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
-      </div>
-      <Card className="w-full max-w-md p-8">
+    <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('register.title')}</h1>
         <p className="mt-1 text-sm text-muted">{t('register.subtitle')}</p>
 
@@ -119,7 +114,6 @@ export default function Register() {
         <p className="mt-6 text-center text-sm text-muted">
           {t('register.haveAccount')} <Link to="/login" className="font-semibold text-forest hover:underline">{t('login.submit')}</Link>
         </p>
-      </Card>
-    </div>
+    </AuthLayout>
   );
 }
