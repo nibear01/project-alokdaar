@@ -8,12 +8,12 @@
  *          with eligibility criteria, seats, funds, required documents.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
-import { Button, Card, Chip, Field, Input, PageHeader, ProgressBar, Select, StatusPill, Textarea } from '../../common/components/ui.jsx';
+import { Button, Card, Chip, Field, Input, PageHeader, ProgressBar, Select, StatusPill, Textarea, cx } from '../../common/components/ui.jsx';
 import MoreMenu from '../../common/components/MoreMenu.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
@@ -80,12 +80,20 @@ export function ProgrammeList() {
       )}
       <div className="space-y-3">
         {list.map((p) => {
+          // Whole row opens the review queue; a draft opens its editor (providers only).
+          const rowHref = (x) => (x.status === 'draft'
+            ? (user.role === 'provider' ? `${base}/programmes/${x.id}/edit` : null)
+            : `${base}/review/${x.id}`);
           const filled = p.seats - (p.seats_available ?? p.seats);
           return (
-            <Card key={p.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
+            <Card key={p.id} className={cx('relative flex flex-col gap-4 p-5 lg:flex-row lg:items-center', rowHref(p) && 'cursor-pointer transition-shadow hover:border-sage hover:shadow-md')}>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><StatusPill status={p.status} /><span className="text-xs text-muted">{t('review:programmes.deadline', { date: formatDate(p.deadline) })}</span></div>
-                <p className="mt-1 text-lg font-semibold">{p.title}</p>
+                {/* The title link stretches over the whole card (after:inset-0), so the
+                    row is clickable; buttons sit above it (relative z-10). */}
+                {rowHref(p)
+                  ? <Link to={rowHref(p)} className="mt-1 block text-lg font-semibold after:absolute after:inset-0 after:rounded-2xl after:content-['']">{p.title}</Link>
+                  : <p className="mt-1 text-lg font-semibold">{p.title}</p>}
                 <p className="text-xs text-muted">{formatTaka(p.amount_per_student)} × {formatNumber(p.seats)} · {p.location_district || t('review:programmes.nationwide')}</p>
               </div>
               <div className="w-full lg:w-56">
@@ -95,7 +103,7 @@ export function ProgrammeList() {
                 <ProgressBar value={pct(p.fund_raised, p.total_fund)} tone="amber" className="mt-1" />
               </div>
               {/* One main action per row; the rest live in the ⋯ menu. */}
-              <div className="flex items-center gap-2">
+              <div className="relative z-10 flex items-center gap-2">
                 {p.status === 'draft'
                   ? <Button size="sm" onClick={() => setConfirm({ program: p, action: 'publish' })}>{t('review:programmes.action.publish')}</Button>
                   : <Button size="sm" variant={p.status === 'closed' ? 'outline' : 'primary'} to={`${base}/review/${p.id}`}>{t('nav.reviewQueue')}</Button>}
