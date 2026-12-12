@@ -429,6 +429,58 @@
       "rejectTitle": "Reject {{name}}'s change?",
       "noteLabel": "Reason (sent to the student)",
       "noteHint": "E.g. \"Upload proof of your new institution first.\""
+    },
+    "done": {
+      "title": "Profile {{n}}% complete",
+      "complete": "Profile complete",
+      "body_one": "{{n}} thing left — a complete profile means faster eligibility checks and verification.",
+      "body_other": "{{n}} things left — a complete profile means faster eligibility checks and verification.",
+      "next": "Next:",
+      "item": {
+        "email": "Verify your email",
+        "phone": "Add your phone number",
+        "location": "Add your district and upazila",
+        "education": "Add your education level and institution",
+        "academic": "Add your latest term result",
+        "household": "Add household details",
+        "doc": "Upload your {{kind}}",
+        "docFix": "Fix your {{kind}}",
+        "orgType": "Choose your organisation type",
+        "registration": "Add your registration number",
+        "orgAddress": "Add your district and address",
+        "about": "Describe what your organisation does",
+        "website": "Add a website or Facebook page",
+        "contact": "Name a contact person",
+        "published": "Publish your first programme",
+        "slots": "Set your interview availability"
+      },
+      "showDone": "Show what’s done ({{n}})",
+      "bodyProvider_one": "{{n}} thing left — students and donors trust providers with complete profiles.",
+      "bodyProvider_other": "{{n}} things left — students and donors trust providers with complete profiles."
+    },
+    "org": {
+      "title": "Organisation",
+      "edit": "Edit",
+      "editTitle": "Organisation details",
+      "name": "Organisation name",
+      "type": "Type",
+      "registration": "Registration no.",
+      "registrationHint": "NGO Affairs Bureau, RJSC or UGC number",
+      "location": "Address",
+      "address": "Address",
+      "website": "Website",
+      "contact": "Contact person",
+      "about": "About your organisation",
+      "aboutHint": "{{n}} more characters to count as complete",
+      "saved": "Organisation details saved",
+      "types": {
+        "ngo": "NGO",
+        "trust": "Trust / foundation",
+        "university": "University / college",
+        "company": "Company (CSR)",
+        "government": "Government body",
+        "individual": "Individual donor"
+      }
     }
   }
 }

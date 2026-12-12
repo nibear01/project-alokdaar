@@ -8,7 +8,7 @@
  *          Editing stays where it already lives (My records, notification prefs).
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api, setAccessToken } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
@@ -21,6 +21,8 @@ import { displayName, formatDate, formatDateTime, formatTaka, initials } from '.
 import { districtLabel } from '../lib/districts.js';
 import { formatGrade } from '../lib/grades.js';
 import { EditProfileDialog, RequestStatus } from './ProfileChange.jsx';
+import { EditOrgDialog, OrgCard } from './ProviderOrg.jsx';
+import ProfileCompletion, { completionItems, completionPercent } from '../components/ProfileCompletion.jsx';
 
 function Row({ label, children }) {
   return (
@@ -56,11 +58,31 @@ export default function Profile() {
   const { t, i18n } = useTranslation();
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const role = user?.role;
   const student = role === 'student';
   const sp = useApi(student ? '/me/profile' : null);
   const requests = useApi(student ? '/me/profile/requests' : null);
   const [editing, setEditing] = useState(false);
+  const docs = useApi(student ? '/documents' : null);
+  const provider = role === 'provider';
+  const org = useApi(provider ? '/me/provider-profile' : null);
+  const [editingOrg, setEditingOrg] = useState(false);
+  const completion = student && sp.data && docs.data
+    ? completionPercent(completionItems({ user, profile: sp.data.profile, docs: docs.data }))
+    : provider && org.data ? completionPercent(completionItems({ role, user, profile: org.data.profile })) : null;
+  // Completion checklist links here with ?edit=1 to open the edit dialog straight away.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('edit') !== '1') return;
+    if (provider && org.data) {
+      setEditingOrg(true);
+      navigate(location.pathname, { replace: true });
+      return;
+    }
+    if (!student || !sp.data || requests.loading || requests.data?.pending) return;
+    setEditing(true);
+    navigate(location.pathname, { replace: true });
+  }, [student, provider, org.data, sp.data, requests.loading, requests.data, location.search, location.pathname, navigate]);
   const sessions = useApi('/auth/sessions');
   // Name/phone may have changed since sign-in (an admin approved a request).
   useEffect(() => { refreshUser?.(); }, [refreshUser]);
@@ -94,6 +116,7 @@ export default function Profile() {
             {user?.email_verified
               ? <Pill tone="good" icon="check">{t('profile.verified')}</Pill>
               : <Pill tone="warn">{t('profile.unverified')}</Pill>}
+            {completion === 100 && <Pill tone="good" icon="check">{t('profile.done.complete')}</Pill>}
           </div>
         </div>
         {student && (
@@ -105,8 +128,14 @@ export default function Profile() {
       </Card>
 
       {student && <RequestStatus data={requests.data} onChanged={() => { requests.reload(); sp.reload(); }} />}
+      {student && sp.data && docs.data && (
+        <ProfileCompletion className="mb-6" user={user} profile={sp.data.profile} docs={docs.data} />
+      )}
+      {provider && org.data && <ProfileCompletion className="mb-6" role="provider" user={user} profile={org.data.profile} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {provider && <OrgCard profile={org.data?.profile} loading={org.loading} onEdit={() => setEditingOrg(true)} />}
+
         <SectionCard icon="user" title={t('profile.account')}>
           <Row label={t('profile.name')}>{displayName(user?.name)}</Row>
           <Row label={t('profile.email')}>{user?.email}</Row>
@@ -159,6 +188,11 @@ export default function Profile() {
       {student && (
         <EditProfileDialog open={editing} onClose={() => setEditing(false)} profile={p}
           onSaved={() => { requests.reload(); sp.reload(); refreshUser?.(); }} />
+      )}
+
+      {provider && (
+        <EditOrgDialog open={editingOrg} onClose={() => setEditingOrg(false)} profile={org.data?.profile}
+          onSaved={() => { org.reload(); refreshUser?.(); }} />
       )}
 
       <Dialog open={confirm} onClose={() => setConfirm(false)} icon="alert" tone="bad"

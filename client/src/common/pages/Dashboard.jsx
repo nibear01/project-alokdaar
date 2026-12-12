@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { Link } from 'react-router-dom';
 import { Button, Card, IconBadge, PageHeader, StatCard, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
+import ProfileCompletion from '../components/ProfileCompletion.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
 
@@ -277,8 +278,9 @@ function Recommended({ programs, total }) {
 
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6']);
-  const [apps, bookmarks, docs, recs] = results;
+  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile']);
+  const [apps, bookmarks, docs, recs, me] = results;
+  const { user } = useAuth();
   const all = apps?.items || [];
   const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
@@ -318,7 +320,10 @@ function StudentDashboard({ name }) {
             <ComingUp rows={comingUp(t, all, bookmarks?.items, docs)} />
             <Pipeline apps={items} />
           </div>
-          <Recommended programs={recs?.items} total={recs?.total} />
+          <div className="space-y-6">
+            {me?.profile && <ProfileCompletion variant="compact" user={user} profile={me.profile} docs={docs} />}
+            <Recommended programs={recs?.items} total={recs?.total} />
+          </div>
         </div>
       )}
     </>
@@ -327,8 +332,9 @@ function StudentDashboard({ name }) {
 
 function ProviderDashboard({ name, admin }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll([admin ? '/programs?limit=100' : '/programs?mine=true&limit=100', '/providers/donations?limit=1', '/impact/public']);
-  const [programs, donations, impact] = results;
+  const { loading, results } = useAll([admin ? '/programs?limit=100' : '/programs?mine=true&limit=100', '/providers/donations?limit=1', '/impact/public', ...(admin ? [] : ['/me/provider-profile'])]);
+  const [programs, donations, impact, org] = results;
+  const { user } = useAuth();
   const list = programs?.programs || programs?.items || [];
   const open = list.filter((p) => p.status === 'open');
   const seatsLeft = open.reduce((s, p) => s + Number(p.seats_available ?? p.seats ?? 0), 0);
@@ -346,6 +352,7 @@ function ProviderDashboard({ name, admin }) {
         <StatCard to={`${base}/donations`} label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
         <StatCard to={`${base}/impact`} label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={t('dashboard.unfundedEligible', { n: formatNumber(impact?.summary?.unfunded_eligible || 0) })} hintTone="warn" icon="graduation" iconTone="warn" />
       </StatGrid>
+      {!admin && org?.profile && <ProfileCompletion variant="compact" role="provider" className="mt-6" user={user} profile={org.profile} />}
       <QuickLinks links={admin ? [
         ['/admin/documents', 'nav.documentVerification', 'fileCheck'],
         ['/admin/helpdesk', 'nav.helpDesk', 'lifebuoy'],

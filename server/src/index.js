@@ -15,6 +15,7 @@ import donationRoutes from './modules/donations/routes.js';
 import dropoutRoutes from './modules/dropout/routes.js';
 import impactRoutes from './modules/impact/routes.js';
 import profileRoutes from './modules/profiles/routes.js';
+import { router as providerProfileRoutes } from './modules/profiles/providerProfile.js';
 import { adminRouter as profileRequestAdminRoutes, studentRouter as profileRequestRoutes } from './modules/profiles/changeRequests.js';
 import discoveryRoutes from './modules/discovery/routes.js';
 import recordRoutes from './modules/records/routes.js';
@@ -69,6 +70,7 @@ app.use('/api', impactRoutes);
 app.use('/api', renewalRoutes); // FR-M1-03 renewal (provider-only decisions, student read)
 app.use('/api/me', profileRoutes);
 app.use('/api/me', profileRequestRoutes);
+app.use('/api/me', providerProfileRoutes);
 app.use('/api/admin/profile-requests', profileRequestAdminRoutes);
 app.use('/api/me', recordRoutes);
 app.use('/api/discovery', discoveryRoutes);
