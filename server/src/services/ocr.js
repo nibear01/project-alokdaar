@@ -61,6 +61,24 @@ async function tesseractText(fileUrl) {
   return data.text || '';
 }
 
+/**
+ * Read page after page (multi-page PDFs: the final CGPA is usually on the last
+ * page). Page 1 failing is an error; a later page failing means the document
+ * has no more pages, so stop there.
+ */
+async function readPages(urls, readOne) {
+  const texts = [];
+  for (let i = 0; i < urls.length; i += 1) {
+    try {
+      texts.push(await readOne(urls[i]));
+    } catch (e) {
+      if (i === 0) throw e;
+      break;
+    }
+  }
+  return texts.join('\n\n');
+}
+
 /** Warm the local engine at startup so the first upload isn't slow (no-op otherwise). */
 export function warmUp() {
   if (provider() !== 'tesseract') return;
@@ -95,6 +113,20 @@ async function visionText(fileUrl) {
 }
 
 /** Best-effort field extraction from raw OCR text, per document kind. */
+/**
+ * The student's final CGPA. A grade sheet repeats "CGPA" after every semester
+ * (the first is often 0.00 when early courses were withdrawn), so take the LAST
+ * cumulative value in reading order, not the first. Falls back to the last GPA
+ * when the sheet never says CGPA.
+ */
+export function finalCgpa(text) {
+  const grab = (re) => [...text.matchAll(re)].map((m) => Number(m[1])).filter((n) => n >= 0 && n <= 5);
+  const cgpa = grab(/\bcgpa\b\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)(?![\d.])/gi);
+  if (cgpa.length) return cgpa[cgpa.length - 1];
+  const gpa = grab(/\bgpa\b\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)(?![\d.])/gi);
+  return gpa.length ? gpa[gpa.length - 1] : undefined;
+}
+
 export function parseFields(kind, text) {
   const fields = {};
   // Real certificates often put two labels on one line ("Name: X   PROGRAM: Y"),
@@ -123,8 +155,7 @@ export function parseFields(kind, text) {
     fields.birth_certificate_no = line(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)\.?|No)\s*[:\-]?\s*([0-9]{10,20})/i);
   }
   if (kind === 'transcript') {
-    const g = line(/(?:cgpa|gpa)\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)/i);
-    fields.cgpa = g ? Number(g) : undefined;
+    fields.cgpa = finalCgpa(text);
     fields.institution = line(/(?:college|university|institution|school)\s*[:\-]\s*(.+)/i);
   }
   if (kind === 'income_certificate') {
@@ -168,16 +199,17 @@ function devExtract(kind, fileName, profile) {
  * Extract OCR fields for a document.
  * @returns {{ provider: 'google_vision'|'tesseract'|'dev', fields: object, text?: string }}
  */
-export async function extract({ kind, fileUrl, fileName, profile }) {
+export async function extract({ kind, fileUrl, fileUrls, fileName, profile }) {
+  const urls = fileUrls?.length ? fileUrls : [fileUrl].filter(Boolean);
   // Placeholder dev URLs (no Cloudinary) can't be fetched — keep the dev path for them.
-  const realFile = fileUrl && !fileUrl.includes('dev.alokdaar.local');
+  const realFile = urls.length > 0 && !urls[0].includes('dev.alokdaar.local');
   const engine = provider();
   if (engine === 'vision' && realFile) {
-    const text = await visionText(fileUrl);
+    const text = await readPages(urls, visionText);
     return { provider: 'google_vision', fields: parseFields(kind, text), text };
   }
   if (engine === 'tesseract' && realFile) {
-    const text = await tesseractText(fileUrl);
+    const text = await readPages(urls, tesseractText);
     return { provider: 'tesseract', fields: parseFields(kind, text), text };
   }
   return { provider: 'dev', fields: devExtract(kind, fileName, profile) };

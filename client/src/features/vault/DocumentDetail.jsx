@@ -209,6 +209,12 @@ export default function DocumentDetail() {
             {needsConfirm && (
               <div className="space-y-3 border-t border-line bg-cream/40 px-5 py-4">
                 {saveError && <Banner>{saveError.message}</Banner>}
+                {!allChosen && (
+                  <p className="flex items-start gap-2 text-sm text-amber-ink">
+                    <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
+                    {t('vault:detail.chooseLeft', { count: mismatch.filter((m) => !choices[m.field]).length })}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" to="/student/records">{t('vault:detail.editProfile')}</Button>
                   <Button className="flex-1" loading={saving} disabled={!allChosen} onClick={confirm}>{t('vault:detail.confirm')}</Button>

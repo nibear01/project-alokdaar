@@ -37,6 +37,10 @@ if (process.env.RENDER && process.env.NODE_ENV !== 'production') {
   process.exit(1);
 }
 
+if (process.env.NODE_ENV === 'production' && !(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)) {
+  console.warn('[server] CLOUDINARY_* not set: document uploads (and their OCR) are disabled on this instance.');
+}
+
 const app = express();
 const PORT = process.env.PORT || 4000;
 

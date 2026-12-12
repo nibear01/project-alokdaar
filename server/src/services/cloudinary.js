@@ -54,8 +54,14 @@ export function urlFor(publicId) {
  * so ask Cloudinary for page 1 as a JPEG (capped at 2000px, plenty for text).
  * Works for PDFs and images alike, and even when raw PDF delivery is disabled.
  */
-export function ocrUrlFor(publicId) {
-  return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/pg_1,w_2000,c_limit/${publicId}.jpg`;
+export function ocrUrlFor(publicId, page = 1) {
+  return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/pg_${page},w_2000,c_limit/${publicId}.jpg`;
+}
+
+/** OCR renditions for every page of a PDF (up to `max`); an image has one page. */
+export function ocrUrlsFor(publicId, { pdf = false, max = 6 } = {}) {
+  const pages = pdf ? max : 1;
+  return Array.from({ length: pages }, (_, i) => ocrUrlFor(publicId, i + 1));
 }
 
 /** Best-effort destroy on replace/delete; never throws (timeout 10s). */

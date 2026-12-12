@@ -125,7 +125,9 @@
     "deleteBody": "Your {{kind}} will be removed from the vault. Applications that need it will show a missing-document warning until you upload it again.",
     "devPreview": "Preview appears once file storage (Cloudinary) is connected. In dev mode only the file details are kept.",
     "openPdf": "Open the PDF in a new tab",
-    "openImage": "Open the image in a new tab"
+    "openImage": "Open the image in a new tab",
+    "chooseLeft_one": "Pick a value for 1 more field to continue. If we misread the document, choose \"Keep my profile value\": staff check the document itself.",
+    "chooseLeft_other": "Pick a value for {{count}} more fields to continue. If we misread the document, choose \"Keep my profile value\": staff check the document itself."
   },
   "queue": {
     "title": "Verification queue",

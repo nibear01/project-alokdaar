@@ -32,6 +32,11 @@ function assertOwnDocument(doc, user) {
 /** Presigned Cloudinary params (FR-DV-01). Dev fallback: register with file_url. */
 export function requestUploadSign(user, data) {
   if (!cloudinary.isConfigured()) {
+    // A hosted server without storage keys can't take files at all — say so plainly
+    // instead of letting the client fall back to the dev-only file_url path.
+    if (process.env.NODE_ENV === 'production') {
+      throw err('Document uploads are not set up on this server yet. Please try again later.', 'STORAGE_NOT_CONFIGURED', 503);
+    }
     return {
       dev: true,
       message:
@@ -129,9 +134,11 @@ export async function runOcr(documentId) {
   try {
     const result = await ocr.extract({
       kind: doc.kind,
-      fileUrl: doc.cloudinary_public_id && cloudinary.isConfigured()
-        ? cloudinary.ocrUrlFor(doc.cloudinary_public_id)
-        : doc.file_url,
+      fileUrls: doc.cloudinary_public_id && cloudinary.isConfigured()
+        ? cloudinary.ocrUrlsFor(doc.cloudinary_public_id, {
+          pdf: doc.mime_type === 'application/pdf' || /\.pdf$/i.test(doc.file_name || ''),
+        })
+        : [doc.file_url],
       fileName: doc.file_name,
       profile,
     });
