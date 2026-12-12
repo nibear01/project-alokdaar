@@ -1,29 +1,27 @@
 /**
  * OWNER: Common (shared by all members)
- * FEATURE: Live notifications — header bell + top-of-screen pop-ups (FR-M2-03)
+ * FEATURE: Live notifications — header bell + bottom-right toasts (FR-M2-03)
  * API: GET /api/notifications/poll?after=<id> · GET /api/notifications?limit=6
  *      POST /api/notifications/:id/read
  * PURPOSE: Every signed-in role (student, provider, admin) sees new notifications
- *          the moment they arrive: a banner slides down at the top of the screen,
+ *          the moment they arrive: a toast appears in the bottom-right corner,
  *          the bell's unread badge updates, and clicking either opens the related
  *          screen. Polls every 20 s while the tab is visible, immediately when the
  *          tab regains focus, and whenever a screen calls refreshNotifications()
  *          (e.g. after "mark all read"). The full list stays in features/notifications/.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import Icon from '../components/Icon.jsx';
 import { cx } from '../components/ui.jsx';
+import { useToast } from '../components/Toaster.jsx';
 import { localDigits } from '../lib/format.js';
 import { notificationLook, notificationTarget } from './targets.js';
-import NotificationItem, { TONES, cleanBody, collapse, groupByDay } from './NotificationItem.jsx';
+import NotificationItem, { cleanBody, collapse, groupByDay } from './NotificationItem.jsx';
 
 const POLL_MS = 20_000;
-const POPUP_MS = 8_000;
-const MAX_POPUPS = 3;
 const EVENT = 'alokdaar:notifications-changed';
 
 /** Any screen can ask the bell/pop-ups to re-check right away (after read / read-all). */
@@ -34,8 +32,6 @@ export function refreshNotifications() {
 const Ctx = createContext({ unread: 0, refresh: () => {} });
 export const useLiveNotifications = () => useContext(Ctx);
 
-const ACCENT = { good: 'bg-leaf', bad: 'bg-danger', warn: 'bg-amber', info: 'bg-info' };
-
 /** Read / unread for every id of a (collapsed) row. */
 async function setRead(n, read) {
   let res;
@@ -43,72 +39,56 @@ async function setRead(n, read) {
   return res;
 }
 
-function Popup({ n, role, onClose, onOpen }) {
-  const { t } = useTranslation();
-  const look = notificationLook(n.kind);
-  const { text, link } = cleanBody(n.body);
-  const [shown, setShown] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const left = useRef(POPUP_MS);
-  const started = useRef(0);
-
-  useEffect(() => { const id = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(id); }, []);
-  // Countdown that pauses while hovered (the bar below shows the time left).
-  useEffect(() => {
-    if (paused) return undefined;
-    started.current = Date.now();
-    const id = setTimeout(onClose, left.current);
-    return () => { clearTimeout(id); left.current -= Date.now() - started.current; };
-  }, [paused, onClose]);
-
-  const target = notificationTarget(n, role);
-  return (
-    <div
-      role="status"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      className={cx(
-        'pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border border-line bg-surface py-3.5 pl-5 pr-3 shadow-xl ring-1 ring-forest/5 transition-all duration-300',
-        shown ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-6 scale-95 opacity-0',
-      )}
-    >
-      <span className={cx('absolute inset-y-0 left-0 w-1.5', ACCENT[look.tone])} aria-hidden />
-      <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', TONES[look.tone])}>
-        <Icon name={look.icon} className="h-[18px] w-[18px]" />
-      </span>
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(n, target)}>
-        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-leaf">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" /> {t('live.new')}
-        </span>
-        <span className="mt-0.5 block text-sm font-semibold leading-snug text-forest">{n.title}</span>
-        {text && <span className="mt-0.5 line-clamp-2 block text-xs text-muted">{text}</span>}
-        <span className="mt-2 flex items-center gap-2">
-          {target && <span className="rounded-full bg-cream px-2.5 py-1 text-[11px] font-semibold text-forest">{t('live.open')} →</span>}
-          {link && (
-            <a href={link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 rounded-full bg-forest px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-forest/90">
-              <Icon name="video" className="h-3 w-3" /> {t('notifications:join')}
-            </a>
-          )}
-        </span>
-      </button>
-      <button type="button" onClick={onClose} className="rounded-full p-1 text-muted hover:bg-cream hover:text-forest" aria-label={t('live.dismiss')}>
-        <Icon name="x" className="h-4 w-4" />
-      </button>
-      <span className={cx('toast-countdown absolute bottom-0 left-0 h-1 w-full origin-left opacity-60', ACCENT[look.tone])}
-        style={{ animationDuration: `${POPUP_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }} aria-hidden />
-    </div>
-  );
-}
-
-/** Wrap the signed-in shell. Renders the pop-up stack at the top of the viewport. */
+/**
+ * Wrap the signed-in shell. New notifications appear in the shared bottom-right
+ * toast stack (Toaster.jsx): one card for a single arrival, one summary card for
+ * a burst, and nothing while the Notifications page is already open.
+ */
 export function LiveNotificationsProvider({ role, children }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
+  const toast = useToast();
   const [unread, setUnread] = useState(0);
-  const [popups, setPopups] = useState([]);
   const cursor = useRef(null);
   const busy = useRef(false);
+  const onCenter = useRef(false);
+  onCenter.current = location.pathname.startsWith(`/${role}/notifications`);
+
+  const open = useCallback(async (n, target) => {
+    try { await api(`/notifications/${n.id}/read`, { method: 'POST' }); } catch { /* still navigate */ }
+    refreshNotifications();
+    navigate(target || `/${role}/notifications`);
+  }, [navigate, role]);
+
+  const announce = useCallback((items) => {
+    if (!items.length || onCenter.current) return;
+    if (items.length === 1) {
+      const n = items[0];
+      const look = notificationLook(n.kind);
+      const { text, link } = cleanBody(n.body);
+      const target = notificationTarget(n, role);
+      toast(text || '', look.tone, {
+        key: `notification:${n.id}`,
+        title: n.title,
+        icon: look.icon,
+        duration: 8000,
+        onClick: () => open(n, target),
+        action: target ? { label: t('live.open'), onClick: () => open(n, target) } : undefined,
+        link: link ? { label: t('notifications:join'), href: link, icon: 'video' } : undefined,
+      });
+      return;
+    }
+    // A burst (several at once) → one summary card instead of a wall of pop-ups.
+    toast(t('live.burstBody'), 'info', {
+      key: 'notification:burst',
+      title: t('live.burst', { count: items.length }),
+      icon: 'bell',
+      duration: 8000,
+      onClick: () => navigate(`/${role}/notifications`),
+      action: { label: t('live.viewAll'), onClick: () => navigate(`/${role}/notifications`) },
+    });
+  }, [toast, open, navigate, role, t]);
 
   const poll = useCallback(async () => {
     if (busy.current) return;
@@ -116,13 +96,11 @@ export function LiveNotificationsProvider({ role, children }) {
     try {
       const res = await api('/notifications/poll', { query: cursor.current == null ? {} : { after: cursor.current } });
       setUnread(res.unread);
-      if (cursor.current != null && res.items?.length) {
-        setPopups((list) => [...list, ...res.items.filter((x) => !x.read_at)].slice(-MAX_POPUPS));
-      }
+      if (cursor.current != null && res.items?.length) announce(res.items.filter((x) => !x.read_at));
       cursor.current = res.cursor;
     } catch { /* offline / signed out — try again next tick */ }
     finally { busy.current = false; }
-  }, []);
+  }, [announce]);
 
   useEffect(() => {
     poll();
@@ -139,31 +117,9 @@ export function LiveNotificationsProvider({ role, children }) {
     };
   }, [poll]);
 
-  const close = useCallback((id) => setPopups((list) => list.filter((x) => x.id !== id)), []);
-  const open = async (n, target) => {
-    close(n.id);
-    try { await api(`/notifications/${n.id}/read`, { method: 'POST' }); } catch { /* still navigate */ }
-    refreshNotifications();
-    navigate(target || `/${role}/notifications`);
-  };
-
-  return (
-    <Ctx.Provider value={{ unread, refresh: poll }}>
-      {children}
-      {createPortal(
-        <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] mx-auto flex w-[min(28rem,calc(100vw-1.5rem))] flex-col gap-2"
-          aria-live="polite" aria-label={t('live.region')}>
-          {popups.map((n) => (
-            <Popup key={n.id} n={n} role={role} onClose={() => close(n.id)} onOpen={open} />
-          ))}
-        </div>,
-        document.body,
-      )}
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ unread, refresh: poll }}>{children}</Ctx.Provider>;
 }
 
-/** Header bell: unread badge (gently rings when something new arrives) + a panel of the latest. */
 export function NotificationBell({ role }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
