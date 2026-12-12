@@ -102,3 +102,8 @@
   to { transform: scaleX(0); }
 }
 .toast-countdown { animation-name: toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
+
+/* Grid items default to min-width:auto, so one long unbreakable line (a truncated
+   title, a URL) can stretch its column past the screen and make the whole page
+   scroll sideways on phones. Let them shrink; text inside still truncates/wraps. */
+.grid > * { min-width: 0; }

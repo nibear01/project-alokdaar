@@ -1,19 +1,24 @@
 /**
  * OWNER: Common (shared by all members)
  * FEATURE: Live notifications — header bell + bottom-right toasts (FR-M2-03)
- * API: GET /api/notifications/poll?after=<id> · GET /api/notifications?limit=6
+ * API: WS /api/ws · GET /api/notifications/poll?after=<id> · GET /api/notifications?limit=6
  *      POST /api/notifications/:id/read
  * PURPOSE: Every signed-in role (student, provider, admin) sees new notifications
  *          the moment they arrive: a toast appears in the bottom-right corner,
  *          the bell's unread badge updates, and clicking either opens the related
- *          screen. Polls every 20 s while the tab is visible, immediately when the
- *          tab regains focus, and whenever a screen calls refreshNotifications()
- *          (e.g. after "mark all read"). The full list stays in features/notifications/.
+ *          screen.
+ *
+ * Delivery: a WebSocket to /api/ws (server/src/realtime). The server pushes each
+ * new notification and every unread-count change; nothing is polled while the
+ * socket is up. One catch-up request runs on load, after each reconnect and when
+ * a screen calls refreshNotifications(). If the socket can't connect, it retries
+ * with backoff and meanwhile checks once a minute, so notifications still arrive.
+ * The full list stays in features/notifications/.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '../api/client.js';
+import { api, getFreshAccessToken, socketUrl } from '../api/client.js';
 import Icon from '../components/Icon.jsx';
 import { cx } from '../components/ui.jsx';
 import { useToast } from '../components/Toaster.jsx';
@@ -21,7 +26,9 @@ import { localDigits } from '../lib/format.js';
 import { notificationLook, notificationTarget } from './targets.js';
 import NotificationItem, { cleanBody, collapse, groupByDay } from './NotificationItem.jsx';
 
-const POLL_MS = 20_000;
+// Live updates arrive over a WebSocket (/api/ws). These only matter when it is down.
+const FALLBACK_POLL_MS = 60_000;
+const BURST_MS = 400;
 const EVENT = 'alokdaar:notifications-changed';
 
 /** Any screen can ask the bell/pop-ups to re-check right away (after read / read-all). */
@@ -90,7 +97,11 @@ export function LiveNotificationsProvider({ role, children }) {
     });
   }, [toast, open, navigate, role, t]);
 
-  const poll = useCallback(async () => {
+  // One catch-up request: unread count + anything newer than the cursor. Runs on
+  // load, after every (re)connect (to pick up what arrived while offline), when a
+  // screen calls refreshNotifications(), and on a slow timer only while the
+  // socket is down.
+  const sync = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
     try {
@@ -98,26 +109,123 @@ export function LiveNotificationsProvider({ role, children }) {
       setUnread(res.unread);
       if (cursor.current != null && res.items?.length) announce(res.items.filter((x) => !x.read_at));
       cursor.current = res.cursor;
-    } catch { /* offline / signed out — try again next tick */ }
+    } catch { /* offline / signed out — the socket or next sync catches up */ }
     finally { busy.current = false; }
   }, [announce]);
 
-  useEffect(() => {
-    poll();
-    const tick = setInterval(() => { if (document.visibilityState === 'visible') poll(); }, POLL_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible') poll(); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    window.addEventListener(EVENT, poll);
-    return () => {
-      clearInterval(tick);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-      window.removeEventListener(EVENT, poll);
-    };
-  }, [poll]);
+  // Several pushes in a burst (e.g. a provider deciding many applications)
+  // become one summary toast instead of a pile.
+  const pending = useRef([]);
+  const flushTimer = useRef(null);
+  const queue = useCallback((item) => {
+    pending.current.push(item);
+    clearTimeout(flushTimer.current);
+    flushTimer.current = setTimeout(() => {
+      const items = pending.current;
+      pending.current = [];
+      announce(items);
+    }, BURST_MS);
+  }, [announce]);
 
-  return <Ctx.Provider value={{ unread, refresh: poll }}>{children}</Ctx.Provider>;
+  // The socket must not reconnect when these callbacks change identity (route
+  // or language change), so the effect reads them through refs.
+  const syncRef = useRef(sync);
+  const queueRef = useRef(queue);
+  syncRef.current = sync;
+  queueRef.current = queue;
+
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const sync = () => syncRef.current();
+    const queue = (item) => queueRef.current(item);
+    let ws = null;
+    let closed = false;
+    let attempt = 0;
+    let retryTimer = null;
+    let fallbackTimer = null;
+
+    const startFallback = () => {
+      if (fallbackTimer) return;
+      fallbackTimer = setInterval(() => { if (document.visibilityState === 'visible') sync(); }, FALLBACK_POLL_MS);
+    };
+    const stopFallback = () => { clearInterval(fallbackTimer); fallbackTimer = null; };
+
+    const scheduleReconnect = (fast) => {
+      if (closed) return;
+      clearTimeout(retryTimer);
+      // 1 s, 2 s, 4 s … up to 30 s, with jitter so a server restart isn't
+      // hit by every browser at the same moment.
+      const base = fast ? 250 : Math.min(30_000, 1000 * 2 ** attempt);
+      attempt += 1;
+      retryTimer = setTimeout(connect, base / 2 + Math.random() * base / 2);
+    };
+
+    async function connect() {
+      if (closed || (ws && ws.readyState <= 1)) return;
+      if (typeof WebSocket === 'undefined') { startFallback(); return; }
+      let token;
+      try { token = await getFreshAccessToken(); } catch { startFallback(); scheduleReconnect(); return; }
+      if (closed) return;
+
+      const sock = new WebSocket(socketUrl());
+      ws = sock;
+      sock.onopen = () => sock.send(JSON.stringify({ type: 'auth', token }));
+      sock.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.type === 'ready') {
+          attempt = 0;
+          setLive(true);
+          stopFallback();
+          sync(); // catch up on anything sent while we were disconnected
+        } else if (msg.type === 'notification') {
+          setUnread(msg.unread);
+          const id = Number(msg.item?.id);
+          if (id && (cursor.current == null || id > cursor.current)) {
+            cursor.current = id;
+            if (!msg.item.read_at) queue(msg.item);
+          }
+        } else if (msg.type === 'unread') {
+          setUnread(msg.unread);
+        }
+      };
+      sock.onclose = (ev) => {
+        if (ws === sock) ws = null;
+        setLive(false);
+        if (closed) return;
+        startFallback();
+        // 4001: the access token behind this socket expired — refresh and come
+        // straight back. Anything else: back off.
+        scheduleReconnect(ev.code === 4001);
+      };
+      sock.onerror = () => { /* onclose follows */ };
+    }
+
+    sync();
+    connect();
+
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!ws) { attempt = 0; connect(); }
+      sync();
+    };
+    const onOnline = () => { attempt = 0; connect(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    window.addEventListener(EVENT, sync);
+    return () => {
+      closed = true;
+      clearTimeout(retryTimer);
+      clearTimeout(flushTimer.current);
+      stopFallback();
+      ws?.close(1000, 'signed out');
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener(EVENT, sync);
+    };
+  }, []);
+
+  return <Ctx.Provider value={{ unread, refresh: sync, live }}>{children}</Ctx.Provider>;
 }
 
 export function NotificationBell({ role }) {
@@ -201,7 +309,7 @@ export function NotificationBell({ role }) {
         )}
       </button>
       {open && (
-        <div className="card absolute right-0 z-40 mt-2 w-[min(25rem,calc(100vw-2rem))] origin-top-right animate-[pop-in_160ms_ease-out] overflow-hidden p-0 shadow-xl">
+        <div className="card fixed inset-x-3 top-[4.25rem] z-40 origin-top animate-[pop-in_160ms_ease-out] overflow-hidden p-0 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem] sm:origin-top-right">
           <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
             <p className="flex items-center gap-2 text-base font-semibold">
               {t('nav.notifications')}
@@ -230,7 +338,7 @@ export function NotificationBell({ role }) {
               </button>
             ))}
           </div>
-          <div className="max-h-[min(60vh,28rem)] overflow-y-auto">
+          <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto overscroll-contain sm:max-h-[min(60vh,28rem)]">
             {items == null && (
               <div className="space-y-3 p-4">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-cream" />)}</div>
             )}

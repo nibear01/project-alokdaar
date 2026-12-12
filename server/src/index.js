@@ -25,6 +25,7 @@ import ticketRoutes from './modules/tickets/routes.js';
 import integrationRoutes from './modules/integrations/routes.js';
 import { startJobs } from './jobs/scheduler.js';
 import { warmUp as warmUpOcr } from './services/ocr.js';
+import { realtimeStats, startRealtime } from './realtime/index.js';
 import { errorHandler, notFound } from './middleware/error.js';
 
 dotenv.config();
@@ -84,7 +85,7 @@ app.use('/api', ticketRoutes);
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok: true, db: 'up', service: process.env.APP_NAME || 'Alokdaar' });
+    res.json({ ok: true, db: 'up', service: process.env.APP_NAME || 'Alokdaar', realtime: realtimeStats().listening ? 'up' : 'off' });
   } catch (err) {
     res.status(503).json({ ok: false, db: 'down', error: err.message });
   }
@@ -222,8 +223,10 @@ app.get('/api', (_req, res) => {
 app.use(notFound);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`[server] http://localhost:${PORT} (${process.env.NODE_ENV || 'development'})`);
   startJobs();
   warmUpOcr();
 });
+// Live notifications over WebSocket at /api/ws (FR-M2-03), fed by Postgres LISTEN.
+startRealtime(server);

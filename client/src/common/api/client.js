@@ -42,6 +42,35 @@ function buildUrl(path, query) {
   return qs ? `${url}?${qs}` : url;
 }
 
+/**
+ * A token good for at least `minSeconds` more, for the live-notification socket
+ * (it is sent as the socket's first message, never in the URL). Refreshes first
+ * when the current one is missing or about to expire.
+ */
+export async function getFreshAccessToken(minSeconds = 30) {
+  const exp = tokenExpiry(accessToken);
+  if (accessToken && exp && exp - Date.now() / 1000 > minSeconds) return accessToken;
+  const data = await refreshAccessToken();
+  return data.accessToken;
+}
+
+function tokenExpiry(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part)).exp || null;
+  } catch {
+    return null;
+  }
+}
+
+/** ws(s)://…/api/ws: VITE_WS_URL when the API lives on another host (Vercel can't proxy sockets). */
+export function socketUrl() {
+  if (import.meta.env.VITE_WS_URL) return import.meta.env.VITE_WS_URL;
+  if (/^https?:\/\//.test(BASE)) return `${BASE.replace(/^http/, 'ws')}/ws`;
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${BASE}/ws`;
+}
+
 export async function refreshAccessToken() {
   if (!refreshing) {
     refreshing = fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })

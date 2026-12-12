@@ -1,4 +1,5 @@
 import * as sms from '../services/sms.js';
+import { publishNotification } from '../realtime/publish.js';
 
 /**
  * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (SendGrid REST)
@@ -38,11 +39,15 @@ export async function notify(
   const insert = (channel, status) =>
     client.query(
       `INSERT INTO notifications (user_id, application_id, interview_id, kind, channel, title, body, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, user_id, kind, title, body, application_id, interview_id, created_at`,
       [userId, applicationId, interviewId, kind, channel, title ?? null, body ?? null, status],
     );
 
-  await insert('in_app', 'sent');
+  const { rows: [inApp] } = await insert('in_app', 'sent');
+  // Live push: reaches the user's open tabs when the caller's transaction
+  // commits, never if it rolls back (payload is clipped well under pg's 8 KB cap).
+  await publishNotification(client, inApp);
 
   // email — SendGrid REST v3 with timeout; no SDK import inside the transaction
   // Seeded/demo accounts use reserved domains (alokdaar.local, *.test, example.com):
