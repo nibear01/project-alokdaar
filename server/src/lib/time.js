@@ -60,7 +60,7 @@ export function addMinutesToTime(time, minutes) {
 /** Human time for messages, e.g. "Sun, 14 Dec 2026, 4:30 PM (Dhaka time)" — 12-hour, AM/PM. */
 export function formatInAppZone(value, tz = APP_TIME_ZONE) {
   const text = new Date(value).toLocaleString('en-GB', {
-    timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
+    timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12',
   })
     // Node/ICU versions differ: some put a narrow no-break space (U+202F) before am/pm.
     .replace(/[  ]/g, ' ')
