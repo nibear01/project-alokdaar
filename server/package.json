@@ -27,6 +27,7 @@
     "i18next": "27.2.12",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
     "tesseract.js": "^7.0.0",

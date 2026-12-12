@@ -35,7 +35,7 @@ project-alokdaar/
     .env.example        # every env key, documented (never commit server/.env)
     src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
     src/config/db.js    # pg pool (max 10)
-    src/db/migrations/  # 001–019 (run: npm run db:migrate); seed: db:seed, db:seed:demo
+    src/db/migrations/  # 001–020 (run: npm run db:migrate); seed: db:seed, db:seed:demo
     src/modules/        # applications assistant auth disbursements discovery documents donations
                         # dropout impact integrations interviews notifications profiles programs
                         # ranking records renewals tickets  (routes/service/repository/schemas)
@@ -88,6 +88,13 @@ Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HE
 - Naved’s assignment docx (filled): links present → `https://www.figma.com/design/PKlGDIyM8jSBx5KEJGkbll/...` and matching `/proto/...`.
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
+
+## Session state (2026-12-13 · Naved)
+
+On `feature/module3` (from main 8ea5491; `module2` deleted after PR #9):
+- **Analytics (FR-M3-04 / M6.8):** `server/src/modules/analytics` + `client/src/features/analytics` (provider + admin nav "Analytics"). Filters by programme, region, date range (presets stay relative), week/month buckets in Dhaka time; KPI tiles, 3 time charts, approval-rate and fund-utilisation bars, programme + region tables; CSV + PDF export (pdfkit, English-only fonts); saved report configs (`report_configs`, owner-only, unique name). Spec: `documents/api-flows/analytics.md`.
+- Recharts is lazy-loaded with the Analytics page (main bundle unchanged ~266 kB gzip).
+- `services/ocr.js`: tesseract worker now has an `errorHandler`; before, a failed language download (offline, empty `.ocr-cache`) crashed the whole API at start-up.
 
 ## Session state (2026-12-12 · Naved)
 
@@ -164,6 +171,8 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - **Student interview/application queries** must pick one interview per application (LATERAL / DISTINCT ON) — a plain join duplicates rows.
 - `express-rate-limit` counters are per process; with N API copies the effective limit is N×.
 - `.env` is never committed; treat `GOOGLE_REFRESH_TOKEN` and API keys like passwords.
+- tesseract.js re-throws failed jobs as uncaught errors unless `createWorker` gets an `errorHandler`.
+- Analytics PDFs use pdfkit standard fonts: Latin only, Bangla text would print as `?`.
 - A stale dev server may hold port 4000 — restart it after pulling, or test on another `PORT`.
 
 ## Quick links (in-repo)

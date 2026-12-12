@@ -43,7 +43,12 @@ async function tesseractWorker() {
       const path = await import('path');
       const { fileURLToPath } = await import('url');
       const cachePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.ocr-cache');
-      return createWorker(['eng', 'ben'], 1, { cachePath });
+      // errorHandler: without it tesseract.js re-throws a failed job (e.g. the
+      // language download when offline) as an uncaught error and kills the API.
+      return createWorker(['eng', 'ben'], 1, {
+        cachePath,
+        errorHandler: (e) => console.warn('[ocr] tesseract job failed:', e?.message || e),
+      });
     })().catch((e) => {
       workerPromise = null; // let the next document retry
       throw e;
