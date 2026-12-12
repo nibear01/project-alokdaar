@@ -46,6 +46,9 @@ export async function updateProgram(id, data) {
        total_fund = COALESCE($5, total_fund),
        amount_per_student = COALESCE($6, amount_per_student),
        seats = COALESCE($7, seats),
+       -- keep available seats in step: shift by the change in total seats
+       -- (right-hand "seats" is the old value inside UPDATE)
+       seats_available = COALESCE(seats_available, seats) + (COALESCE($7, seats) - seats),
        required_docs = COALESCE($8::jsonb, required_docs),
        deadline = COALESCE($9, deadline),
        location_district = COALESCE($10, location_district),

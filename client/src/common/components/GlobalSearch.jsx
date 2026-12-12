@@ -1,0 +1,169 @@
+/**
+ * OWNER: Common (shared by all members)
+ * PURPOSE: Header search with live results as you type.
+ *   - Pages: the role's own sidebar destinations (matched on their label).
+ *   - Student: open scholarships (GET /discovery/programs?search=…).
+ *   - Provider/admin: their programmes (GET /programs, filtered here) → review queue.
+ *   Keyboard: ↑/↓ to move, Enter to open, Esc to close. Enter with nothing
+ *   highlighted runs the full scholarship search (students).
+ */
+import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { api } from '../api/client.js';
+import Icon from './Icon.jsx';
+import { cx } from './ui.jsx';
+import { displayName, formatTaka } from '../lib/format.js';
+
+const MAX_PAGES = 4;
+const MAX_ITEMS = 5;
+
+export default function GlobalSearch({ role, nav, navIcons }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const listId = useId();
+  const box = useRef(null);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const programmes = useRef(null); // provider/admin: fetched once, filtered locally
+  const base = role === 'admin' ? '/admin' : '/provider';
+
+  const term = q.trim().toLowerCase();
+  const pages = term
+    ? nav.filter((n) => t(`nav.${n.key}`).toLowerCase().includes(term)).slice(0, MAX_PAGES)
+      .map((n) => ({ kind: 'page', id: n.to, label: t(`nav.${n.key}`), icon: navIcons[n.key] || 'grid', to: n.to }))
+    : [];
+  const results = [...pages, ...items];
+
+  // Fetch matching scholarships / programmes, debounced.
+  useEffect(() => {
+    if (term.length < 2) { setItems([]); setLoading(false); return undefined; }
+    let alive = true;
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        let found;
+        if (role === 'student') {
+          const res = await api('/discovery/programs', { query: { search: term, limit: MAX_ITEMS } });
+          found = (res.items || []).slice(0, MAX_ITEMS).map((p) => ({
+            kind: 'item', id: `p${p.id}`, label: p.title, icon: 'graduation',
+            meta: `${displayName(p.provider_name)} · ${formatTaka(p.amount_per_student)}`, to: `/student/scholarships/${p.id}`,
+          }));
+        } else {
+          if (!programmes.current) {
+            const res = await api('/programs', { query: role === 'admin' ? { limit: 100 } : { mine: true, limit: 100 } });
+            programmes.current = res.programs || res.items || [];
+          }
+          found = programmes.current
+            .filter((p) => `${p.title} ${p.location_district || ''}`.toLowerCase().includes(term))
+            .slice(0, MAX_ITEMS)
+            .map((p) => ({
+              kind: 'item', id: `p${p.id}`, label: p.title, icon: 'layers',
+              meta: `${t(`status.${p.status}`, { defaultValue: p.status })}${p.location_district ? ` · ${p.location_district}` : ''}`,
+              to: `${base}/review/${p.id}`,
+            }));
+        }
+        if (alive) setItems(found);
+      } catch {
+        if (alive) setItems([]);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }, 250);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [term, role, base, t]);
+
+  useEffect(() => { setActive(-1); }, [term]);
+
+  // Close when clicking elsewhere.
+  useEffect(() => {
+    const onDown = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
+
+  const go = (to) => {
+    setOpen(false);
+    setQ('');
+    navigate(to);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, results.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, -1)); }
+    else if (e.key === 'Escape') { setOpen(false); e.currentTarget.blur(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active >= 0 && results[active]) go(results[active].to);
+      else if (role === 'student' && term) go(`/student/scholarships?search=${encodeURIComponent(q.trim())}`);
+      else if (results[0]) go(results[0].to);
+    }
+  };
+
+  const showPanel = open && term.length > 0;
+  const placeholder = t(role === 'student' ? 'shell.searchStudent' : 'shell.searchProvider');
+
+  return (
+    <div ref={box} className="relative hidden max-w-sm flex-1 sm:block">
+      <div className="relative">
+        <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input
+          type="search"
+          role="combobox"
+          aria-expanded={showPanel}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          aria-label={t('actions.search')}
+          placeholder={placeholder}
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          className="w-full rounded-full border border-line bg-cream/60 py-2 pl-10 pr-4 text-sm placeholder:text-muted/80 focus:border-leaf focus:outline-none"
+        />
+      </div>
+
+      {showPanel && (
+        <div className="card absolute left-0 right-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto p-1.5 shadow-lg">
+          <ul id={listId} role="listbox" aria-label={t('actions.search')}>
+            {results.map((r, i) => (
+              <li key={r.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+                {(i === 0 || results[i - 1].kind !== r.kind) && (
+                  <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                    {r.kind === 'page' ? t('shell.searchPages') : t(role === 'student' ? 'shell.searchScholarships' : 'shell.searchProgrammes')}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => go(r.to)}
+                  className={cx('flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left', i === active ? 'bg-sage-soft' : 'hover:bg-cream')}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cream text-leaf"><Icon name={r.icon} className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{r.label}</span>
+                    {r.meta && <span className="block truncate text-xs text-muted">{r.meta}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {loading && <p className="px-2.5 py-2 text-xs text-muted">{t('shell.searching')}</p>}
+          {!loading && results.length === 0 && term.length >= 2 && (
+            <p className="px-2.5 py-3 text-sm text-muted">{t('shell.searchNone', { q: q.trim() })}</p>
+          )}
+          {role === 'student' && term.length >= 2 && (
+            <button type="button" onClick={() => go(`/student/scholarships?search=${encodeURIComponent(q.trim())}`)}
+              className="mt-1 flex w-full items-center justify-between rounded-lg border-t border-line px-2.5 py-2 text-left text-xs font-semibold text-forest hover:bg-cream">
+              {t('shell.searchAll', { q: q.trim() })} <Icon name="chevronRight" className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

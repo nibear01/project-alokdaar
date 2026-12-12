@@ -1,5 +1,7 @@
 import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
+import { generateSummaryInBackground } from '../assistant/service.js';
+import { refreshRanking } from '../ranking/service.js';
 import { evaluate } from './eligibility.js';
 import * as repo from './repository.js';
 
@@ -26,9 +28,10 @@ function withEligibility(program, snapshot) {
 
 /** Find scholarships (FR-DA-01/02): filters + per-card eligibility badge. */
 export async function search(user, f) {
-  const [snapshot, programs] = await Promise.all([
+  const [snapshot, programs, providers] = await Promise.all([
     repo.studentSnapshot(user.id),
     repo.openPrograms(user.id, f),
+    repo.openProviders(),
   ]);
   let items = programs.map((p) => withEligibility(p, snapshot));
   const matching = items.filter((p) => p.eligibility.eligible).length;
@@ -42,6 +45,7 @@ export async function search(user, f) {
     limit: f.limit,
     total,
     matching_profile: matching,
+    providers, // for the provider filter (FR-DA-01)
   };
 }
 
@@ -208,6 +212,10 @@ export async function submit(user, id) {
       body: `A new application arrived and is ready for review.`,
     });
     await client.query('COMMIT');
+    // Score + rank the new applicant right away so the provider's queue shows it in place
+    // with its breakdown (FR-RS-02) — not only after the next weights save.
+    await refreshRanking({ programIds: [app.program_id], studentIds: [user.id] });
+    generateSummaryInBackground(id); // FR-AI-04: reviewer panel ready before the provider opens it
     return submitted;
   } catch (e) {
     await client.query('ROLLBACK');

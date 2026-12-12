@@ -17,6 +17,7 @@ import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../co
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
+import { formatGrade } from '../../common/lib/grades.js';
 import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } from './shared.jsx';
 
 const PAGE = 25;
@@ -138,11 +139,13 @@ export default function ReviewQueue() {
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('review:queue.search')} aria-label={t('review:queue.search')} />
         </form>
         {query && <Chip active onClick={() => { setSearch(''); setQuery(''); }}>{query} <Icon name="x" className="h-3 w-3" /></Chip>}
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-sm text-muted">{t('review:queue.selected', { n: formatNumber(selected.length) })}</span>
+        {selected.length > 0 && (
+        <div className="ml-auto flex animate-[pop-in_140ms_ease-out] items-center gap-2 rounded-full bg-sage-soft py-1 pl-4 pr-1">
+          <span className="text-sm font-medium">{t('review:queue.selected', { n: formatNumber(selected.length) })}</span>
           <Button size="sm" variant="outline" disabled={!selected.length} loading={busy && !rejectOpen} onClick={() => bulk('shortlist')}>{t('review:queue.bulkShortlist')}</Button>
           <Button size="sm" variant="danger-outline" disabled={!selected.length} onClick={() => setRejectOpen(true)}>{t('review:queue.bulkReject')}</Button>
         </div>
+        )}
       </div>
 
       {result?.skipped?.length > 0 && (
@@ -154,7 +157,7 @@ export default function ReviewQueue() {
 
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && !data && <SkeletonRows rows={6} />}
-      {!error && data && rows.length === 0 && <EmptyState icon="user" title={t('review:queue.empty')} />}
+      {!error && data && rows.length === 0 && <EmptyState icon="user" title={t('review:queue.empty')} body={t('review:queue.emptyBody')} action={<Button variant="outline" to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />}
 
       {rows.length > 0 && (
         <>
@@ -176,13 +179,13 @@ export default function ReviewQueue() {
                   return (
                     <tr key={a.id} className={cx(selected.includes(id) && 'bg-cream/60')}>
                       <td className="py-3 pl-4"><input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} aria-label={displayName(a.student.name)} className="h-4 w-4 accent-leaf" /></td>
-                      <td className="font-semibold">#{formatNumber(a.rank ?? '—')}</td>
+                      <td className="font-semibold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</td>
                       <td>
                         <Link to={`${base}/applicants/${a.id}`} className="font-semibold hover:underline">{displayName(a.student.name)}</Link>
                         <p className="text-xs text-muted">{a.student.email}</p>
                         {a.duplicate_aid && <Pill tone="warn" icon="alert" className="mt-1">{t('review:queue.duplicate')}</Pill>}
                       </td>
-                      <td>{a.breakdown?.merit?.cgpa ?? '—'}</td>
+                      <td>{formatGrade(a.breakdown?.merit?.cgpa, a.breakdown?.merit?.grade_scale)}</td>
                       <td>{att.normalized ? `${formatNumber(att.normalized)}%` : '—'}</td>
                       <td>{formatNumber(Math.round(need.normalized))}</td>
                       <td className="pr-4"><ScoreBar breakdown={a.breakdown} /></td>
@@ -204,7 +207,7 @@ export default function ReviewQueue() {
                 <Card key={a.id} className="p-4">
                   <div className="flex items-start gap-3">
                     <input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} aria-label={displayName(a.student.name)} className="mt-1.5 h-4 w-4 accent-leaf" />
-                    <span className="font-display text-xl font-semibold">#{formatNumber(a.rank ?? '—')}</span>
+                    <span className="font-display text-xl font-semibold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</span>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{displayName(a.student.name)}</p>
                       <p className="truncate text-xs text-muted">{a.student.email}</p>

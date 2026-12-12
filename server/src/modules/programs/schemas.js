@@ -7,7 +7,11 @@ export const createProgramSchema = z.object({
   description: z.string().trim().max(5000).optional().default(''),
   criteria: z
     .object({
-      min_cgpa: z.number().min(0).max(4).optional(),
+      min_cgpa: z.number().min(0).max(4).optional(), // CGPA out of 4 — diploma / undergraduate / postgraduate
+      min_gpa: z.number().min(0).max(5).optional(),  // GPA out of 5 — SSC / HSC
+      // FR-M1-03 renewal: grade a scholar must keep each semester (defaults to min_cgpa / min_gpa)
+      renewal_min_cgpa: z.number().min(0).max(4).optional(),
+      renewal_min_gpa: z.number().min(0).max(5).optional(),
       max_household_income: z.number().nonnegative().optional(),
       districts: z.array(z.string().trim().min(1)).optional(),
       education_levels: z.array(z.string().trim().min(1)).optional(),

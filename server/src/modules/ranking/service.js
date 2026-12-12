@@ -33,7 +33,7 @@ async function computeRanking(programId) {
         ? { family_size: a.family_size, earners: a.earners, monthly_income: a.monthly_income }
         : null;
     const { score, breakdown } = computeScore(
-      { cgpa: a.cgpa, attendance_pct: a.attendance_pct, household },
+      { cgpa: a.cgpa, grade_scale: a.grade_scale, attendance_pct: a.attendance_pct, household },
       weights,
       config,
     );
@@ -90,6 +90,21 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
       score: r.score,
     })),
   };
+}
+
+/**
+ * Keep the review queue current without anyone pressing "save weights": re-rank the
+ * given programmes (new submission, withdrawal, record change) and re-check the
+ * duplicate-aid flag for the given students (approval, withdrawal). Best effort —
+ * a scoring failure is logged and never undoes the action that triggered it.
+ */
+export async function refreshRanking({ programIds = [], studentIds = [] } = {}) {
+  try {
+    for (const id of [...new Set(programIds.filter(Boolean).map(Number))]) await computeRanking(id);
+    await repo.refreshDuplicateAidForStudents(studentIds);
+  } catch (e) {
+    console.error('[ranking] refresh failed', { programIds, studentIds }, e.message);
+  }
 }
 
 /** Recompute ranks for a program (manual refresh / after new submissions). */

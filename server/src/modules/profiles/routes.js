@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../../config/db.js';
 import { authJwt, requireRole } from '../../middleware/auth.js';
+import { SCHOOL_LEVELS, TERTIARY_LEVELS } from '../../lib/grades.js';
+import { applyFields, currentProfile, splitChanges } from './changeRequests.js';
 
 /**
  * Student profile (district/upazila/level/institution) — the impact map and
@@ -64,18 +66,32 @@ router.put(
       throw err;
     }
     const d = result.data;
-    const { rows } = await query(
-      `INSERT INTO student_profiles (user_id, district, upazila, education_level, institution)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (user_id) DO UPDATE SET
-         district        = COALESCE($2, student_profiles.district),
-         upazila         = COALESCE($3, student_profiles.upazila),
-         education_level = COALESCE($4, student_profiles.education_level),
-         institution     = COALESCE($5, student_profiles.institution),
-         updated_at      = now()
-       RETURNING *`,
-      [req.user.id, d.district ?? null, d.upazila ?? null, d.education_level ?? null, d.institution ?? null],
-    );
+
+    // Filling an empty field is allowed here (first-time setup). Changing or
+    // clearing a value already on file goes through an admin-approved request
+    // (POST /api/me/profile/requests, changeRequests.js).
+    if (d.education_level != null) {
+      d.education_level = d.education_level.trim().toLowerCase();
+      if (![...SCHOOL_LEVELS, ...TERTIARY_LEVELS].includes(d.education_level)) {
+        const err = new Error('Unknown education level');
+        err.status = 400;
+        err.code = 'VALIDATION_ERROR';
+        err.details = { education_level: [`Use one of: ${[...SCHOOL_LEVELS, ...TERTIARY_LEVELS].join(', ')}`] };
+        throw err;
+      }
+    }
+    const wanted = Object.fromEntries(Object.entries(d).filter(([, v]) => v != null && v !== ''));
+    const current = await currentProfile({ query }, req.user.id);
+    const { direct, review } = splitChanges(current, wanted);
+    if (Object.keys(review).length) {
+      const err = new Error('Changing information already on file needs admin approval. Send a change request from My profile.');
+      err.status = 409;
+      err.code = 'NEEDS_APPROVAL';
+      err.details = { fields: Object.keys(review) };
+      throw err;
+    }
+    if (Object.keys(direct).length) await applyFields({ query }, req.user.id, direct);
+    const { rows } = await query('SELECT * FROM student_profiles WHERE user_id = $1', [req.user.id]);
     res.json({ profile: rows[0] });
   }),
 );

@@ -1,5 +1,7 @@
 import * as repo from './repository.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import * as calendar from '../../services/calendar.js';
+import { addDays, addMinutesToTime, formatInAppZone, weekdayOf, zonedDate, zonedToDate } from '../../lib/time.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -16,7 +18,11 @@ function assertProvider(context, actor) {
   }
 }
 
-/** Deterministic-looking Meet stub (real Google Calendar API when creds exist). */
+/**
+ * Placeholder Meet link — used ONLY when Google Calendar is not configured (local demo).
+ * With GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REFRESH_TOKEN set, interviews get a
+ * real Calendar event + Meet link from services/calendar.js instead.
+ */
 function generateMeetLink() {
   const chars = 'abcdefghijkmnpqrstuvwxyz';
   const part = (n) =>
@@ -33,7 +39,24 @@ export async function addSlot(programId, actor, input) {
   if (actor.role === 'provider' && Number(rows[0].provider_id) !== actor.id) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
-  const slot = await repo.createSlot(programId, input);
+  // A slot is one interview: it starts at start_time and lasts duration_minutes, so the
+  // end is worked out here rather than typed in.
+  const start = input.start_time.slice(0, 5);
+  const end = addMinutesToTime(start, input.duration_minutes);
+  if (!end) {
+    throw err('The interview would run past midnight — pick an earlier start or fewer minutes', 'VALIDATION_ERROR', 400, {
+      duration_minutes: ['Runs past midnight'],
+    });
+  }
+  const existing = await repo.listSlots(programId);
+  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const clash = existing.find((s) => s.weekday === input.weekday
+    && toMin(start) < toMin(String(s.start_time)) + Number(s.duration_minutes)
+    && toMin(String(s.start_time)) < toMin(end));
+  if (clash) {
+    throw err(`This overlaps another slot on the same day (${String(clash.start_time).slice(0, 5)}, ${clash.duration_minutes} min)`, 'SLOT_OVERLAP', 409);
+  }
+  const slot = await repo.createSlot(programId, { ...input, start_time: start, end_time: end });
   return { slot };
 }
 
@@ -75,17 +98,21 @@ export async function availableSlots(programId, actor, { from, to }) {
   const templates = await repo.listSlots(programId);
   const providerId = Number(prog[0].provider_id);
 
+  // Templates are wall-clock times in the app's zone (Dhaka): walk the local calendar days
+  // and convert each "weekday + start_time" to the real instant. Reading them as UTC
+  // shifted every interview by the zone offset (16:30 → 22:30 in Dhaka).
   const candidates = [];
-  for (let day = new Date(fromMs); day <= new Date(toMs); day.setUTCDate(day.getUTCDate() + 1)) {
-    const date = day.toISOString().slice(0, 10);
+  const lastDate = zonedDate(toMs);
+  for (let date = zonedDate(fromMs); date <= lastDate; date = addDays(date, 1)) {
+    const weekday = weekdayOf(date);
     for (const t of templates) {
-      if (t.weekday !== day.getUTCDay()) continue;
-      const slotStart = `${date}T${t.start_time}Z`;
-      if (Date.parse(slotStart) < fromMs || Date.parse(slotStart) >= toMs) continue;
-      if (Date.parse(slotStart) < Date.now()) continue;
-      candidates.push({ slot_start: slotStart, duration_minutes: t.duration_minutes, template_id: t.id });
+      if (t.weekday !== weekday) continue;
+      const startMs = zonedToDate(date, t.start_time).getTime();
+      if (startMs < fromMs || startMs >= toMs || startMs < Date.now()) continue;
+      candidates.push({ slot_start: new Date(startMs).toISOString(), duration_minutes: t.duration_minutes, template_id: t.id });
     }
   }
+  candidates.sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start));
 
   const open = [];
   for (const c of candidates) {
@@ -120,6 +147,18 @@ export async function schedule(applicationId, actor, input) {
     throw err('slot_start must be in the future', 'PAST_SLOT');
   }
 
+  // One live interview per application. A second booking used to be allowed, and the
+  // student's screens then kept showing the first one — moving it is what Reschedule is for.
+  const active = await repo.findActiveForApplication(applicationId);
+  if (active) {
+    throw err(
+      `This applicant already has an interview on ${formatInAppZone(active.slot_start)}. Use Reschedule to move it.`,
+      'INTERVIEW_EXISTS',
+      409,
+      { interview_id: Number(active.id), slot_start: active.slot_start },
+    );
+  }
+
   const conflicts = await repo.findConflicts({
     slotStart: input.slot_start,
     durationMinutes: duration,
@@ -132,11 +171,27 @@ export async function schedule(applicationId, actor, input) {
     });
   }
 
+  // Google Calendar first: if it fails, nothing is saved and the provider sees why (502
+  // CALENDAR_UNAVAILABLE) — a student never gets a made-up link while Calendar is configured.
+  const online = input.mode === 'online';
+  let event = null;
+  if (calendar.isConfigured()) {
+    event = await calendar.createInterviewEvent({
+      programTitle: context.program_title,
+      student: { email: context.student_email, name: context.student_name },
+      provider: { email: context.provider_email, name: context.provider_name },
+      start: input.slot_start,
+      durationMinutes: duration,
+      online,
+      notes: input.notes,
+    });
+  }
+
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const meetLink = input.mode === 'online' ? generateMeetLink() : null;
+    const meetLink = event ? event.meetLink : online ? generateMeetLink() : null;
     const interview = await repo.createInterview(client, {
       programId: context.program_id,
       applicationId,
@@ -146,10 +201,10 @@ export async function schedule(applicationId, actor, input) {
       meetLink,
       notes: input.notes,
       createdBy: actor.id,
+      calendarEventId: event?.eventId,
     });
 
-    const start = new Date(input.slot_start);
-    const when = start.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const when = formatInAppZone(input.slot_start);
     await notify(client, {
       userId: context.student_id,
       applicationId,
@@ -161,9 +216,11 @@ export async function schedule(applicationId, actor, input) {
     });
 
     await client.query('COMMIT');
-    return { interview, meet_link: meetLink };
+    return { interview, meet_link: meetLink, calendar: event ? 'google' : 'placeholder', calendar_link: event?.htmlLink ?? null };
   } catch (e) {
     await client.query('ROLLBACK');
+    // DB write failed after Google created the event — don't leave an orphan invite behind.
+    if (event?.eventId) calendar.cancelInterviewEvent(event.eventId).catch(() => {});
     throw e;
   } finally {
     client.release();
@@ -215,6 +272,25 @@ export async function reschedule(interviewId, actor, input) {
     throw err('Time slot conflicts with an existing interview', 'SLOT_CONFLICT', 409, { conflicts });
   }
 
+  // Move (or, for interviews made before Calendar was connected, create) the Google event first.
+  const online = (input.mode ?? iv.mode) === 'online';
+  let meetLink = online && !iv.meet_link ? generateMeetLink() : (online ? iv.meet_link : null);
+  let calendarEventId = iv.calendar_event_id;
+  if (calendar.isConfigured()) {
+    const ev = iv.calendar_event_id
+      ? await calendar.updateInterviewEvent(iv.calendar_event_id, {
+        start: input.slot_start, durationMinutes: duration, online, hasMeet: Boolean(iv.meet_link),
+      })
+      : await calendar.createInterviewEvent({
+        programTitle: iv.program_title,
+        student: { email: iv.student_email, name: iv.student_name },
+        provider: { email: iv.provider_email, name: iv.provider_name },
+        start: input.slot_start, durationMinutes: duration, online, notes: input.notes ?? iv.notes,
+      });
+    calendarEventId = ev.eventId;
+    meetLink = online ? (ev.meetLink || iv.meet_link) : null;
+  }
+
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
@@ -227,17 +303,18 @@ export async function reschedule(interviewId, actor, input) {
       status: 'scheduled',
       reschedule_note: null,
       proposed_slot_start: null,
-      meet_link: (input.mode ?? iv.mode) === 'online' && !iv.meet_link ? generateMeetLink() : iv.meet_link,
+      meet_link: meetLink,
+      calendar_event_id: calendarEventId,
     });
 
-    const when = new Date(input.slot_start).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const when = formatInAppZone(input.slot_start);
     await notify(client, {
       userId: iv.student_id,
       applicationId: iv.application_id,
       interviewId: iv.id,
       kind: 'interview_rescheduled',
       title: `Interview rescheduled — ${iv.program_title}`,
-      body: `Your interview for "${iv.program_title}" moved to ${when} (UTC).` +
+      body: `Your interview for "${iv.program_title}" moved to ${when}.` +
         (updated.meet_link ? ` Join: ${updated.meet_link}` : ''),
     });
 
@@ -262,6 +339,10 @@ export async function requestSlot(interviewId, actor, input) {
   if (iv.status !== 'scheduled') {
     throw err(`Cannot request a slot in status "${iv.status}"`, 'INVALID_TRANSITION', 409);
   }
+  // Same rule as provider scheduling: a proposed time must be in the future.
+  if (Date.parse(input.proposed_slot_start) <= Date.now()) {
+    throw err('The proposed time must be in the future', 'PAST_SLOT');
+  }
 
   const updated = await repo.updateInterview(
     (await import('../../config/db.js')).pool,
@@ -272,6 +353,12 @@ export async function requestSlot(interviewId, actor, input) {
       reschedule_note: input.note ?? null,
     },
   );
+  notifyAfterCommit({
+    userId: iv.provider_id, applicationId: iv.application_id, interviewId: iv.id,
+    kind: `interview_reschedule_requested:${iv.id}`,
+    title: `Reschedule requested — ${iv.student_name || 'an applicant'}`,
+    body: `${iv.student_name || 'The applicant'} asked to move their interview to ${formatInAppZone(input.proposed_slot_start)}.${input.note ? ` Note: ${input.note}` : ''}`,
+  });
   return { interview: updated };
 }
 
@@ -290,5 +377,19 @@ export async function setStatus(interviewId, actor, input) {
     status: input.status,
     notes: input.notes,
   });
+  // A cancelled interview also cancels the Google event (guests are emailed). Completed /
+  // no-show keep the event as a record. Best effort — the status change already happened.
+  if (input.status === 'cancelled') {
+    notifyAfterCommit({
+      userId: iv.student_id, applicationId: iv.application_id, interviewId: iv.id,
+      kind: `interview_cancelled:${iv.id}`,
+      title: `Interview cancelled — ${iv.program_title || 'your application'}`,
+      body: `Your interview was cancelled by the provider.${input.notes ? ` Note: ${input.notes}` : ''} Your application is still active.`,
+    });
+  }
+  if (input.status === 'cancelled' && iv.calendar_event_id && calendar.isConfigured()) {
+    calendar.cancelInterviewEvent(iv.calendar_event_id)
+      .catch((e) => console.error('[calendar] cancel failed', iv.id, e.message));
+  }
   return { interview: updated };
 }

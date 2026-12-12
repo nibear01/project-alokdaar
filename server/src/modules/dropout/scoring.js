@@ -14,16 +14,22 @@ export function scoreStudent(academic, household) {
   const factors = [];
   const add = (factor, value, points) => factors.push({ factor, value, points });
 
+  // Thresholds below are on the 4-point CGPA basis. SSC/HSC GPAs (out of 5) are measured on that
+  // basis (× 4/5) so a GPA can't look like a "drop" or a "low CGPA" just because of its scale;
+  // the explanation keeps the original value with its scale.
+  const on4 = (r) => (Number(r.grade_scale) === 5 ? (Number(r.cgpa) * 4) / 5 : Number(r.cgpa));
+  const shown = (r) => (Number(r.grade_scale) === 5 ? `${r.cgpa}/5` : `${r.cgpa}`);
+
   const terms = (academic || []).filter((r) => r.cgpa != null);
   const last = terms[terms.length - 1];
   const prev = terms[terms.length - 2];
 
   if (last && prev) {
-    const drop = Number(prev.cgpa) - Number(last.cgpa);
-    if (drop >= 0.3) add('cgpa_drop', `${prev.cgpa} → ${last.cgpa}`, 35);
-    else if (drop >= 0.15) add('cgpa_drop', `${prev.cgpa} → ${last.cgpa}`, 20);
+    const drop = on4(prev) - on4(last);
+    if (drop >= 0.3) add('cgpa_drop', `${shown(prev)} → ${shown(last)}`, 35);
+    else if (drop >= 0.15) add('cgpa_drop', `${shown(prev)} → ${shown(last)}`, 20);
   }
-  if (last?.cgpa != null && Number(last.cgpa) < 2.5) {
+  if (last?.cgpa != null && on4(last) < 2.5) {
     add('low_cgpa', Number(last.cgpa), 15);
   }
 

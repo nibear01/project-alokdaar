@@ -25,6 +25,7 @@ import LangToggle from '../../common/components/LangToggle.jsx';
 import { appCode, displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../common/lib/districts.js';
 import { failReason } from './shared.jsx';
+import { formatGrade, gradeName, scaleForLevel } from '../../common/lib/grades.js';
 
 const MIN_WORDS = 50;
 const MAX_WORDS = 500;
@@ -57,7 +58,11 @@ function StepDetails({ profile, onSaved }) {
     const errs = {};
     if (!form.district) errs.district = t('discovery:wizard.required');
     if (!form.education_level) errs.education_level = t('discovery:wizard.required');
-    if (form.cgpa === '' || Number(form.cgpa) < 0 || Number(form.cgpa) > 4) errs.cgpa = t('discovery:wizard.cgpaRange');
+    // SSC/HSC → GPA out of 5, others → CGPA out of 4 (the server enforces the same cap).
+    const maxGrade = scaleForLevel(form.education_level);
+    if (form.cgpa === '' || Number(form.cgpa) < 0 || Number(form.cgpa) > maxGrade) {
+      errs.cgpa = t('discovery:wizard.gradeRange', { name: gradeName(maxGrade), max: maxGrade });
+    }
     if (!form.term) errs.term = t('discovery:wizard.required');
     if (form.monthly_income === '' || Number(form.monthly_income) < 0) errs.monthly_income = t('discovery:wizard.required');
     if (!form.family_size || Number(form.family_size) < 1) errs.family_size = t('discovery:wizard.required');
@@ -110,8 +115,9 @@ function StepDetails({ profile, onSaved }) {
               {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{t(`discovery:level.${l}`)}</option>)}
             </Select>
           </Field>
-          <Field label={t('discovery:records.cgpa')} htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.cgpaHint')}>
-            <Input id="w-cgpa" type="number" step="0.01" min="0" max="4" value={form.cgpa} onChange={set('cgpa')} />
+          <Field label={t('discovery:records.gradeLabel', { name: gradeName(scaleForLevel(form.education_level)), scale: scaleForLevel(form.education_level) })}
+            htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.gradeHint')}>
+            <Input id="w-cgpa" type="number" step="0.01" min="0" max={scaleForLevel(form.education_level)} value={form.cgpa} onChange={set('cgpa')} />
           </Field>
           <Field label={t('discovery:records.term')} htmlFor="w-term" error={errors.term}><Input id="w-term" value={form.term} onChange={set('term')} placeholder="2026-spring" /></Field>
           <Field label={t('discovery:records.attendance')} htmlFor="w-att"><Input id="w-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
@@ -311,7 +317,7 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
             {[
               [t('discovery:records.institution'), profile.institution || '—'],
               [t('discovery:records.level'), profile.education_level ? t(`discovery:level.${profile.education_level}`) : '—'],
-              [t('discovery:records.cgpa'), profile.academic?.cgpa ?? '—'],
+              [t('discovery:records.gradeCol'), formatGrade(profile.academic?.cgpa, profile.academic?.grade_scale)],
               [t('discovery:records.income'), profile.household ? formatTaka(profile.household.monthly_income) : '—'],
               [t('discovery:records.district'), profile.district ? districtLabel(profile.district, i18n.language) : '—'],
               [t('discovery:records.familySize'), profile.household?.family_size ?? '—'],
@@ -481,7 +487,7 @@ export default function ApplyWizard() {
           {steps.map(([label, sub], i) => (
             <li key={label} className="flex min-w-[150px] flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
               <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                i < step ? 'bg-leaf text-white' : i === step ? 'bg-forest text-white' : 'bg-line text-muted')}>
+                i < step ? 'bg-leaf text-white' : i === step ? 'step-current bg-forest text-white' : 'bg-line text-muted')}>
                 {i < step ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : formatNumber(i + 1)}
               </span>
               <span className="leading-tight">

@@ -11,27 +11,35 @@ import { cx } from './ui.jsx';
 
 export default function Dialog({ open, onClose, title, icon, tone = 'neutral', children, footer, size = 'md' }) {
   const panelRef = useRef(null);
+  // Parents usually pass a new onClose function on every render (e.g. while the user
+  // types in a field inside the dialog). Keep the latest one in a ref so the setup
+  // below runs only when the dialog opens/closes — otherwise every keystroke re-ran
+  // it and stole focus from the input being typed in.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement;
-    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current?.(); };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
+    // Put the cursor in the first field if there is one, else focus the panel.
+    const firstField = panelRef.current?.querySelector('input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])');
+    (firstField || panelRef.current)?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-xl' };
   const iconTones = { neutral: 'bg-sage-soft text-leaf', warn: 'bg-amber-soft text-amber-ink', bad: 'bg-danger-soft text-danger' };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onCloseRef.current?.()}>
       <div
         ref={panelRef}
         tabIndex={-1}

@@ -61,3 +61,6 @@ temp/
 
 # Docs tooling
 docs_extract.txt
+
+# Tesseract language models (downloaded on first OCR run)
+.ocr-cache/

@@ -20,6 +20,7 @@ import { Button, Card, Pill, StatusPill, cx } from '../../common/components/ui.j
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
+import { formatGrade } from '../../common/lib/grades.js';
 import DecisionDialogs from './DecisionDialogs.jsx';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
@@ -36,6 +37,8 @@ export default function ApplicantDetail() {
   const programId = data?.program?.id;
   const queue = useApi(programId ? `/programs/${programId}/applications` : null, { limit: 100, sort: 'rank' });
   const waitlist = useApi(programId ? `/programs/${programId}/waitlist` : null);
+  // The applicant's live interview, if any: then the action is Reschedule, not a second booking.
+  const interviews = useApi(data?.application?.status === 'shortlisted' ? `/applications/${id}/interview` : null);
   const [mode, setMode] = useState(null);
   const [scheduling, setScheduling] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,8 +56,10 @@ export default function ApplicantDetail() {
   const decidable = DECIDABLE.includes(a.status);
   const strongest = [...parts].sort((x, y) => y.points - x.points)[0];
   const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
+  const needInfo = a.score_breakdown?.need; // stored need sub-parts (income / dependency)
   const maxCgpa = Math.max(4, ...trend.map((x) => Number(x.cgpa || 0)));
-  const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); };
+  const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); interviews.reload(); };
+  const activeInterview = (interviews.data?.interviews || []).find((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
 
   const shortlist = async () => {
     setBusy(true);
@@ -99,14 +104,14 @@ export default function ApplicantDetail() {
             </div>
             <div className="text-right">
               <p className="label-caps">{t('review:queue.col.rank')}</p>
-              <p className="font-display text-5xl font-bold">#{formatNumber(a.rank ?? '—')}</p>
+              <p className="font-display text-5xl font-bold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</p>
               <p className="text-sm text-muted">{t('review:detail.score', { n: formatNumber(total, 1) })}</p>
             </div>
           </Card>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              [t('review:queue.col.cgpa'), a.score_breakdown?.merit?.cgpa ?? '—', trend.at(-1)?.term],
+              [t('review:queue.col.cgpa'), formatGrade(a.score_breakdown?.merit?.cgpa, a.score_breakdown?.merit?.grade_scale), trend.at(-1)?.term],
               [t('review:queue.col.attendance'), parts[2].normalized ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
               [t('review:detail.needScore'), formatNumber(Math.round(parts[1].normalized)), t('review:detail.of100')],
               [t('review:detail.income'), household ? formatTaka(household.monthly_income) : '—', household ? t('review:detail.members', { n: formatNumber(household.family_size) }) : ''],
@@ -121,7 +126,7 @@ export default function ApplicantDetail() {
               <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${x.term} ${x.cgpa}`).join(', ')}>
                 {trend.map((x, i) => (
                   <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
-                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}</span>
+                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}{Number(x.grade_scale) === 5 ? '/5' : ''}</span>
                     <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][Math.min(3, i + (4 - trend.length))])}
                       style={{ height: `${(Number(x.cgpa) / maxCgpa) * 140}px` }} />
                     <span className="text-[11px] text-muted">{x.term}</span>
@@ -149,9 +154,9 @@ export default function ApplicantDetail() {
             <Card className="p-6">
               <h2 className="text-lg font-semibold">{t('review:detail.history')}</h2>
               <ol className="mt-3 space-y-3 text-sm">
-                {timeline.filter((e) => e.to_status !== 'draft').map((e, i) => (
-                  <li key={i} className="flex gap-3">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf" />
+                {timeline.filter((e) => e.to_status !== 'draft').map((e, i, list) => (
+                  <li key={i} className="flex gap-3" aria-current={i === list.length - 1 ? 'step' : undefined}>
+                    <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', i === list.length - 1 ? 'step-current bg-amber' : 'bg-leaf')} />
                     <div>
                       <p className="font-medium">{t(`status.${e.to_status}`)} <span className="font-normal text-muted">· {displayName(e.actor_name)}</span></p>
                       <p className="text-xs text-muted">{formatDateTime(e.created_at)}{e.note && !e.note.startsWith('submitted') ? ` · ${e.note}` : ''}</p>
@@ -178,17 +183,29 @@ export default function ApplicantDetail() {
 
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('review:detail.whyRank')}</h2>
-            <p className="mt-1 text-xs text-muted">{t('review:detail.whySub', { score: formatNumber(total, 1), rank: formatNumber(a.rank ?? '—') })}</p>
+            <p className="mt-1 text-xs text-muted">{t('review:detail.whySub', { score: formatNumber(total, 1), rank: a.rank != null ? formatNumber(a.rank) : '—' })}</p>
             <div className="mt-4 space-y-4">
               {parts.map((p) => (
                 <div key={p.key}>
                   <div className="flex justify-between text-sm"><span>{t(`review:part.long.${p.key}`)} ({localDigits(p.weight)}%)</span><span className="font-semibold">{formatNumber(p.points, 1)}</span></div>
                   <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-line"><div className={PART_COLORS[p.key]} style={{ width: `${p.normalized}%`, height: '100%' }} /></div>
                   <p className="mt-0.5 text-[11px] text-muted">{t('review:detail.normalised', { n: formatNumber(p.normalized, 1) })}</p>
+                  {p.key === 'need' && needInfo?.income_component != null && (
+                    // Need = income per member + people per earner (FR-RS-01: income, earning members, family size)
+                    <ul className="mt-1.5 space-y-0.5 rounded-lg bg-cream px-2.5 py-1.5 text-[11px] text-muted">
+                      <li>{t('review:detail.needIncome', { perHead: formatTaka(needInfo.income_per_member), n: formatNumber(needInfo.income_component, 0), share: localDigits(Math.round((needInfo.income_share ?? 0.7) * 100)) })}</li>
+                      {needInfo.dependency_component != null && (
+                        <li>{needInfo.earners > 0
+                          ? t('review:detail.needDependency', { size: localDigits(needInfo.family_size), earners: localDigits(needInfo.earners), per: formatNumber(needInfo.members_per_earner, 1), n: formatNumber(needInfo.dependency_component, 0), share: localDigits(100 - Math.round((needInfo.income_share ?? 0.7) * 100)) })
+                          : t('review:detail.needNoEarner', { size: localDigits(needInfo.family_size), share: localDigits(100 - Math.round((needInfo.income_share ?? 0.7) * 100)) })}
+                        </li>
+                      )}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
-            {strongest && <p className="mt-4 rounded-xl bg-cream p-3 text-xs text-muted">{t(`review:detail.driver.${strongest.key}`, { perHead: formatTaka(perHead) })}</p>}
+            {strongest && <p className="mt-4 rounded-xl bg-cream p-3 text-xs text-muted">{t(`review:detail.driver.${strongest.key}`, { perHead: formatTaka(perHead), per: needInfo?.members_per_earner != null ? formatNumber(needInfo.members_per_earner, 1) : '—' })}</p>}
           </Card>
 
           <Card className="p-5">
@@ -196,7 +213,10 @@ export default function ApplicantDetail() {
             <div className="mt-3 space-y-2">
               {decidable && <Button className="w-full" onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
               {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
-              {a.status === 'shortlisted' && <Button variant="outline" className="w-full" onClick={() => setScheduling(true)}><Icon name="calendar" /> {t('review:detail.schedule')}</Button>}
+              {a.status === 'shortlisted' && activeInterview && (
+                <p className="rounded-xl bg-info-soft p-3 text-xs text-info">{t('review:detail.interviewOn', { when: formatDateTime(activeInterview.slot_start) })}</p>
+              )}
+              {a.status === 'shortlisted' && <Button variant="outline" className="w-full" disabled={interviews.loading} onClick={() => setScheduling(true)}><Icon name="calendar" /> {activeInterview ? t('review:detail.rescheduleInterview') : t('review:detail.schedule')}</Button>}
               {!decidable && <p className="text-sm text-muted">{t('review:detail.decided', { status: t(`status.${a.status}`) })}</p>}
               {a.decision_remarks && <p className="rounded-xl bg-cream p-3 text-xs">{a.decision_remarks}</p>}
             </div>
@@ -208,7 +228,9 @@ export default function ApplicantDetail() {
         waitlistSize={waitlist.data?.total ?? 0}
         app={{ id: a.id, name: student.name, program }} />
       <ScheduleInterviewDialog open={scheduling} onClose={() => setScheduling(false)} programId={program.id}
-        application={{ id: a.id, name: student.name }} onDone={reloadAll} />
+        application={{ id: a.id, name: student.name }}
+        interview={activeInterview ? { ...activeInterview, student_name: student.name } : undefined}
+        onDone={reloadAll} />
     </>
   );
 }

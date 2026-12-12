@@ -89,7 +89,7 @@ const PROGRAMS = [
     key: 'hsc', owner: 'rahman',
     title: 'HSC Merit-cum-Need Grant',
     description: 'A one-time grant from the Rahman Family Foundation for strong HSC students from low-income families in Sylhet and beyond. Covers admission fees and the first semester of books.',
-    criteria: { min_cgpa: 3.5, max_household_income: 25000 },
+    criteria: { min_cgpa: 3.5, min_gpa: 4.38, max_household_income: 25000 }, // open to all levels → CGPA (/4) and GPA (/5)
     total_fund: 1250000, amount_per_student: 25000, seats: 50, required_docs: ['transcript', 'income_certificate'],
     deadline: inDays(18), location_district: 'Sylhet', education_level: 'hsc',
   },
@@ -139,9 +139,9 @@ const STUDENTS = [
   { email: 'mitu@alokdaar.local', name: 'Mitu Roy', district: 'Lalmonirhat', upazila: 'Patgram', level: 'undergraduate', inst: 'Carmichael College', terms: [[3.8, 95], [3.86, 96]], hh: [4, 1, 10000], docs: ALL_DOCS, apply: ['stem', 'firstgen'], goal: 'a chemist' },
   { email: 'shapla@alokdaar.local', name: 'Shapla Khatun', district: 'Kurigram', upazila: 'Chilmari', level: 'undergraduate', inst: 'Begum Rokeya University, Rangpur', terms: [[3.1, 93], [3.15, 92]], hh: [8, 1, 5500], docs: ALL_DOCS, apply: ['stem', 'flood'], goal: 'a nurse' },
   { email: 'jannat@alokdaar.local', name: 'Jannatul Ferdous', district: 'Dinajpur', upazila: 'Birganj', level: 'undergraduate', inst: 'Hajee Danesh University', terms: [[3.45, 87], [3.52, 90]], hh: [5, 1, 11000], docs: ALL_DOCS, apply: ['stem', 'firstgen'], goal: 'a software engineer' },
-  { email: 'rubel@alokdaar.local', name: 'Rubel Mia', district: 'Barishal', upazila: 'Bakerganj', level: 'hsc', inst: 'Barishal Zilla School', terms: [[3.9, 94], [3.95, 95]], hh: [6, 1, 9500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a marine engineer' },
-  { email: 'priya@alokdaar.local', name: 'Priya Das', district: 'Sylhet', upazila: 'Beanibazar', level: 'hsc', inst: 'MC College, Sylhet', terms: [[3.7, 91], [3.75, 92]], hh: [5, 1, 16000], docs: ALL_DOCS, apply: ['hsc'], goal: 'a lawyer' },
-  { email: 'sabbir@alokdaar.local', name: 'Sabbir Ahmed', district: 'Bhola', upazila: 'Char Fasson', level: 'hsc', inst: 'Bhola Government College', terms: [[3.6, 82], [3.65, 84]], hh: [7, 1, 7500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a fisheries scientist' },
+  { email: 'rubel@alokdaar.local', name: 'Rubel Mia', district: 'Barishal', upazila: 'Bakerganj', level: 'hsc', inst: 'Barishal Zilla School', terms: [[4.83, 94], [4.92, 95]], hh: [6, 1, 9500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a marine engineer' },
+  { email: 'priya@alokdaar.local', name: 'Priya Das', district: 'Sylhet', upazila: 'Beanibazar', level: 'hsc', inst: 'MC College, Sylhet', terms: [[4.5, 91], [4.58, 92]], hh: [5, 1, 16000], docs: ALL_DOCS, apply: ['hsc'], goal: 'a lawyer' },
+  { email: 'sabbir@alokdaar.local', name: 'Sabbir Ahmed', district: 'Bhola', upazila: 'Char Fasson', level: 'hsc', inst: 'Bhola Government College', terms: [[4.42, 82], [4.5, 84]], hh: [7, 1, 7500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a fisheries scientist' },
   { email: 'nadia@alokdaar.local', name: 'Nadia Islam', district: 'Dhaka', upazila: 'Keraniganj', level: 'diploma', inst: 'Dhaka Polytechnic Institute', terms: [[3.3, 89], [3.4, 90]], hh: [4, 2, 22000], docs: ALL_DOCS, apply: ['diploma'], goal: 'a mechanical engineer' },
   { email: 'imran@alokdaar.local', name: 'Imran Hossain', district: 'Noakhali', upazila: 'Companiganj', level: 'diploma', inst: 'Feni Polytechnic Institute', terms: [[3.0, 79], [2.8, 72]], hh: [6, 1, 8000], docs: ALL_DOCS, apply: ['diploma'], goal: 'an electrician' },
 ];
@@ -200,7 +200,9 @@ async function main() {
   const adminDocs = [];
   for (const s of students) {
     const t = s.user.token;
-    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst });
+    // Re-runs: a profile the student has since changed (via an approved request) is left alone.
+    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst })
+      .catch((e) => { if (e.code !== 'NEEDS_APPROVAL') throw e; });
     const [t1, t2] = s.terms;
     await call(t, 'POST', '/me/academic', { term: '2025-fall', cgpa: t1[0], attendance_pct: t1[1], institution: s.inst });
     await call(t, 'POST', '/me/academic', { term: '2026-spring', cgpa: t2[0], attendance_pct: t2[1], institution: s.inst });

@@ -14,12 +14,21 @@ import notificationRoutes from './modules/notifications/routes.js';
 import donationRoutes from './modules/donations/routes.js';
 import dropoutRoutes from './modules/dropout/routes.js';
 import impactRoutes from './modules/impact/routes.js';
+import analyticsRoutes from './modules/analytics/routes.js'; // FR-M3-04 (Naved)
 import profileRoutes from './modules/profiles/routes.js';
+import { router as providerProfileRoutes } from './modules/profiles/providerProfile.js';
+import { adminRouter as profileRequestAdminRoutes, studentRouter as profileRequestRoutes } from './modules/profiles/changeRequests.js';
 import discoveryRoutes from './modules/discovery/routes.js';
 import recordRoutes from './modules/records/routes.js';
+import renewalRoutes from './modules/renewals/routes.js';
 import disbursementRoutes from './modules/disbursements/routes.js';
+import ticketRoutes from './modules/tickets/routes.js';
+import integrationRoutes from './modules/integrations/routes.js';
 import { startJobs } from './jobs/scheduler.js';
+import { warmUp as warmUpOcr } from './services/ocr.js';
+import { realtimeStats, startRealtime } from './realtime/index.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { apiLimiter, heavyLimiter } from './middleware/rateLimit.js';
 
 dotenv.config();
 
@@ -29,6 +38,10 @@ dotenv.config();
 if (process.env.RENDER && process.env.NODE_ENV !== 'production') {
   console.error('[server] Refusing to start on Render without NODE_ENV=production (dev fallbacks would be exposed).');
   process.exit(1);
+}
+
+if (process.env.NODE_ENV === 'production' && !(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)) {
+  console.warn('[server] CLOUDINARY_* not set: document uploads (and their OCR) are disabled on this instance.');
 }
 
 const app = express();
@@ -49,7 +62,16 @@ app.use(express.urlencoded({ extended: false })); // SSLCommerz IPN posts form-e
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
+// Rate limits: a generous cap on every /api call, a tight one on the endpoints that
+// burn CPU or money (document upload → OCR, AI assistant). See middleware/rateLimit.js.
+app.use('/api', apiLimiter);
+app.post('/api/documents', heavyLimiter);
+app.post('/api/assistant/chat', heavyLimiter);
+
 app.use('/api/auth', authRoutes);
+// Google Calendar connect + OAuth callback (Module 2). Mounted before the /api-wide routers
+// so Google's browser redirect to /api/integrations/google/callback is never auth-gated.
+app.use('/api/integrations', integrationRoutes);
 app.use('/api/programs', programRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api', interviewRoutes);
@@ -58,15 +80,21 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api', donationRoutes);
 app.use('/api/dropout', dropoutRoutes);
 app.use('/api', impactRoutes);
+app.use('/api/analytics', analyticsRoutes); // after impact: /api/analytics/overview lives there
+app.use('/api', renewalRoutes); // FR-M1-03 renewal (provider-only decisions, student read)
 app.use('/api/me', profileRoutes);
+app.use('/api/me', profileRequestRoutes);
+app.use('/api/me', providerProfileRoutes);
+app.use('/api/admin/profile-requests', profileRequestAdminRoutes);
 app.use('/api/me', recordRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api', disbursementRoutes);
+app.use('/api', ticketRoutes);
 
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok: true, db: 'up', service: process.env.APP_NAME || 'Alokdaar' });
+    res.json({ ok: true, db: 'up', service: process.env.APP_NAME || 'Alokdaar', realtime: realtimeStats().listening ? 'up' : 'off' });
   } catch (err) {
     res.status(503).json({ ok: false, db: 'down', error: err.message });
   }
@@ -153,10 +181,25 @@ app.get('/api', (_req, res) => {
       'GET  /api/impact/public',
       'GET  /api/impact/summary',
       'GET  /api/impact/districts/:district',
+      'GET  /api/impact/providers',
       'GET  /api/analytics/overview',
+      'GET  /api/analytics/options',
+      'GET  /api/analytics/dashboard',
+      'GET  /api/analytics/export?format=csv|pdf',
+      'GET  /api/analytics/reports',
+      'POST /api/analytics/reports',
+      'PATCH /api/analytics/reports/:id',
+      'DELETE /api/analytics/reports/:id',
       'GET  /api/me/records',
       'POST /api/me/academic',
       'POST /api/me/household',
+      'PUT  /api/me/academic/:id',
+      'DELETE /api/me/academic/:id',
+      'PUT  /api/me/household/:id',
+      'DELETE /api/me/household/:id',
+      'GET  /api/me/renewals',
+      'GET  /api/renewals',
+      'POST /api/renewals/:id/decision',
       'GET  /api/discovery/programs',
       'GET  /api/discovery/programs/:id',
       'GET  /api/discovery/bookmarks',
@@ -180,6 +223,16 @@ app.get('/api', (_req, res) => {
       'POST /api/applications/:id/award-letter',
       'GET  /api/applications/:id/award-letter',
       'GET  /api/verify/award/:code',
+      'POST /api/assistant/chat',
+      'GET  /api/applications/:id/ai-summary',
+      'POST /api/tickets',
+      'GET  /api/tickets/mine',
+      'GET  /api/tickets/:id',
+      'POST /api/tickets/:id/messages',
+      'POST /api/tickets/:id/rate',
+      'GET  /api/tickets',
+      'POST /api/tickets/:id/status',
+      'POST /api/tickets/:id/assign',
     ],
   });
 });
@@ -187,7 +240,10 @@ app.get('/api', (_req, res) => {
 app.use(notFound);
 app.use(errorHandler);
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`[server] http://localhost:${PORT} (${process.env.NODE_ENV || 'development'})`);
   startJobs();
+  warmUpOcr();
 });
+// Live notifications over WebSocket at /api/ws (FR-M2-03), fed by Postgres LISTEN.
+startRealtime(server);

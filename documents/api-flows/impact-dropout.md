@@ -16,14 +16,22 @@ backend APIs; coordinate before the map/analytics UI. Adds `student_profiles`
 | Endpoint | Role | Notes |
 |---|---|---|
 | `GET /api/impact/public` | none | Landing headline: `funds_raised`, `funds_committed`, `students_supported`, `unfunded_eligible`, `districts_reached` |
-| `GET /api/impact/summary?program_id&provider_id&from&to&format=csv` | provider/admin | `by_district` rows: students_supported, funds_committed, funds_raised, unfunded_eligible, donations. Providers are auto-scoped to their own programmes. `format=csv` downloads `impact-by-district.csv` |
-| `GET /api/impact/districts/:district` | provider/admin | Upazila breakdown + programmes active in the district |
+| `GET /api/impact/summary?program_id&provider_id&from&to&format=csv` | provider/admin | `by_district` rows: students_supported, funds_committed, **funds_disbursed**, funds_raised, unfunded_eligible, donations. Providers are auto-scoped to their own programmes. `format=csv` downloads `impact-by-district.csv` |
+| `GET /api/impact/districts/:district?program_id&provider_id&from&to` | provider/admin | Upazila breakdown (incl. funds_disbursed) + programmes in the district, with the **same filters as the map**; providers only see their own programmes |
+| `GET /api/impact/providers` | admin | Providers with non-draft programmes (map's provider filter) |
 | `GET /api/analytics/overview` | provider/admin | Application status funnel, last-8-weeks donations, programme funding progress (M6.8 base; report configs + PDF later) |
 
 **District resolution:** student's `student_profiles.district`, falling back to the
-programme's `location_district`, else `Unknown`. **funds_disbursed** joins with the
-M5.9 ledger; until then `funds_committed` (approved × amount_per_student) is the proxy —
-labelled as such so the UI never claims money moved that didn't.
+programme's `location_district`, else `Unknown`. **funds_disbursed** = non-voided `disbursements` paid in the date range (money actually paid);
+`funds_committed` = approved × amount_per_student (awarded, maybe not paid yet). Both are shown, labelled.
+
+**Map (client, 2026-12-13):** Leaflet 1.9.4 + `leaflet.heat` (free, no API key) on OpenStreetMap tiles.
+District areas, heatmap or both; hover tooltips; click → fly in and load that district's upazila
+outlines; pulsing markers on the 3 districts with the most unfunded applicants; browser full screen.
+Boundaries: `client/public/geo/` built by `client/scripts/build-geo.mjs` from geoBoundaries
+ADM2/ADM3 (CC BY 3.0 IGO) — districts 229 KB, upazila outlines one file per district (≤ 27 KB).
+Upazila names typed by students are matched loosely ("Sadar" → "<District> Sadar"); unmatched ones
+still appear in the panel's table. The page is lazy-loaded, so Leaflet is not in the main bundle.
 
 ## Dropout risk (role `provider`/`admin`)
 

@@ -46,12 +46,12 @@ router.post('/recompute', ...guard, handle(async (req, res) => {
 
 /** GET /api/dropout/cases — worst first */
 router.get('/cases', ...guard, handle(async (req, res) => {
-  res.json(await service.listCases(validate(listSchema, req.query)));
+  res.json(await service.listCases(req.user, validate(listSchema, req.query)));
 }));
 
 /** GET /api/dropout/cases/:id — factors + trend + notes + recommendations */
 router.get('/cases/:id', ...guard, handle(async (req, res) => {
-  res.json(await service.getCase(Number(req.params.id)));
+  res.json(await service.getCase(req.user, Number(req.params.id)));
 }));
 
 /** POST /api/dropout/cases/:id/notes — follow-up note */
@@ -61,12 +61,12 @@ router.post('/cases/:id/notes', ...guard, handle(async (req, res) => {
 
 /** POST /api/dropout/cases/:id/status — open | monitoring | resolved */
 router.post('/cases/:id/status', ...guard, handle(async (req, res) => {
-  res.json(await service.setStatus(Number(req.params.id), validate(statusSchema, req.body)));
+  res.json(await service.setStatus(req.user, Number(req.params.id), validate(statusSchema, req.body)));
 }));
 
 /** POST /api/dropout/cases/:id/recommend — send the student open matches */
 router.post('/cases/:id/recommend', ...guard, handle(async (req, res) => {
-  res.json(await service.recommend(Number(req.params.id)));
+  res.json(await service.recommend(req.user, Number(req.params.id)));
 }));
 
 export default router;

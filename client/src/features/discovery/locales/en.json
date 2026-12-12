@@ -19,13 +19,16 @@
       "min_cgpa": "CGPA {{have}} < {{need}}",
       "max_household_income": "Household income {{have}} exceeds {{need}}",
       "districts": "{{have}} is not an eligible district",
-      "education_levels": "{{have}} is not an eligible level"
+      "education_levels": "{{have}} is not an eligible level",
+      "min_gpa": "GPA {{have}} < {{need}}",
+      "grade_scale": "Needs a {{need}} (out of {{needScale}}); your latest result is a {{have}} (out of {{haveScale}})"
     },
     "missing": {
       "min_cgpa": "Add your academic record to check CGPA",
       "max_household_income": "Add your household record to check income",
       "districts": "Set your district in My records",
-      "education_levels": "Set your education level in My records"
+      "education_levels": "Set your education level in My records",
+      "min_gpa": "Add your academic record to check GPA"
     }
   },
   "bookmark": {
@@ -58,6 +61,8 @@
     "eligibleForMe": "Eligible for me",
     "district": "District",
     "anyDistrict": "Any district",
+    "provider": "Provider",
+    "anyProvider": "Any provider",
     "minAmount": "{{amount}}+",
     "closing30": "Closing in 30 days",
     "emptyTitle": "No programmes match these filters",
@@ -98,10 +103,12 @@
     },
     "yourEligibility": "Your eligibility",
     "rule": {
-      "min_cgpa": "CGPA ≥ {{v}}",
+      "min_cgpa": "CGPA ≥ {{v}} (out of 4)",
       "max_household_income": "Household income ≤ {{v}}/month",
       "districts": "District: {{v}}",
-      "education_levels": "Level: {{v}}"
+      "education_levels": "Level: {{v}}",
+      "min_gpa": "GPA ≥ {{v}} (out of 5)",
+      "grade_scale": "{{name}} ≥ {{v}} (out of {{scale}})"
     },
     "meetAll_one": "You meet the criterion.",
     "meetAll_other": "You meet all {{n}} criteria.",
@@ -196,7 +203,9 @@
       "track": "Track application",
       "more": "Find more scholarships",
       "note": "A confirmation has been sent to your phone and your notification centre."
-    }
+    },
+    "gradeRange": "Enter a {{name}} between 0 and {{max}}",
+    "gradeHint": "SSC/HSC: GPA out of 5 · diploma/university: CGPA out of 4"
   },
   "myapps": {
     "subtitle": "{{total}} applications · {{shortlisted}} shortlisted · {{interviews}} interview scheduled",
@@ -207,7 +216,21 @@
     "continue": "Continue",
     "emptyTitle": "No applications here",
     "emptyBody": "Find a programme you're eligible for and apply in about 10 minutes.",
-    "draftNote": "Drafts are only visible to you until you submit them."
+    "draftNote": "Drafts are only visible to you until you submit them.",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "interviews": "Interviews",
+      "decided": "Decided",
+      "drafts": "Drafts"
+    },
+    "track": {
+      "label": "Application progress",
+      "submitted": "Submitted",
+      "review": "Review",
+      "shortlist": "Shortlist",
+      "decision": "Decision"
+    }
   },
   "detailApp": {
     "progress": "Progress",
@@ -240,7 +263,8 @@
     "withdrawApproved": "You've been approved — withdrawing releases your seat to the next student on the waitlist.",
     "reason": "Reason (optional)",
     "keep": "Keep application",
-    "withdrawn": "Application withdrawn"
+    "withdrawn": "Application withdrawn",
+    "inProgress": "In progress"
   },
   "records": {
     "subtitle": "Eligibility and ranking are calculated from these records — keep them up to date.",
@@ -251,12 +275,12 @@
     "level": "Education level",
     "institution": "Institution",
     "academic": "Academic terms",
-    "academicHint": "Adding a new term notifies the providers of your approved scholarships (renewal check).",
+    "academicHint": "Add each term’s result. You can edit or delete a term until it is used for a scholarship renewal.",
     "term": "Term",
     "cgpa": "CGPA",
     "attendance": "Attendance %",
     "noTerms": "No terms recorded yet.",
-    "addTerm": "Add / update term",
+    "addTerm": "Add term",
     "termSaved": "Term saved",
     "household": "Household",
     "income": "Monthly household income (৳)",
@@ -266,6 +290,70 @@
     "addSnapshot": "Save new snapshot",
     "householdSaved": "Household record saved",
     "history_one": "{{count}} snapshot",
-    "history_other": "History ({{count}} snapshots)"
+    "history_other": "History ({{count}} snapshots)",
+    "gradeCol": "GPA / CGPA",
+    "gradeLabel": "{{name}} (out of {{scale}})",
+    "academicHintRenewal": "Adding your newest semester’s result sends it to your scholarship providers for renewal. Below their renewal minimum, your next installment is put on hold.",
+    "actions": "",
+    "edit": "Edit",
+    "delete": "Delete",
+    "editTerm": "Edit {{term}}",
+    "deleteTerm": "Delete {{term}}",
+    "locked": "Sent for renewal",
+    "lockedHint": "Results sent for renewal are locked so they can’t be changed afterwards. If one is wrong, contact the provider through the help desk.",
+    "addTermTitle": "Add a term result",
+    "editingTerm": "Editing {{term}}",
+    "saveChanges": "Save changes",
+    "termUpdated": "Term updated",
+    "deleted": "Deleted — kept in your change history",
+    "sentForRenewal_one": "Result saved and sent to {{count}} scholarship for renewal",
+    "sentForRenewal_other": "Result saved and sent to {{count}} scholarships for renewal",
+    "sentForRenewalHeld_one": "Result saved — it is below the renewal minimum, so your next installment is on hold",
+    "sentForRenewalHeld_other": "Result saved — below a renewal minimum, so an installment is on hold",
+    "year": "Year",
+    "season": "Semester",
+    "seasons": {
+      "spring": "Spring",
+      "summer": "Summer",
+      "fall": "Fall"
+    },
+    "pickTerm": "Choose the year and semester",
+    "renewalWarning": "This will be sent for renewal and locked — check it before saving.",
+    "deleteTitle": "Delete this record?",
+    "deleteBody": "It will no longer count for eligibility, need score or dropout risk. A copy stays in your change history.",
+    "current": "current",
+    "householdUpdated": "Household record updated",
+    "editingSnapshot": "Editing the snapshot from {{date}}",
+    "addSnapshotTitle": "Add a new snapshot",
+    "earnersTooMany": "Earning members cannot be more than family members",
+    "changeHistory": "Change history ({{count}})",
+    "changeHistoryHint": "Every add, edit and delete of your academic and household records is kept here.",
+    "action": {
+      "create": "Added",
+      "update": "Edited",
+      "delete": "Deleted"
+    },
+    "type": {
+      "academic": "Academic",
+      "household": "Household"
+    },
+    "membersEarners": "{{members}} members, {{earners}} earning",
+    "updateHousehold": "Update household details"
+  },
+  "renewal": {
+    "title": "Scholarship renewal",
+    "subtitle": "Your active scholarships are renewed each semester from your newest result.",
+    "keep": "Keep {{min}} each semester",
+    "noMin": "No minimum grade for renewal",
+    "none": "No semester result sent yet",
+    "status": {
+      "pending": "Waiting for provider",
+      "on_hold": "On hold",
+      "renewed": "Renewed",
+      "terminated": "Ended"
+    },
+    "nextHeld": "Installment #{{seq}} ({{amount}}) is on hold until the provider reviews your result",
+    "nextDue": "Next: installment #{{seq}} · {{amount}} · due {{date}}",
+    "noInstallments": "No upcoming installments"
   }
 }

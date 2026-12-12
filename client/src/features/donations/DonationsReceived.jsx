@@ -48,7 +48,7 @@ export default function DonationsReceived() {
 
   return (
     <>
-      <PageHeader title={t('donations:received.title')} subtitle={t('donations:received.subtitle')}
+      <PageHeader title={t('donations:received.title')} subtitle={t(user.role === 'admin' ? 'donations:received.subtitleAdmin' : 'donations:received.subtitle')}
         actions={<Button variant="outline" loading={exporting} onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
 
       <Card className="mb-5 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
@@ -81,7 +81,7 @@ export default function DonationsReceived() {
           <Card className="mt-6 p-6">
             <h2 className="text-lg font-semibold">{t('donations:received.donors')}</h2>
             {items.length === 0 ? (
-              <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:received.empty')} />
+              <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:received.empty')} body={t('donations:received.emptyBody')} action={<Button variant="outline" to="/donate">{t('donations:received.seeCampaigns')}</Button>} />
             ) : (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">

@@ -1,15 +1,32 @@
 import { query } from '../../config/db.js';
 
+/**
+ * Notification categories for the center's filter chips, by kind prefix
+ * (kinds look like "application_approved:42"). Anything else is "other".
+ */
+export const CATEGORY_SQL = `CASE
+  WHEN kind LIKE 'interview%' THEN 'interviews'
+  WHEN kind LIKE 'application%' OR kind LIKE 'waitlist%' OR kind LIKE 'program%' OR kind LIKE 'status_shortcode%' THEN 'applications'
+  WHEN kind LIKE 'document%' THEN 'documents'
+  WHEN kind LIKE 'donation%' OR kind LIKE 'disbursement%' OR kind LIKE 'installments%' OR kind LIKE 'renewal%' THEN 'money'
+  WHEN kind LIKE 'ticket%' THEN 'support'
+  ELSE 'other' END`;
+
 /** In-app notification center rows (email/SMS rows are delivery logs, not shown). */
-export async function listForUser(userId, { unread, page, limit }) {
+export async function listForUser(userId, { unread, category, page, limit }) {
   const where = [`user_id = $1`, `channel = 'in_app'`];
   const params = [userId];
   if (unread === 'true') where.push('read_at IS NULL');
   if (unread === 'false') where.push('read_at IS NOT NULL');
+  if (category) {
+    params.push(category);
+    where.push(`(${CATEGORY_SQL}) = $${params.length}`);
+  }
   params.push(limit, (page - 1) * limit);
 
   const { rows } = await query(
     `SELECT id, kind, title, body, application_id, interview_id, read_at, created_at,
+            ${CATEGORY_SQL} AS category,
             count(*) OVER() AS total_count
      FROM notifications
      WHERE ${where.join(' AND ')}
@@ -32,6 +49,28 @@ export async function unreadCount(userId) {
 export async function markRead(userId, id) {
   const { rows } = await query(
     `UPDATE notifications SET read_at = COALESCE(read_at, now())
+     WHERE id = $1 AND user_id = $2 AND channel = 'in_app'
+     RETURNING id, read_at`,
+    [id, userId],
+  );
+  return rows[0] || null;
+}
+
+/** Unread counts per category (for the filter chips). */
+export async function unreadByCategory(userId) {
+  const { rows } = await query(
+    `SELECT ${CATEGORY_SQL} AS category, count(*)::int AS unread
+     FROM notifications
+     WHERE user_id = $1 AND channel = 'in_app' AND read_at IS NULL
+     GROUP BY 1`,
+    [userId],
+  );
+  return Object.fromEntries(rows.map((r) => [r.category, r.unread]));
+}
+
+export async function markUnread(userId, id) {
+  const { rows } = await query(
+    `UPDATE notifications SET read_at = NULL
      WHERE id = $1 AND user_id = $2 AND channel = 'in_app'
      RETURNING id, read_at`,
     [id, userId],
@@ -88,4 +127,25 @@ export async function applicationForShortcode(applicationId) {
     [applicationId],
   );
   return rows[0] || null;
+}
+
+/** In-app rows newer than `afterId` (for the live pop-ups), oldest first, capped. */
+export async function newerThan(userId, afterId, limit = 5) {
+  const { rows } = await query(
+    `SELECT id, kind, title, body, application_id, interview_id, read_at, created_at
+     FROM notifications
+     WHERE user_id = $1 AND channel = 'in_app' AND id > $2
+     ORDER BY id DESC
+     LIMIT $3`,
+    [userId, afterId, limit],
+  );
+  return rows.reverse();
+}
+
+export async function latestId(userId) {
+  const { rows } = await query(
+    `SELECT COALESCE(max(id), 0)::bigint AS id FROM notifications WHERE user_id = $1 AND channel = 'in_app'`,
+    [userId],
+  );
+  return Number(rows[0].id);
 }

@@ -4,10 +4,11 @@
  *   Button, Card, Pill / StatusPill, Chip, StatCard, ProgressBar, Tabs,
  *   PageHeader, Photo placeholder, Logo, form fields.
  */
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
+import BrandMark from './BrandMark.jsx';
 
 const cx = (...c) => c.filter(Boolean).join(' ');
 export { cx };
@@ -54,16 +55,39 @@ export function Card({ className, children, as: Tag = 'div', ...rest }) {
 }
 
 /** Eyebrow label + big number + context line (DESIGN §3 Stat card). */
-export function StatCard({ label, value, hint, hintTone = 'muted', className, children }) {
-  const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
+const ICON_TONES = {
+  good: 'bg-sage-soft text-leaf',
+  warn: 'bg-amber-soft text-amber-ink',
+  bad: 'bg-danger-soft text-danger',
+  info: 'bg-info-soft text-info',
+  dark: 'bg-forest text-amber',
+};
+
+/** Round icon badge used on stat cards, quick links and section headings. */
+export function IconBadge({ name, tone = 'good', size = 'md', className }) {
+  const sizes = { sm: 'h-8 w-8 [&>svg]:h-4 [&>svg]:w-4', md: 'h-10 w-10 [&>svg]:h-5 [&>svg]:w-5', lg: 'h-12 w-12 [&>svg]:h-6 [&>svg]:w-6' };
   return (
-    <Card className={cx('p-5', className)}>
-      <p className="label-caps">{label}</p>
+    <span className={cx('inline-flex shrink-0 items-center justify-center rounded-xl', ICON_TONES[tone], sizes[size], className)} aria-hidden>
+      <Icon name={name} />
+    </span>
+  );
+}
+
+/** Number tile. Pass `to` to make the whole tile a link (with a hover arrow). */
+export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children, to }) {
+  const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
+  const body = (
+    <Card className={cx('relative h-full p-5 transition-all hover:shadow-md', to && 'group-hover:-translate-y-0.5 group-hover:border-leaf/40', className)}>
+      {icon && <IconBadge name={icon} tone={iconTone} size="sm" className="absolute right-4 top-4" />}
+      <p className={cx('label-caps', icon && 'pr-10')}>{label}</p>
       <p className="mt-2 font-display text-3xl font-semibold">{value}</p>
       {hint && <p className={cx('mt-1 text-xs', tones[hintTone])}>{hint}</p>}
       {children}
+      {to && <Icon name="chevronRight" className="absolute bottom-4 right-4 h-4 w-4 text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />}
     </Card>
   );
+  if (!to) return body;
+  return <Link to={to} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf">{body}</Link>;
 }
 
 /** Sage gradient placeholder used wherever Figma shows "photo — replace with licensed image". */
@@ -71,12 +95,12 @@ export function Photo({ className, children }) {
   return <div className={cx('photo relative overflow-hidden', className)}>{children}</div>;
 }
 
-export function Logo({ dark = false, suffix }) {
+export function Logo({ dark = false, suffix, size = 30 }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className="h-6 w-6 rounded-md bg-amber" aria-hidden />
-      <span className={cx('font-display text-lg font-semibold', dark ? 'text-white' : 'text-forest')}>
+    <span className="group inline-flex items-center gap-2">
+      <BrandMark size={size} onDark={dark} className="shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105" />
+      <span className={cx('font-display text-lg font-bold tracking-tight', dark ? 'text-white' : 'text-forest')}>
         {t('brand')}
       </span>
       {suffix && <span className={cx('text-xs', dark ? 'text-white/60' : 'text-muted')}>{suffix}</span>}
@@ -166,7 +190,7 @@ export function ProgressBar({ value = 0, className, tone = 'leaf', height = 'h-1
 /** Underlined tab row, e.g. "All (4) · Under review (1) …". */
 export function Tabs({ tabs, value, onChange, className }) {
   return (
-    <div className={cx('flex gap-5 overflow-x-auto border-b border-line', className)} role="tablist">
+    <div className={cx('flex gap-5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_theme(colors.line)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.value}
@@ -175,7 +199,7 @@ export function Tabs({ tabs, value, onChange, className }) {
           aria-selected={value === tab.value}
           onClick={() => onChange(tab.value)}
           className={cx(
-            '-mb-px whitespace-nowrap border-b-2 pb-2.5 text-sm transition-colors',
+            'whitespace-nowrap border-b-2 pb-2.5 text-sm transition-colors',
             value === tab.value ? 'border-forest font-semibold text-forest' : 'border-transparent text-muted hover:text-forest',
           )}
         >
@@ -208,6 +232,22 @@ export function Field({ label, hint, error, children, className, htmlFor }) {
 
 export const Input = forwardRef(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx('input', className)} {...rest} />;
+});
+
+/** Password input with a show/hide eye button (same props as Input). */
+export const PasswordInput = forwardRef(function PasswordInput({ className, ...rest }, ref) {
+  const { t } = useTranslation();
+  const [show, setShow] = useState(false);
+  const label = show ? t('actions.hidePassword') : t('actions.showPassword');
+  return (
+    <div className="relative">
+      <input ref={ref} {...rest} type={show ? 'text' : 'password'} className={cx('input pr-11', className)} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={label} title={label} aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-muted hover:text-forest focus-visible:text-forest">
+        <Icon name={show ? 'eyeOff' : 'eye'} className="h-[18px] w-[18px]" />
+      </button>
+    </div>
+  );
 });
 
 export const Textarea = forwardRef(function Textarea({ className, ...rest }, ref) {

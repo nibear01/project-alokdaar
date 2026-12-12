@@ -9,13 +9,15 @@
  */
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/useApi.js';
-import { Button, Card, Photo, ProgressBar } from '../components/ui.jsx';
+import { Button, Card, IconBadge, Photo, ProgressBar } from '../components/ui.jsx';
+import BrandMark from '../components/BrandMark.jsx';
+import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
 
 function HeroStats() {
   const { t } = useTranslation();
-  const { data, loading } = useApi('/impact/public');
+  const { data, loading } = useApi('/impact/public', undefined, { cache: true });
   const s = data?.summary;
   const stats = [
     [s && formatNumber(s.students_supported), t('landing.studentsSupported')],
@@ -37,7 +39,7 @@ function HeroStats() {
 
 function CampaignStrip() {
   const { t } = useTranslation();
-  const { data, loading } = useApi('/campaigns', { closing_soon: true, limit: 2 });
+  const { data, loading } = useApi('/campaigns', { closing_soon: true, limit: 2 }, { cache: true });
   const items = data?.items || [];
 
   return (
@@ -81,6 +83,10 @@ function CampaignStrip() {
   );
 }
 
+/** [icon, tone] for the four "How it works" steps (landing.how1..4). */
+const HOW_STEPS = [['search', 'good'], ['clipboard', 'info'], ['chart', 'warn'], ['handHeart', 'dark']];
+const TRUST_ICONS = ['link', 'scan', 'users', 'eyeOff'];
+
 export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
   const trust = [1, 2, 3, 4];
@@ -103,11 +109,21 @@ export default function Landing({ extraSections = [] }) {
             </div>
             <HeroStats />
           </div>
-          <div className="relative hidden md:block" aria-hidden>
-            <div className="photo absolute right-0 top-4 h-40 w-48 rounded-2xl border-4 border-white/40" />
-            <div className="absolute left-6 top-10 h-72 w-48 rounded-[45%_55%_40%_60%] bg-gradient-to-b from-[#9cc48a] to-[#5f8f4f] opacity-80" />
-            <div className="absolute bottom-10 right-4 flex items-center gap-3 rounded-full bg-white px-4 py-2 shadow-lg">
-              <span className="h-5 w-5 rounded-full bg-amber" />
+          <div className="relative hidden min-h-[360px] md:block" aria-hidden>
+            {/* glow + brand mark */}
+            <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber/30 blur-3xl" />
+            <BrandMark size={200} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-6 drop-shadow-2xl transition-transform duration-500 hover:rotate-0 hover:scale-105" />
+            {/* floating trust chips */}
+            <div className="absolute right-0 top-6 flex animate-[float_6s_ease-in-out_infinite] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
+              <IconBadge name="scan" size="sm" tone="good" />
+              <span className="pr-1 text-xs font-semibold">{t('landing.chipOcr')}</span>
+            </div>
+            <div className="absolute left-0 top-24 flex animate-[float_7s_ease-in-out_infinite_1s] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
+              <IconBadge name="link" size="sm" tone="dark" />
+              <span className="pr-1 text-xs font-semibold">{t('landing.chipLedger')}</span>
+            </div>
+            <div className="absolute bottom-8 right-2 flex animate-[float_6.5s_ease-in-out_infinite_0.5s] items-center gap-3 rounded-full bg-white px-4 py-2 shadow-lg">
+              <IconBadge name="flame" size="sm" tone="warn" />
               <span className="text-xs leading-tight"><strong className="block text-sm">{t('landing.funded', { pct: 65 })}</strong>Rural Girls' STEM</span>
             </div>
           </div>
@@ -115,6 +131,21 @@ export default function Landing({ extraSections = [] }) {
         <svg className="absolute bottom-0 left-0 h-8 w-full text-cream" viewBox="0 0 1200 32" preserveAspectRatio="none" aria-hidden>
           <path fill="currentColor" d="M0 32V14l60 8 70-14 80 12 60-10 90 14 70-12 80 10 60-14 90 12 70-8 80 14 60-12 90 10 70-12 80 12 60-8 50 6v20Z" />
         </svg>
+      </section>
+
+      {/* How it works */}
+      <section className="mx-auto max-w-6xl px-4 pt-14 md:px-8">
+        <h2 className="text-3xl font-semibold">{t('landing.howTitle')}</h2>
+        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {HOW_STEPS.map(([icon, tone], i) => (
+            <li key={icon} className="card group relative p-5 transition-all hover:-translate-y-1 hover:shadow-md">
+              <span className="absolute right-4 top-4 font-display text-3xl font-bold text-line transition-colors group-hover:text-sage">{i + 1}</span>
+              <IconBadge name={icon} tone={tone} size="lg" />
+              <h3 className="mt-4 font-semibold">{t(`landing.how${i + 1}`)}</h3>
+              <p className="mt-1 text-sm text-muted">{t(`landing.how${i + 1}Body`)}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* Campaigns */}
@@ -138,7 +169,9 @@ export default function Landing({ extraSections = [] }) {
           <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {trust.map((n) => (
               <div key={n}>
-                <span className="block h-7 w-7 rounded-md bg-amber" aria-hidden />
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-amber text-forest" aria-hidden>
+                  <Icon name={TRUST_ICONS[n - 1]} className="h-5 w-5" />
+                </span>
                 <h3 className="mt-4 font-semibold">{t(`landing.trust${n}`)}</h3>
                 <p className="mt-1 text-sm text-white/70">{t(`landing.trust${n}Body`)}</p>
               </div>

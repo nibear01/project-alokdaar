@@ -12,7 +12,8 @@
     "db:migrate": "node src/db/migrate.js",
     "db:seed": "node src/db/seed.js",
     "db:seed:demo": "node src/db/seed-demo.js",
-    "test": "node --test"
+    "test": "node --test",
+    "google:connect": "node src/scripts/google-connect.js"
   },
   "dependencies": {
     "@sendgrid/mail": "^8.1.6",
@@ -23,11 +24,15 @@
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
+    "i18next": "27.2.12",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
-    "zod": "^3.24.1"
+    "tesseract.js": "^7.0.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"

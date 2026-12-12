@@ -1,41 +1,83 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getClient, query } from '../../config/db.js';
-import { notify } from '../../lib/notify.js';
+import { notifyAfterCommit } from '../../lib/notify.js';
 import { authJwt, requireRole } from '../../middleware/auth.js';
+import { gradeName, scaleForLevel } from '../../lib/grades.js';
+import { openForNewTerm, recordLock } from '../renewals/service.js';
+import { rerankProgram } from '../ranking/service.js';
+import { recompute as recomputeDropout } from '../dropout/service.js';
 
 /**
- * Academic & household records CRUD + renewal hook (M2.9/M2.10, FR-M1-03).
- * New academic terms feed ranking, eligibility and dropout scoring; providers
- * of the student's approved programmes are notified of each renewal upload.
+ * OWNER: Rafi Uddin Auntik (22201075) — FR-M1-03 Academic & Household Records (+ renewal)
+ *
+ * Student-only CRUD (admins and providers get 403 — they only ever read these
+ * records through eligibility, ranking, dropout and the applicant trend chart):
+ *   GET    /api/me/records            academic terms + household snapshots + change history
+ *   POST   /api/me/academic           add a term (same term again = edit, if not locked)
+ *   PUT    /api/me/academic/:id       edit a term
+ *   DELETE /api/me/academic/:id       delete a term
+ *   POST   /api/me/household          add a snapshot (history kept)
+ *   PUT    /api/me/household/:id      edit a snapshot
+ *   DELETE /api/me/household/:id      delete a snapshot
+ *
+ * Full history: every create / update / delete writes a before/after row to
+ * record_history, so nothing a student changes is ever lost.
+ * Renewal: adding the newest semester while holding an approved scholarship opens a
+ * renewal (modules/renewals) — below the programme's renewal threshold the next
+ * installment is put on hold and the provider is notified. A result used for a
+ * renewal is locked: it cannot be edited or deleted afterwards (anti-fraud).
  */
 const router = Router();
 
-function handle(fn) {
-  return async (req, res, next) => {
-    try {
-      await fn(req, res);
-    } catch (err) {
-      next(err);
-    }
-  };
+const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+
+function fail(message, code, status = 400, details) {
+  const e = new Error(message);
+  e.status = status;
+  e.code = code;
+  if (details) e.details = details;
+  return e;
 }
 
 function validate(schema, data) {
   const result = schema.safeParse(data);
-  if (!result.success) {
-    const err = new Error('Validation failed');
-    err.status = 400;
-    err.code = 'VALIDATION_ERROR';
-    err.details = result.error.flatten().fieldErrors;
-    throw err;
-  }
+  if (!result.success) throw fail('Validation failed', 'VALIDATION_ERROR', 400, result.error.flatten().fieldErrors);
   return result.data;
 }
 
+const idParam = (v) => {
+  const id = Number(v);
+  if (!Number.isInteger(id) || id <= 0) throw fail('Invalid id', 'INVALID_INPUT');
+  return id;
+};
+
+/**
+ * Terms are "YYYY-spring|summer|fall" (the client's year + season picker). Stray
+ * spaces/case are normalised ("2028- Spring" → "2028-spring"); anything else, or a
+ * term that has not started yet, is rejected so ordering and renewals stay sane.
+ */
+const SEASON_ORDER = { spring: 1, summer: 2, fall: 3 };
+export function currentTermKey(now = new Date()) {
+  const m = now.getMonth(); // Jan–Apr spring, May–Aug summer, Sep–Dec fall
+  return now.getFullYear() * 10 + (m < 4 ? 1 : m < 8 ? 2 : 3);
+}
+export const termField = z
+  .string()
+  .trim()
+  .transform((s) => s.toLowerCase().replace(/\s*-\s*/, '-').replace(/\s+/g, ''))
+  .superRefine((s, ctx) => {
+    const m = s.match(/^(\d{4})-(spring|summer|fall)$/);
+    const issue = (message) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (!m) return issue('Term must look like 2026-spring, 2026-summer or 2026-fall');
+    if (Number(m[1]) < 1990) return issue('Term year is too old');
+    if (Number(m[1]) * 10 + SEASON_ORDER[m[2]] > currentTermKey()) issue('Term cannot be in the future');
+  });
+
 const academicSchema = z.object({
-  term: z.string().trim().min(2).max(40),
-  cgpa: z.number().min(0).max(4).nullable().optional(),
+  term: termField,
+  // upper bound depends on the student's scale (4 or 5) — checked below
+  cgpa: z.number().min(0).max(5).nullable().optional(),
   attendance_pct: z.number().min(0).max(100).nullable().optional(),
   institution: z.string().trim().min(2).max(200).nullable().optional(),
 });
@@ -44,69 +86,222 @@ const householdSchema = z.object({
   earners: z.number().int().min(0).max(30),
   monthly_income: z.number().min(0).max(10_000_000),
   source: z.string().trim().max(200).nullable().optional(),
-});
+}).refine((d) => d.earners <= d.family_size, { message: 'Earning members cannot exceed family size', path: ['earners'] });
 
 const student = [authJwt, requireRole('student')];
 
-/** GET /api/me/records — full academic history + household snapshots */
+/**
+ * Records feed stored scores: re-rank the student's open applications (merit + need
+ * score) and refresh their dropout-risk case after every change. Runs after the
+ * response, best effort — a scoring hiccup never fails the student's save.
+ */
+function refreshDerived(studentId) {
+  (async () => {
+    const { rows } = await query(
+      `SELECT DISTINCT program_id FROM applications
+       WHERE student_id = $1 AND status IN ('submitted', 'under_review', 'shortlisted', 'waitlisted')`,
+      [studentId],
+    );
+    for (const { program_id: programId } of rows) await rerankProgram(programId);
+    await recomputeDropout({ student_id: studentId });
+  })().catch((e) => console.error('[records] refresh scores failed', studentId, e.message));
+}
+
+const academicSnap = (r) => r && ({ term: r.term, cgpa: r.cgpa, grade_scale: r.grade_scale, attendance_pct: r.attendance_pct, institution: r.institution });
+const householdSnap = (r) => r && ({ family_size: r.family_size, earners: r.earners, monthly_income: r.monthly_income, source: r.source });
+
+async function logHistory(client, { studentId, type, recordId, action, before, after }) {
+  await client.query(
+    `INSERT INTO record_history (student_id, record_type, record_id, action, before, after, actor_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $1)`,
+    [studentId, type, recordId, action, before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null],
+  );
+}
+
+/** Run fn inside a transaction; returns its result. */
+async function tx(fn) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/** The scale is decided by the server, never the client (SSC/HSC → GPA/5, otherwise CGPA/4). */
+function assertGrade(cgpa, scale) {
+  if (cgpa != null && cgpa > scale) {
+    const msg = `${gradeName(scale)} can be at most ${scale.toFixed(2)}${scale === 5 ? ' (SSC/HSC GPA)' : ' (diploma/university CGPA)'}`;
+    throw fail(msg, 'GRADE_OUT_OF_RANGE', 400, { cgpa: [msg], max: scale });
+  }
+}
+
+async function assertUnlocked(client, record) {
+  const lock = await recordLock(client, record.id);
+  if (lock) {
+    throw fail(
+      `The ${record.term} result was submitted for renewal of "${lock.program_title}" and is locked. Contact the provider if it is wrong.`,
+      'RECORD_LOCKED', 409, { renewal_id: lock.id },
+    );
+  }
+}
+
+async function ownAcademic(client, id, studentId) {
+  const { rows } = await client.query('SELECT * FROM academic_records WHERE id = $1 FOR UPDATE', [id]);
+  if (!rows[0] || Number(rows[0].student_id) !== Number(studentId)) throw fail('Record not found', 'NOT_FOUND', 404);
+  return rows[0];
+}
+async function ownHousehold(client, id, studentId) {
+  const { rows } = await client.query('SELECT * FROM household_records WHERE id = $1 FOR UPDATE', [id]);
+  if (!rows[0] || Number(rows[0].student_id) !== Number(studentId)) throw fail('Record not found', 'NOT_FOUND', 404);
+  return rows[0];
+}
+
+/** GET /api/me/records — full academic history + household snapshots + change log */
 router.get('/records', ...student, handle(async (req, res) => {
-  const [academic, household] = await Promise.all([
-    query(`SELECT id, term, cgpa, attendance_pct, institution, created_at
-           FROM academic_records WHERE student_id = $1 ORDER BY term`, [req.user.id]),
-    query(`SELECT id, family_size, earners, monthly_income, source, created_at
-           FROM household_records WHERE student_id = $1 ORDER BY created_at DESC`, [req.user.id]),
+  const [academic, household, history] = await Promise.all([
+    query(`SELECT ar.id, ar.term, ar.cgpa, ar.attendance_pct, ar.institution, ar.grade_scale, ar.created_at, ar.updated_at,
+                  EXISTS (SELECT 1 FROM renewals r WHERE r.academic_record_id = ar.id) AS locked
+           FROM academic_records ar WHERE ar.student_id = $1 ORDER BY academic_term_key(ar.term), ar.created_at`, [req.user.id]),
+    query(`SELECT id, family_size, earners, monthly_income, source, created_at, updated_at
+           FROM household_records WHERE student_id = $1 ORDER BY created_at DESC, id DESC`, [req.user.id]),
+    query(`SELECT id, record_type, record_id, action, before, after, created_at
+           FROM record_history WHERE student_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`, [req.user.id]),
   ]);
-  res.json({ academic: academic.rows, household: household.rows });
+  res.json({ academic: academic.rows, household: household.rows, history: history.rows });
 }));
 
-/** POST /api/me/academic — add/replace a term (renewal upload, M2.10) */
+/** POST /api/me/academic — add a term (semester result upload; same term = edit if unlocked) */
 router.post('/academic', ...student, handle(async (req, res) => {
   const d = validate(academicSchema, req.body);
-  const { rows } = await query(
-    `INSERT INTO academic_records (student_id, term, cgpa, attendance_pct, institution)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (student_id, term) DO UPDATE SET
-       cgpa = $3, attendance_pct = $4,
-       institution = COALESCE($5, academic_records.institution),
-       updated_at = now()
-     RETURNING *`,
-    [req.user.id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
-  );
+  const out = await tx(async (client) => {
+    const [{ rows: existing }, { rows: profile }] = await Promise.all([
+      client.query('SELECT * FROM academic_records WHERE student_id = $1 AND term = $2 FOR UPDATE', [req.user.id, d.term]),
+      client.query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]),
+    ]);
+    const prev = existing[0];
+    // an existing term keeps the scale it was entered on; a new term follows the education level
+    const scale = Number(prev?.grade_scale ?? scaleForLevel(profile[0]?.education_level));
+    assertGrade(d.cgpa, scale);
 
-  // renewal: tell providers holding this student's approved applications
-  const { rows: providers } = await query(
-    `SELECT DISTINCT p.provider_id, p.title, a.id AS application_id
-     FROM applications a JOIN programs p ON p.id = a.program_id
-     WHERE a.student_id = $1 AND a.status = 'approved'`,
-    [req.user.id],
-  );
-  for (const pr of providers) {
-    const client = await getClient();
-    try {
-      await notify(client, {
-        userId: pr.provider_id,
-        applicationId: pr.application_id,
-        kind: `renewal_upload:${req.user.id}:${d.term}`,
-        title: `Renewal record uploaded — ${pr.title}`,
-        body: `${req.user.name} added term ${d.term}${d.cgpa != null ? ` (CGPA ${d.cgpa})` : ''}. Review it before the next installment.`,
-        dedupHours: 24,
-      });
-    } finally {
-      client.release();
+    if (prev) {
+      await assertUnlocked(client, prev);
+      const { rows } = await client.query(
+        `UPDATE academic_records SET cgpa = $2, attendance_pct = $3, institution = COALESCE($4, institution), updated_at = now()
+         WHERE id = $1 RETURNING *`,
+        [prev.id, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
+      );
+      await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: prev.id, action: 'update', before: academicSnap(prev), after: academicSnap(rows[0]) });
+      return { record: rows[0], created: false, renewals: [], notices: [] };
     }
-  }
-  res.status(201).json({ record: rows[0], providers_notified: providers.length });
+
+    const { rows } = await client.query(
+      `INSERT INTO academic_records (student_id, term, cgpa, attendance_pct, institution, grade_scale)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [req.user.id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null, scale],
+    );
+    const record = rows[0];
+    await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: record.id, action: 'create', after: academicSnap(record) });
+    const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
+    return { record, created: true, renewals, notices };
+  });
+
+  notifyAfterCommit(out.notices);
+  refreshDerived(req.user.id);
+  res.status(out.created ? 201 : 200).json({
+    record: { ...out.record, locked: out.renewals.length > 0 },
+    renewals: out.renewals.map((r) => ({ id: r.id, application_id: r.application_id, status: r.status, threshold: r.threshold, below_threshold: r.below_threshold })),
+    providers_notified: out.renewals.length,
+  });
+}));
+
+/** PUT /api/me/academic/:id — edit a term (term name, grade, attendance, institution) */
+router.put('/academic/:id', ...student, handle(async (req, res) => {
+  const id = idParam(req.params.id);
+  const d = validate(academicSchema, req.body);
+  const record = await tx(async (client) => {
+    const prev = await ownAcademic(client, id, req.user.id);
+    await assertUnlocked(client, prev);
+    assertGrade(d.cgpa, Number(prev.grade_scale));
+    if (d.term !== prev.term) {
+      const { rows: clash } = await client.query('SELECT 1 FROM academic_records WHERE student_id = $1 AND term = $2 AND id <> $3', [req.user.id, d.term, id]);
+      if (clash.length) throw fail(`You already have a record for ${d.term}`, 'TERM_EXISTS', 409);
+    }
+    const { rows } = await client.query(
+      `UPDATE academic_records SET term = $2, cgpa = $3, attendance_pct = $4, institution = $5, updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
+    );
+    await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'update', before: academicSnap(prev), after: academicSnap(rows[0]) });
+    return rows[0];
+  });
+  refreshDerived(req.user.id);
+  res.json({ record: { ...record, locked: false } });
+}));
+
+/** DELETE /api/me/academic/:id */
+router.delete('/academic/:id', ...student, handle(async (req, res) => {
+  const id = idParam(req.params.id);
+  await tx(async (client) => {
+    const prev = await ownAcademic(client, id, req.user.id);
+    await assertUnlocked(client, prev);
+    await client.query('DELETE FROM academic_records WHERE id = $1', [id]);
+    await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'delete', before: academicSnap(prev) });
+  });
+  refreshDerived(req.user.id);
+  res.json({ deleted: id });
 }));
 
 /** POST /api/me/household — append a new snapshot (history kept) */
 router.post('/household', ...student, handle(async (req, res) => {
   const d = validate(householdSchema, req.body);
-  const { rows } = await query(
-    `INSERT INTO household_records (student_id, family_size, earners, monthly_income, source)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [req.user.id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
-  );
-  res.status(201).json({ record: rows[0] });
+  const record = await tx(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO household_records (student_id, family_size, earners, monthly_income, source)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [req.user.id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+    );
+    await logHistory(client, { studentId: req.user.id, type: 'household', recordId: rows[0].id, action: 'create', after: householdSnap(rows[0]) });
+    return rows[0];
+  });
+  refreshDerived(req.user.id);
+  res.status(201).json({ record });
+}));
+
+/** PUT /api/me/household/:id — correct a snapshot */
+router.put('/household/:id', ...student, handle(async (req, res) => {
+  const id = idParam(req.params.id);
+  const d = validate(householdSchema, req.body);
+  const record = await tx(async (client) => {
+    const prev = await ownHousehold(client, id, req.user.id);
+    const { rows } = await client.query(
+      `UPDATE household_records SET family_size = $2, earners = $3, monthly_income = $4, source = $5, updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+    );
+    await logHistory(client, { studentId: req.user.id, type: 'household', recordId: id, action: 'update', before: householdSnap(prev), after: householdSnap(rows[0]) });
+    return rows[0];
+  });
+  refreshDerived(req.user.id);
+  res.json({ record });
+}));
+
+/** DELETE /api/me/household/:id */
+router.delete('/household/:id', ...student, handle(async (req, res) => {
+  const id = idParam(req.params.id);
+  await tx(async (client) => {
+    const prev = await ownHousehold(client, id, req.user.id);
+    await client.query('DELETE FROM household_records WHERE id = $1', [id]);
+    await logHistory(client, { studentId: req.user.id, type: 'household', recordId: id, action: 'delete', before: householdSnap(prev) });
+  });
+  refreshDerived(req.user.id);
+  res.json({ deleted: id });
 }));
 
 export default router;

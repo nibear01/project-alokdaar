@@ -13,8 +13,83 @@ const FIELD_LABELS = {
   institution_id: ['full_name', 'institution', 'student_id_no'],
 };
 
+/**
+ * Which OCR engine runs (OCR_PROVIDER in .env):
+ *   vision    — Google Vision (needs GOOGLE_VISION_API_KEY + billing on the GCP project)
+ *   tesseract — free, local, no account (tesseract.js; English + Bangla)
+ *   dev       — no real OCR; fields built from the profile (demo only)
+ * Unset: vision if a key is present, otherwise dev.
+ */
+export function provider() {
+  const p = (process.env.OCR_PROVIDER || '').trim().toLowerCase();
+  if (['vision', 'tesseract', 'dev'].includes(p)) return p;
+  return process.env.GOOGLE_VISION_API_KEY ? 'vision' : 'dev';
+}
+
 export function isConfigured() {
-  return Boolean(process.env.GOOGLE_VISION_API_KEY);
+  return provider() !== 'dev';
+}
+
+/* ── Tesseract (local) ─────────────────────────────────────────────── */
+
+// One worker for the whole process: loading the language models takes a few
+// seconds, recognising a page after that is ~1–3 s. Models are downloaded once
+// (internet needed the first time) and cached in server/.ocr-cache.
+let workerPromise = null;
+async function tesseractWorker() {
+  if (!workerPromise) {
+    workerPromise = (async () => {
+      const { createWorker } = await import('tesseract.js');
+      const path = await import('path');
+      const { fileURLToPath } = await import('url');
+      const cachePath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.ocr-cache');
+      // errorHandler: without it tesseract.js re-throws a failed job (e.g. the
+      // language download when offline) as an uncaught error and kills the API.
+      return createWorker(['eng', 'ben'], 1, {
+        cachePath,
+        errorHandler: (e) => console.warn('[ocr] tesseract job failed:', e?.message || e),
+      });
+    })().catch((e) => {
+      workerPromise = null; // let the next document retry
+      throw e;
+    });
+  }
+  return workerPromise;
+}
+
+async function tesseractText(fileUrl) {
+  const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`Image fetch HTTP ${res.status}`);
+  const image = Buffer.from(await res.arrayBuffer());
+  const worker = await tesseractWorker();
+  const { data } = await worker.recognize(image);
+  return data.text || '';
+}
+
+/**
+ * Read page after page (multi-page PDFs: the final CGPA is usually on the last
+ * page). Page 1 failing is an error; a later page failing means the document
+ * has no more pages, so stop there.
+ */
+async function readPages(urls, readOne) {
+  const texts = [];
+  for (let i = 0; i < urls.length; i += 1) {
+    try {
+      texts.push(await readOne(urls[i]));
+    } catch (e) {
+      if (i === 0) throw e;
+      break;
+    }
+  }
+  return texts.join('\n\n');
+}
+
+/** Warm the local engine at startup so the first upload isn't slow (no-op otherwise). */
+export function warmUp() {
+  if (provider() !== 'tesseract') return;
+  tesseractWorker()
+    .then(() => console.log('[ocr] tesseract ready (eng+ben)'))
+    .catch((e) => console.warn('[ocr] tesseract failed to load:', e.message));
 }
 
 /** Pull raw text via the Vision REST API (API-key auth). */
@@ -43,19 +118,49 @@ async function visionText(fileUrl) {
 }
 
 /** Best-effort field extraction from raw OCR text, per document kind. */
+/**
+ * The student's final CGPA. A grade sheet repeats "CGPA" after every semester
+ * (the first is often 0.00 when early courses were withdrawn), so take the LAST
+ * cumulative value in reading order, not the first. Falls back to the last GPA
+ * when the sheet never says CGPA.
+ */
+export function finalCgpa(text) {
+  const grab = (re) => [...text.matchAll(re)].map((m) => Number(m[1])).filter((n) => n >= 0 && n <= 5);
+  const cgpa = grab(/\bcgpa\b\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)(?![\d.])/gi);
+  if (cgpa.length) return cgpa[cgpa.length - 1];
+  const gpa = grab(/\bgpa\b\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)(?![\d.])/gi);
+  return gpa.length ? gpa[gpa.length - 1] : undefined;
+}
+
 export function parseFields(kind, text) {
   const fields = {};
-  const line = (re) => text.match(re)?.[1]?.trim();
+  // Real certificates often put two labels on one line ("Name: X   PROGRAM: Y"),
+  // so a value stops where the next "Label:" begins.
+  // Cut at the single word before the next colon, then drop trailing words that
+  // belong to a multi-word label ("Date of Birth:", "Father's Name:").
+  const LABEL_WORDS = /^(date|of|father'?s|mother'?s|program|programme|session|roll|reg|registration|student|id|no\.?|number|issue|issued|by|department|dept|faculty|semester|term|year|birth|class|group|level|course)$/i;
+  const cutAtNextLabel = (v) => {
+    if (!v) return undefined;
+    const parts = v.split(/\s+[^\s:]+\s*:/);
+    const words = parts[0].trim().split(/\s+/);
+    // only when another label followed on this line — "Test Student" alone stays whole
+    if (parts.length > 1) while (words.length > 1 && LABEL_WORDS.test(words[words.length - 1])) words.pop();
+    return words.join(' ').trim();
+  };
+  const line = (re) => cutAtNextLabel(text.match(re)?.[1]) || undefined;
 
+  // Prefer the student's own name: "Name:" / "Student Name:" at the start of a
+  // line, not "Father's Name:" or "Programme Name:" mid-document.
   fields.full_name =
-    line(/name\s*[:\-]\s*(.+)/i) || line(/নাম\s*[:\-]\s*(.+)/);
+    line(/(?:^|\n)\s*(?:student'?s?\s+|candidate'?s?\s+)?name\s*[:\-]\s*(.+)/i) ||
+    line(/(?:^|\n)\s*(?:ছাত্র|শিক্ষার্থী|পরীক্ষার্থী)?\s*(?:র\s*)?নাম\s*[:\-]\s*(.+)/) ||
+    line(/(?<![a-z'’]\s?)name\s*[:\-]\s*(.+)/i);
 
   if (kind === 'birth_certificate') {
     fields.birth_certificate_no = line(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)\.?|No)\s*[:\-]?\s*([0-9]{10,20})/i);
   }
   if (kind === 'transcript') {
-    const g = line(/(?:cgpa|gpa)\s*[:\-]?\s*([0-5](?:\.\d{1,2})?)/i);
-    fields.cgpa = g ? Number(g) : undefined;
+    fields.cgpa = finalCgpa(text);
     fields.institution = line(/(?:college|university|institution|school)\s*[:\-]\s*(.+)/i);
   }
   if (kind === 'income_certificate') {
@@ -97,12 +202,20 @@ function devExtract(kind, fileName, profile) {
 
 /**
  * Extract OCR fields for a document.
- * @returns {{ provider: 'google_vision'|'dev', fields: object }}
+ * @returns {{ provider: 'google_vision'|'tesseract'|'dev', fields: object, text?: string }}
  */
-export async function extract({ kind, fileUrl, fileName, profile }) {
-  if (isConfigured() && fileUrl) {
-    const text = await visionText(fileUrl);
-    return { provider: 'google_vision', fields: parseFields(kind, text) };
+export async function extract({ kind, fileUrl, fileUrls, fileName, profile }) {
+  const urls = fileUrls?.length ? fileUrls : [fileUrl].filter(Boolean);
+  // Placeholder dev URLs (no Cloudinary) can't be fetched — keep the dev path for them.
+  const realFile = urls.length > 0 && !urls[0].includes('dev.alokdaar.local');
+  const engine = provider();
+  if (engine === 'vision' && realFile) {
+    const text = await readPages(urls, visionText);
+    return { provider: 'google_vision', fields: parseFields(kind, text), text };
+  }
+  if (engine === 'tesseract' && realFile) {
+    const text = await readPages(urls, tesseractText);
+    return { provider: 'tesseract', fields: parseFields(kind, text), text };
   }
   return { provider: 'dev', fields: devExtract(kind, fileName, profile) };
 }

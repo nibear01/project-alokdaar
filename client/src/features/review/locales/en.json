@@ -13,13 +13,21 @@
     "institution_id": "Institution ID"
   },
   "part": {
-    "short": { "merit": "CGPA", "need": "Need", "attendance": "Att." },
-    "long": { "merit": "Academic merit (CGPA)", "need": "Financial need", "attendance": "Attendance" }
+    "short": {
+      "merit": "CGPA",
+      "need": "Need",
+      "attendance": "Att."
+    },
+    "long": {
+      "merit": "Academic merit (CGPA)",
+      "need": "Financial need",
+      "attendance": "Attendance"
+    }
   },
   "programmes": {
     "subtitle": "Create programmes, publish them and manage their lifecycle.",
     "new": "New programme",
-    "edit": "Edit draft",
+    "edit": "Edit",
     "editTitle": "Edit programme draft",
     "formSub": "Only drafts can be edited. Criteria decide who sees the Eligible badge.",
     "empty": "No programmes yet",
@@ -42,14 +50,27 @@
       "deadline": "Deadline",
       "district": "Location district",
       "level": "Education level",
-      "minCgpa": "Minimum CGPA",
+      "minCgpa": "Minimum CGPA (out of 4)",
       "maxIncome": "Max household income (৳/month)",
       "levels": "Eligible education levels",
       "docs": "Required documents",
-      "districts": "Eligible districts"
+      "districts": "Eligible districts",
+      "minGpa": "Minimum GPA (out of 5)",
+      "renewalCgpa": "Renewal minimum CGPA (out of 4)",
+      "renewalGpa": "Renewal minimum GPA (out of 5)"
     },
-    "action": { "publish": "Publish", "pause": "Pause", "resume": "Resume", "close": "Close" },
-    "done": { "publish": "Programme published", "pause": "Programme paused", "resume": "Programme reopened", "close": "Programme closed" },
+    "action": {
+      "publish": "Publish",
+      "pause": "Pause",
+      "resume": "Resume",
+      "close": "Close"
+    },
+    "done": {
+      "publish": "Programme published",
+      "pause": "Programme paused",
+      "resume": "Programme reopened",
+      "close": "Programme closed"
+    },
     "confirm": {
       "publish": "Publish {{title}}?",
       "pause": "Pause {{title}}?",
@@ -61,7 +82,35 @@
       "pause": "New applications are blocked until you resume. Existing applicants are not affected.",
       "resume": "Students can apply again until the deadline.",
       "close": "No more applications or donations. This cannot be undone."
-    }
+    },
+    "editLiveTitle": "Edit programme",
+    "savedLive": "Changes saved — applicants see them right away",
+    "saveChanges": "Save changes",
+    "liveTitle": "This programme is live",
+    "liveBody": "Changes take effect immediately. Seats can't go below the {{approved}} already approved, the total fund can't go below {{disbursed}} already paid out, and the amount per student is locked once anyone is approved.",
+    "closedTitle": "This programme is closed",
+    "closedBody": "Closed programmes are kept as a record and can no longer be edited.",
+    "amountLocked": "Locked — {{n}} student(s) were approved at this amount.",
+    "minSeats": "At least {{n}} (already approved).",
+    "minFund": "At least {{amount}} (already disbursed).",
+    "criteriaLiveNote": "Changes to criteria and documents apply to applications submitted from now on; existing applicants keep their current status.",
+    "deadlineHint": "Earliest: today ({{date}}). Applications close at 23:59 on this day.",
+    "deadlineTooEarly": "The deadline can't be before today ({{date}}).",
+    "deadlineRequired": "Set an application deadline before publishing.",
+    "fundFormula": "Calculated automatically: {{amount}} × {{seats}} seats.",
+    "fundAuto": "Calculated automatically from amount per student × seats.",
+    "fundMismatch": "Saved total {{saved}} doesn't match amount × seats ({{calc}}).",
+    "recalculate": "Recalculate",
+    "cgpaHint": "For diploma, undergraduate and postgraduate applicants. 0 = no minimum.",
+    "gpaHint": "For SSC and HSC applicants. 0 = no minimum.",
+    "anyLevelNote": "No level selected = open to every level, so both a CGPA and a GPA minimum are needed.",
+    "cgpaRange": "CGPA must be between 0 and 4.",
+    "gpaRange": "GPA must be between 0 and 5.",
+    "needGpaToo": "This programme also admits SSC/HSC students — set their minimum GPA too (0 = no minimum).",
+    "needCgpaToo": "This programme also admits diploma/university students — set their minimum CGPA too (0 = no minimum).",
+    "renewalTitle": "Renewal each semester",
+    "renewalHint": "Scholars upload every semester’s result. Below this minimum their next installment is put on hold automatically and you’re notified.",
+    "renewalDefault": "Empty = same as the eligibility minimum ({{v}})"
   },
   "queue": {
     "subtitle": "{{total}} applications · ranked by the weights you set · {{seats}} seats available",
@@ -85,20 +134,21 @@
     "col": {
       "rank": "Rank",
       "applicant": "Applicant",
-      "cgpa": "CGPA",
+      "cgpa": "CGPA / GPA",
       "attendance": "Attendance",
       "need": "Need",
       "breakdown": "Score breakdown",
       "total": "Total",
       "status": "Status"
-    }
+    },
+    "emptyBody": "No one has applied here yet. Check that the programme is open and its deadline is ahead."
   },
   "weights": {
     "title": "Ranking weights",
     "subtitle": "These three must total 100%. The preview re-ranks instantly so you can see the effect before saving.",
     "hint": {
       "merit": "Latest CGPA normalised against the programme's maximum CGPA.",
-      "need": "Household income per family member against the programme's reference income.",
+      "need": "Income per family member (70%) and family members per earning member (30%) — poorer and more dependants means more need.",
       "attendance": "Latest term attendance as reported by the institution."
     },
     "total": "Total",
@@ -145,14 +195,19 @@
     "normalised": "input {{n}} / 100",
     "driver": {
       "merit": "Academic merit contributed most to this score.",
-      "need": "Financial need contributed most: income per family member is {{perHead}}.",
+      "need": "Financial need contributed most: income per family member is {{perHead}} and there are {{per}} people per earner.",
       "attendance": "Attendance contributed most to this score."
     },
     "actions": "Actions",
     "approveSeats": "Approve ({{left}} of {{seats}} seats left)",
     "shortlist": "Shortlist",
     "schedule": "Schedule interview",
-    "decided": "Decision recorded: {{status}}."
+    "decided": "Decision recorded: {{status}}.",
+    "needIncome": "Income per member {{perHead}} → {{n}} / 100 ({{share}}% of need)",
+    "needDependency": "{{size}} people, {{earners}} earning → {{per}} per earner → {{n}} / 100 ({{share}}% of need)",
+    "needNoEarner": "{{size}} people, nobody earning → 100 / 100 ({{share}}% of need)",
+    "interviewOn": "Interview booked for {{when}}. To change it, reschedule — a second interview can't be booked.",
+    "rescheduleInterview": "Reschedule interview"
   },
   "decide": {
     "approve": "Approve",
@@ -170,7 +225,12 @@
     "remarks": "Remarks",
     "required": "required",
     "remarksRequired": "Remarks are required before you can reject.",
-    "chipLabel": { "income": "Income above threshold", "catchment": "Outside catchment", "cgpa": "CGPA below cut-off", "documents": "Documents incomplete" },
+    "chipLabel": {
+      "income": "Income above threshold",
+      "catchment": "Outside catchment",
+      "cgpa": "CGPA below cut-off",
+      "documents": "Documents incomplete"
+    },
     "chip": {
       "income": "Household income is above the programme's threshold for this cycle.",
       "catchment": "The applicant's district is outside this programme's catchment area.",
@@ -186,7 +246,12 @@
     "waitlist": "Waitlist",
     "conflictTitle": "{{name}} already receives another scholarship",
     "conflictPolicy": "Alokdaar's policy is one active award per student so that funds reach new families. You can still approve if your programme allows stacking — the reason is recorded and shared with the other provider.",
-    "c": { "programme": "Programme", "amount": "Amount", "since": "Approved on", "ref": "Application ref" },
+    "c": {
+      "programme": "Programme",
+      "amount": "Amount",
+      "since": "Approved on",
+      "ref": "Application ref"
+    },
     "forceReason": "Reason for approving anyway",
     "forcePlaceholder": "e.g. the other grant ends before our first disbursement",
     "dontApprove": "Don't approve",
@@ -196,6 +261,16 @@
       "approve": "{{name}} approved",
       "reject": "{{name}} rejected",
       "waitlist": "{{name}} added to the waitlist"
+    },
+    "undo": {
+      "approve": "Approving {{name}}…",
+      "reject": "Rejecting {{name}}…",
+      "waitlist": "Waitlisting {{name}}…",
+      "shortlist": "Shortlisting {{name}}…",
+      "body": "The student is notified in a few seconds. Changed your mind?",
+      "action": "Undo",
+      "cancelled": "Cancelled — nothing was sent to {{name}}.",
+      "failed": "Couldn't save the decision for {{name}}"
     }
   },
   "interviews": {
@@ -209,14 +284,23 @@
     "pickSlot": "Pick a free slot from your weekly availability.",
     "noSlots": "No free slots in the next three weeks — add weekly slots first.",
     "mode": "Mode",
-    "modes": { "online": "Google Meet", "in_person": "In person", "phone": "Phone" },
+    "modes": {
+      "online": "Google Meet",
+      "in_person": "In person",
+      "phone": "Phone"
+    },
     "notes": "Notes for the student",
-    "meetNote": "A Google Calendar event with a Meet link is created and the student is notified by SMS and in-app.",
+    "meetNote": "A Google Calendar event with a Meet link is created and the student is emailed an invite (plus SMS and in-app). If the server is not connected to Google Calendar yet, a placeholder link is used.",
     "create": "Create interview",
-    "created": "Interview created — a Meet link was sent to the student",
+    "created": "Interview created — a Google Calendar invite with the Meet link was sent to the student",
     "reschedule": "Reschedule",
-    "rescheduled": "Interview rescheduled — the student has been notified",
-    "bucket": { "upcoming": "Upcoming", "reschedule_requested": "Reschedule requests", "past": "Past", "no_show": "No-show" },
+    "rescheduled": "Interview moved — the student's Google Calendar invite was updated",
+    "bucket": {
+      "upcoming": "Upcoming",
+      "reschedule_requested": "Reschedule requests",
+      "past": "Past",
+      "no_show": "No-show"
+    },
     "empty": "No interviews here.",
     "join": "Join Meet",
     "markDone": "Completed",
@@ -225,15 +309,24 @@
     "proposed": "Student proposed {{when}}",
     "minutes": "{{n}} min",
     "weekly": "Weekly availability",
-    "weeklySub": "Interviews can only be booked inside these windows.",
+    "weeklySub": "Each slot is one interview: pick the day, start time and length — the end time is worked out for you. Times are Bangladesh time.",
     "noTemplates": "No weekly slots yet.",
     "removeSlot": "Remove slot",
     "day": "Day",
     "from": "From",
     "to": "To",
-    "length": "Minutes each",
+    "length": "Minutes",
     "addSlot": "Add slot",
-    "slotAdded": "Weekly slot added"
+    "slotAdded": "Weekly slot added",
+    "createdLocal": "Interview created (Google Calendar not connected — placeholder Meet link, student notified in the app)",
+    "rescheduledLocal": "Interview rescheduled (Google Calendar not connected — student notified in the app)",
+    "emptyBody": "Shortlist applicants in the review queue, then schedule their interviews here.",
+    "openApplicant": "Open applicant",
+    "endsAt": "Ends at {{time}}",
+    "tooLate": "Runs past midnight — pick an earlier start or fewer minutes",
+    "timesLocal": "Times shown in Bangladesh time",
+    "hour": "Hour",
+    "minute": "Minute"
   },
   "waitlist": {
     "title": "Waitlist",
@@ -262,11 +355,15 @@
     "note": "Note (optional)",
     "send": "Send request",
     "requested": "Request sent to the provider",
+    "pastTime": "Pick a time in the future.",
     "all": "All interviews",
     "tipsTitle": "Interview tips",
     "tip1": "Join five minutes early from a quiet place with a charged phone.",
     "tip2": "Keep your transcript and institution ID nearby.",
     "tip3": "Be ready to explain how the award will be used.",
-    "tip4": "Ask questions — it shows you are serious about the programme."
+    "tip4": "Ask questions — it shows you are serious about the programme.",
+    "alsoUpcoming": "Also coming up",
+    "past": "Past interviews",
+    "awaitingResult": "Awaiting result"
   }
 }

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as gateway from '../../services/sslcommerz.js';
 import * as repo from './repository.js';
 
@@ -113,6 +113,16 @@ async function confirmDonation(donation, { valId, payload }) {
       });
     }
     await client.query('COMMIT');
+    if (donation.program_id) {
+      const { rows } = await client.query('SELECT provider_id, title FROM programs WHERE id = $1', [donation.program_id]);
+      if (rows[0]) {
+        notifyAfterCommit({
+          userId: rows[0].provider_id, kind: `donation_received:${donation.id}`,
+          title: `New donation — ${rows[0].title}`,
+          body: `${donation.anonymous ? 'An anonymous donor' : donation.donor_name || 'A donor'} gave ৳${donation.amount} to "${rows[0].title}".`,
+        });
+      }
+    }
     return { confirmed: true, receipt_no: confirmed.receipt_no };
   } catch (e) {
     await client.query('ROLLBACK');
@@ -222,7 +232,8 @@ export async function receipt(user, id) {
 
 /** Provider "Donations received" + CSV (FR-DN-08). */
 export async function providerReceived(user, filters) {
-  const rows = await repo.providerDonations(user.id, filters);
+  // Admins see donations to every programme; providers only their own.
+  const rows = await repo.providerDonations(user.role === 'admin' ? null : user.id, filters);
   const first = rows[0];
   const summary = {
     total_raised: first ? Number(first.sum_amount) : 0,

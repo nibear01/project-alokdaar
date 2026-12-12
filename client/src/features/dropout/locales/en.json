@@ -1,0 +1,60 @@
+{
+  "level": {
+    "high": "High risk",
+    "medium": "Medium risk",
+    "low": "Low risk"
+  },
+  "status": {
+    "open": "Open",
+    "monitoring": "Monitoring",
+    "resolved": "Resolved"
+  },
+  "factor": {
+    "none": "No risk factors",
+    "cgpa_drop": "CGPA drop {{value}}",
+    "low_cgpa": "Low CGPA {{value}}",
+    "low_attendance": "Attendance {{value}}%",
+    "slipping_attendance": "Attendance slipping {{value}}%",
+    "income_per_member": "৳{{value}} per family member"
+  },
+  "list": {
+    "title": "Dropout risk",
+    "subtitle": "Early warning from CGPA trend, attendance and household income per member. Highest risk first.",
+    "recompute": "Re-score now",
+    "rescored": "{{n}} students re-scored",
+    "highHint": "Score 60+ — follow up now",
+    "mediumHint": "Score 30–59 — keep watching",
+    "lowHint": "Below 30",
+    "allLevels": "All levels",
+    "anyStatus": "Any status",
+    "noDistrict": "District not set",
+    "scored": "scored {{date}}",
+    "emptyTitle": "No risk cases yet",
+    "emptyBody": "Cases appear once students have academic records. Run a re-score to compute them.",
+    "viewCase": "View case"
+  },
+  "detail": {
+    "outOf": "of 100",
+    "why": "Why this score",
+    "whySub": "Each factor adds points; 60 or more is high risk.",
+    "trend": "CGPA & attendance by term",
+    "noTrend": "No academic records yet.",
+    "household": "Household",
+    "noHousehold": "No household record yet.",
+    "income": "Monthly income",
+    "family": "Family size",
+    "earners": "Earners",
+    "perMember": "Per member",
+    "followUp": "Follow-up",
+    "statusSaved": "Case marked {{status}}",
+    "noNotes": "No follow-up notes yet.",
+    "notePlaceholder": "Called the student, spoke with the institution, agreed next steps…",
+    "addNote": "Add note",
+    "noteSaved": "Note added",
+    "recommend": "Programmes they can still apply to",
+    "recommendSub": "Open, before deadline, matching their district, not already applied.",
+    "noPrograms": "No matching open programmes right now.",
+    "send": "Send these to the student",
+    "sent": "Sent to the student by in-app notification (and email/SMS if enabled)."
+  }
+}

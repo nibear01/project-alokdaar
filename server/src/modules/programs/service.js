@@ -1,4 +1,6 @@
 import * as repo from './repository.js';
+import { gradeCriteriaError } from '../../lib/grades.js';
+import { notifyAfterCommit } from '../../lib/notify.js';
 
 /**
  * Program lifecycle (Program Lifecycle State Diagram):
@@ -7,8 +9,8 @@ import * as repo from './repository.js';
  *   open|paused --close--> closed            (manual)
  *   open|paused --auto--> closed             (deadline passed / fund exhausted)
  *
- * draft can be edited; open/paused edit-locked after publish except fund/deadline? RULES:
- * "Auto-close when deadline passes or fund exhausted."
+ * Editing: drafts freely; open/paused within guard rails (see assertEditable);
+ * closed is read-only. RULES: "Auto-close when deadline passes or fund exhausted."
  */
 
 const TRANSITIONS = {
@@ -18,24 +20,81 @@ const TRANSITIONS = {
   close: { from: ['open', 'paused'], to: 'closed' },
 };
 
-function lifecycleError(message, code, status = 400) {
+function lifecycleError(message, code, status = 400, details) {
   const err = new Error(message);
   err.status = status;
   err.code = code;
+  if (details) err.details = details;
   return err;
 }
 
-function assertEditable(program) {
-  if (program.status !== 'draft') {
+/**
+ * Edit rules (FR-M1-02). Drafts: anything. Open/paused: editable, but never in a way
+ * that breaks commitments already made to applicants. Closed: read-only.
+ * Only fields that actually change are checked, so re-sending the whole form is safe.
+ */
+/**
+ * A deadline can never be set before the moment the programme is created/edited —
+ * the programme "starts" when it is created and published, so the earliest valid
+ * deadline is today (the client sends today's date as 23:59:59 local time).
+ */
+function assertFutureDeadline(deadline) {
+  if (deadline && new Date(deadline) <= new Date()) {
+    throw lifecycleError('The deadline must be today or later', 'DEADLINE_IN_PAST', 400);
+  }
+}
+
+function deadlineChanged(program, input) {
+  return Boolean(input.deadline)
+    && (!program.deadline || new Date(input.deadline).getTime() !== new Date(program.deadline).getTime());
+}
+
+function assertEditable(program, input) {
+  if (deadlineChanged(program, input)) assertFutureDeadline(input.deadline);
+  if (program.status === 'draft') return;
+  if (program.status === 'closed') {
+    throw lifecycleError('Closed programmes cannot be edited', 'PROGRAM_CLOSED', 409);
+  }
+
+  const committedSeats = Number(program.seats) - Number(program.seats_available ?? program.seats);
+  const changed = (key) => input[key] !== undefined && input[key] !== null
+    && String(input[key]) !== String(program[key]);
+
+  if (changed('seats') && Number(input.seats) < committedSeats) {
     throw lifecycleError(
-      'Only draft programs can be edited — publish rules apply after open',
-      'PROGRAM_LOCKED',
-      409,
+      `Seats cannot go below the ${committedSeats} already approved`,
+      'SEATS_BELOW_COMMITTED', 409, { min_seats: committedSeats },
+    );
+  }
+  if (changed('total_fund') && Number(input.total_fund) < Number(program.fund_disbursed || 0)) {
+    throw lifecycleError(
+      `Total fund cannot go below the ৳${Number(program.fund_disbursed)} already disbursed`,
+      'FUND_BELOW_DISBURSED', 409, { min_total_fund: Number(program.fund_disbursed) },
+    );
+  }
+  if (changed('amount_per_student') && Number(input.amount_per_student) !== Number(program.amount_per_student)
+      && committedSeats > 0) {
+    throw lifecycleError(
+      'Amount per student is locked once students are approved — they were promised this amount',
+      'AMOUNT_LOCKED', 409, { approved: committedSeats },
     );
   }
 }
 
+/**
+ * Grade thresholds must match the levels the programme admits: CGPA (out of 4) for
+ * diploma/university, GPA (out of 5) for SSC/HSC, and BOTH when it admits both groups —
+ * otherwise one group would get in with no grade check at all (lib/grades.js).
+ */
+function assertGradeCriteria(criteria) {
+  if (!criteria) return;
+  const message = gradeCriteriaError(criteria);
+  if (message) throw lifecycleError(message, 'GRADE_CRITERIA_INVALID', 400, { criteria: [message] });
+}
+
 export async function createProgram(providerId, input) {
+  assertFutureDeadline(input.deadline);
+  assertGradeCriteria(input.criteria);
   return repo.insertProgram(providerId, input);
 }
 
@@ -56,7 +115,8 @@ export async function getOwnedProgram(id, actor) {
 
 export async function updateProgram(id, actor, input) {
   const program = await getOwnedProgram(id, actor);
-  assertEditable(program);
+  assertEditable(program, input);
+  assertGradeCriteria(input.criteria);
   return repo.updateProgram(id, input);
 }
 
@@ -90,6 +150,23 @@ export async function transition(id, actor, action) {
   if (!updated) {
     throw lifecycleError('Concurrent status change — reload and retry', 'CONFLICT', 409);
   }
+
+  const notices = [];
+  if (action === 'publish') {
+    notices.push({
+      toAdmins: true, kind: `program_published:${id}`, title: `New programme live — ${program.title}`,
+      body: `"${program.title}" is now open for applications (${program.seats} seats).`,
+    });
+  }
+  // An admin acting on someone else's programme — tell the owner what happened.
+  if (actor.role === 'admin' && Number(program.provider_id) !== Number(actor.id)) {
+    const verb = { publish: 'published', pause: 'paused', resume: 'reopened', close: 'closed' }[action];
+    notices.push({
+      userId: program.provider_id, kind: `program_${action}:${id}`, title: `Programme ${verb} by an admin — ${program.title}`,
+      body: `An Alokdaar admin ${verb} "${program.title}". Contact the help desk if you have questions.`,
+    });
+  }
+  notifyAfterCommit(notices);
   return updated;
 }
 

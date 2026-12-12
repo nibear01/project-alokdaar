@@ -182,22 +182,26 @@ export async function donorImpact(donorId) {
          JOIN programs p ON p.id = mp.program_id
          WHERE p.location_district IS NOT NULL) AS districts_reached,
        (SELECT round(avg(first_cgpa)::numeric, 2) FROM (
-          SELECT (SELECT ar.cgpa FROM academic_records ar
-                  WHERE ar.student_id = s.student_id ORDER BY ar.term ASC LIMIT 1) AS first_cgpa
+          SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
+                  WHERE ar.student_id = s.student_id ORDER BY academic_term_key(ar.term) ASC, ar.created_at ASC LIMIT 1) AS first_cgpa
           FROM scholars s) t WHERE first_cgpa IS NOT NULL) AS avg_cgpa_first_term,
        (SELECT round(avg(last_cgpa)::numeric, 2) FROM (
-          SELECT (SELECT ar.cgpa FROM academic_records ar
-                  WHERE ar.student_id = s.student_id ORDER BY ar.term DESC LIMIT 1) AS last_cgpa
+          SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
+                  WHERE ar.student_id = s.student_id ORDER BY academic_term_key(ar.term) DESC, ar.created_at DESC LIMIT 1) AS last_cgpa
           FROM scholars s) t WHERE last_cgpa IS NOT NULL) AS avg_cgpa_latest_term`,
     [donorId],
   );
   return rows[0];
 }
 
-/** Provider dashboard: totals + rows for the received-donations table (FR-DN-08). */
+/**
+ * Provider dashboard: totals + rows for the received-donations table (FR-DN-08).
+ * providerId null = platform-wide (admin).
+ */
 export async function providerDonations(providerId, f) {
-  const where = [`p.provider_id = $1`, `d.status = 'confirmed'`];
-  const params = [providerId];
+  const where = [`d.status = 'confirmed'`];
+  const params = [];
+  if (providerId) { params.push(providerId); where.push(`p.provider_id = $${params.length}`); }
   if (f.program_id) { params.push(f.program_id); where.push(`d.program_id = $${params.length}`); }
   if (f.from) { params.push(f.from); where.push(`d.confirmed_at >= $${params.length}`); }
   if (f.to) { params.push(f.to); where.push(`d.confirmed_at <= $${params.length}`); }

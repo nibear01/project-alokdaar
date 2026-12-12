@@ -1,0 +1,138 @@
+{
+  "title": "AI assistant & help desk",
+  "subtitle": "Ask anything about scholarships, documents or payments — a person takes over when needed.",
+  "tabs": {
+    "chat": "Assistant",
+    "tickets": "My tickets"
+  },
+  "status": {
+    "open": "Open",
+    "in_progress": "In progress",
+    "resolved": "Resolved",
+    "closed": "Closed"
+  },
+  "priority": {
+    "low": "Low",
+    "normal": "Normal",
+    "high": "High"
+  },
+  "category": {
+    "documents": "Documents & verification",
+    "payments": "Payments",
+    "applications": "Applications",
+    "account": "Account",
+    "other": "Other"
+  },
+  "chat": {
+    "welcomeTitle": "Hi! How can I help?",
+    "welcomeBody": "I can see open scholarships and the status of your own documents and applications.",
+    "placeholder": "Ask anything about scholarships, documents or payments…",
+    "send": "Send",
+    "typing": "assistant is typing…",
+    "closes": "closes {{date}}",
+    "notAnswer": "Not the answer? Create a ticket",
+    "suggestTicket": "A person can help with this",
+    "devNote": "Answered from Alokdaar's live data (AI model not connected in this environment).",
+    "disclaimer": "Answers use Alokdaar's own data and your account. Always check important dates with the provider.",
+    "suggest": {
+      "stipend": "When will my stipend arrive?",
+      "docRejected": "My document was rejected. What should I do?",
+      "status": "What is the status of my applications?",
+      "needScore": "How is the need score calculated?"
+    }
+  },
+  "tickets": {
+    "all": "All",
+    "new": "New ticket",
+    "emptyTitle": "No tickets",
+    "emptyBody": "Ask the assistant first — it answers most questions instantly.",
+    "created": "Opened {{date}}",
+    "view": "View thread",
+    "rate": "Rate the help"
+  },
+  "create": {
+    "title": "Create a ticket",
+    "subtitle": "A help desk agent usually replies within one working day.",
+    "transcriptTitle": "Your chat is attached",
+    "transcriptBody_one": "{{count}} message from the assistant conversation goes with this ticket.",
+    "transcriptBody_other": "{{count}} messages from the assistant conversation go with this ticket.",
+    "category": "Category",
+    "priority": "Priority",
+    "subject": "Subject",
+    "subjectHint": "At least 5 characters",
+    "description": "Description",
+    "descriptionHint": "{{n}} characters · at least 10",
+    "attach": "Attach from your document vault",
+    "attachHint": "Optional · up to 5 files",
+    "submit": "Submit ticket",
+    "created": "Ticket {{code}} created"
+  },
+  "thread": {
+    "opened": "Opened {{date}}",
+    "resolvedOn": "resolved {{date}}",
+    "showTranscript_one": "Show the assistant chat ({{count}} message)",
+    "showTranscript_other": "Show the assistant chat ({{count}} messages)",
+    "hideTranscript": "Hide the assistant chat",
+    "student": "Student",
+    "assistant": "Assistant",
+    "helpDesk": "Help desk",
+    "internal": "Internal note",
+    "replyTab": "Reply to requester",
+    "noteTab": "Internal note",
+    "replyPlaceholder": "Write a reply…",
+    "notePlaceholder": "Only admins see internal notes…",
+    "send": "Send reply",
+    "saveNote": "Save note",
+    "sent": "Reply sent",
+    "noteSaved": "Internal note saved",
+    "reopenNote": "Replying will reopen this ticket.",
+    "closedNote": "This ticket is closed. Create a new ticket if you still need help.",
+    "rateTitle": "How did we do?",
+    "rateBody": "Your rating helps us improve the assistant and the help desk.",
+    "rateComment": "Anything we could have done better? (optional)",
+    "submitRating": "Submit rating",
+    "rated": "Thanks for your rating",
+    "ratedAs": "Rated",
+    "manage": "Manage",
+    "assignee": "Assignee",
+    "assignMe": "Assign to me",
+    "assigned": "Assigned to you",
+    "status": "Status",
+    "statusChanged": "Status changed to {{status}}",
+    "requester": "Requester"
+  },
+  "inbox": {
+    "title": "Help desk",
+    "subtitle": "Open tickets first, high priority on top. Overdue means waiting more than 48 hours.",
+    "mine": "Assigned to me",
+    "everyone": "Everyone's tickets",
+    "overdue": "Overdue",
+    "overdueHint": "> 48 h without resolution",
+    "overdueTag": "overdue",
+    "rating": "Average rating",
+    "unassigned": "Unassigned",
+    "allCategories": "All categories",
+    "highOnly": "High priority",
+    "emptyTitle": "Inbox zero",
+    "emptyBody": "No tickets match these filters.",
+    "col": {
+      "ticket": "Ticket",
+      "requester": "Requester",
+      "category": "Category",
+      "priority": "Priority",
+      "created": "Created",
+      "assignee": "Assignee",
+      "status": "Status"
+    }
+  },
+  "cannedLabel": {
+    "received": "We're on it",
+    "provisional": "Provisional proof",
+    "resolved": "Resolved"
+  },
+  "canned": {
+    "received": "Thanks for reaching out — we've picked this up and will update you within one working day.",
+    "provisional": "A stamped photocopy from the issuing office is accepted as provisional proof. Please upload it to your Document Vault.",
+    "resolved": "This should now be fixed. If anything is still wrong, reply here and the ticket will reopen."
+  }
+}

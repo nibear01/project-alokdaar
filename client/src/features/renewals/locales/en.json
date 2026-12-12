@@ -1,0 +1,63 @@
+{
+  "title": "Renewals",
+  "subtitle": "Semester results from your scholars. Below your renewal minimum, the next installment is already on hold until you decide.",
+  "all": "All",
+  "status": {
+    "pending": "To review",
+    "on_hold": "On hold",
+    "renewed": "Renewed",
+    "terminated": "Ended"
+  },
+  "stat": {
+    "onHold": "Payouts blocked until you decide",
+    "pending": "Above the minimum — renew to confirm"
+  },
+  "col": {
+    "scholar": "Scholar",
+    "term": "Semester",
+    "result": "Result",
+    "status": "Status",
+    "installments": "Installments",
+    "decide": "Decision"
+  },
+  "minOf": "{{name}} minimum {{v}}",
+  "min": "minimum",
+  "noMin": "No renewal minimum",
+  "noSchedule": "No schedule yet",
+  "action": {
+    "renew": "Renew",
+    "hold": "Put on hold",
+    "terminate": "End scholarship"
+  },
+  "done": {
+    "renew_one": "Renewed — {{count}} held installment released",
+    "renew_other": "Renewed — {{count}} held installments released",
+    "hold_one": "Next installment put on hold",
+    "hold_other": "Next installment put on hold",
+    "terminate_one": "Scholarship ended — {{count}} unpaid installment voided",
+    "terminate_other": "Scholarship ended — {{count}} unpaid installments voided"
+  },
+  "dialog": {
+    "renew": {
+      "title": "Renew {{name}}’s scholarship",
+      "body": "\"{{program}}\" continues after the {{term}} result. Any held installment is released and payouts resume.",
+      "placeholder": "e.g. Result checked against the transcript"
+    },
+    "hold": {
+      "title": "Put {{name}}’s next installment on hold",
+      "body": "The next unpaid installment of \"{{program}}\" is held and payouts are blocked until you renew.",
+      "placeholder": "e.g. Waiting for the official transcript"
+    },
+    "terminate": {
+      "title": "End {{name}}’s scholarship",
+      "body": "\"{{program}}\" ends after the {{term}} result. Remaining unpaid installments are voided; payments already made stay in the ledger.",
+      "placeholder": "e.g. Student left the institution"
+    }
+  },
+  "belowWarn": "Below the renewal minimum — a reason is required to renew anyway.",
+  "reasonRequired": "Reason (required, at least 5 characters)",
+  "noteOptional": "Note to the student (optional)",
+  "emptyTitle": "No renewals here yet",
+  "emptyBody": "When a scholar with an approved scholarship uploads a new semester result, it appears here.",
+  "legend": "Installments: green = paid · red ⏸ = on hold · crossed out = void. The student is notified of every decision."
+}

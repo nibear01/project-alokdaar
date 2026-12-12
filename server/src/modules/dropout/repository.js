@@ -10,9 +10,9 @@ export async function scoringInputs(studentId) {
   }
   const { rows } = await query(
     `SELECT ar.student_id,
-            jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa,
+            jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
                                          'attendance_pct', ar.attendance_pct)
-                      ORDER BY ar.term) AS academic,
+                      ORDER BY academic_term_key(ar.term), ar.created_at) AS academic,
             (SELECT to_jsonb(lh) FROM latest_household lh
               WHERE lh.student_id = ar.student_id) AS household
      FROM academic_records ar
@@ -35,9 +35,20 @@ export async function upsertCase(studentId, { score, level, factors }) {
   return rows[0];
 }
 
-export async function listCases({ level, status, page, limit }) {
+/** A provider only follows up their own scholars: students approved on one of their programmes. */
+const OWN_SCHOLAR = (studentCol, providerParam) => `EXISTS (
+  SELECT 1 FROM applications a JOIN programs p ON p.id = a.program_id
+  WHERE a.student_id = ${studentCol} AND p.provider_id = ${providerParam} AND a.status = 'approved')`;
+
+export async function isProviderScholar(providerId, studentId) {
+  const { rows } = await query(`SELECT ${OWN_SCHOLAR('$2', '$1')} AS ok`, [providerId, studentId]);
+  return rows[0].ok;
+}
+
+export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
   const params = [];
+  if (providerId) { params.push(providerId); where.push(OWN_SCHOLAR('c.student_id', `$${params.length}`)); }
   if (level) { params.push(level); where.push(`c.level = $${params.length}::dropout_level`); }
   if (status) { params.push(status); where.push(`c.status = $${params.length}::dropout_case_status`); }
   params.push(limit, (page - 1) * limit);
@@ -60,8 +71,8 @@ export async function caseDetail(id) {
   const { rows } = await query(
     `SELECT c.*, u.name AS student_name, u.email AS student_email,
             sp.district, sp.upazila, sp.education_level,
-            (SELECT jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa,
-                    'attendance_pct', ar.attendance_pct) ORDER BY ar.term)
+            (SELECT jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
+                    'attendance_pct', ar.attendance_pct) ORDER BY academic_term_key(ar.term), ar.created_at)
              FROM academic_records ar WHERE ar.student_id = c.student_id) AS academic_trend,
             (SELECT to_jsonb(lh) FROM latest_household lh WHERE lh.student_id = c.student_id) AS household
      FROM dropout_cases c

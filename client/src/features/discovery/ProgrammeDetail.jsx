@@ -11,7 +11,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Pill, ProgressBar } from '../../common/components/ui.jsx';
+import { Button, Card, cx, Pill, ProgressBar } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
@@ -24,6 +24,8 @@ function checkValue(check, t, lang) {
   if (check.criterion === 'max_household_income') return formatTaka(a);
   if (check.criterion === 'districts') return districtLabel(a, lang);
   if (check.criterion === 'education_levels') return t(`discovery:level.${a}`, { defaultValue: a });
+  if (check.criterion === 'min_gpa') return `${a}/5`;
+  if (check.criterion === 'grade_scale') return `${a.name} ${a.value}/${a.scale}`;
   return String(a);
 }
 
@@ -31,6 +33,8 @@ function ruleLabel(check, t, lang) {
   const r = check.required;
   switch (check.criterion) {
     case 'min_cgpa': return t('discovery:detail.rule.min_cgpa', { v: r });
+    case 'min_gpa': return t('discovery:detail.rule.min_gpa', { v: r });
+    case 'grade_scale': return t('discovery:detail.rule.grade_scale', { name: r.name, v: r.min, scale: r.scale });
     case 'max_household_income': return t('discovery:detail.rule.max_household_income', { v: formatTaka(r) });
     case 'districts': return t('discovery:detail.rule.districts', { v: r.slice(0, 3).map((d) => districtLabel(d, lang)).join(', ') + (r.length > 3 ? ` +${r.length - 3}` : '') });
     case 'education_levels': return t('discovery:detail.rule.education_levels', { v: r.map((l) => t(`discovery:level.${l}`, { defaultValue: l })).join(' / ') });
@@ -63,6 +67,15 @@ export default function ProgrammeDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
 
+  // Primary action, repeated in the top bar so it is never below the fold.
+  const cta = p.application_id
+    ? {
+        label: p.application_status === 'draft' ? t('discovery:detail.continueDraft') : t('discovery:detail.viewApplication'),
+        to: p.application_status === 'draft' ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`,
+      }
+    : { label: t('discovery:detail.start'), to: data.can_apply ? `/student/apply/${p.id}` : undefined, disabled: !data.can_apply };
+
+  const phase = p.days_left != null && p.days_left >= 0 ? 0 : 1; // open → applications; closed → shortlisting
   const timeline = [
     [t('discovery:detail.tl.close'), formatDate(p.deadline)],
     [t('discovery:detail.tl.shortlist'), t('discovery:detail.tl.shortlistWhen')],
@@ -80,6 +93,7 @@ export default function ProgrammeDetail() {
         </p>
         <BookmarkButton program={p} withLabel className="border border-line shadow-none" />
         <Button variant="outline" size="sm" onClick={share}>{t('discovery:detail.share')}</Button>
+        <Button variant="amber" size="sm" disabled={cta.disabled} to={cta.to}>{cta.label}</Button>
       </div>
 
       <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${districtLabel(p.location_district, i18n.language)}` : ''}</p>
@@ -87,20 +101,20 @@ export default function ProgrammeDetail() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr_1fr]">
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.amount')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatTaka(p.amount_per_student)}</p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatTaka(p.amount_per_student)}</p>
               <p className="mt-1 text-xs text-muted">{t('discovery:card.perStudent')}</p>
             </Card>
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.seats')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
               <ProgressBar value={pct(p.seats - seatsLeft, p.seats)} className="mt-3" />
             </Card>
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.deadline')}</p>
-              <p className="mt-2 font-display text-3xl font-semibold">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
+              <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
               {p.days_left != null && <Pill tone="warn" className="mt-2">{t('discovery:card.daysLeft', { count: p.days_left, n: formatNumber(p.days_left) })}</Pill>}
             </Card>
           </div>
@@ -124,9 +138,9 @@ export default function ProgrammeDetail() {
             <h2 className="text-2xl font-semibold">{t('discovery:detail.timeline')}</h2>
             <ol className="mt-4 grid gap-4 sm:grid-cols-4">
               {timeline.map(([label, when], i) => (
-                <li key={label}>
-                  <span className="block rounded-full bg-cream px-3 py-0.5 text-xs text-muted">{formatNumber(i + 1)}</span>
-                  <p className="mt-2 text-sm font-medium">{label}</p>
+                <li key={label} aria-current={i === phase ? 'step' : undefined}>
+                  <span className={cx('block rounded-full px-3 py-0.5 text-xs', i === phase ? 'bar-flow bg-amber font-semibold text-forest' : i < phase ? 'bg-sage-soft text-leaf' : 'bg-cream text-muted')}>{formatNumber(i + 1)}</span>
+                  <p className={cx('mt-2 text-sm font-medium', i === phase && 'font-semibold')}>{label}</p>
                   <p className="text-xs text-muted">{when}</p>
                 </li>
               ))}
@@ -181,10 +195,7 @@ export default function ProgrammeDetail() {
               <>
                 <h2 className="text-lg font-semibold">{t('discovery:detail.alreadyApplied')}</h2>
                 <p className="mt-1 text-sm text-white/70">{t(`status.${p.application_status}`)}</p>
-                <Button variant="amber" className="mt-4 w-full"
-                  to={p.application_status === 'draft' ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`}>
-                  {p.application_status === 'draft' ? t('discovery:detail.continueDraft') : t('discovery:detail.viewApplication')}
-                </Button>
+                <Button variant="amber" className="mt-4 w-full" to={cta.to}>{cta.label}</Button>
               </>
             ) : (
               <>
@@ -194,9 +205,7 @@ export default function ProgrammeDetail() {
                     : missing ? t('discovery:detail.readyMissing', { count: missing, n: formatNumber(missing) })
                       : t('discovery:detail.readyAll')}
                 </p>
-                <Button variant="amber" className="mt-4 w-full" disabled={!data.can_apply} to={data.can_apply ? `/student/apply/${p.id}` : undefined}>
-                  {t('discovery:detail.start')}
-                </Button>
+                <Button variant="amber" className="mt-4 w-full" disabled={cta.disabled} to={cta.to}>{cta.label}</Button>
               </>
             )}
           </Card>

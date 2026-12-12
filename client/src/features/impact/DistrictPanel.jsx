@@ -5,24 +5,26 @@
  *     create campaign), FR-IM-04 (upazila drill-down: disbursed vs unfunded toggle,
  *     breadcrumbs, breakdown table)
  * FIGMA: N2-2 District detail panel · N2-3 Upazila drill-down
- * API: GET /api/impact/districts/:district
+ * API: GET /api/impact/districts/:district (fetched by ImpactMap with the page's filters)
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, Chip, StatusPill, cx } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
 
-export default function DistrictPanel({ district, row, base, canCreate, onClose }) {
+const MEASURES = ['funds_disbursed', 'funds_committed', 'unfunded_eligible'];
+const MONEY = new Set(['funds_disbursed', 'funds_committed']);
+
+export default function DistrictPanel({ district, row, detail, base, canCreate, onClose }) {
   const { t, i18n } = useTranslation();
-  const [measure, setMeasure] = useState('funds_committed');
-  const { data, error, loading, reload } = useApi(`/impact/districts/${encodeURIComponent(district)}`);
+  const [measure, setMeasure] = useState('funds_disbursed');
+  const { data, error, loading, reload } = detail;
   const upazilas = data?.upazilas || [];
   const max = Math.max(1, ...upazilas.map((u) => Number(u[measure] || 0)));
-  const fmt = (v) => (measure === 'funds_committed' ? formatTaka(v) : formatNumber(v));
+  const fmt = (v) => (MONEY.has(measure) ? formatTaka(v) : formatNumber(v));
   const name = districtLabel(district, i18n.language);
 
   return (
@@ -35,8 +37,8 @@ export default function DistrictPanel({ district, row, base, canCreate, onClose 
       <h2 className="mt-2 text-2xl font-semibold">{name}</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
         {[
+          [t('impact:metric.funds_disbursed'), formatTaka(row?.funds_disbursed)],
           [t('impact:metric.funds_committed'), formatTaka(row?.funds_committed)],
-          [t('impact:metric.funds_raised'), formatTaka(row?.funds_raised)],
           [t('impact:metric.students_supported'), formatNumber(row?.students_supported || 0)],
           [t('impact:metric.unfunded_eligible'), formatNumber(row?.unfunded_eligible || 0)],
         ].map(([k, v]) => <div key={k} className="rounded-xl bg-cream p-3"><p className="text-[11px] text-muted">{k}</p><p className="font-display text-lg font-semibold">{v}</p></div>)}
@@ -44,21 +46,20 @@ export default function DistrictPanel({ district, row, base, canCreate, onClose 
 
       <div className="mt-5 flex items-center justify-between">
         <h3 className="font-semibold">{t('impact:panel.upazilas')}</h3>
-        <div className="flex gap-1">
-          <Chip active={measure === 'funds_committed'} onClick={() => setMeasure('funds_committed')}>{t('impact:panel.disbursed')}</Chip>
-          <Chip active={measure === 'unfunded_eligible'} onClick={() => setMeasure('unfunded_eligible')}>{t('impact:panel.unfunded')}</Chip>
+        <div className="flex flex-wrap gap-1">
+          {MEASURES.map((m) => <Chip key={m} active={measure === m} onClick={() => setMeasure(m)}>{t(`impact:panel.m.${m}`)}</Chip>)}
         </div>
       </div>
       {error && <ErrorState error={error} onRetry={reload} className="mt-3 py-6" />}
-      {loading && <Skeleton className="mt-3 h-32" />}
-      {!loading && !error && (
+      {loading && !data && <Skeleton className="mt-3 h-32" />}
+      {data && !error && (
         <table className="mt-3 w-full text-sm">
-          <thead><tr className="label-caps text-left"><th className="py-1.5">{t('impact:panel.upazila')}</th><th className="w-1/2" /><th className="text-right">{measure === 'funds_committed' ? t('impact:panel.disbursed') : t('impact:panel.unfunded')}</th></tr></thead>
+          <thead><tr className="label-caps text-left"><th className="py-1.5">{t('impact:panel.upazila')}</th><th className="w-1/2" /><th className="text-right">{t(`impact:panel.m.${measure}`)}</th></tr></thead>
           <tbody>
             {upazilas.map((u) => (
               <tr key={u.upazila}>
                 <td className="py-1.5 pr-2">{u.upazila === 'Unknown' ? t('impact:panel.unknown') : u.upazila}</td>
-                <td><div className="h-2 rounded-full bg-line"><div className={cx('h-2 rounded-full', measure === 'funds_committed' ? 'bg-leaf' : 'bg-amber')} style={{ width: `${(Number(u[measure] || 0) / max) * 100}%` }} /></div></td>
+                <td><div className="h-2 rounded-full bg-line"><div className={cx('h-2 rounded-full', measure === 'unfunded_eligible' ? 'bg-amber' : 'bg-leaf')} style={{ width: `${(Number(u[measure] || 0) / max) * 100}%` }} /></div></td>
                 <td className="pl-2 text-right font-medium">{fmt(u[measure])}</td>
               </tr>
             ))}

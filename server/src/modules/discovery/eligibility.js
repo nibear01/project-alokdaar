@@ -3,24 +3,44 @@
  * program.criteria (jsonb) × student snapshot → pass/fail per criterion with the
  * exact failure reason (RULES §4: always show exact failure reasons).
  *
- * criteria: { min_cgpa, max_household_income, districts[], education_levels[] }
- * student:  { cgpa, monthly_income, district, education_level, verified_kinds[] }
+ * criteria: { min_cgpa (out of 4), min_gpa (out of 5), max_household_income, districts[], education_levels[] }
+ * student:  { cgpa, grade_scale (4|5), monthly_income, district, education_level, verified_kinds[] }
+ *
+ * Grades: the student's latest result is compared only with the threshold on ITS OWN scale
+ * (GPA/5 for SSC/HSC, CGPA/4 for diploma/university — lib/grades.js). The scales are never
+ * converted, so a 4.8/5 GPA can't pass a 3.5/4 CGPA rule.
  */
+import { gradeName, scaleForLevel } from '../../lib/grades.js';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
 export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   const checks = [];
-  const add = (criterion, required, actual, pass, reason = null) =>
-    checks.push({ criterion, required, actual, pass, reason });
+  const add = (criterion, required, actual, pass, reason = null, extra = {}) =>
+    checks.push({ criterion, required, actual, pass, reason, ...extra });
 
-  if (criteria.min_cgpa != null) {
+  const minFor = { 4: criteria.min_cgpa, 5: criteria.min_gpa };
+  if (minFor[4] != null || minFor[5] != null) {
     const have = student.cgpa != null ? Number(student.cgpa) : null;
-    const pass = have != null && have >= Number(criteria.min_cgpa);
-    add('min_cgpa', Number(criteria.min_cgpa), have, pass,
-      pass ? null : have == null
-        ? 'Add your academic record to check this'
-        : `CGPA ${have} < ${criteria.min_cgpa}`);
+    // Scale of the latest record; without a record, the scale the student's level would use.
+    const scale = student.grade_scale != null ? Number(student.grade_scale) : scaleForLevel(student.education_level);
+    const other = scale === 5 ? 4 : 5;
+    const criterionFor = (sc) => (sc === 5 ? 'min_gpa' : 'min_cgpa');
+    const needed = minFor[scale];
+
+    if (have == null) {
+      const sc = needed != null ? scale : other;
+      add(criterionFor(sc), Number(minFor[sc]), null, false, 'Add your academic record to check this', { scale: sc });
+    } else if (needed != null) {
+      const pass = have >= Number(needed);
+      add(criterionFor(scale), Number(needed), have, pass,
+        pass ? null : `${gradeName(scale)} ${have} < ${needed}`, { scale });
+    } else {
+      // Only a threshold on the other scale exists → this result can't be compared (no conversion).
+      add('grade_scale', { name: gradeName(other), scale: other, min: Number(minFor[other]) },
+        { name: gradeName(scale), scale, value: have }, false,
+        `Needs a ${gradeName(other)} (out of ${other}); your latest result is a ${gradeName(scale)} (out of ${scale})`);
+    }
   }
 
   if (criteria.max_household_income != null) {

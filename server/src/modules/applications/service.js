@@ -1,5 +1,7 @@
 import * as repo from './repository.js';
-import { notify } from '../../lib/notify.js';
+import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import { refreshRanking } from '../ranking/service.js';
+import * as calendar from '../../services/calendar.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -68,6 +70,41 @@ export async function getQueue(programId, actor, filters) {
  * Applicant detail (FR-RS-03).
  * Access: owning provider, the student themselves, or admin.
  */
+/** submitted → under_review, once (the WHERE makes concurrent opens a no-op). Mutates `detail`. */
+async function markUnderReview(detail, actor) {
+  const { getClient } = await import('../../config/db.js');
+  const client = await getClient();
+  const appId = detail.application_id ?? detail.id;
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE applications SET status = 'under_review', updated_at = now()
+       WHERE id = $1 AND status = 'submitted' RETURNING id`,
+      [appId],
+    );
+    if (rows.length) {
+      await repo.insertEvent(client, {
+        applicationId: appId, fromStatus: 'submitted', toStatus: 'under_review',
+        actorId: actor.id, actorRole: 'provider', note: 'Opened by the provider',
+      });
+    }
+    await client.query('COMMIT');
+    if (rows.length) {
+      detail.status = 'under_review';
+      notifyAfterCommit({
+        userId: detail.student_id, applicationId: appId, kind: `application_under_review:${appId}`,
+        title: `Under review — ${detail.program_title}`,
+        body: `The provider has started reviewing your application for "${detail.program_title}". You can still edit or withdraw it until the deadline.`,
+      });
+    }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[applications] mark under_review failed', appId, e.message); // never blocks opening the page
+  } finally {
+    client.release();
+  }
+}
+
 export async function getDetail(applicationId, actor) {
   const detail = await repo.findDetail(applicationId);
   if (!detail) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
@@ -77,6 +114,13 @@ export async function getDetail(applicationId, actor) {
   }
   if (actor.role === 'provider' && Number(detail.provider_id) !== actor.id) {
     throw err('Forbidden', 'FORBIDDEN', 403);
+  }
+
+  // FR-DA-06 timeline: the first time the programme's provider opens a submitted
+  // application it moves to "under review" (the student is told). Only the owning
+  // provider triggers this — an admin looking at it does not.
+  if (actor.role === 'provider' && detail.status === 'submitted') {
+    await markUnderReview(detail, actor);
   }
 
   const [trend, household, events] = await Promise.all([
@@ -90,7 +134,7 @@ export async function getDetail(applicationId, actor) {
     program_title, amount_per_student, seats, deadline, program_status, provider_id,
     statement, score_breakdown, score, rank, status, duplicate_aid,
     decision_remarks, force_reason, submitted_at, decided_at,
-    program_id, student_id,
+    program_id, student_id, ai_summary, ai_originality,
     id,
   } = detail;
 
@@ -99,6 +143,7 @@ export async function getDetail(applicationId, actor) {
       id, program_id, student_id, statement, status, score, rank,
       score_breakdown, duplicate_aid, decision_remarks, force_reason,
       submitted_at, decided_at,
+      ai_summary, ai_originality, // FR-AI-04: text lines + { flagged, confidence, note, advisory }
     },
     student: {
       id: student_id, name: student_name, email: student_email,
@@ -144,6 +189,28 @@ export async function preApproveCheck(applicationId, actor) {
 }
 
 // --- decide (FR-RS-05) ---
+
+/** What the student is told about a decision (sent once the decision has committed). */
+export function decisionNotice(row, decision, { remarks, message, waitlistPosition } = {}) {
+  const title = row.program_title;
+  const base = { userId: row.student_id, applicationId: row.id, kind: `application_${DECISION_TO[decision]}:${row.id}` };
+  switch (decision) {
+    case 'shortlist':
+      return { ...base, title: `Shortlisted — ${title}`,
+        body: `Good news: you've been shortlisted for "${title}". Watch for an interview invitation.${remarks ? ` Note from the provider: ${remarks}` : ''}` };
+    case 'approve':
+      return { ...base, title: `Approved — ${title}`,
+        body: `Congratulations! Your application for "${title}" was approved.${message ? ` Message from the provider: ${message}` : ''}` };
+    case 'reject':
+      return { ...base, title: `Not selected — ${title}`,
+        body: `Your application for "${title}" was not selected this time.${remarks ? ` Reason: ${remarks}` : ''} Other open scholarships are listed under Find scholarships.` };
+    case 'waitlist':
+      return { ...base, title: `Waitlisted — ${title}`,
+        body: `You're on the waitlist for "${title}"${waitlistPosition ? ` at position #${waitlistPosition}` : ''}. If a seat opens up you'll be approved automatically.` };
+    default:
+      return null;
+  }
+}
 
 async function applyDecision(client, row, input, actor) {
   const toStatus = DECISION_TO[input.decision];
@@ -243,6 +310,11 @@ export async function decide(applicationId, actor, input) {
     await client.query('BEGIN');
     const result = await applyDecision(client, row, input, actor);
     await client.query('COMMIT');
+    // an approval makes this student's applications elsewhere a duplicate-aid conflict
+    if (input.decision === 'approve') await refreshRanking({ studentIds: [row.student_id] });
+    notifyAfterCommit(decisionNotice(row, input.decision, {
+      remarks: input.remarks, message: input.message, waitlistPosition: result.waitlist_position,
+    }));
     return result;
   } catch (e) {
     await client.query('ROLLBACK');
@@ -265,6 +337,7 @@ export async function bulkDecide(programId, actor, input) {
   const client = await getClient();
   const updated = [];
   const skipped = [];
+  const notices = [];
 
   try {
     await client.query('BEGIN');
@@ -283,12 +356,15 @@ export async function bulkDecide(programId, actor, input) {
           actor,
         );
         updated.push(result.application);
+        notices.push(decisionNotice(row, input.decision, { remarks: input.remarks, waitlistPosition: result.waitlist_position }));
       } catch (e) {
         skipped.push({ id: appId, reason: e.code || 'ERROR', message: e.message });
       }
     }
 
     await client.query('COMMIT');
+    if (input.decision === 'approve') await refreshRanking({ studentIds: updated.map((a) => a.student_id) });
+    notifyAfterCommit(notices);
     return { decision: input.decision, updated, skipped, counts: { updated: updated.length, skipped: skipped.length } };
   } catch (e) {
     await client.query('ROLLBACK');
@@ -349,15 +425,22 @@ export async function withdraw(applicationId, actor, input) {
       note: input.reason ?? null,
     });
     await repo.removeFromWaitlist(client, row.id);
-    const cancelledInterviews = await repo.cancelOpenInterviews(client, row.id);
+    const cancelledRows = await repo.cancelOpenInterviews(client, row.id);
+    const cancelledInterviews = cancelledRows.length;
 
     let promoted = null;
+    let skipped = [];
     let seatsAvailable = row.seats_available;
 
     if (wasApproved) {
       seatsAvailable = await repo.freeSeat(client, row.program_id);
 
-      const next = await repo.findNextWaitlist(client, row.program_id);
+      // Duplicate-aid check also applies to automatic promotion: waitlisted students who
+      // already hold an active scholarship are skipped (they stay on the waitlist, flagged)
+      // and the provider decides them manually. The first conflict-free one is promoted.
+      const queue = await repo.waitlistWithConflicts(client, row.program_id);
+      const next = queue.find((w) => !w.conflicts?.length) || null;
+      skipped = queue.slice(0, next ? queue.indexOf(next) : queue.length).filter((w) => w.conflicts?.length);
       if (next) {
         // consume the freed seat for the promote — net seat change zero
         const seats = await repo.decrementSeats(client, row.program_id);
@@ -392,6 +475,26 @@ export async function withdraw(applicationId, actor, input) {
     }
 
     await client.query('COMMIT');
+    // ranks shift once the applicant leaves; flags change for the withdrawn + promoted students
+    await refreshRanking({ programIds: [row.program_id], studentIds: [row.student_id, promoted?.student_id] });
+    notifyAfterCommit({
+      userId: row.provider_id, applicationId: row.id, kind: `application_withdrawn:${row.id}`,
+      title: `Application withdrawn — ${row.program_title}`,
+      body: `Application #${row.id} was withdrawn by the student${wasApproved ? ' after approval, so a seat was freed' : ''}.`
+        + (promoted ? ` The next waitlisted applicant (#${promoted.id}) was approved automatically.` : '')
+        + (skipped.length ? ` Skipped ${skipped.length} waitlisted applicant${skipped.length > 1 ? 's' : ''} who already hold${skipped.length > 1 ? '' : 's'} another active scholarship (#${skipped.map((s) => s.application_id).join(', #')}) — review them manually.` : '')
+        + (wasApproved && !promoted && !skipped.length ? ' The waitlist is empty, so the seat is open.' : '')
+        + (wasApproved && !promoted && skipped.length ? ' No conflict-free applicant was left, so the seat is open.' : '')
+        + (input.reason ? ` Reason given: ${input.reason}` : ''),
+    });
+    // The withdrawal cancelled the interviews in our DB — also cancel their Google Calendar
+    // events (guests get a cancellation email). Best effort: never undo a committed withdrawal.
+    for (const iv of cancelledRows) {
+      if (iv.calendar_event_id && calendar.isConfigured()) {
+        calendar.cancelInterviewEvent(iv.calendar_event_id)
+          .catch((e) => console.error('[calendar] cancel after withdraw failed', iv.id, e.message));
+      }
+    }
     const { rows: finalRow } = await client.query(
       `SELECT id, program_id, student_id, status, rank, score FROM applications WHERE id = $1`,
       [row.id],
@@ -399,6 +502,7 @@ export async function withdraw(applicationId, actor, input) {
     return {
       application: finalRow[0],
       promoted,
+      skipped_duplicate_aid: skipped.map((s) => ({ application_id: s.application_id, position: s.position, conflicts: s.conflicts })),
       seats_available: seatsAvailable,
       cancelled_interviews: cancelledInterviews,
     };

@@ -9,9 +9,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Button, Card, PageHeader, StatCard } from '../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { Button, Card, IconBadge, PageHeader, StatCard, cx } from '../components/ui.jsx';
+import Icon from '../components/Icon.jsx';
+import ProfileCompletion from '../components/ProfileCompletion.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
-import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
+import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, formatTaka, formatTakaShort, formatTime } from '../lib/format.js';
 
 function useAll(paths) {
   const [state, setState] = useState({ loading: true, results: [] });
@@ -38,49 +41,304 @@ function StatGrid({ loading, children }) {
   return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 }
 
+/**
+ * The single most useful next step for the student, in priority order:
+ * interview soon → document to re-upload → draft to finish → bookmarked
+ * programme to apply to → browse. Returns null while nothing applies.
+ */
+function nextStep(t, apps, bookmarks, docs) {
+  const now = Date.now();
+  const interview = apps
+    .filter((a) => a.interview_at && new Date(a.interview_at).getTime() > now && a.status === 'shortlisted')
+    .sort((a, b) => new Date(a.interview_at) - new Date(b.interview_at))[0];
+  if (interview) {
+    const days = calendarDays(interview.interview_at);
+    return {
+      icon: 'video', tone: 'info',
+      title: days <= 0 ? t('dashboard.next.interviewToday') : t('dashboard.next.interview', { count: days, n: formatNumber(days) }),
+      body: interview.program_title,
+      cta: interview.meet_link ? t('dashboard.next.join') : t('dashboard.next.seeInterview'),
+      href: interview.meet_link || undefined,
+      to: interview.meet_link ? undefined : '/student/interviews',
+    };
+  }
+  const redo = (docs?.documents || []).find((d) => d.status === 'action_required' || d.status === 'rejected');
+  if (redo) {
+    const kind = t(`vault:kind.${redo.kind}`, { defaultValue: redo.kind });
+    return { icon: 'alert', tone: 'bad', title: t('dashboard.next.reupload', { kind }), body: t('dashboard.next.reuploadBody'), cta: t('dashboard.next.openVault'), to: `/student/vault/${redo.id}` };
+  }
+  const draft = apps
+    .filter((a) => a.status === 'draft' && (!a.deadline || daysUntil(a.deadline) >= 0))
+    .sort((a, b) => new Date(a.deadline || 8.64e15) - new Date(b.deadline || 8.64e15))[0];
+  if (draft) {
+    return {
+      icon: 'clipboard', tone: 'warn', title: t('dashboard.next.finishDraft', { title: draft.program_title }),
+      body: draft.deadline ? t('dashboard.next.closesIn', { count: daysUntil(draft.deadline), n: formatNumber(daysUntil(draft.deadline)) }) : '',
+      cta: t('dashboard.next.continue'), to: `/student/apply/${draft.program_id}`,
+    };
+  }
+  const missing = docs?.missing_kinds?.[0];
+  const bookmark = (bookmarks || [])
+    .filter((p) => !p.application_id && p.status === 'open' && p.deadline && daysUntil(p.deadline) >= 0)
+    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
+  if (bookmark) {
+    return {
+      icon: 'bookmark', tone: 'good', title: t('dashboard.next.applyTo', { title: bookmark.title }),
+      body: t('dashboard.next.closesIn', { count: daysUntil(bookmark.deadline), n: formatNumber(daysUntil(bookmark.deadline)) }),
+      cta: t('dashboard.next.viewProgramme'), to: `/student/scholarships/${bookmark.id}`,
+    };
+  }
+  if (missing) {
+    const kind = t(`vault:kind.${missing}`, { defaultValue: missing });
+    return { icon: 'folder', tone: 'warn', title: t('dashboard.next.upload', { kind }), body: t('dashboard.next.uploadBody'), cta: t('dashboard.next.openVault'), to: '/student/vault' };
+  }
+  return { icon: 'search', tone: 'good', title: t('dashboard.next.browse'), body: t('dashboard.next.browseBody'), cta: t('dashboard.next.findScholarships'), to: '/student/scholarships' };
+}
+
+function NextStepCard({ step }) {
+  const { t } = useTranslation();
+  if (!step) return null;
+  return (
+    <Card className="mb-6 flex flex-col gap-4 border-forest bg-forest p-5 text-white sm:flex-row sm:items-center">
+      <IconBadge name={step.icon} tone="dark" className="shrink-0 bg-white/10 text-amber" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-amber">{t('dashboard.next.eyebrow')}</p>
+        <p className="mt-0.5 text-lg font-semibold leading-snug">{step.title}</p>
+        {step.body && <p className="mt-0.5 text-sm text-white/70">{step.body}</p>}
+      </div>
+      <Button variant="amber" className="shrink-0" to={step.to} href={step.href} target={step.href ? '_blank' : undefined} rel={step.href ? 'noreferrer' : undefined}>
+        {step.cta} <Icon name="chevronRight" className="h-4 w-4" />
+      </Button>
+    </Card>
+  );
+}
+
+/* ── Student dashboard sections ─────────────────────────────────────────── */
+
+const WINDOW_DAYS = 14;
+
+/** Dated things in the next two weeks (interviews, deadlines) plus undated
+ *  document problems, which always come first because they block everything. */
+function comingUp(t, apps, bookmarks, docs) {
+  const now = Date.now();
+  const soon = (d) => d && new Date(d).getTime() >= now - 36e5 && daysUntil(d) <= WINDOW_DAYS;
+  const rows = [];
+  (docs?.documents || []).filter((d) => d.status === 'action_required' || d.status === 'rejected').forEach((d) => rows.push({
+    key: `doc-${d.id}`, icon: 'alert', tone: 'bad', when: null,
+    title: t('dashboard.up.reupload', { kind: t(`vault:kind.${d.kind}`, { defaultValue: d.kind }) }),
+    sub: t('dashboard.up.reuploadSub'), to: `/student/vault/${d.id}`,
+  }));
+  apps.filter((a) => a.status === 'shortlisted' && soon(a.interview_at)).forEach((a) => rows.push({
+    key: `iv-${a.id}`, icon: 'video', tone: 'info', when: a.interview_at, time: true,
+    title: t('dashboard.up.interview'), sub: a.program_title,
+    to: '/student/interviews', href: a.meet_link || undefined,
+  }));
+  apps.filter((a) => a.status === 'draft' && soon(a.deadline)).forEach((a) => rows.push({
+    key: `dr-${a.id}`, icon: 'clipboard', tone: 'warn', when: a.deadline,
+    title: t('dashboard.up.finishDraft'), sub: a.program_title, to: `/student/apply/${a.program_id}`,
+  }));
+  (bookmarks || []).filter((p) => !p.application_id && p.status === 'open' && soon(p.deadline)).forEach((p) => rows.push({
+    key: `bm-${p.id}`, icon: 'bookmark', tone: 'good', when: p.deadline,
+    title: t('dashboard.up.bookmarkCloses'), sub: p.title, to: `/student/scholarships/${p.id}`,
+  }));
+  return rows.sort((a, b) => (a.when ? new Date(a.when).getTime() : 0) - (b.when ? new Date(b.when).getTime() : 0)).slice(0, 5);
+}
+
+function WhenBadge({ when, time }) {
+  const { t } = useTranslation();
+  if (!when) return <span className="w-14 shrink-0 text-center text-[11px] font-semibold uppercase text-danger">{t('dashboard.up.now')}</span>;
+  const d = new Date(when);
+  const days = calendarDays(when);
+  return (
+    <span className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg py-1 leading-tight', days <= 2 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-forest')}>
+      <span className="text-[10px] font-semibold uppercase">{formatDate(d, { month: 'short', timeZone: APP_TIME_ZONE })}</span>
+      <span className="font-display text-lg font-semibold">{formatDate(d, { day: 'numeric', timeZone: APP_TIME_ZONE })}</span>
+      {time && <span className="text-[10px]">{formatTime(d)}</span>}
+    </span>
+  );
+}
+
+function ComingUp({ rows }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="h-4 w-4 text-leaf" />{t('dashboard.up.title')}</h2>
+        <span className="text-xs text-muted">{t('dashboard.up.window', { n: formatNumber(WINDOW_DAYS) })}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.up.empty')}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={r.key}>
+              <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-cream">
+                <WhenBadge when={r.when} time={r.time} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-sm font-medium"><Icon name={r.icon} className={cx('h-3.5 w-3.5', TONE_TEXT[r.tone])} />{r.title}</span>
+                  <span className="block truncate text-xs text-muted">{r.sub}</span>
+                </span>
+                {r.when && <span className="shrink-0 text-xs text-muted">{relDays(t, r.when)}</span>}
+                <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+const TONE_TEXT = { bad: 'text-danger', warn: 'text-amber-ink', good: 'text-leaf', info: 'text-info' };
+
+/** Calendar days from today (local time): something at 06:55 today is "Today", not "in 1 day". */
+function calendarDays(when) {
+  const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((day(new Date(when)) - day(new Date())) / 86400000);
+}
+
+function relDays(t, when) {
+  const n = calendarDays(when);
+  return n <= 0 ? t('dashboard.up.today') : n === 1 ? t('dashboard.up.tomorrow') : t('dashboard.up.inDays', { n: formatNumber(n) });
+}
+
+/** Where every submitted application currently sits, left to right. */
+const STAGES = [
+  { key: 'submitted', statuses: ['submitted'], tab: 'active', color: 'bg-line' },
+  { key: 'under_review', statuses: ['under_review', 'waitlisted'], tab: 'active', color: 'bg-sage' },
+  { key: 'shortlisted', statuses: ['shortlisted'], tab: 'interviews', color: 'bg-amber' },
+  { key: 'decided', statuses: ['approved', 'rejected'], tab: 'decided', color: 'bg-leaf' },
+];
+
+function Pipeline({ apps }) {
+  const { t } = useTranslation();
+  const counts = STAGES.map((s) => apps.filter((a) => s.statuses.includes(a.status)).length);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const approved = apps.filter((a) => a.status === 'approved').length;
+  if (!total) return null;
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="trendingUp" className="h-4 w-4 text-leaf" />{t('dashboard.pipe.title')}</h2>
+        <Link to="/student/applications" className="text-xs font-medium text-leaf hover:underline">{t('dashboard.pipe.all')}</Link>
+      </div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-cream" role="img" aria-label={t('dashboard.pipe.title')}>
+        {STAGES.map((s, i) => counts[i] > 0 && <span key={s.key} className={cx(s.color, 'border-r-2 border-white last:border-0')} style={{ width: `${(counts[i] / total) * 100}%` }} />)}
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {STAGES.map((s, i) => (
+          <Link key={s.key} to={`/student/applications?tab=${s.tab}`} className="rounded-lg px-2 py-1.5 hover:bg-cream">
+            <span className="flex items-center gap-1.5 text-[11px] text-muted"><span className={cx('h-2 w-2 rounded-full', s.color)} />{t(`dashboard.pipe.${s.key}`)}</span>
+            <span className="font-display text-xl font-semibold">{formatNumber(counts[i])}</span>
+          </Link>
+        ))}
+      </div>
+      {approved > 0 && <p className="mt-2 text-xs text-leaf">{t('dashboard.pipe.approved', { count: approved, n: formatNumber(approved) })}</p>}
+    </Card>
+  );
+}
+
+/** A few open programmes the student qualifies for but hasn't applied to. */
+function Recommended({ programs, total }) {
+  const { t } = useTranslation();
+  const picks = (programs || []).filter((p) => !p.application_id).slice(0, 3);
+  return (
+    <Card className="flex flex-col p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 font-semibold"><Icon name="star" className="h-4 w-4 text-amber-ink" />{t('dashboard.rec.title')}</h2>
+      </div>
+      {picks.length === 0 ? (
+        <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.rec.empty')}</p>
+      ) : (
+        <ul className="space-y-2">
+          {picks.map((p) => (
+            <li key={p.id}>
+              <Link to={`/student/scholarships/${p.id}`} className="block rounded-xl border border-line p-3 transition-colors hover:border-sage hover:bg-cream/60">
+                <p className="eyebrow truncate">{displayName(p.provider_name)}</p>
+                <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug">{p.title}</p>
+                <div className="mt-2 flex items-center justify-between text-xs">
+                  <span className="font-semibold">{formatTaka(p.amount_per_student)}</span>
+                  {p.days_left != null && (
+                    <span className={cx('rounded-full px-2 py-0.5', p.days_left <= 7 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-muted')}>
+                      {t('dashboard.days', { count: p.days_left })}
+                    </span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/student/scholarships?eligible=true" className="mt-3 inline-flex items-center gap-1 self-start text-xs font-medium text-leaf hover:underline">
+        {t('dashboard.rec.seeAll', { n: formatNumber(total || 0) })} <Icon name="chevronRight" className="h-3.5 w-3.5" />
+      </Link>
+    </Card>
+  );
+}
+
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/me/profile']);
-  const [apps, bookmarks] = results;
-  const items = (apps?.items || []).filter((a) => a.status !== 'draft');
+  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile']);
+  const [apps, bookmarks, docs, recs, me] = results;
+  const { user } = useAuth();
+  const all = apps?.items || [];
+  const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
   const approved = items.filter((a) => a.status === 'approved');
   const aid = approved.reduce((sum, a) => sum + Number(a.amount_per_student || 0), 0);
-  const upcoming = [...(bookmarks?.items || []), ...items]
+  // Deadlines that still matter: bookmarked programmes not applied to yet, and drafts.
+  const upcoming = [
+    ...(bookmarks?.items || []).filter((p) => !p.application_id).map((p) => ({ title: p.title, deadline: p.deadline, to: `/student/scholarships/${p.id}` })),
+    ...all.filter((a) => a.status === 'draft').map((a) => ({ title: a.program_title, deadline: a.deadline, to: `/student/apply/${a.program_id}` })),
+  ]
     .filter((p) => p.deadline && daysUntil(p.deadline) >= 0)
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
   return (
     <>
       <PageHeader title={t('dashboard.welcome', { name: displayName(name).split(' ')[0] })} subtitle={t('dashboard.studentSub')} />
+      {loading ? <Skeleton className="mb-6 h-24" /> : <NextStepCard step={nextStep(t, all, bookmarks?.items, docs)} />}
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" />
-        <StatCard label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} />
-        <StatCard label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} />
+        <StatCard to="/student/applications" label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
+        <StatCard to="/student/bookmarks" label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
+        <StatCard to="/student/records" label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
         <StatCard
+          to={upcoming?.to || '/student/scholarships'}
           label={t('dashboard.nextDeadline')}
           value={upcoming ? t('dashboard.days', { count: daysUntil(upcoming.deadline) }) : '—'}
-          hint={upcoming?.title || upcoming?.program_title}
+          hint={upcoming?.title || t('dashboard.noDeadline')}
           hintTone="warn"
+          icon="clock"
+          iconTone="warn"
         />
       </StatGrid>
-      <QuickLinks links={[
-        ['/student/scholarships', 'nav.findScholarships'],
-        ['/student/applications', 'nav.myApplications'],
-        ['/student/records', 'nav.myRecords'],
-        ['/student/interviews', 'nav.interviews'],
-      ]} />
+      {loading ? (
+        <div className="mt-6 grid gap-6 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div>
+      ) : (
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            <ComingUp rows={comingUp(t, all, bookmarks?.items, docs)} />
+            <Pipeline apps={items} />
+          </div>
+          <div className="space-y-6">
+            {me?.profile && <ProfileCompletion variant="compact" user={user} profile={me.profile} docs={docs} />}
+            <Recommended programs={recs?.items} total={recs?.total} />
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
 function ProviderDashboard({ name, admin }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll([admin ? '/programs?limit=100' : '/programs?mine=true&limit=100', '/providers/donations?limit=1', '/impact/public']);
-  const [programs, donations, impact] = results;
+  const { loading, results } = useAll([admin ? '/programs?limit=100' : '/programs?mine=true&limit=100', '/providers/donations?limit=1', '/impact/public', ...(admin ? [] : ['/me/provider-profile'])]);
+  const [programs, donations, impact, org] = results;
+  const { user } = useAuth();
   const list = programs?.programs || programs?.items || [];
   const open = list.filter((p) => p.status === 'open');
   const seatsLeft = open.reduce((s, p) => s + Number(p.seats_available ?? p.seats ?? 0), 0);
+  const base = admin ? '/admin' : '/provider';
 
   return (
     <>
@@ -89,20 +347,26 @@ function ProviderDashboard({ name, admin }) {
         subtitle={admin ? t('dashboard.adminSub') : t('dashboard.providerSub')}
       />
       <StatGrid loading={loading}>
-        <StatCard label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" />
-        <StatCard label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} />
-        <StatCard label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} />
-        <StatCard label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={`${formatNumber(impact?.summary?.unfunded_eligible || 0)} unfunded eligible`} hintTone="warn" />
+        <StatCard to={`${base}/programmes`} label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length })} hintTone="good" icon="layers" />
+        <StatCard to={`${base}/review`} label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} icon="users" iconTone="info" />
+        <StatCard to={`${base}/donations`} label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
+        <StatCard to={`${base}/impact`} label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={t('dashboard.unfundedEligible', { n: formatNumber(impact?.summary?.unfunded_eligible || 0) })} hintTone="warn" icon="graduation" iconTone="warn" />
       </StatGrid>
+      {!admin && org?.profile && <ProfileCompletion variant="compact" role="provider" className="mt-6" user={user} profile={org.profile} />}
       <QuickLinks links={admin ? [
-        ['/admin/programmes', 'nav.programmes'],
-        ['/admin/impact', 'nav.impactMap'],
-        ['/admin/donations', 'nav.donations'],
+        ['/admin/documents', 'nav.documentVerification', 'fileCheck'],
+        ['/admin/helpdesk', 'nav.helpDesk', 'lifebuoy'],
+        ['/admin/programmes', 'nav.programmes', 'layers'],
+        ['/admin/impact', 'nav.impactMap', 'map'],
+        ['/admin/donations', 'nav.donations', 'handHeart'],
+        ['/admin/dropout', 'nav.dropoutRisk', 'trendingDown'],
       ] : [
-        ['/provider/programmes', 'nav.programmes'],
-        ['/provider/review', 'nav.reviewQueue'],
-        ['/provider/donations', 'nav.donations'],
-        ['/provider/impact', 'nav.impactMap'],
+        ['/provider/programmes', 'nav.programmes', 'layers'],
+        ['/provider/review', 'nav.reviewQueue', 'list'],
+        ['/provider/interviews', 'nav.interviews', 'video'],
+        ['/provider/donations', 'nav.donations', 'handHeart'],
+        ['/provider/impact', 'nav.impactMap', 'map'],
+        ['/provider/dropout', 'nav.dropoutRisk', 'trendingDown'],
       ]} />
     </>
   );
@@ -113,8 +377,14 @@ function QuickLinks({ links }) {
   return (
     <Card className="mt-6 p-6">
       <h2 className="text-lg font-semibold">{t('dashboard.quickLinks')}</h2>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {links.map(([to, key]) => <Button key={to} variant="outline" size="sm" to={to}>{t(key)}</Button>)}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {links.map(([to, key, icon]) => (
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-xl border border-line bg-cream/40 p-3 transition-all hover:-translate-y-0.5 hover:border-leaf/40 hover:bg-sage-soft/60 hover:shadow-sm">
+            <IconBadge name={icon} size="sm" tone="good" className="transition-colors group-hover:bg-forest group-hover:text-amber" />
+            <span className="flex-1 text-sm font-medium">{t(key)}</span>
+            <Icon name="chevronRight" className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        ))}
       </div>
     </Card>
   );

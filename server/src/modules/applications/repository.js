@@ -44,6 +44,10 @@ export async function findDetail(applicationId) {
     `SELECT a.id, a.program_id, a.student_id, a.statement, a.status, a.score, a.rank,
             a.score_breakdown, a.duplicate_aid, a.decision_remarks, a.force_reason,
             a.submitted_at, a.decided_at,
+            -- FR-AI-04 (Hemel): stored as JSON {summary[], originality}; the panel reads text lines
+            (SELECT string_agg(regexp_replace(x, '^[•-]\\s*', ''), E'\\n')
+               FROM jsonb_array_elements_text(a.ai_summary->'summary') x) AS ai_summary,
+            a.ai_summary->'originality' AS ai_originality,
             u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
             u.locale AS student_locale,
             p.title AS program_title, p.amount_per_student, p.seats, p.deadline,
@@ -60,10 +64,10 @@ export async function findDetail(applicationId) {
 /** Academic trend (all terms, oldest first) — FR-RS-03. */
 export async function academicTrend(studentId) {
   const { rows } = await query(
-    `SELECT term, cgpa, attendance_pct, institution, created_at
+    `SELECT term, cgpa, grade_scale, attendance_pct, institution, created_at
      FROM academic_records
      WHERE student_id = $1
-     ORDER BY term ASC, created_at ASC`,
+     ORDER BY academic_term_key(term) ASC, created_at ASC`,
     [studentId],
   );
   return rows;
@@ -207,6 +211,26 @@ export async function listWaitlist(programId) {
   return rows;
 }
 
+/**
+ * Waitlist in order with each student's active scholarships elsewhere (duplicate-aid
+ * check for auto-promotion). Locks the waitlist rows for the caller's transaction.
+ */
+export async function waitlistWithConflicts(client, programId) {
+  const { rows } = await client.query(
+    `SELECT w.application_id, w.position, a.student_id, a.rank, a.score,
+            (SELECT json_agg(json_build_object('application_id', o.id, 'program_title', op.title))
+               FROM applications o JOIN programs op ON op.id = o.program_id
+              WHERE o.student_id = a.student_id AND o.status = 'approved' AND o.id <> a.id) AS conflicts
+     FROM waitlist w
+     JOIN applications a ON a.id = w.application_id
+     WHERE w.program_id = $1
+     ORDER BY w.position ASC
+     FOR UPDATE OF w`,
+    [programId],
+  );
+  return rows;
+}
+
 export async function findNextWaitlist(client, programId) {
   const { rows } = await client.query(
     `SELECT w.application_id, w.position, a.student_id, a.rank, a.score
@@ -233,12 +257,13 @@ export async function freeSeat(client, programId) {
   return rows[0]?.seats_available ?? null;
 }
 
-/** Cancel open interviews tied to a withdrawn application. */
+/** Cancel open interviews tied to a withdrawn application. Returns the cancelled rows (for their calendar events). */
 export async function cancelOpenInterviews(client, applicationId) {
-  const { rowCount } = await client.query(
+  const { rows } = await client.query(
     `UPDATE interviews SET status = 'cancelled', updated_at = now()
-     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')`,
+     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')
+     RETURNING id, calendar_event_id`,
     [applicationId],
   );
-  return rowCount;
+  return rows;
 }

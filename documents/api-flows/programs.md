@@ -31,7 +31,7 @@ Content-Type: application/json
 `criteria` (all optional): `min_cgpa` (0–4), `max_household_income`, `districts: string[]`, `education_levels: string[]`.
 
 **201** → `{ "program": { … } }`
-**400** `VALIDATION_ERROR` · **401** · **403** (student)
+**400** `VALIDATION_ERROR` · **400** `DEADLINE_IN_PAST` (deadline earlier than now — the earliest valid deadline is today; the UI sends 23:59:59 local) · **401** · **403** (student)
 
 ---
 
@@ -63,7 +63,7 @@ GET /api/programs/:id
 
 ---
 
-## 4. Update (draft only)
+## 4. Update (draft, open or paused)
 
 ```http
 PATCH /api/programs/:id
@@ -72,9 +72,19 @@ Content-Type: application/json
 
 Body: same fields as create — **all optional** (partial). `status` is rejected if present (`z.never()`).
 
+- **Draft:** every field is editable.
+- **Open / paused:** editable, but a change may not break commitments already made. Only fields whose
+  value actually changes are checked, so re-sending the whole form is safe.
+- **Closed:** read-only.
+- `seats_available` follows `seats`: it shifts by the change in total seats (e.g. 12 → 15 seats adds 3 available).
+
 | Case | Status | `code` |
 |---|---|---|
-| Not draft | 409 | `NOT_DRAFT` (only drafts editable) |
+| Programme is closed | 409 | `PROGRAM_CLOSED` |
+| Seats below the number already approved | 409 | `SEATS_BELOW_COMMITTED` (`details.min_seats`) |
+| Total fund below the amount already disbursed | 409 | `FUND_BELOW_DISBURSED` (`details.min_total_fund`) |
+| Amount per student changed after an approval | 409 | `AMOUNT_LOCKED` (`details.approved`) |
+| Changed deadline earlier than now (any status, drafts included) | 400 | `DEADLINE_IN_PAST` |
 | Not found | 404 | `PROGRAM_NOT_FOUND` |
 | Not owner | 403 | `FORBIDDEN` |
 

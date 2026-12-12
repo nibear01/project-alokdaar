@@ -10,9 +10,9 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, Field, Input, Logo, cx } from '../components/ui.jsx';
+import { Button, cx, Field, Input, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 
 const ROLES = ['student', 'provider'];
 
@@ -66,12 +66,7 @@ export default function Register() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
-      </div>
-      <Card className="w-full max-w-md p-8">
+    <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('register.title')}</h1>
         <p className="mt-1 text-sm text-muted">{t('register.subtitle')}</p>
 
@@ -107,10 +102,10 @@ export default function Register() {
             <Input id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" value={form.phone} onChange={set('phone')} />
           </Field>
           <Field label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={t('register.passwordHint')}>
-            <Input id="r-pass" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+            <PasswordInput id="r-pass" autoComplete="new-password" value={form.password} onChange={set('password')} />
           </Field>
           <Field label={t('register.confirm')} htmlFor="r-confirm" error={errors.confirm}>
-            <Input id="r-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+            <PasswordInput id="r-confirm" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
           </Field>
 
           <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>
@@ -119,7 +114,6 @@ export default function Register() {
         <p className="mt-6 text-center text-sm text-muted">
           {t('register.haveAccount')} <Link to="/login" className="font-semibold text-forest hover:underline">{t('login.submit')}</Link>
         </p>
-      </Card>
-    </div>
+    </AuthLayout>
   );
 }
