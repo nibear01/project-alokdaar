@@ -22,10 +22,10 @@ const daysBetween = (a, b) =>
 export function resolveRange(f, today = zonedDate(Date.now())) {
   const to = f.to ?? today;
   const from = f.from ?? addDays(to, -182);
-  if (from > to) throw httpError(400, 'VALIDATION_ERROR', 'Validation failed', { from: ['"from" must be on or before "to"'] });
+  if (from > to) throw httpError(400, 'VALIDATION_ERROR', 'The start date must be on or before the end date', { from: ['"from" must be on or before "to"'] });
   const days = daysBetween(from, to) + 1;
   if (days > MAX_RANGE_DAYS) {
-    throw httpError(400, 'VALIDATION_ERROR', 'Validation failed', { from: ['Date range can be at most 3 years'] });
+    throw httpError(400, 'VALIDATION_ERROR', 'Date range can be at most 3 years', { from: ['Date range can be at most 3 years'] });
   }
   const granularity = f.granularity && f.granularity !== 'auto' ? f.granularity : days <= 92 ? 'week' : 'month';
   return { from, to, days, granularity };

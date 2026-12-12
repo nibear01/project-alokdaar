@@ -16,10 +16,33 @@
     "week": "Week",
     "month": "Month",
     "reset": "Clear filters",
-    "presets": { "30d": "Last 30 days", "3m": "Last 3 months", "6m": "Last 6 months", "12m": "Last 12 months", "custom": "Custom dates" },
-    "showing": "{{from}} – {{to}}, by {{unit}}"
+    "presets": {
+      "30d": "Last 30 days",
+      "3m": "Last 3 months",
+      "6m": "Last 6 months",
+      "12m": "Last 12 months",
+      "custom": "Custom dates"
+    },
+    "showing": "{{from}} – {{to}}, by {{unit}}",
+    "rangeHint": "The longest range is 3 years.",
+    "rangeIgnored": "That date range can’t be used, so the last 6 months are shown",
+    "rangeError": {
+      "tooLong": "The date range can be at most 3 years. Your previous dates were kept.",
+      "order": "The start date must be on or before the end date. Your previous dates were kept.",
+      "invalid": "That is not a valid date. Your previous dates were kept."
+    },
+    "rangeReason": {
+      "tooLong": "The date range can be at most 3 years.",
+      "order": "The start date must be on or before the end date.",
+      "invalid": "One of the dates is not valid."
+    }
   },
-  "export": { "csv": "CSV", "pdf": "PDF", "failed": "Download failed: {{msg}}", "started": "Your {{format}} report is downloading" },
+  "export": {
+    "csv": "CSV",
+    "pdf": "PDF",
+    "failed": "Download failed: {{msg}}",
+    "started": "Your {{format}} report is downloading"
+  },
   "kpi": {
     "applications": "Applications",
     "applicationsHint": "submitted across {{count}} programmes",

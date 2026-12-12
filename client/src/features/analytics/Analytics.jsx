@@ -10,7 +10,7 @@
  *       ranges ("last 3 months") are saved as presets, so a saved report always
  *       covers the latest months when it is opened again.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api, downloadFile } from '../../common/api/client.js';
@@ -29,6 +29,9 @@ import {
 const PRESETS = ['30d', '3m', '6m', '12m', 'custom'];
 const DEFAULT_PRESET = '6m';
 const TOP_N = 8;
+/** Same limit as the server (schemas.js MAX_RANGE_DAYS = 3 × 366). */
+export const MAX_RANGE_DAYS = 3 * 366;
+
 
 /** Today's calendar date in Bangladesh, YYYY-MM-DD. */
 const dhakaToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' });
@@ -48,6 +51,18 @@ export function presetRange(preset, today = dhakaToday()) {
     case '12m': return { from: shiftDate(shiftDate(today, { months: -12 }), { days: 1 }), to: today };
     default: return { from: shiftDate(shiftDate(today, { months: -6 }), { days: 1 }), to: today };
   }
+}
+
+/**
+ * Why a custom range can't be used: 'order' (from after to), 'tooLong' (> 3 years)
+ * or 'invalid' (not a real date). null = fine.
+ */
+export function rangeProblem(from, to) {
+  const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+  if (!ok(from) || !ok(to)) return 'invalid';
+  if (from > to) return 'order';
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
+  return days > MAX_RANGE_DAYS ? 'tooLong' : null;
 }
 
 /** URL search params ⇄ filter object. */
@@ -115,9 +130,25 @@ export default function Analytics() {
   // Changing a filter keeps the open saved report selected, so it can be updated.
   const setFilters = (patch) => setSp(toParams({ ...filters, ...patch }), { replace: true });
 
-  const range = filters.preset === 'custom'
+  const wanted = filters.preset === 'custom'
     ? { from: filters.from || presetRange(DEFAULT_PRESET).from, to: filters.to || dhakaToday() }
     : presetRange(filters.preset);
+  // A bad range can still arrive from an old link or saved report: show the default
+  // range instead of an error page, and say why.
+  const badRange = filters.preset === 'custom' ? rangeProblem(wanted.from, wanted.to) : null;
+  const range = badRange ? presetRange(DEFAULT_PRESET) : wanted;
+
+  // Say why in a toast, and put the default range in the address so the date
+  // boxes match what is shown.
+  const warnedFor = useRef('');
+  useEffect(() => {
+    if (!badRange) return;
+    const key = `${filters.from}|${filters.to}`;
+    if (warnedFor.current === key) return; // one toast per bad link
+    warnedFor.current = key;
+    toast(`${t('filters.rangeIgnored')}. ${t(`filters.rangeReason.${badRange}`)}`, 'warn');
+    setSp(toParams({ ...filters, preset: DEFAULT_PRESET, from: '', to: '' }), { replace: true });
+  }, [badRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const query = {
     program_ids: filters.program || undefined,
@@ -312,6 +343,35 @@ export default function Analytics() {
 
 function FilterBar({ filters, range, options, onChange, onReset, lang }) {
   const { t } = useTranslation('analytics');
+  const toast = useToast();
+  // What the date boxes show. Only a valid range is applied; anything else is
+  // refused with a warning and the boxes go back to the range in use.
+  const [draft, setDraft] = useState({ from: filters.from, to: filters.to });
+  const [problem, setProblem] = useState(null);
+  useEffect(() => { setDraft({ from: filters.from, to: filters.to }); }, [filters.from, filters.to]);
+
+  const refuse = (why) => {
+    toast(t(`filters.rangeError.${why}`), 'warn');
+    setDraft({ from: filters.from, to: filters.to });
+    setProblem(null);
+  };
+
+  const changeDate = (key, value) => {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    // While a year is being typed the browser reports years like 0002 or 0202; wait for a full year.
+    if (!value || Number(value.slice(0, 4)) < 1900) { setProblem(null); return; }
+    const why = rangeProblem(next.from, next.to);
+    if (!why) { setProblem(null); onChange({ from: next.from, to: next.to }); return; }
+    if (why === 'invalid') { setProblem(why); return; }
+    refuse(why);
+  };
+
+  // Leaving a box with a half-typed or bad date puts the last good one back.
+  const leaveDate = () => {
+    if (draft.from === filters.from && draft.to === filters.to) return;
+    refuse(problem || rangeProblem(draft.from, draft.to) || 'invalid');
+  };
   const active = filters.program || filters.district || filters.preset !== DEFAULT_PRESET || filters.granularity !== 'auto';
   return (
     <Card className="mb-4 p-4">
@@ -354,13 +414,14 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
       {filters.preset === 'custom' && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:max-w-md">
           <Field label={t('filters.from')} htmlFor="an-from">
-            <Input id="an-from" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => e.target.value && onChange({ from: e.target.value })} />
+            <Input id="an-from" type="date" value={draft.from} max={filters.to || undefined} onChange={(e) => changeDate('from', e.target.value)} onBlur={leaveDate} />
           </Field>
           <Field label={t('filters.to')} htmlFor="an-to">
-            <Input id="an-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => e.target.value && onChange({ to: e.target.value })} />
+            <Input id="an-to" type="date" value={draft.to} min={filters.from || undefined} onChange={(e) => changeDate('to', e.target.value)} onBlur={leaveDate} />
           </Field>
         </div>
       )}
+      {filters.preset === 'custom' && <p className="mt-2 text-xs text-muted">{t('filters.rangeHint')}</p>}
     </Card>
   );
 }
