@@ -181,6 +181,7 @@ app.get('/api', (_req, res) => {
       'GET  /api/impact/public',
       'GET  /api/impact/summary',
       'GET  /api/impact/districts/:district',
+      'GET  /api/impact/providers',
       'GET  /api/analytics/overview',
       'GET  /api/analytics/options',
       'GET  /api/analytics/dashboard',

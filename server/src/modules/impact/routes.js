@@ -58,8 +58,8 @@ router.get(
     if (f.format === 'csv') {
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const csv = [
-        'district,students_supported,funds_committed_bdt,funds_raised_bdt,unfunded_eligible,donations',
-        ...rows.map((r) => [r.district, r.students_supported, r.funds_committed,
+        'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',
+        ...rows.map((r) => [r.district, r.students_supported, r.funds_committed, r.funds_disbursed,
           r.funds_raised, r.unfunded_eligible, r.donations].map(esc).join(',')),
       ].join('\n');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -70,14 +70,37 @@ router.get(
   }),
 );
 
-/** GET /api/impact/districts/:district — panel + upazila drill-down (FR-IM-03/04) */
+/**
+ * GET /api/impact/districts/:district — panel + upazila drill-down (FR-IM-03/04).
+ * Takes the same filters as the map; providers only ever see their own programmes.
+ */
 router.get(
   '/impact/districts/:district',
   authJwt,
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
+    const f = validate(summarySchema, req.query);
     const district = String(req.params.district).slice(0, 100);
-    res.json({ district, ...(await repo.districtDetail(district)) });
+    const providerId = req.user.role === 'provider' ? req.user.id : f.provider_id ?? null;
+    res.json({
+      district,
+      ...(await repo.districtDetail(district, {
+        program_id: f.program_id ?? null,
+        provider_id: providerId,
+        from: f.from ?? null,
+        to: f.to ?? null,
+      })),
+    });
+  }),
+);
+
+/** GET /api/impact/providers — provider filter for admins */
+router.get(
+  '/impact/providers',
+  authJwt,
+  requireRole('admin'),
+  handle(async (_req, res) => {
+    res.json({ providers: await repo.providers() });
   }),
 );
 

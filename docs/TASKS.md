@@ -135,7 +135,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M6.4 | District panel + upazila drill-down + CSV | FR-IM-03/04 | Naved | review |
 | M6.5 | Mobile map + public landing section | FR-IM-05/06 | Naved | review |
 | M6.6 | Map loading/empty/error states | FR-IM-07 | Naved | review |
-| M6.7 | Heatmap layer option (Google Maps or Leaflet) | FR-IM-08 | Naved | review |
+| M6.7 | Heatmap layer option (Google Maps or Leaflet) | FR-IM-08 | Naved | review (Leaflet + leaflet.heat, 2026-12-13) |
 | M6.8 | Analytics dashboard + report configs + PDF/CSV export | FR-M3-04 | Naved (overview API + CSV: Hemel) | review |
 | M6.9 | Notification center (in-app/email/SMS) + preferences + STATUS shortcode | FR-M2-03 | Hemel | done |
 | M6.10 | Deadline reminder cron | FR-M2-03 | Hemel | done |
@@ -188,6 +188,8 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 - [x] Donations happy path (double-confirm correctly rejected; fund incremented exactly once, tip excluded) (documents/api-flows/donations.md): order (guest + signed-in) → dev-confirm → fund_raised increment, tip excluded → receipt → idempotent re-confirm → recurring pause/resume/cancel → provider CSV
 
 **M6.9/M6.10 notes (2026-11-13)** — backend complete on `feature/notifications`: migration `009_notifications_center.sql`, `services/sms.js` (BulkSMSBD/Twilio, dev fallback), `lib/notify.js` upgraded (real recipient, preferences, timeouts, `dedupHours`), `modules/notifications/*`, `jobs/scheduler.js` (also closes M4.1's auto-close job). Flow doc: `documents/api-flows/notifications.md`. Remaining for M6.9: client UI (center + prefs screens), real gateway keys.
+
+**M6.1–M6.7 notes (2026-12-13)** — impact map rebuilt on Leaflet + heatmap (was an SVG choropleth; M6.7 had been marked review without a heatmap). Map now shows real `funds_disbursed`, has an admin provider filter, and the district panel follows the filters and is scoped to the provider (it used to return every provider's data).
 
 **M6.8 notes (2026-12-13)** — built on `feature/module3`: `modules/analytics` (dashboard, CSV/PDF export via pdfkit, saved report configs in `020_report_configs.sql`) and `features/analytics` (Recharts, lazy-loaded; provider + admin nav). Flow doc `documents/api-flows/analytics.md`. PDF is English-only (standard fonts).
 
