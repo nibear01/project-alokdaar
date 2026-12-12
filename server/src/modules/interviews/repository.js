@@ -132,14 +132,34 @@ export async function listByProgram(programId, bucket) {
   return rows;
 }
 
+/** The application's live interview (scheduled or awaiting a reschedule), if any. */
+export async function findActiveForApplication(applicationId) {
+  const { rows } = await query(
+    `SELECT id, slot_start, status FROM interviews
+     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')
+     ORDER BY slot_start DESC LIMIT 1`,
+    [applicationId],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The student's interviews — one per application: the live one (latest if there are
+ * several), else the most recent. An application rebooked before double-booking was
+ * blocked would otherwise show its stale first slot next to the real one.
+ */
 export async function listForStudent(studentId) {
   const { rows } = await query(
-    `SELECT i.*, p.title AS program_title, a.id AS application_id
-     FROM interviews i
-     JOIN applications a ON a.id = i.application_id
-     JOIN programs p ON p.id = i.program_id
-     WHERE a.student_id = $1
-     ORDER BY i.slot_start ASC`,
+    `SELECT * FROM (
+       SELECT DISTINCT ON (i.application_id) i.*, p.title AS program_title
+       FROM interviews i
+       JOIN applications a ON a.id = i.application_id
+       JOIN programs p ON p.id = i.program_id
+       WHERE a.student_id = $1 AND i.status <> 'cancelled'
+       ORDER BY i.application_id,
+                (i.status IN ('scheduled', 'reschedule_requested')) DESC, i.slot_start DESC
+     ) current
+     ORDER BY slot_start ASC`,
     [studentId],
   );
   return rows;

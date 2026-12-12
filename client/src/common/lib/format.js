@@ -45,11 +45,37 @@ export function formatDate(value, opts = { day: 'numeric', month: 'short', year:
   return new Date(value).toLocaleDateString(isBn() ? 'bn-BD' : 'en-GB', opts);
 }
 
+/**
+ * Date-times (interviews, deadlines with a clock time) are shown in Bangladesh time, the
+ * zone providers enter slots in — the same moment reads the same for everyone, even on
+ * a laptop set to another zone.
+ */
+export const APP_TIME_ZONE = 'Asia/Dhaka';
+
+// Times use a 12-hour clock with AM/PM ("4:30 PM"), never "16:30".
+const upperAmPm = (s) => s.replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
+
 export function formatDateTime(value) {
   if (!value) return '—';
-  return new Date(value).toLocaleString(isBn() ? 'bn-BD' : 'en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
+  return upperAmPm(new Date(value).toLocaleString(isBn() ? 'bn-BD' : 'en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: APP_TIME_ZONE,
+  }));
+}
+
+/** Clock time only, e.g. "4:30 PM", in Bangladesh time. */
+export function formatTime(value) {
+  if (!value) return '—';
+  return upperAmPm(new Date(value).toLocaleTimeString(isBn() ? 'bn-BD' : 'en-GB', {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: APP_TIME_ZONE,
+  }));
+}
+
+/** A wall-clock 'HH:MM' (24 h, as stored for weekly slots) → "4:30 PM". */
+export function formatClock(hhmm) {
+  if (!hhmm) return '—';
+  const [h, m] = String(hhmm).split(':').map(Number);
+  const text = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return localDigits(text);
 }
 
 /** Whole days until a date (negative when past). */

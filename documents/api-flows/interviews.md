@@ -16,14 +16,18 @@ POST /api/programs/:id/slots
 
 **POST body**
 ```json
-{ "weekday": 5, "start_time": "10:00", "end_time": "12:00", "duration_minutes": 30 }
+{ "weekday": 5, "start_time": "10:00", "duration_minutes": 30 }
 ```
 
 | Field | Type | Rules |
 |---|---|---|
 | `weekday` | int | 0–6 (0 = Sunday) |
-| `start_time` / `end_time` | `"HH:MM"` or `"HH:MM:SS"` | end > start (400 otherwise) |
+| `start_time` | `"HH:MM"` | Bangladesh wall-clock time (`APP_TIMEZONE`, default Asia/Dhaka) |
 | `duration_minutes` | int | 5–480, default 30 |
+
+One slot = one interview. The server sets `end_time` = start + minutes (an `end_time` sent by
+older clients is ignored). 400 if it would run past midnight; 409 `SLOT_OVERLAP` if it overlaps
+another slot on the same weekday.
 
 **201** → `{ "slot": { … } }` · **200** GET → `{ "slots": [...] }`
 
@@ -48,6 +52,10 @@ Both ISO datetimes optional; default = now → now+14d.
   { "slot_start": "2026-11-20T10:00:00Z", "duration_minutes": 30, "template_id": 1 }
 ] }
 ```
+Slot times are converted from Dhaka time to real instants (16:30 Dhaka → `10:30Z`), so
+the server's own zone (UTC on Render) doesn't shift them. The booking dialog sends the slot's
+`duration_minutes` with `slot_start`, so the meeting gets the slot's length.
+
 Filters out: past datetimes and provider-side conflicts (overlapping scheduled interviews). Student conflicts are checked at schedule time.
 
 ---
@@ -184,7 +192,7 @@ Channels per event: `in_app` = `sent`, `email` = `pending→sent/failed` (only i
 ## Example flow (FR-RS-06 → 07)
 
 ```bash
-POST /api/programs/3/slots                     { "weekday": 6, "start_time": "09:00", "end_time": "11:00" }
+POST /api/programs/3/slots                     { "weekday": 6, "start_time": "09:00", "duration_minutes": 30 }
 GET  /api/programs/3/slots/available           → pick 2026-11-14T09:30:00Z
 POST /api/applications/3/interview             { "slot_start": "2026-11-14T09:30:00Z" }
 GET  /api/programs/3/interviews?bucket=upcoming

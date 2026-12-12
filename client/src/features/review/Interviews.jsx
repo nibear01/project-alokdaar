@@ -13,30 +13,66 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Field, Input, PageHeader, Pill, Select, StatusPill, Tabs } from '../../common/components/ui.jsx';
+import { Button, Card, Field, Input, PageHeader, Pill, Select, StatusPill, Tabs, cx } from '../../common/components/ui.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import MoreMenu from '../../common/components/MoreMenu.jsx';
-import { displayName, formatDateTime, formatNumber, localDigits } from '../../common/lib/format.js';
+import { APP_TIME_ZONE, displayName, formatClock, formatDate, formatDateTime, formatNumber, formatTime, localDigits } from '../../common/lib/format.js';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 
 const BUCKETS = ['upcoming', 'reschedule_requested', 'past', 'no_show'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
+/** 'HH:MM' + minutes → 'HH:MM', or null when it runs past midnight. */
+function endTime(start, minutes) {
+  const [h, m] = String(start).split(':').map(Number);
+  const total = h * 60 + m + Number(minutes);
+  if (!Number.isFinite(total) || total >= 24 * 60) return null;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Start time as Hour / Minute / AM-PM dropdowns. The browser's own time box shows 24-hour
+ * or AM/PM depending on the computer's settings, which made 4:30 PM easy to enter as AM.
+ * value/onChange use 'HH:MM' (24-hour), which is what the API stores.
+ */
+function TimePicker({ id, value, onChange, labels }) {
+  const [h24, m] = String(value || '10:00').split(':').map(Number);
+  const hour12 = h24 % 12 || 12;
+  const pm = h24 >= 12;
+  const emit = (h, min, isPm) => onChange(`${String((h % 12) + (isPm ? 12 : 0)).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
+  return (
+    <div className="flex gap-1.5" role="group" aria-labelledby={`${id}-label`}>
+      <Select id={id} aria-label={labels.hour} value={hour12} onChange={(e) => emit(Number(e.target.value), m, pm)} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
+        {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => <option key={h} value={h}>{localDigits(String(h))}</option>)}
+      </Select>
+      <Select aria-label={labels.minute} value={m - (m % 5)} onChange={(e) => emit(hour12, Number(e.target.value), pm)} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
+        {Array.from({ length: 12 }, (_, i) => i * 5).map((x) => <option key={x} value={x}>{localDigits(String(x).padStart(2, '0'))}</option>)}
+      </Select>
+      <Select aria-label={labels.ampm} value={pm ? 'PM' : 'AM'} onChange={(e) => emit(hour12, m, e.target.value === 'PM')} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
+        <option value="AM">AM</option>
+        <option value="PM">PM</option>
+      </Select>
+    </div>
+  );
+}
+
 function SlotTemplates({ programId }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { data, reload } = useApi(`/programs/${programId}/slots`);
-  const [form, setForm] = useState({ weekday: 0, start_time: '10:00', end_time: '13:00', duration_minutes: 30 });
+  const [form, setForm] = useState({ weekday: 0, start_time: '10:00', duration_minutes: 30 });
   const [failure, setFailure] = useState(null);
   const dayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(i18n.language === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long' });
+  // One slot = one interview; the end time follows from start + minutes.
+  const endPreview = form.start_time && Number(form.duration_minutes) >= 5 ? endTime(form.start_time, form.duration_minutes) : null;
 
   const add = async (e) => {
     e.preventDefault();
     setFailure(null);
     try {
-      await api(`/programs/${programId}/slots`, { method: 'POST', body: { ...form, weekday: Number(form.weekday), duration_minutes: Number(form.duration_minutes) } });
+      await api(`/programs/${programId}/slots`, { method: 'POST', body: { weekday: Number(form.weekday), start_time: form.start_time, duration_minutes: Number(form.duration_minutes) } });
       toast(t('review:interviews.slotAdded'));
       reload();
     } catch (err) { setFailure(err); }
@@ -52,7 +88,7 @@ function SlotTemplates({ programId }) {
       <ul className="mt-3 divide-y divide-line text-sm">
         {(data?.slots || []).map((s) => (
           <li key={s.id} className="flex items-center justify-between py-2">
-            <span><strong>{dayName(s.weekday)}</strong> · {localDigits(s.start_time.slice(0, 5))}–{localDigits(s.end_time.slice(0, 5))} · {t('review:interviews.minutes', { n: formatNumber(s.duration_minutes) })}</span>
+            <span><strong>{dayName(s.weekday)}</strong> · {formatClock(s.start_time)} – {formatClock(endTime(s.start_time, s.duration_minutes) || s.end_time)} · {t('review:interviews.minutes', { n: formatNumber(s.duration_minutes) })}</span>
             <button type="button" onClick={() => remove(s.id)} className="rounded-full p-1 text-muted hover:text-danger" aria-label={t('review:interviews.removeSlot')}><Icon name="x" /></button>
           </li>
         ))}
@@ -65,10 +101,17 @@ function SlotTemplates({ programId }) {
             {WEEKDAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
           </Select>
         </Field>
-        <Field label={t('review:interviews.from')} htmlFor="s-from"><Input id="s-from" type="time" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} /></Field>
-        <Field label={t('review:interviews.to')} htmlFor="s-to"><Input id="s-to" type="time" value={form.end_time} onChange={(e) => setForm((f) => ({ ...f, end_time: e.target.value }))} /></Field>
-        <Field label={t('review:interviews.length')} htmlFor="s-len"><Input id="s-len" type="number" min="5" max="480" value={form.duration_minutes} onChange={(e) => setForm((f) => ({ ...f, duration_minutes: e.target.value }))} /></Field>
-        <Button type="submit" variant="outline" className="self-end">{t('review:interviews.addSlot')}</Button>
+        <Field label={<span id="s-from-label">{t('review:interviews.from')}</span>} htmlFor="s-from" className="col-span-2">
+          <TimePicker id="s-from" value={form.start_time} onChange={(v) => setForm((f) => ({ ...f, start_time: v }))}
+            labels={{ hour: t('review:interviews.hour'), minute: t('review:interviews.minute'), ampm: 'AM / PM' }} />
+        </Field>
+        <Field label={t('review:interviews.length')} htmlFor="s-len" className="col-span-2"><Input id="s-len" type="number" min="5" max="480" step="5" required value={form.duration_minutes} onChange={(e) => setForm((f) => ({ ...f, duration_minutes: e.target.value }))} /></Field>
+        <p className={cx('col-span-2 text-xs', endPreview === null && form.start_time && Number(form.duration_minutes) >= 5 ? 'text-danger' : 'text-muted')} aria-live="polite">
+          {endPreview
+            ? t('review:interviews.endsAt', { time: formatClock(endPreview) })
+            : form.start_time && Number(form.duration_minutes) >= 5 ? t('review:interviews.tooLate') : ''}
+        </p>
+        <Button type="submit" variant="outline" className="col-span-2" disabled={!endPreview}>{t('review:interviews.addSlot')}</Button>
       </form>
     </Card>
   );
@@ -134,8 +177,8 @@ export default function Interviews() {
             {list.map((iv) => (
               <Card key={iv.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="w-28 shrink-0 rounded-xl bg-info-soft px-3 py-2 text-center text-info">
-                  <p className="text-[11px] uppercase">{new Date(iv.slot_start).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</p>
-                  <p className="font-display text-lg font-semibold">{localDigits(new Date(iv.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}</p>
+                  <p className="text-[11px] uppercase">{formatDate(iv.slot_start, { weekday: 'short', day: 'numeric', month: 'short', timeZone: APP_TIME_ZONE })}</p>
+                  <p className="font-display text-lg font-semibold">{formatTime(iv.slot_start)}</p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{displayName(iv.student_name)}</p>

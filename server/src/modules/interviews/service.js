@@ -1,6 +1,7 @@
 import * as repo from './repository.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as calendar from '../../services/calendar.js';
+import { addDays, addMinutesToTime, formatInAppZone, weekdayOf, zonedDate, zonedToDate } from '../../lib/time.js';
 
 function err(message, code, status = 400, details) {
   const e = new Error(message);
@@ -38,7 +39,24 @@ export async function addSlot(programId, actor, input) {
   if (actor.role === 'provider' && Number(rows[0].provider_id) !== actor.id) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
-  const slot = await repo.createSlot(programId, input);
+  // A slot is one interview: it starts at start_time and lasts duration_minutes, so the
+  // end is worked out here rather than typed in.
+  const start = input.start_time.slice(0, 5);
+  const end = addMinutesToTime(start, input.duration_minutes);
+  if (!end) {
+    throw err('The interview would run past midnight — pick an earlier start or fewer minutes', 'VALIDATION_ERROR', 400, {
+      duration_minutes: ['Runs past midnight'],
+    });
+  }
+  const existing = await repo.listSlots(programId);
+  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const clash = existing.find((s) => s.weekday === input.weekday
+    && toMin(start) < toMin(String(s.start_time)) + Number(s.duration_minutes)
+    && toMin(String(s.start_time)) < toMin(end));
+  if (clash) {
+    throw err(`This overlaps another slot on the same day (${String(clash.start_time).slice(0, 5)}, ${clash.duration_minutes} min)`, 'SLOT_OVERLAP', 409);
+  }
+  const slot = await repo.createSlot(programId, { ...input, start_time: start, end_time: end });
   return { slot };
 }
 
@@ -80,17 +98,21 @@ export async function availableSlots(programId, actor, { from, to }) {
   const templates = await repo.listSlots(programId);
   const providerId = Number(prog[0].provider_id);
 
+  // Templates are wall-clock times in the app's zone (Dhaka): walk the local calendar days
+  // and convert each "weekday + start_time" to the real instant. Reading them as UTC
+  // shifted every interview by the zone offset (16:30 → 22:30 in Dhaka).
   const candidates = [];
-  for (let day = new Date(fromMs); day <= new Date(toMs); day.setUTCDate(day.getUTCDate() + 1)) {
-    const date = day.toISOString().slice(0, 10);
+  const lastDate = zonedDate(toMs);
+  for (let date = zonedDate(fromMs); date <= lastDate; date = addDays(date, 1)) {
+    const weekday = weekdayOf(date);
     for (const t of templates) {
-      if (t.weekday !== day.getUTCDay()) continue;
-      const slotStart = `${date}T${t.start_time}Z`;
-      if (Date.parse(slotStart) < fromMs || Date.parse(slotStart) >= toMs) continue;
-      if (Date.parse(slotStart) < Date.now()) continue;
-      candidates.push({ slot_start: slotStart, duration_minutes: t.duration_minutes, template_id: t.id });
+      if (t.weekday !== weekday) continue;
+      const startMs = zonedToDate(date, t.start_time).getTime();
+      if (startMs < fromMs || startMs >= toMs || startMs < Date.now()) continue;
+      candidates.push({ slot_start: new Date(startMs).toISOString(), duration_minutes: t.duration_minutes, template_id: t.id });
     }
   }
+  candidates.sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start));
 
   const open = [];
   for (const c of candidates) {
@@ -123,6 +145,18 @@ export async function schedule(applicationId, actor, input) {
   const duration = input.duration_minutes ?? 30;
   if (Date.parse(input.slot_start) < Date.now()) {
     throw err('slot_start must be in the future', 'PAST_SLOT');
+  }
+
+  // One live interview per application. A second booking used to be allowed, and the
+  // student's screens then kept showing the first one — moving it is what Reschedule is for.
+  const active = await repo.findActiveForApplication(applicationId);
+  if (active) {
+    throw err(
+      `This applicant already has an interview on ${formatInAppZone(active.slot_start)}. Use Reschedule to move it.`,
+      'INTERVIEW_EXISTS',
+      409,
+      { interview_id: Number(active.id), slot_start: active.slot_start },
+    );
   }
 
   const conflicts = await repo.findConflicts({
@@ -170,8 +204,7 @@ export async function schedule(applicationId, actor, input) {
       calendarEventId: event?.eventId,
     });
 
-    const start = new Date(input.slot_start);
-    const when = start.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const when = formatInAppZone(input.slot_start);
     await notify(client, {
       userId: context.student_id,
       applicationId,
@@ -274,14 +307,14 @@ export async function reschedule(interviewId, actor, input) {
       calendar_event_id: calendarEventId,
     });
 
-    const when = new Date(input.slot_start).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const when = formatInAppZone(input.slot_start);
     await notify(client, {
       userId: iv.student_id,
       applicationId: iv.application_id,
       interviewId: iv.id,
       kind: 'interview_rescheduled',
       title: `Interview rescheduled — ${iv.program_title}`,
-      body: `Your interview for "${iv.program_title}" moved to ${when} (UTC).` +
+      body: `Your interview for "${iv.program_title}" moved to ${when}.` +
         (updated.meet_link ? ` Join: ${updated.meet_link}` : ''),
     });
 
@@ -324,7 +357,7 @@ export async function requestSlot(interviewId, actor, input) {
     userId: iv.provider_id, applicationId: iv.application_id, interviewId: iv.id,
     kind: `interview_reschedule_requested:${iv.id}`,
     title: `Reschedule requested — ${iv.student_name || 'an applicant'}`,
-    body: `${iv.student_name || 'The applicant'} asked to move their interview to ${new Date(input.proposed_slot_start).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}.${input.note ? ` Note: ${input.note}` : ''}`,
+    body: `${iv.student_name || 'The applicant'} asked to move their interview to ${formatInAppZone(input.proposed_slot_start)}.${input.note ? ` Note: ${input.note}` : ''}`,
   });
   return { interview: updated };
 }
