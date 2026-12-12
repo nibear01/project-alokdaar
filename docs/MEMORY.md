@@ -31,19 +31,28 @@ project-alokdaar/
   docs/
     PRD.md ARCHITECTURE.md RULES.md DESIGN.md TASKS.md MEMORY.md
     jira/               # FR import CSV/JSON (12 stories) + README
-  server/               # Express + pg; Neon-ready (SSL if neon.tech)
-    .env.example        # DATABASE_URL (Neon pooled), JWT, all 3rd-party keys
-    src/index.js        # helmet/cors/morgan + GET /api/health
-    src/config/db.js    # pool loads server/.env explicitly
-    src/db/migrate.js   # runs migrations/*.sql once (schema_migrations)
-    src/db/migrations/001_init.sql  # users, programs, program_weights
-  client/               # React + Vite + Tailwind (cream/forest/amber tokens)
-    .env.example        # VITE_API_URL
+  server/               # Express + pg (Neon); npm test = node --test (55 tests)
+    .env.example        # every env key, documented (never commit server/.env)
+    src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
+    src/config/db.js    # pg pool (max 10)
+    src/db/migrations/  # 001–019 (run: npm run db:migrate); seed: db:seed, db:seed:demo
+    src/modules/        # applications assistant auth disbursements discovery documents donations
+                        # dropout impact integrations interviews notifications profiles programs
+                        # ranking records renewals tickets  (routes/service/repository/schemas)
+    src/lib/            # notify.js (notify / notifyAfterCommit), ledger.js, grades.js, time.js (Dhaka time)
+    src/services/       # calendar (Google), cloudinary, ocr (vision|tesseract|dev), gemini, sms, email, sslcommerz
+    src/realtime/       # WebSocket hub at /api/ws, fed by Postgres LISTEN/NOTIFY
+    src/middleware/     # auth.js (authJwt, requireRole), error.js, rateLimit.js
+    src/jobs/scheduler.js  # 15-min jobs (auto-close, reminders) behind a job_runs lease
+    test/               # node:test unit tests
+  client/               # React + Vite + Tailwind; features/<feature>/ + common/
+    .env.example        # VITE_API_BASE, VITE_WS_URL (optional)
+  .github/workflows/    # CI: npm ci → server tests → client build (Node 20, no secrets)
 ```
 
 ## Canonical decisions
 
-1. **Stack:** React + Tailwind (Vercel), Express + PostgreSQL (Render), JWT. PERN.
+1. **Stack:** React + Tailwind, Express + PostgreSQL (Neon), JWT. PERN. **Deployed on Render**: API = Web Service (build `npm ci && npm run db:migrate`, start `npm start`, `NODE_ENV=production` required — the server refuses to boot on Render without it); client = Static Site (`npm ci && npm run build -w client`, publish `client/dist`, rewrites `/api/*` → API URL and `/*` → `/index.html`). The API has no `/` route; check `/api/health`.
 2. **Figma lab:** 2 unique features per member, same Figma file, no login/signup/forgot/profile screens, no duplicates across members.
 3. **Palette:** cream bg, deep green chrome, amber primary CTA — shared across all shells (see DESIGN.md).
 4. **Money:** BDT; donations gated on **SSLCommerz IPN** before fund increment; disbursement ledger is **hash-chained**, edits/voids only with reason.
@@ -51,19 +60,26 @@ project-alokdaar/
 6. **Map:** Figma shows **tile map** (one tile per district); production may add Google Maps heatmap or Leaflet later (ARCHITECTURE §6).
 7. **i18n:** Bangla/English via react-i18next; toggle on landing + key screens.
 8. **FR IDs** in PRD are stable identifiers — reference them in commits and tasks.
+9. **Time:** interview slots and all shown date-times are **Bangladesh time** (`APP_TIMEZONE`, default Asia/Dhaka) on a **12-hour clock with AM/PM**. Server: `server/src/lib/time.js`; client: `formatDateTime / formatTime / formatClock` in `common/lib/format.js`. Never build a datetime by appending `Z` to a wall-clock time.
+10. **Interviews:** a weekly slot = day + start + minutes (end is computed); one live interview per application (409 `INTERVIEW_EXISTS` — move it with Reschedule); the booking sends the slot's own length.
+11. **Applications:** the owning provider opening a submitted application moves it to `under_review` (event + student notification). Discovery level filter uses `criteria.education_levels`; search also filters by `provider_id`.
+12. **Branches:** `main` + `module2` (work branch; merge into main via PR, CI must be green). Old `feature/*` branches are fully merged — deleted locally, still on GitHub. Commit/push only when the user asks; commits under the user's own git name.
 
 ## External services (env keys)
 
-| Service | Use |
-|---|---|
-| Cloudinary | Document storage |
-| Google Cloud Vision | OCR field extract + mismatch |
-| SSLCommerz | Donations (cards, bKash, Nagad) |
-| Google Calendar | Interview events + Meet |
-| SendGrid | Email notifications |
-| BulkSMSBD / Twilio | SMS + STATUS shortcode |
-| Google Gemini | Assistant + statement summary/originality |
-| Google Maps / Leaflet | Impact heatmap (optional vs tile map) |
+| Service | Use | Status |
+|---|---|---|
+| Neon Postgres | Database | live. Pooled `DATABASE_URL`; realtime LISTEN needs a direct connection (derived by dropping `-pooler`, or set `DATABASE_URL_DIRECT`) |
+| Cloudinary | Document storage | keys set |
+| OCR | Vault field extraction | `OCR_PROVIDER=tesseract` (free, local, eng+ben). Google Vision key returns 403 ACCESS_DENIED (key restricted / API off / no billing) — use `vision` only after fixing it in GCP |
+| Google Calendar | Interview events + Meet | OAuth refresh token (`GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN`); Calendar API must be enabled; consent screen in Testing ⇒ token expires after 7 days (add test users) |
+| SSLCommerz | Donations | skipped for now (dev fallback) |
+| SendGrid | Email | skipped for now |
+| BulkSMSBD / Twilio | SMS + STATUS shortcode | dev fallback |
+| Google Gemini | Assistant + statement summary/originality | dev fallback without key |
+| Map | Impact choropleth | in-repo SVG (no key needed) |
+
+Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HEAVY_MAX` (20 / min for uploads + assistant), `RATE_LIMIT_ENABLED=false` to turn off. Counted per signed-in user, per IP when anonymous.
 
 ## Lab submission status (as of 2026-11-02)
 
@@ -72,6 +88,16 @@ project-alokdaar/
 - Naved’s assignment docx (filled): links present → `https://www.figma.com/design/PKlGDIyM8jSBx5KEJGkbll/...` and matching `/proto/...`.
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
+
+## Session state (2026-12-12 · Naved)
+
+On `module2` (fast-forwarded to `main` 93bc93e, then 397c2e9 + 908a291; PR #8 → main):
+- **Discovery (Rafi's module 2):** auto `under_review` on provider open; eligible-levels filter; provider filter + dropdown.
+- **Interviews (Naved's module 2):** Dhaka-time fix (slots were read as UTC → 4:30 PM booked at 10:30 PM); From + Minutes slot form with Hour/Minute/AM-PM pickers; booking uses the slot length; double-booking blocked, applicant page offers Reschedule; student page lists every upcoming interview (+ "Awaiting result" for past ones); `GET /api/applications/:id/interview` now checks provider ownership.
+- **Scalability:** scheduler lease (only one API copy runs jobs), app-wide rate limits.
+- **Merged from Hemel:** live notifications over WebSocket (`ws`), bottom-right toast stack, vault PDF/CGPA fixes, profile approval flow. Dependencies: zod 4, i18next 27.
+- **Data to tidy (not changed by code):** interviews booked before the time fix are 6 h late — reschedule them; application #69 had two live interviews (stale #13). Past interviews still `scheduled` need Completed / No-show from the provider's Past tab.
+- **Module ownership:** Rafi module 2 = `client/src/features/discovery/` + `server/src/modules/discovery/` (API built by Hemel). Naved module 2 = `client/src/features/review/` + `server/src/modules/{applications,ranking,interviews,integrations}` + `services/calendar.js`; programme management (`modules/programs`, `Programmes.jsx`) is Naved's module 1.
 
 ## Session state (2026-12-03 · frontend)
 
@@ -133,6 +159,12 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - IPN handler must be idempotent (webhook retries).
 - `STATUS <application_id>` SMS path is in requirements — don’t drop it.
 - Public verify page for award QR must not leak full student PII.
+- **CI runs Node 20; local is Node 24.** Node 20's ICU puts a narrow no-break space (U+202F) before am/pm — normalise it (done in `time.js` / `format.js`). Tests also run without `server/.env`.
+- **Time zones:** Render runs in UTC. Convert wall-clock times with `zonedToDate()`; show times with the formatters, not raw `toLocaleTimeString()`.
+- **Student interview/application queries** must pick one interview per application (LATERAL / DISTINCT ON) — a plain join duplicates rows.
+- `express-rate-limit` counters are per process; with N API copies the effective limit is N×.
+- `.env` is never committed; treat `GOOGLE_REFRESH_TOKEN` and API keys like passwords.
+- A stale dev server may hold port 4000 — restart it after pulling, or test on another `PORT`.
 
 ## Quick links (in-repo)
 
@@ -143,3 +175,4 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - Board: `docs/TASKS.md`
 - Jira import: `docs/jira/README.md`
 - Setup: `README.md` (root)
+- API flows: `documents/api-flows/*.md` (discovery, decisions, interviews, ranking, renewals, notifications, …)

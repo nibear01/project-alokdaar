@@ -201,7 +201,15 @@ export async function listOwn(studentId, { status, page, limit }) {
      FROM applications a
      JOIN programs p ON p.id = a.program_id
      JOIN users u ON u.id = p.provider_id
-     LEFT JOIN interviews i ON i.application_id = a.id AND i.status NOT IN ('cancelled')
+     -- The application's current interview only: a live one first (latest if there are
+     -- several), else the most recent past one. A plain join returned one row per interview,
+     -- and the student's screens showed whichever came first.
+     LEFT JOIN LATERAL (
+       SELECT slot_start, meet_link FROM interviews
+       WHERE application_id = a.id AND status <> 'cancelled'
+       ORDER BY (status IN ('scheduled', 'reschedule_requested')) DESC, slot_start DESC
+       LIMIT 1
+     ) i ON TRUE
      WHERE ${where.join(' AND ')}
      ORDER BY COALESCE(a.submitted_at, now()) DESC, a.id DESC
      LIMIT $${params.length - 1} OFFSET $${params.length}`,

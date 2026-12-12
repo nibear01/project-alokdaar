@@ -37,6 +37,8 @@ export default function ApplicantDetail() {
   const programId = data?.program?.id;
   const queue = useApi(programId ? `/programs/${programId}/applications` : null, { limit: 100, sort: 'rank' });
   const waitlist = useApi(programId ? `/programs/${programId}/waitlist` : null);
+  // The applicant's live interview, if any: then the action is Reschedule, not a second booking.
+  const interviews = useApi(data?.application?.status === 'shortlisted' ? `/applications/${id}/interview` : null);
   const [mode, setMode] = useState(null);
   const [scheduling, setScheduling] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,7 +58,8 @@ export default function ApplicantDetail() {
   const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
   const needInfo = a.score_breakdown?.need; // stored need sub-parts (income / dependency)
   const maxCgpa = Math.max(4, ...trend.map((x) => Number(x.cgpa || 0)));
-  const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); };
+  const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); interviews.reload(); };
+  const activeInterview = (interviews.data?.interviews || []).find((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
 
   const shortlist = async () => {
     setBusy(true);
@@ -210,7 +213,10 @@ export default function ApplicantDetail() {
             <div className="mt-3 space-y-2">
               {decidable && <Button className="w-full" onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
               {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
-              {a.status === 'shortlisted' && <Button variant="outline" className="w-full" onClick={() => setScheduling(true)}><Icon name="calendar" /> {t('review:detail.schedule')}</Button>}
+              {a.status === 'shortlisted' && activeInterview && (
+                <p className="rounded-xl bg-info-soft p-3 text-xs text-info">{t('review:detail.interviewOn', { when: formatDateTime(activeInterview.slot_start) })}</p>
+              )}
+              {a.status === 'shortlisted' && <Button variant="outline" className="w-full" disabled={interviews.loading} onClick={() => setScheduling(true)}><Icon name="calendar" /> {activeInterview ? t('review:detail.rescheduleInterview') : t('review:detail.schedule')}</Button>}
               {!decidable && <p className="text-sm text-muted">{t('review:detail.decided', { status: t(`status.${a.status}`) })}</p>}
               {a.decision_remarks && <p className="rounded-xl bg-cream p-3 text-xs">{a.decision_remarks}</p>}
             </div>
@@ -222,7 +228,9 @@ export default function ApplicantDetail() {
         waitlistSize={waitlist.data?.total ?? 0}
         app={{ id: a.id, name: student.name, program }} />
       <ScheduleInterviewDialog open={scheduling} onClose={() => setScheduling(false)} programId={program.id}
-        application={{ id: a.id, name: student.name }} onDone={reloadAll} />
+        application={{ id: a.id, name: student.name }}
+        interview={activeInterview ? { ...activeInterview, student_name: student.name } : undefined}
+        onDone={reloadAll} />
     </>
   );
 }

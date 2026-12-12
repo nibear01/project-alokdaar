@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
-/** Weekly slot template — FR-RS-06 weekly slot picker */
+/**
+ * Weekly slot template — FR-RS-06 weekly slot picker. One slot = one interview:
+ * day + start (Dhaka wall-clock time) + length. The end is computed by the service;
+ * an end_time sent by older clients is ignored.
+ */
 export const slotCreateSchema = z.object({
   weekday: z.number().int().min(0).max(6),
-  start_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'HH:MM or HH:MM:SS'),
-  end_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'HH:MM or HH:MM:SS'),
+  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'HH:MM'),
   duration_minutes: z.number().int().min(5).max(480).default(30),
-}).refine((v) => v.end_time > v.start_time, {
-  message: 'end_time must be after start_time',
-  path: ['end_time'],
 });
 
 export const slotQuerySchema = z.object({

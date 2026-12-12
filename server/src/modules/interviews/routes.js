@@ -91,11 +91,14 @@ router.get(
        ORDER BY i.slot_start DESC`,
       [Number(req.params.id)],
     );
-    if (req.user.role === 'student') {
-      const { rows: own } = await pool.query(`SELECT student_id FROM applications WHERE id = $1`, [
-        Number(req.params.id),
-      ]);
-      if (!own[0] || Number(own[0].student_id) !== req.user.id) {
+    // Students see their own; providers only applications to their own programmes; admins all.
+    if (req.user.role !== 'admin') {
+      const { rows: own } = await pool.query(
+        `SELECT a.student_id, p.provider_id FROM applications a JOIN programs p ON p.id = a.program_id WHERE a.id = $1`,
+        [Number(req.params.id)],
+      );
+      const owner = req.user.role === 'student' ? own[0]?.student_id : own[0]?.provider_id;
+      if (!own[0] || Number(owner) !== req.user.id) {
         const e = new Error('Not your application');
         e.status = 403;
         e.code = 'FORBIDDEN';

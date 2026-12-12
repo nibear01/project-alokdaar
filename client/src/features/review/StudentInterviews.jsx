@@ -17,10 +17,16 @@ import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, localDigits } from '../../common/lib/format.js';
 
-/** "YYYY-MM-DDTHH:mm" in local time — the min for a datetime-local input. */
+/**
+ * The picker is in Bangladesh time (UTC+6, no daylight saving) — the zone interviews are
+ * scheduled and shown in — whatever zone the student's device uses.
+ */
+const DHAKA_OFFSET_MS = 6 * 3600000;
+const fromDhakaInput = (value) => new Date(`${value}:00+06:00`);
+
+/** "YYYY-MM-DDTHH:mm" for now in Bangladesh time — the min for the datetime-local input. */
 function nowLocalInput() {
-  const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
+  return new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, 16);
 }
 
 function useNow(ms = 30000) {
@@ -58,17 +64,23 @@ export default function StudentInterviews() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
 
-  const list = (data?.interviews || []).sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
-  const next = list.find((i) => i.status === 'scheduled' && new Date(i.slot_start) > Date.now());
-  const others = list.filter((i) => i !== next);
+  // The server sends one interview per application. Upcoming = live and still ahead
+  // (soonest first); the soonest gets the big card, the rest their own rows with Join.
+  const list = [...(data?.interviews || [])].sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
+  const isLive = (i) => ['scheduled', 'reschedule_requested'].includes(i.status);
+  const ending = (i) => new Date(i.slot_start).getTime() + Number(i.duration_minutes || 30) * 60000;
+  const upcoming = list.filter((i) => isLive(i) && ending(i) > Date.now());
+  const next = upcoming[0];
+  const laterUpcoming = upcoming.slice(1);
+  const past = list.filter((i) => !upcoming.includes(i)).reverse();
 
   const request = async () => {
     setFailure(null);
     // Typed dates can bypass the picker's min — never send a time in the past.
-    if (new Date(when) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
+    if (fromDhakaInput(when) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
     setBusy(true);
     try {
-      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: new Date(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
+      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: fromDhakaInput(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
       toast(t('review:student.requested'));
       setRequesting(null); setWhen(''); setNote('');
       reload();
@@ -98,14 +110,34 @@ export default function StudentInterviews() {
                 {next.proposed_slot_start && <p className="mt-3 text-xs text-amber">{t('review:interviews.proposed', { when: formatDateTime(next.proposed_slot_start) })}</p>}
               </Card>
             )}
-            {others.length > 0 && (
+            {laterUpcoming.length > 0 && (
               <Card className="p-5">
-                <h2 className="text-lg font-semibold">{t('review:student.all')}</h2>
+                <h2 className="text-lg font-semibold">{t('review:student.alsoUpcoming')}</h2>
                 <ul className="mt-3 divide-y divide-line">
-                  {others.map((i) => (
+                  {laterUpcoming.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{i.program_title}</p>
+                        <p className="text-xs text-muted">{formatDateTime(i.slot_start)} · {t(`review:interviews.modes.${i.mode}`)}</p>
+                        {i.proposed_slot_start && <p className="text-xs text-amber-ink">{t('review:interviews.proposed', { when: formatDateTime(i.proposed_slot_start) })}</p>}
+                      </div>
+                      <StatusPill status={i.status} />
+                      {i.meet_link && <Button size="sm" variant="outline" href={i.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
+                      {i.status === 'scheduled' && <Button size="sm" variant="ghost" onClick={() => setRequesting(i)}>{t('review:student.request')}</Button>}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            {past.length > 0 && (
+              <Card className="p-5">
+                <h2 className="text-lg font-semibold">{t('review:student.past')}</h2>
+                <ul className="mt-3 divide-y divide-line">
+                  {past.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                       <div className="min-w-0 flex-1"><p className="font-medium">{i.program_title}</p><p className="text-xs text-muted">{formatDateTime(i.slot_start)}</p></div>
-                      <StatusPill status={i.status} />
+                      {/* A past interview the provider hasn't marked yet is waiting on its result, not "Scheduled". */}
+                      {isLive(i) ? <Pill tone="neutral" dot>{t('review:student.awaitingResult')}</Pill> : <StatusPill status={i.status} />}
                     </li>
                   ))}
                 </ul>

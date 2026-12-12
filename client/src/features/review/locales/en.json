@@ -205,7 +205,9 @@
     "decided": "Decision recorded: {{status}}.",
     "needIncome": "Income per member {{perHead}} → {{n}} / 100 ({{share}}% of need)",
     "needDependency": "{{size}} people, {{earners}} earning → {{per}} per earner → {{n}} / 100 ({{share}}% of need)",
-    "needNoEarner": "{{size}} people, nobody earning → 100 / 100 ({{share}}% of need)"
+    "needNoEarner": "{{size}} people, nobody earning → 100 / 100 ({{share}}% of need)",
+    "interviewOn": "Interview booked for {{when}}. To change it, reschedule — a second interview can't be booked.",
+    "rescheduleInterview": "Reschedule interview"
   },
   "decide": {
     "approve": "Approve",
@@ -307,19 +309,24 @@
     "proposed": "Student proposed {{when}}",
     "minutes": "{{n}} min",
     "weekly": "Weekly availability",
-    "weeklySub": "Interviews can only be booked inside these windows.",
+    "weeklySub": "Each slot is one interview: pick the day, start time and length — the end time is worked out for you. Times are Bangladesh time.",
     "noTemplates": "No weekly slots yet.",
     "removeSlot": "Remove slot",
     "day": "Day",
     "from": "From",
     "to": "To",
-    "length": "Minutes each",
+    "length": "Minutes",
     "addSlot": "Add slot",
     "slotAdded": "Weekly slot added",
     "createdLocal": "Interview created (Google Calendar not connected — placeholder Meet link, student notified in the app)",
     "rescheduledLocal": "Interview rescheduled (Google Calendar not connected — student notified in the app)",
     "emptyBody": "Shortlist applicants in the review queue, then schedule their interviews here.",
-    "openApplicant": "Open applicant"
+    "openApplicant": "Open applicant",
+    "endsAt": "Ends at {{time}}",
+    "tooLate": "Runs past midnight — pick an earlier start or fewer minutes",
+    "timesLocal": "Times shown in Bangladesh time",
+    "hour": "Hour",
+    "minute": "Minute"
   },
   "waitlist": {
     "title": "Waitlist",
@@ -354,6 +361,9 @@
     "tip1": "Join five minutes early from a quiet place with a charged phone.",
     "tip2": "Keep your transcript and institution ID nearby.",
     "tip3": "Be ready to explain how the award will be used.",
-    "tip4": "Ask questions — it shows you are serious about the programme."
+    "tip4": "Ask questions — it shows you are serious about the programme.",
+    "alsoUpcoming": "Also coming up",
+    "past": "Past interviews",
+    "awaitingResult": "Awaiting result"
   }
 }

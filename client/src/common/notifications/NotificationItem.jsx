@@ -11,7 +11,7 @@
 import { useTranslation } from 'react-i18next';
 import Icon from '../components/Icon.jsx';
 import { cx } from '../components/ui.jsx';
-import { formatDateTime, localDigits } from '../lib/format.js';
+import { formatDateTime, formatTime, localDigits } from '../lib/format.js';
 import i18n from '../i18n/index.js';
 import { notificationLook } from './targets.js';
 
@@ -43,7 +43,7 @@ export function formatRelative(value) {
   if (diff < 60) return rtf.format(0, 'second');
   if (diff < 3600) return rtf.format(-Math.floor(diff / 60), 'minute');
   const days = Math.round((startOfDay(Date.now()) - startOfDay(date)) / 86400000);
-  const time = date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const time = formatTime(date); // 12-hour with AM/PM, Bangladesh time
   if (days === 0) return rtf.format(-Math.floor(diff / 3600), 'hour');
   if (days === 1) return `${rtf.format(-1, 'day')}, ${time}`;
   if (days < 7) return `${date.toLocaleDateString(locale(), { weekday: 'short' })}, ${time}`;

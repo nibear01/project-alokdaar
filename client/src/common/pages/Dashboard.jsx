@@ -14,7 +14,7 @@ import { Button, Card, IconBadge, PageHeader, StatCard, cx } from '../components
 import Icon from '../components/Icon.jsx';
 import ProfileCompletion from '../components/ProfileCompletion.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
-import { daysUntil, displayName, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
+import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, formatTaka, formatTakaShort, formatTime } from '../lib/format.js';
 
 function useAll(paths) {
   const [state, setState] = useState({ loading: true, results: [] });
@@ -151,9 +151,9 @@ function WhenBadge({ when, time }) {
   const days = calendarDays(when);
   return (
     <span className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg py-1 leading-tight', days <= 2 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-forest')}>
-      <span className="text-[10px] font-semibold uppercase">{d.toLocaleDateString(undefined, { month: 'short' })}</span>
-      <span className="font-display text-lg font-semibold">{d.getDate()}</span>
-      {time && <span className="text-[10px]">{d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>}
+      <span className="text-[10px] font-semibold uppercase">{formatDate(d, { month: 'short', timeZone: APP_TIME_ZONE })}</span>
+      <span className="font-display text-lg font-semibold">{formatDate(d, { day: 'numeric', timeZone: APP_TIME_ZONE })}</span>
+      {time && <span className="text-[10px]">{formatTime(d)}</span>}
     </span>
   );
 }
