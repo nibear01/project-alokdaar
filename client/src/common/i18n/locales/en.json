@@ -485,5 +485,9 @@
         "individual": "Individual donor"
       }
     }
+  },
+  "authShell": {
+    "headline1": "Education aid,",
+    "headline2": "made transparent."
   }
 }
