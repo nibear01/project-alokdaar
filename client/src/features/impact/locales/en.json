@@ -2,8 +2,17 @@
   "title": "Regional impact map",
   "subtitle": "Where support is reaching students — and where the need is still unmet.",
   "mapTitle": "Bangladesh · {{metric}} by district",
-  "filters": { "programme": "Programme", "allProgrammes": "Programme: all", "from": "From", "to": "To" },
+  "filters": {
+    "programme": "Programme",
+    "allProgrammes": "Programme: all",
+    "from": "From",
+    "to": "To",
+    "provider": "Provider",
+    "allProviders": "Provider: all",
+    "badRange": "“From” must be on or before “To”."
+  },
   "metric": {
+    "funds_disbursed": "Funds disbursed",
     "funds_committed": "Funds committed",
     "students_supported": "Students supported",
     "unfunded_eligible": "Unfunded eligible",
@@ -14,9 +23,14 @@
     "raisedHint": "{{amount}} raised from donors",
     "reached": "Districts reached",
     "ofDistricts": "{{n}} of 64",
-    "highestIn": "highest in {{district}}"
+    "highestIn": "highest in {{district}}",
+    "disbursedHint": "paid to students · {{amount}} committed in approved awards"
   },
-  "view": { "label": "View", "map": "Map", "table": "Table" },
+  "view": {
+    "label": "View",
+    "map": "Map",
+    "table": "Table"
+  },
   "legend": {
     "low": "Low",
     "high": "High",
@@ -24,7 +38,9 @@
     "source": "Boundaries:",
     "unmapped": "{{n}} rows without a matching district: {{list}}"
   },
-  "table": { "district": "District" },
+  "table": {
+    "district": "District"
+  },
   "top": "Top districts",
   "noTop": "No activity for this metric yet.",
   "unmet": {
@@ -47,7 +63,12 @@
     "unfunded": "Unfunded",
     "unknown": "Not specified",
     "noUpazilas": "No upazila data yet.",
-    "programmes": "Active programmes here"
+    "programmes": "Active programmes here",
+    "m": {
+      "funds_disbursed": "Disbursed",
+      "funds_committed": "Committed",
+      "unfunded_eligible": "Unfunded"
+    }
   },
   "landing": {
     "eyebrow": "Regional impact",
@@ -59,5 +80,20 @@
     "unfunded": "eligible students still waiting",
     "openMap": "Open full map",
     "mapNote": "64 districts · per-district figures are available to verified providers"
+  },
+  "map": {
+    "aria": "Interactive map of Bangladesh districts",
+    "layers": "Map layers",
+    "mode": {
+      "areas": "Districts",
+      "heat": "Heatmap",
+      "both": "Both"
+    },
+    "backToBd": "All of Bangladesh",
+    "full": "Full screen",
+    "exitFull": "Close",
+    "hotspot": "Need hotspot",
+    "hotspotKey": "Most applicants still unfunded",
+    "hint": "Hover a district for its figure, click to zoom into its upazilas. Ctrl/⌘ + scroll to zoom."
   }
 }

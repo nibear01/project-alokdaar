@@ -93,6 +93,7 @@ Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HE
 
 On `feature/module3` (from main 8ea5491; `module2` deleted after PR #9):
 - **Analytics (FR-M3-04 / M6.8):** `server/src/modules/analytics` + `client/src/features/analytics` (provider + admin nav "Analytics"). Filters by programme, region, date range (presets stay relative), week/month buckets in Dhaka time; KPI tiles, 3 time charts, approval-rate and fund-utilisation bars, programme + region tables; CSV + PDF export (pdfkit, English-only fonts); saved report configs (`report_configs`, owner-only, unique name). Spec: `documents/api-flows/analytics.md`.
+- **Impact map:** rebuilt with Leaflet 1.9.4 + leaflet.heat on OpenStreetMap tiles (no key; CARTO tiles now need a key — don't use them). Geo files in `client/public/geo/` from `client/scripts/build-geo.mjs`. Real `funds_disbursed`; admin provider filter; district panel follows filters + provider scope (was leaking other providers' data).
 - Recharts is lazy-loaded with the Analytics page (main bundle unchanged ~266 kB gzip).
 - `services/ocr.js`: tesseract worker now has an `errorHandler`; before, a failed language download (offline, empty `.ocr-cache`) crashed the whole API at start-up.
 
@@ -172,6 +173,7 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - `express-rate-limit` counters are per process; with N API copies the effective limit is N×.
 - `.env` is never committed; treat `GOOGLE_REFRESH_TOKEN` and API keys like passwords.
 - tesseract.js re-throws failed jobs as uncaught errors unless `createWorker` gets an `errorHandler`.
+- Leaflet custom panes above the overlay pane (heat, mask) need `pointerEvents = 'none'` or they swallow hover/click on districts.
 - Analytics PDFs use pdfkit standard fonts: Latin only, Bangla text would print as `?`.
 - A stale dev server may hold port 4000 — restart it after pulling, or test on another `PORT`.
 
