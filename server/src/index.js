@@ -14,6 +14,7 @@ import notificationRoutes from './modules/notifications/routes.js';
 import donationRoutes from './modules/donations/routes.js';
 import dropoutRoutes from './modules/dropout/routes.js';
 import impactRoutes from './modules/impact/routes.js';
+import analyticsRoutes from './modules/analytics/routes.js'; // FR-M3-04 (Naved)
 import profileRoutes from './modules/profiles/routes.js';
 import { router as providerProfileRoutes } from './modules/profiles/providerProfile.js';
 import { adminRouter as profileRequestAdminRoutes, studentRouter as profileRequestRoutes } from './modules/profiles/changeRequests.js';
@@ -79,6 +80,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api', donationRoutes);
 app.use('/api/dropout', dropoutRoutes);
 app.use('/api', impactRoutes);
+app.use('/api/analytics', analyticsRoutes); // after impact: /api/analytics/overview lives there
 app.use('/api', renewalRoutes); // FR-M1-03 renewal (provider-only decisions, student read)
 app.use('/api/me', profileRoutes);
 app.use('/api/me', profileRequestRoutes);
@@ -180,6 +182,13 @@ app.get('/api', (_req, res) => {
       'GET  /api/impact/summary',
       'GET  /api/impact/districts/:district',
       'GET  /api/analytics/overview',
+      'GET  /api/analytics/options',
+      'GET  /api/analytics/dashboard',
+      'GET  /api/analytics/export?format=csv|pdf',
+      'GET  /api/analytics/reports',
+      'POST /api/analytics/reports',
+      'PATCH /api/analytics/reports/:id',
+      'DELETE /api/analytics/reports/:id',
       'GET  /api/me/records',
       'POST /api/me/academic',
       'POST /api/me/household',
