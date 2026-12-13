@@ -83,6 +83,28 @@ function CampaignStrip() {
   );
 }
 
+/**
+ * Hand-drawn pointer from the headline side to the student photo: rises, loops
+ * once and points at the photo. Draws itself on load, then the dashes keep
+ * flowing toward the photo. Wide screens only (see .hero-arrow in index.css).
+ */
+const ARROW_PATH = 'M 12,150 C 4,100 16,52 50,48 C 84,44 90,100 66,106 C 44,111 44,70 78,56 C 112,42 160,40 204,50';
+function HeroArrow() {
+  return (
+    <svg className="hero-arrow" width="160" height="116" viewBox="0 0 220 160" fill="none" aria-hidden>
+      <defs>
+        <mask id="hero-arrow-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="160">
+          <path className="hero-arrow-reveal" d={ARROW_PATH} pathLength="1" stroke="white" strokeWidth="14" strokeLinecap="round" />
+        </mask>
+      </defs>
+      <g mask="url(#hero-arrow-mask)">
+        <path className="hero-arrow-dash" d={ARROW_PATH} stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeDasharray="7 9" />
+      </g>
+      <path className="hero-arrow-head" d="M 189,36 L 205,50 L 190,64" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** [icon, tone] for the four "How it works" steps (landing.how1..4). */
 const HOW_STEPS = [['search', 'good'], ['clipboard', 'info'], ['chart', 'warn'], ['handHeart', 'dark']];
 const TRUST_ICONS = ['link', 'scan', 'users', 'eyeOff'];
@@ -110,6 +132,7 @@ export default function Landing({ extraSections = [] }) {
             <HeroStats />
           </div>
           <div className="relative flex min-h-[260px] items-center justify-center md:min-h-[360px]">
+            <HeroArrow />
             {/* glow + student photo (black-and-white, colour on hover) */}
             <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber/30 blur-3xl" aria-hidden />
             <div className="hero-photo relative aspect-square w-full max-w-[300px] md:max-w-[380px]">
