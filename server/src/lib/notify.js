@@ -1,8 +1,9 @@
+import { sendEmail } from '../services/email.js';
 import * as sms from '../services/sms.js';
 import { publishNotification } from '../realtime/publish.js';
 
 /**
- * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (SendGrid REST)
+ * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (Brevo or SendGrid, services/email.js)
  * and SMS (BulkSMSBD/Twilio) honour the user's notification_preferences and are
  * skipped when the gateway is unconfigured. External sends carry timeouts so a
  * caller's transaction can never hang on a slow gateway.
@@ -49,39 +50,17 @@ export async function notify(
   // commits, never if it rolls back (payload is clipped well under pg's 8 KB cap).
   await publishNotification(client, inApp);
 
-  // email — SendGrid REST v3 with timeout; no SDK import inside the transaction
-  // Seeded/demo accounts use reserved domains (alokdaar.local, *.test, example.com):
-  // never send to them — bounces hurt the sender's reputation and can get the
-  // SendGrid account suspended.
-  const undeliverable = /@(?:[^@]+\.)?(?:local|localhost|test|invalid|example)$|@example\.(?:com|org|net)$/i.test(user.email || '');
+  // email — services/email.js (Brevo/SendGrid REST, 8 s timeout, never throws;
+  // demo addresses like *@alokdaar.local are skipped there)
   let emailStatus = 'skipped';
-  if (!user.email_enabled || undeliverable) emailStatus = 'skipped';
-  else if (process.env.SENDGRID_API_KEY && user.email) {
-    try {
-      const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          personalizations: [{ to: [{ email: user.email, name: user.name }] }],
-          from: {
-            email:
-              process.env.SENDGRID_FROM_EMAIL ||
-              process.env.FROM_EMAIL ||
-              'noreply@alokdaar.local',
-            name: process.env.APP_NAME || 'Alokdaar',
-          },
-          subject: title || 'Alokdaar update',
-          content: [{ type: 'text/plain', value: body || title || '' }],
-        }),
-        signal: AbortSignal.timeout(8_000),
-      });
-      emailStatus = res.ok || res.status === 202 ? 'sent' : 'failed';
-    } catch {
-      emailStatus = 'failed';
-    }
+  if (user.email_enabled && user.email) {
+    const r = await sendEmail({
+      to: user.email,
+      name: user.name,
+      subject: title || 'Alokdaar update',
+      text: body || title || '',
+    });
+    emailStatus = r.status;
   }
   await insert('email', emailStatus);
 
