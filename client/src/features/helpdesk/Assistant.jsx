@@ -4,8 +4,9 @@
  * FR: FR-AI-01 (assistant with live data, suggest-before-ticket), FR-AI-02 (escalate), FR-AI-05 (mobile)
  * FIGMA: H2-1 AI assistant chat (EN + বাংলা) · H2-2 Escalate to ticket · H2-3 My tickets
  * API: POST /api/assistant/chat · GET /api/tickets/mine · POST /api/tickets
- * PURPOSE: Chat that answers from open programmes and the student's own
- *          account (in the current UI language), shows programme cards inside
+ * PURPOSE: Chat that answers from the help knowledge bundle (OKF articles),
+ *          open programmes and the student's own account (in the current UI
+ *          language), shows the help articles it used and programme cards inside
  *          answers, and offers "Not the answer? Create a ticket" with the
  *          conversation attached. Second tab lists the student's tickets.
  */
@@ -35,6 +36,43 @@ function Bubble({ role, children }) {
   );
 }
 
+/** The help articles an answer came from; each expands to show its text. */
+function Sources({ sources }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(null);
+  return (
+    <div className="ml-10 space-y-2">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t('helpdesk:chat.sources')}</p>
+      <div className="flex flex-wrap gap-2">
+        {sources.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            title={s.description}
+            aria-expanded={open === s.id}
+            onClick={() => setOpen(open === s.id ? null : s.id)}
+            className={cx('inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
+              open === s.id ? 'border-forest bg-forest text-white' : 'border-line bg-surface hover:border-sage')}
+          >
+            <Icon name="file" className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{s.title}</span>
+          </button>
+        ))}
+      </div>
+      {sources.filter((s) => s.id === open).map((s) => (
+        <div key={s.id} className="rounded-xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed">
+          <p className="font-semibold">{s.title}</p>
+          {s.stale && <p className="mt-1 text-xs text-amber-ink">{t('helpdesk:chat.staleArticle')}</p>}
+          <p className="mt-1.5 whitespace-pre-line text-muted">{s.excerpt}</p>
+          <button type="button" className="mt-2 text-xs font-semibold text-leaf hover:underline" onClick={() => setOpen(null)}>
+            {t('helpdesk:chat.hideArticle')}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Chat({ onEscalate }) {
   const { t, i18n } = useTranslation();
   const [messages, setMessages] = useState([]);
@@ -53,7 +91,7 @@ function Chat({ onEscalate }) {
     setBusy(true);
     try {
       const res = await api('/assistant/chat', { method: 'POST', body: { message, history: history.slice(-20), locale: i18n.language === 'bn' ? 'bn' : 'en' } });
-      setMessages((m) => [...m, { role: 'assistant', content: res.reply, programs: res.programs, suggest: res.suggest_ticket, provider: res.provider }]);
+      setMessages((m) => [...m, { role: 'assistant', content: res.reply, programs: res.programs, sources: res.sources, suggest: res.suggest_ticket, provider: res.provider }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', content: err.message, error: true }]);
     } finally {
@@ -82,6 +120,7 @@ function Chat({ onEscalate }) {
                 <p className="mt-2 text-[11px] text-muted">{t('helpdesk:chat.devNote')}</p>
               )}
             </Bubble>
+            {m.sources?.length > 0 && <Sources sources={m.sources} />}
             {m.programs?.length > 0 && (
               <div className="ml-10 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {m.programs.map((p) => (

@@ -1,5 +1,6 @@
 import { query } from '../../config/db.js';
 import * as gemini from '../../services/gemini.js';
+import { knowledge, search as searchKnowledge } from '../../services/knowledge.js';
 
 function err(message, code, status = 400) {
   const e = new Error(message);
@@ -26,7 +27,7 @@ async function retrieve(user, question) {
      ORDER BY deadline ASC NULLS LAST LIMIT 3`,
   );
 
-  const ctx = { programs: openPrograms, documents: [], applications: [], payments: [] };
+  const ctx = { programs: openPrograms, programsMatched: matched.length > 0, documents: [], applications: [], payments: [] };
   if (user.role !== 'student') return ctx;
 
   const [docs, apps, pays] = await Promise.all([
@@ -59,7 +60,7 @@ const KIND = {
  * keyword, facts only from the retrieval above. `suggest` marks questions a
  * person should handle.
  */
-function devAnswer(question, ctx, locale) {
+function devAnswer(question, ctx, locale, articles = []) {
   const bn = locale === 'bn';
   const q = question.toLowerCase();
   const has = (re) => re.test(q);
@@ -122,7 +123,16 @@ function devAnswer(question, ctx, locale) {
       : 'Each programme scores applicants on three parts: merit (CGPA), need (household income per member and number of earners) and attendance. The provider sets the weights, which always add up to 100%. Lower income per family member means a higher need score; every rank comes with its breakdown.');
   }
 
-  if (!out.length && ctx.programs.length) {
+  // How-to questions: answer from the best help article (OKF bundle).
+  let usedArticle = null;
+  if (articles.length && (!out.length || articles[0].score >= 8)) {
+    usedArticle = articles[0];
+    const text = usedArticle.text.length > 900 ? `${usedArticle.text.slice(0, 900).replace(/\s+\S*$/, '')}…` : usedArticle.text;
+    out.push(out.length ? `${bn ? 'সাহায্য-নিবন্ধ থেকে' : 'From the help article'} “${usedArticle.title}”:\n${text}` : text);
+  }
+
+  const asksForPrograms = /scholarship|programme|program|open|apply|বৃত্তি|প্রোগ্রাম/.test(q);
+  if (!out.length && ctx.programs.length && asksForPrograms) {
     out.push((bn ? 'এখনও খোলা আছে: ' : 'Programmes still open for you: ')
       + ctx.programs.map((p) => `${p.title} (${taka(p.amount_per_student)}${p.deadline ? `, ${bn ? 'শেষ' : 'closes'} ${day(p.deadline, bn)}` : ''})`).join('; ') + '.');
   }
@@ -132,38 +142,77 @@ function devAnswer(question, ctx, locale) {
       ? 'এটা আমি আপনার অ্যাকাউন্ট বা কোনো খোলা প্রোগ্রামের সাথে মেলাতে পারিনি। অন্যভাবে জিজ্ঞেস করুন, অথবা টিকেট খুলুন — হেল্প ডেস্কের একজন দায়িত্ব নেবেন।'
       : 'I could not match that to your account or an open programme. Try rephrasing, or create a ticket and a person from the help desk will take over.');
   }
-  return { reply: out.join('\n\n'), suggest };
+  return { reply: out.join('\n\n'), suggest, usedArticle, listedPrograms: out.length > 0 && !usedArticle && asksForPrograms };
 }
 
+/** Help articles for a question; never lets a broken bundle break the chat. */
+function findArticles(message, locale, role) {
+  try {
+    return searchKnowledge(knowledge(), message, { lang: locale, role, k: 3 });
+  } catch (e) {
+    console.error('[assistant] knowledge bundle unavailable:', e.message);
+    return [];
+  }
+}
+
+const sourceOf = (a) => ({ id: a.id, title: a.title, description: a.description, excerpt: a.text, stale: a.stale });
+
 /**
- * Assistant chat (FR-AI-01): retrieval + Gemini when configured, deterministic
- * dev answer otherwise. Always returns programme cards + a suggest_ticket flag
+ * Assistant chat (FR-AI-01), retrieval-augmented from two places:
+ *  - the user's live records (programmes, documents, applications, payments);
+ *  - the help knowledge bundle (OKF v0.2 markdown in server/knowledge, BM25).
+ * Gemini writes the answer from those facts when configured; otherwise the
+ * deterministic dev answer is used. Returns the cited help articles as
+ * `sources`, programme cards only when relevant, and a suggest_ticket flag
  * ("answer before ticket creation", ARCHITECTURE §5.8).
  */
 export async function chat(user, { message, history = [], locale = 'en' }) {
-  const ctx = await retrieve(user, message);
-  const fallback = devAnswer(message, ctx, locale);
+  const [ctx, articles] = await Promise.all([
+    retrieve(user, message),
+    Promise.resolve(findArticles(message, locale, user.role)),
+  ]);
+  const fallback = devAnswer(message, ctx, locale, articles);
   let reply = fallback.reply;
   let suggest = fallback.suggest;
   let provider = 'dev';
+  let sources = fallback.usedArticle ? [sourceOf(fallback.usedArticle)] : [];
+  let showPrograms = ctx.programsMatched || fallback.listedPrograms;
+
   if (gemini.isConfigured()) {
     try {
+      const help = articles.length
+        ? articles.map((a, i) => `[${i + 1}] ${a.title}\n${a.text}`).join('\n\n')
+        : '(none matched)';
       const sys =
         `You are the Alokdaar scholarship platform assistant for Bangladesh students. ` +
         `Answer in ${locale === 'bn' ? 'Bangla' : 'English'}, briefly and concretely, amounts in ৳. ` +
-        `Use ONLY these facts. Open programmes: ${JSON.stringify(ctx.programs)}. ` +
-        `The user's documents: ${JSON.stringify(ctx.documents)}. Applications: ${JSON.stringify(ctx.applications)}. ` +
-        `Payment schedule: ${JSON.stringify(ctx.payments)}. ` +
-        `If the facts do not answer the question, say so and suggest creating a ticket.`;
+        `Use ONLY the facts below. For questions about the user's own account use their records; ` +
+        `for how-to and rules questions use the help articles and cite them like [1]. ` +
+        `Never invent rules, dates or amounts that are not below. ` +
+        `If the facts do not answer the question, say so and suggest creating a ticket.\n\n` +
+        `HELP ARTICLES:\n${help}\n\n` +
+        `OPEN PROGRAMMES: ${JSON.stringify(ctx.programs)}\n` +
+        `USER'S DOCUMENTS: ${JSON.stringify(ctx.documents)}\nAPPLICATIONS: ${JSON.stringify(ctx.applications)}\n` +
+        `PAYMENT SCHEDULE: ${JSON.stringify(ctx.payments)}`;
       const convo = history.slice(-6).map((m) => `${m.role}: ${m.content}`).join('\n');
       reply = await gemini.generate(`${convo}\nuser: ${message}`, { system: sys });
       suggest = /ticket|টিকেট/i.test(reply);
       provider = 'gemini';
+      // Keep only the articles the answer actually cites; programme cards only when it names one.
+      const cited = new Set([...reply.matchAll(/\[(\d)\]/g)].map((m) => Number(m[1]) - 1));
+      sources = articles.filter((_, i) => cited.has(i)).map(sourceOf);
+      showPrograms = ctx.programs.some((p) => reply.includes(p.title));
     } catch {
       /* keep the deterministic answer */
     }
   }
-  return { reply, provider, programs: ctx.programs, suggest_ticket: suggest };
+  return {
+    reply,
+    provider,
+    programs: showPrograms ? ctx.programs : [],
+    sources,
+    suggest_ticket: suggest,
+  };
 }
 
 // ---- reviewer summary + originality flag (FR-AI-04, H2-7 → N1-3) ----

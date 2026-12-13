@@ -7,9 +7,29 @@ answers from the SAME live retrieval, so every flow runs in dev.
 ## Assistant (FR-AI-01, H2-1)
 
 `POST /api/assistant/chat` (any role) — `{ message, history?, locale: en|bn }` →
-`{ reply, provider: gemini|dev, programs: [cards], suggest_ticket }`.
-Retrieval before answering: open programmes matching the question + the student's
-own document/application counts ("answer before ticket creation", ARCH §5.8).
+`{ reply, provider: gemini|dev, programs: [cards], sources: [{ id, title, description, excerpt, stale }], suggest_ticket }`.
+
+Retrieval before answering (RAG, "answer before ticket creation", ARCH §5.8), from two places:
+
+1. **The user's live records:** open programmes matching the question, plus the student's documents,
+   applications and payment schedule.
+2. **Help articles:** an [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+   bundle in `server/knowledge/` (15 topics × English + Bangla, `type: Help Article`).
+   `server/src/services/knowledge.js` parses the frontmatter, rejects non-conformant files, splits each
+   article by heading and ranks the sections with BM25 in memory. This needs no embeddings API, no vector
+   database and no cost. Bangla is matched in Bangla, with light suffix stripping. An English question
+   asked in the Bangla UI falls back to the article's Bangla translation. Deprecated articles are skipped,
+   and articles past `stale_after` are flagged.
+
+Gemini (free tier) writes the answer from both and cites articles as `[1]`; only the cited articles come
+back in `sources`. Without a Gemini key, the deterministic answer uses the account facts plus the best
+article's text. A question that matches neither gets "create a ticket" (`suggest_ticket: true`).
+Programme cards are returned only when the question or answer is about programmes.
+
+**Adding or changing an article:** edit or add `server/knowledge/{en,bn}/<topic>.md`. Every file needs
+frontmatter with `type`; give it `title`, `description`, `tags`, `lang`, `translation` (the path of the
+other-language copy) and `generated`/`stale_after`. Add a line to that folder's `index.md` and an entry to
+`log.md`. `npm test` (test/knowledge.test.js) checks conformance, en/bn pairs and links.
 
 ## Tickets (FR-AI-02/03, H2-2..H2-6)
 
