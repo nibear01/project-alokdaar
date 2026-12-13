@@ -18,10 +18,12 @@ test('every concept has frontmatter with a non-empty type (OKF §11)', () => {
 });
 
 test('bundle root index declares okf_version and reserved files carry no concepts', () => {
-  const root = readFileSync(join(DEFAULT_DIR, 'index.md'), 'utf8');
+  // Windows checkouts may have CRLF line endings (core.autocrlf).
+  const read = (f) => readFileSync(join(DEFAULT_DIR, f), 'utf8').replace(/\r\n/g, '\n');
+  const root = read('index.md');
   assert.match(root, /^---\nokf_version: "0\.2"\n---/);
   assert.ok(!concepts.some((c) => /(^|\/)(index|log)$/.test(c.id)));
-  assert.match(readFileSync(join(DEFAULT_DIR, 'log.md'), 'utf8'), /^## \d{4}-\d{2}-\d{2}$/m);
+  assert.match(read('log.md'), /^## \d{4}-\d{2}-\d{2}$/m);
 });
 
 test('every article has a translation in the other language, and they point at each other', () => {
