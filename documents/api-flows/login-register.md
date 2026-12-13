@@ -52,7 +52,7 @@ Content-Type: application/json
 1. Pre-check email (friendly 409) — DB unique constraint is the race-condition backstop.
 2. Hash password (bcrypt, cost 12) → insert user (`email_verified = false`).
 3. Generate 6-digit OTP → store **SHA-256 hash** + 10 min expiry.
-4. Email OTP via SendGrid; if `SENDGRID_API_KEY` empty (dev), OTP is logged to console.
+4. Email OTP via nodemailer (`services/email.js`: Gmail API over HTTPS on Render, or SMTP); with no email credentials (dev), the OTP is logged to the console.
 
 ---
 
@@ -246,7 +246,7 @@ Client                         API                         DB / Email
   │                             │ hash password (bcrypt)      │
   │                             │ insert user                 │──► users
   │                             │ hash OTP, set expiry        │
-  │                             │ send email                  │──► SendGrid (or console)
+  │                             │ send email                  │──► nodemailer → Gmail (or console)
   │◄──── 201 + user ────────────│                             │
   │                             │                             │
   │ POST /verify-otp            │                             │
@@ -297,5 +297,5 @@ Client                         API                         DB / Email
 | `authJwt` / `requireRole` | `server/src/middleware/auth.js` |
 | JWT sign/verify | `server/src/utils/tokens.js` |
 | Password / OTP / token hashing | `server/src/utils/crypto.js` |
-| Email (SendGrid + dev console) | `server/src/services/email.js` |
+| Email (nodemailer: Gmail API / SMTP + dev console) | `server/src/services/email.js` |
 | Migration | `server/src/db/migrations/002_auth.sql` |

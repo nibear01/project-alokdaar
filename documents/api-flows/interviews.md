@@ -185,7 +185,7 @@ Provider sees it under `bucket=reschedule_requested` and answers via **reschedul
 | `interview_scheduled` | schedule |
 | `interview_rescheduled` | provider reschedule |
 
-Channels per event: `in_app` = `sent`, `email` = `pending→sent/failed` (only if `SENDGRID_API_KEY`), `sms` = `skipped` (no gateway yet).
+Channels per event: `in_app` = `sent`, `email` = `pending→sent/failed` (only when email is configured, see `services/email.js`), `sms` = `skipped` (no gateway yet).
 
 ---
 

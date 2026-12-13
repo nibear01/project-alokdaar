@@ -39,9 +39,9 @@ router.get('/google/status', authJwt, requireRole('admin'), (_req, res) => {
   });
 });
 
-router.get('/google/connect-url', authJwt, requireRole('admin'), (_req, res, next) => {
+router.get('/google/connect-url', authJwt, requireRole('admin'), (req, res, next) => {
   try {
-    res.json({ url: calendar.consentUrl(), redirect_uri: calendar.redirectUri() });
+    res.json({ url: calendar.consentUrl({ gmail: req.query.gmail === '1' }), redirect_uri: calendar.redirectUri() });
   } catch (e) {
     next(Object.assign(e, { status: 400, code: 'GOOGLE_CLIENT_MISSING' }));
   }
@@ -59,9 +59,12 @@ router.get('/google/callback', async (req, res) => {
       return page(res, 400, 'No refresh token returned',
         '<p>Google did not return a refresh token. Remove the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, then run <code>npm run google:connect</code> again.</p>');
     }
-    return page(res, 200, 'Google Calendar connected ✓', `
+    const gmail = String(tokens.scope || '').includes(calendar.GMAIL_SCOPE);
+    const envVar = gmail ? 'GMAIL_REFRESH_TOKEN' : 'GOOGLE_REFRESH_TOKEN';
+    return page(res, 200, gmail ? 'Gmail connected for sending ✓' : 'Google Calendar connected ✓', `
 <p>Copy this line into <code>server/.env</code> (and into the Render environment for production), then restart the API:</p>
-<textarea rows="3" readonly onclick="this.select()">GOOGLE_REFRESH_TOKEN=${esc(tokens.refresh_token)}</textarea>
+<textarea rows="3" readonly onclick="this.select()">${envVar}=${esc(tokens.refresh_token)}</textarea>
+${gmail ? '<p>Also set <code>EMAIL_PROVIDER=gmail</code> and <code>EMAIL_FROM</code> to this Gmail address.</p>' : ''}
 <p class="warn">Treat this like a password: never commit it or share it. Scope granted: <code>${esc(tokens.scope || calendar.CALENDAR_SCOPE)}</code>.
 If the OAuth consent screen is still in <b>Testing</b>, Google expires this token after 7 days — publish the app (In production) to keep it.</p>
 <p>You can close this tab.</p>`);

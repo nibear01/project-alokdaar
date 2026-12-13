@@ -2,7 +2,7 @@
 
 Owner: Hemel (22299367). Implements ARCHITECTURE §5.7. `lib/notify.js` now resolves the
 real recipient (email/phone from `users`), honours `notification_preferences`
-(in-app always on), uses SendGrid REST + BulkSMSBD/Twilio behind `services/sms.js`
+(in-app always on), sends email through nodemailer (`services/email.js`) + BulkSMSBD/Twilio behind `services/sms.js`
 with timeouts, and supports `dedupHours` so scheduled reminders never double-send.
 Without gateway keys every external channel records `skipped` — fully runnable in dev.
 

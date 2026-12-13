@@ -3,7 +3,7 @@ import * as sms from '../services/sms.js';
 import { publishNotification } from '../realtime/publish.js';
 
 /**
- * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (Brevo or SendGrid, services/email.js)
+ * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (nodemailer, services/email.js)
  * and SMS (BulkSMSBD/Twilio) honour the user's notification_preferences and are
  * skipped when the gateway is unconfigured. External sends carry timeouts so a
  * caller's transaction can never hang on a slow gateway.
@@ -50,7 +50,7 @@ export async function notify(
   // commits, never if it rolls back (payload is clipped well under pg's 8 KB cap).
   await publishNotification(client, inApp);
 
-  // email — services/email.js (Brevo/SendGrid REST, 8 s timeout, never throws;
+  // email — services/email.js (nodemailer via Gmail API or SMTP, 10 s timeout, never throws;
   // demo addresses like *@alokdaar.local are skipped there)
   let emailStatus = 'skipped';
   if (user.email_enabled && user.email) {

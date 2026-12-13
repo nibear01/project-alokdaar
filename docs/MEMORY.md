@@ -74,7 +74,7 @@ project-alokdaar/
 | OCR | Vault field extraction | `OCR_PROVIDER=tesseract` (free, local, eng+ben). Google Vision key returns 403 ACCESS_DENIED (key restricted / API off / no billing) — use `vision` only after fixing it in GCP |
 | Google Calendar | Interview events + Meet | OAuth refresh token (`GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN`); Calendar API must be enabled; consent screen in Testing ⇒ token expires after 7 days (add test users) |
 | SSLCommerz | Donations | skipped for now (dev fallback) |
-| SendGrid | Email | skipped for now |
+| Email (nodemailer) | OTP + notification emails | `EMAIL_PROVIDER=gmail` (Gmail API over HTTPS, works on Render free; `GMAIL_REFRESH_TOKEN` from `npm run google:connect -- --gmail`) or `smtp` (Gmail app password; Render free blocks SMTP ports) |
 | BulkSMSBD / Twilio | SMS + STATUS shortcode | dev fallback |
 | Google Gemini | Assistant + statement summary/originality | dev fallback without key |
 | Map | Impact choropleth | in-repo SVG (no key needed) |

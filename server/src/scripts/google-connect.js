@@ -4,6 +4,11 @@
  * Open the link in a browser, sign in with the Google account that should own the interview
  * calendar, allow access; Google sends you to the API's /api/integrations/google/callback page,
  * which shows GOOGLE_REFRESH_TOKEN to paste into server/.env. The API must be running.
+ *
+ *   npm run google:connect -- --gmail
+ * Same, but asks for permission to send email (services/email.js, EMAIL_PROVIDER=gmail):
+ * sign in with the Gmail account the OTP emails should come from; the page shows
+ * GMAIL_REFRESH_TOKEN instead.
  */
 import dotenv from 'dotenv';
 import path from 'node:path';
@@ -13,7 +18,7 @@ dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '.
 const calendar = await import('../services/calendar.js');
 
 try {
-  const url = calendar.consentUrl();
+  const url = calendar.consentUrl({ gmail: process.argv.includes('--gmail') });
   console.log('\nRedirect URI this link uses (must be listed on your OAuth client):');
   console.log(`  ${calendar.redirectUri()}\n`);
   console.log('Open this link in your browser (valid for 15 minutes):\n');

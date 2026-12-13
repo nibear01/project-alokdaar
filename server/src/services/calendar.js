@@ -17,6 +17,8 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const API = 'https://www.googleapis.com/calendar/v3';
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+/** Lets services/email.js send OTP and notification emails through the Gmail API. */
+export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const TIMEOUT_MS = 10_000;
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Dhaka';
 
@@ -173,13 +175,14 @@ export function verifyState(state) {
   return a.length === b.length && crypto.timingSafeEqual(a, b) && Number(exp) > Date.now();
 }
 
-export function consentUrl() {
+/** `gmail: true` asks for permission to send email instead of managing the calendar. */
+export function consentUrl({ gmail = false } = {}) {
   if (!process.env.GOOGLE_CLIENT_ID) throw new Error('Set GOOGLE_CLIENT_ID (and GOOGLE_CLIENT_SECRET) in server/.env first');
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri(),
     response_type: 'code',
-    scope: CALENDAR_SCOPE,
+    scope: gmail ? GMAIL_SCOPE : CALENDAR_SCOPE,
     access_type: 'offline', // → refresh token
     prompt: 'consent',      // always return a refresh token, even on re-consent
     include_granted_scopes: 'true',
