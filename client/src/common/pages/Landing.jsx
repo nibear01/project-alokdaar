@@ -10,7 +10,7 @@
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../api/useApi.js';
 import { Button, Card, IconBadge, Photo, ProgressBar } from '../components/ui.jsx';
-import BrandMark from '../components/BrandMark.jsx';
+import heroPhoto from '../../assets/student-hero.webp';
 import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, formatTakaShort } from '../lib/format.js';
@@ -109,20 +109,22 @@ export default function Landing({ extraSections = [] }) {
             </div>
             <HeroStats />
           </div>
-          <div className="relative hidden min-h-[360px] md:block" aria-hidden>
-            {/* glow + brand mark */}
-            <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber/30 blur-3xl" />
-            <BrandMark size={200} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-6 drop-shadow-2xl transition-transform duration-500 hover:rotate-0 hover:scale-105" />
+          <div className="relative hidden min-h-[360px] items-center justify-center md:flex">
+            {/* glow + student photo (black-and-white, colour on hover) */}
+            <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber/30 blur-3xl" aria-hidden />
+            <div className="hero-photo relative aspect-square w-full max-w-[380px]">
+              <img src={heroPhoto} alt={t('landing.heroPhotoAlt')} width="720" height="720" loading="eager" />
+            </div>
             {/* floating trust chips */}
-            <div className="absolute right-0 top-6 flex animate-[float_6s_ease-in-out_infinite] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
+            <div aria-hidden className="absolute right-0 top-6 z-10 flex animate-[float_6s_ease-in-out_infinite] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
               <IconBadge name="scan" size="sm" tone="good" />
               <span className="pr-1 text-xs font-semibold">{t('landing.chipOcr')}</span>
             </div>
-            <div className="absolute left-0 top-24 flex animate-[float_7s_ease-in-out_infinite_1s] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
+            <div aria-hidden className="absolute left-0 top-24 z-10 flex animate-[float_7s_ease-in-out_infinite_1s] items-center gap-2 rounded-full bg-white px-3 py-2 shadow-lg">
               <IconBadge name="link" size="sm" tone="dark" />
               <span className="pr-1 text-xs font-semibold">{t('landing.chipLedger')}</span>
             </div>
-            <div className="absolute bottom-8 right-2 flex animate-[float_6.5s_ease-in-out_infinite_0.5s] items-center gap-3 rounded-full bg-white px-4 py-2 shadow-lg">
+            <div aria-hidden className="absolute bottom-8 right-2 z-10 flex animate-[float_6.5s_ease-in-out_infinite_0.5s] items-center gap-3 rounded-full bg-white px-4 py-2 shadow-lg">
               <IconBadge name="flame" size="sm" tone="warn" />
               <span className="text-xs leading-tight"><strong className="block text-sm">{t('landing.funded', { pct: 65 })}</strong>Rural Girls' STEM</span>
             </div>
