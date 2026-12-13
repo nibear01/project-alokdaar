@@ -96,7 +96,8 @@ const STOP = new Set(('a an and are as at be but by can do does for from how i i
 // Common Bangla inflections, longest first: সাক্ষাৎকারের → সাক্ষাৎকার, মিলছে / মিললে → মিল.
 const BN_SUFFIX = /(গুলোর|গুলো|দের|েরা|ের|ছে|লে|তে|কে|টি|টা|ে)$/u;
 const stem = (w) => {
-  if (/^[a-z]+$/.test(w)) return w.length > 4 ? w.replace(/(ies|ing|ed|es|s)$/, (s) => (s === 'ies' ? 'y' : '')) : w;
+  // change / changes / changed / changing → chang
+  if (/^[a-z]+$/.test(w)) return w.length > 4 ? w.replace(/(ies|ing|ed|es|s)$/, (s) => (s === 'ies' ? 'y' : '')).replace(/(?<=\w{4})e$/, '') : w;
   if (/^[\u0980-\u09FF]+$/.test(w)) {
     const cut = w.replace(BN_SUFFIX, '');
     return cut.length >= 2 ? cut : w;
@@ -112,7 +113,7 @@ export function tokens(text) {
 }
 
 // Everyday words → the words the articles use.
-const SYNONYMS = {
+const SYNONYM_WORDS = {
   money: 'payment', stipend: 'payment', paid: 'payment', pay: 'payment', taka: 'payment', instalment: 'installment',
   bkash: 'payment', nagad: 'payment', late: 'payment', cv: 'document', certificate: 'document', paper: 'document',
   file: 'document', photo: 'document', scan: 'document', gpa: 'cgpa', result: 'cgpa', grade: 'cgpa',
@@ -121,6 +122,8 @@ const SYNONYMS = {
   donate: 'donation', donor: 'donation', ticket: 'help', support: 'help', complain: 'help', wrong: 'mismatch',
   টাকা: 'payment', কিস্তি: 'installment', বৃত্তির: 'বৃত্তি',
 };
+// Stemmed the same way as the text, so "change" and "changing" both find "edit".
+const SYNONYMS = Object.fromEntries(Object.entries(SYNONYM_WORDS).map(([k, v]) => [stem(k), stem(v)]));
 const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, SYNONYMS[t]] : [t]));
 
 /**
@@ -133,6 +136,9 @@ export function buildIndex(concepts) {
   for (const c of concepts) {
     if (c.status === 'deprecated') continue;
     const head = `${c.title} ${c.description} ${c.tags.join(' ')}`;
+    // What the article is about (head) and every word it contains, for the relevance check in search().
+    c.headTerms = new Set(expand(tokens(head)));
+    c.allTerms = new Set([...c.headTerms, ...c.sections.flatMap((x) => expand(tokens(`${x.heading} ${x.text}`)))]);
     c.sections.forEach((s, i) => {
       const h = tokens(head);
       const terms = expand([...h, ...h, ...h, ...tokens(s.heading), ...tokens(s.text)]);
@@ -172,8 +178,14 @@ const forRole = (c, role) => !role || role === 'admin' || !c.audience.length || 
  * translation so the reply language stays consistent.
  */
 export function search(index, question, { lang = 'en', role, k = 3, minScore = 1.5, now = new Date() } = {}) {
-  const terms = expand(tokens(question));
+  const words = [...new Set(tokens(question))];
+  const terms = expand(words);
   if (!terms.length) return [];
+  const has = (set, w) => set.has(w) || (SYNONYMS[w] && set.has(SYNONYMS[w]));
+  // Keyword scores alone can't tell "cricket score today" from "how is the score calculated":
+  // the article must be about a word in the question, and contain at least half of its words.
+  const relevant = (c) => words.some((w) => has(c.headTerms, w))
+    && words.filter((w) => has(c.allTerms, w)).length >= Math.ceil(words.length / 2);
   const asked = new Set(terms);
   const scored = bm25(index, terms)
     .map((s) => {
@@ -183,7 +195,7 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
       if (!forRole(s.d.concept, role)) score *= 0.75;
       return { ...s, score };
     })
-    .filter((s) => s.score >= minScore);
+    .filter((s) => s.score >= minScore && relevant(s.d.concept));
   const rank = (want) => {
     const per = new Map(); // concept id → its sections, best first
     for (const s of scored) {

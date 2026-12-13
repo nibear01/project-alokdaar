@@ -136,6 +136,19 @@ function devAnswer(question, ctx, locale, articles = []) {
     out.push((bn ? 'এখনও খোলা আছে: ' : 'Programmes still open for you: ')
       + ctx.programs.map((p) => `${p.title} (${taka(p.amount_per_student)}${p.deadline ? `, ${bn ? 'শেষ' : 'closes'} ${day(p.deadline, bn)}` : ''})`).join('; ') + '.');
   }
+  // Greetings and small talk: introduce what the assistant can do instead of offering a ticket.
+  if (!out.length && isSmallTalk(q)) {
+    const thanks = /thank|thanks|ধন্যবাদ/.test(q);
+    out.push(bn
+      ? `${thanks ? 'আপনাকেও ধন্যবাদ!' : 'হ্যালো! আমি আলোকদারের সহকারী।'} আমি এসব নিয়ে সাহায্য করতে পারি:\n`
+        + '• আপনার আবেদনের অবস্থা ও সাক্ষাৎকার\n• বৃত্তির টাকা ও কিস্তির তারিখ\n• ডকুমেন্ট আপলোড, বাতিল ও অমিল ঠিক করা\n'
+        + '• যোগ্যতা, র‍্যাঙ্কিং ও নবায়নের নিয়ম\n\nনিচের কোনো প্রশ্ন বেছে নিন, অথবা নিজের ভাষায় জিজ্ঞেস করুন।'
+      : `${thanks ? "You're welcome!" : "Hi! I'm Alokdaar's assistant."} I can help with:\n`
+        + '• the status of your applications and interviews\n• stipend payments and installment dates\n'
+        + '• uploading documents, rejections and fixing mismatches\n• eligibility, ranking and renewal rules\n\n'
+        + 'Pick a question below or ask in your own words.');
+  }
+
   if (!out.length) {
     suggest = true;
     out.push(bn
@@ -143,6 +156,13 @@ function devAnswer(question, ctx, locale, articles = []) {
       : 'I could not match that to your account or an open programme. Try rephrasing, or create a ticket and a person from the help desk will take over.');
   }
   return { reply: out.join('\n\n'), suggest, usedArticle, listedPrograms: out.length > 0 && !usedArticle && asksForPrograms };
+}
+
+const SMALL_TALK = /^(hi+|hello+|hey+|hiya|yo|salam|assalamu ?alaikum|as-?salamu alaikum|good (morning|afternoon|evening|night)|thanks?|thank you|thx|ok(ay)?|help|who are you|what can you do|how are you|হ্যালো|হাই|সালাম|আসসালামু আলাইকুম|ধন্যবাদ|শুভ সকাল|কেমন আছেন|সাহায্য|তুমি কে|আপনি কে)(?![\p{L}\p{M}\p{N}])/u; // \b is ASCII-only, so it fails on Bangla
+/** A greeting, thanks or "what can you do" with no real question after it. */
+export function isSmallTalk(q) {
+  const t = q.trim().replace(/[!.?,।\s]+$/u, '');
+  return SMALL_TALK.test(t) && t.split(/\s+/).length <= 5;
 }
 
 /** Help articles for a question; never lets a broken bundle break the chat. */
@@ -189,6 +209,7 @@ export async function chat(user, { message, history = [], locale = 'en' }) {
         `Use ONLY the facts below. For questions about the user's own account use their records; ` +
         `for how-to and rules questions use the help articles and cite them like [1]. ` +
         `Never invent rules, dates or amounts that are not below. ` +
+        `If the user only greets or thanks you, reply warmly in one or two lines and say what you can help with. ` +
         `If the facts do not answer the question, say so and suggest creating a ticket.\n\n` +
         `HELP ARTICLES:\n${help}\n\n` +
         `OPEN PROGRAMMES: ${JSON.stringify(ctx.programs)}\n` +

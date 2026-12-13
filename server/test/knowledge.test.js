@@ -101,6 +101,11 @@ test('off-topic questions match nothing, so the assistant offers a ticket instea
   assert.deepEqual(search(index, 'weather in dhaka today', { lang: 'en' }), []);
   assert.deepEqual(search(index, 'what is the capital of france', { lang: 'en' }), []);
   assert.deepEqual(search(index, '???', { lang: 'en' }), []);
+  // One shared word is not enough: "history" (Change history) and "score" (ranking).
+  assert.deepEqual(search(index, 'history of bangladesh', { lang: 'en' }), []);
+  assert.deepEqual(search(index, 'cricket score today', { lang: 'en' }), []);
+  assert.equal(top('how is the score calculated'), 'en/ranking');
+  assert.equal(top('how do I change my name'), 'en/profile-changes');
 });
 
 test('a hit carries plain text with the summary, and flags stale articles (OKF §5.5)', () => {
@@ -116,4 +121,14 @@ test('deprecated concepts are not searched (OKF §5.4)', () => {
   const c = { ...concepts.find((x) => x.id === 'en/payments'), status: 'deprecated' };
   const idx = buildIndex([c]);
   assert.deepEqual(search(idx, 'stipend payment', { lang: 'en' }), []);
+});
+
+test('greetings and thanks are small talk; real questions that start with hello are not', async () => {
+  const { isSmallTalk } = await import('../src/modules/assistant/service.js');
+  for (const q of ['Hello', 'hi!', 'thanks', 'Thank you.', 'good morning', 'হ্যালো', 'ধন্যবাদ', 'আসসালামু আলাইকুম', 'what can you do?']) {
+    assert.ok(isSmallTalk(q.toLowerCase()), q);
+  }
+  for (const q of ['hello, when will my stipend arrive?', 'hi my document was rejected what should i do', 'history']) {
+    assert.ok(!isSmallTalk(q), q);
+  }
 });

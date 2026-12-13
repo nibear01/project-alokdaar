@@ -2,7 +2,7 @@
 type: Help Article
 title: "Changing your profile details"
 description: "Empty profile fields are saved straight away; changing a value already on file is sent to an admin for approval."
-tags: [profile, account]
+tags: [profile, account, name, phone, district, institution]
 lang: en
 audience: [student]
 translation: /bn/profile-changes.md

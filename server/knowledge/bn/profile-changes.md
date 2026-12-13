@@ -2,7 +2,7 @@
 type: Help Article
 title: "প্রোফাইলের তথ্য পরিবর্তন"
 description: "খালি ঘর সাথে সাথে সংরক্ষিত হয়; আগে থেকে থাকা কোনো মান বদলালে তা অ্যাডমিনের অনুমোদনের জন্য যায়।"
-tags: [profile, account, প্রোফাইল]
+tags: [profile, account, name, phone, district, institution, প্রোফাইল, নাম, ফোন]
 lang: bn
 audience: [student]
 translation: /en/profile-changes.md
