@@ -13,7 +13,8 @@
     "db:seed": "node src/db/seed.js",
     "db:seed:demo": "node src/db/seed-demo.js",
     "test": "node --test",
-    "google:connect": "node src/scripts/google-connect.js"
+    "google:connect": "node src/scripts/google-connect.js",
+    "gemini:check": "node src/scripts/gemini-check.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

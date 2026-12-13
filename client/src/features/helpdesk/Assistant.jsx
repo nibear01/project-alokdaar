@@ -116,7 +116,7 @@ function Chat({ onEscalate }) {
           <div key={i} className="space-y-2">
             <Bubble role={m.role}>
               <p className={cx('whitespace-pre-line', m.error && 'text-danger')}>{m.content}</p>
-              {m.provider === 'dev' && i === messages.length - 1 && (
+              {m.provider === 'okf' && i === messages.length - 1 && (
                 <p className="mt-2 text-[11px] text-muted">{t('helpdesk:chat.devNote')}</p>
               )}
             </Bubble>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  DEFAULT_DIR, buildIndex, loadBundle, parseConcept, search, sections, tokens,
+  DEFAULT_DIR, answerQuestion, buildIndex, loadBundle, parseConcept, search, sections, tokens,
 } from '../src/services/knowledge.js';
 
 const concepts = loadBundle();
@@ -131,4 +131,50 @@ test('greetings and thanks are small talk; real questions that start with hello 
   for (const q of ['hello, when will my stipend arrive?', 'hi my document was rejected what should i do', 'history']) {
     assert.ok(!isSmallTalk(q), q);
   }
+});
+
+// ---- extractive answers (no AI model) ----
+
+const ask = (q, lang = 'en') => answerQuestion(index, q, { lang, role: 'student' });
+
+test('a general question gets the summary plus the matching list, not the whole article', () => {
+  const r = ask('how eligibility works?');
+  assert.equal(r.article.id, 'en/eligibility');
+  assert.match(r.answer.text, /The criteria a programme can set:\n• Minimum grade/);
+  assert.doesNotMatch(r.answer.text, /Tips/);
+});
+
+test('a specific question gets the one sentence that answers it', () => {
+  assert.match(ask('my stipend is late').answer.text, /If money hasn't arrived 3 days after the due date, create a help-desk ticket\./);
+  assert.match(ask('what if my document is rejected').answer.text, /After a rejection, use Re-upload\./);
+  assert.match(ask('can my GPA be converted to CGPA?').answer.text, /never converted between the two scales/);
+});
+
+test('the article whose answer covers the rarer question words wins', () => {
+  // "change" alone points at profile changes; "interview" + "time" point at interviews.
+  const r = ask('can I change my interview time');
+  assert.equal(r.article.id, 'en/interviews');
+  assert.match(r.answer.text, /Request another slot/);
+  assert.ok(r.related.some((h) => h.id === 'en/profile-changes'));
+});
+
+test('Bangla questions get Bangla answers from the Bangla articles', () => {
+  const late = ask('আমার কিস্তি দেরি হচ্ছে', 'bn');
+  assert.equal(late.article.id, 'bn/payments');
+  assert.match(late.answer.text, /৩ দিন পরেও টাকা না এলে/);
+  assert.match(ask('যোগ্যতা কীভাবে ঠিক হয়?', 'bn').answer.text, /প্রোগ্রাম যেসব শর্ত দিতে পারে:\n• ন্যূনতম ফলাফল/);
+});
+
+test('answers only contain text that is in the article', () => {
+  for (const q of ['how eligibility works?', 'my stipend is late', 'how do I donate', 'how do I withdraw my application']) {
+    const r = ask(q);
+    const full = r.article.full.replace(/\s+/g, ' ');
+    for (const line of r.answer.text.split('\n').map((l) => l.replace(/^• /, '').replace(/:$/, '').trim()).filter(Boolean)) {
+      for (const sentence of line.split(/(?<=[.!?])\s+/)) assert.ok(full.includes(sentence.trim()), `"${sentence}" is not in ${r.article.id}`);
+    }
+  }
+});
+
+test('nothing relevant → no answer, so the chat offers a ticket', () => {
+  assert.equal(ask('cricket score today'), null);
 });

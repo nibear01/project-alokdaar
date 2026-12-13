@@ -32,7 +32,7 @@
     "closes": "closes {{date}}",
     "notAnswer": "Not the answer? Create a ticket",
     "suggestTicket": "A person can help with this",
-    "devNote": "Answered from Alokdaar's help articles and live data (AI model not connected in this environment).",
+    "devNote": "Picked from Alokdaar's help articles and your account. Open an article below to read all of it.",
     "sources": "From help articles",
     "showArticle": "Show the article",
     "hideArticle": "Hide the article",

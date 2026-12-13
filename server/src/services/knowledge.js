@@ -97,7 +97,8 @@ const STOP = new Set(('a an and are as at be but by can do does for from how i i
 const BN_SUFFIX = /(গুলোর|গুলো|দের|েরা|ের|ছে|লে|তে|কে|টি|টা|ে)$/u;
 const stem = (w) => {
   // change / changes / changed / changing → chang
-  if (/^[a-z]+$/.test(w)) return w.length > 4 ? w.replace(/(ies|ing|ed|es|s)$/, (s) => (s === 'ies' ? 'y' : '')).replace(/(?<=\w{4})e$/, '') : w;
+  // rejection / rejected → reject
+  if (/^[a-z]+$/.test(w)) return w.length > 4 ? w.replace(/(?<=ct)ion$/, '').replace(/(ies|ing|ed|es|s)$/, (s) => (s === 'ies' ? 'y' : '')).replace(/(?<=\w{4})e$/, '') : w;
   if (/^[\u0980-\u09FF]+$/.test(w)) {
     const cut = w.replace(BN_SUFFIX, '');
     return cut.length >= 2 ? cut : w;
@@ -115,16 +116,16 @@ export function tokens(text) {
 // Everyday words → the words the articles use.
 const SYNONYM_WORDS = {
   money: 'payment', stipend: 'payment', paid: 'payment', pay: 'payment', taka: 'payment', instalment: 'installment',
-  bkash: 'payment', nagad: 'payment', late: 'payment', cv: 'document', certificate: 'document', paper: 'document',
+  bkash: 'payment', nagad: 'payment', late: ['payment', 'arrive'], delay: ['payment', 'arrive'], cv: 'document', certificate: 'document', paper: 'document',
   file: 'document', photo: 'document', scan: 'document', gpa: 'cgpa', result: 'cgpa', grade: 'cgpa',
   cancel: 'withdraw', delete: 'withdraw', change: 'edit', modify: 'edit', update: 'edit', qualify: 'eligibility',
   eligible: 'eligibility', criteria: 'eligibility', apply: 'application', viva: 'interview', meet: 'interview',
   donate: 'donation', donor: 'donation', ticket: 'help', support: 'help', complain: 'help', wrong: 'mismatch',
-  টাকা: 'payment', কিস্তি: 'installment', বৃত্তির: 'বৃত্তি',
+  টাকা: 'payment', কিস্তি: 'installment', বৃত্তির: 'বৃত্তি', শর্ত: 'যোগ্যতা', দেরি: 'টাকা', আসেনি: 'টাকা', পাইনি: 'টাকা',
 };
-// Stemmed the same way as the text, so "change" and "changing" both find "edit".
-const SYNONYMS = Object.fromEntries(Object.entries(SYNONYM_WORDS).map(([k, v]) => [stem(k), stem(v)]));
-const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, SYNONYMS[t]] : [t]));
+// Stemmed the same way as the text, so "change" and "changing" both find "edit". A word may map to several.
+const SYNONYMS = Object.fromEntries(Object.entries(SYNONYM_WORDS).map(([k, v]) => [stem(k), [v].flat().map(stem)]));
+const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, ...SYNONYMS[t]] : [t]));
 
 /**
  * One indexed document per section. Title, description and tags are added to
@@ -181,7 +182,7 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
   const words = [...new Set(tokens(question))];
   const terms = expand(words);
   if (!terms.length) return [];
-  const has = (set, w) => set.has(w) || (SYNONYMS[w] && set.has(SYNONYMS[w]));
+  const has = (set, w) => set.has(w) || (SYNONYMS[w] || []).some((x) => set.has(x));
   // Keyword scores alone can't tell "cricket score today" from "how is the score calculated":
   // the article must be about a word in the question, and contain at least half of its words.
   const relevant = (c) => words.some((w) => has(c.headTerms, w))
@@ -231,10 +232,126 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
       section: sec.heading,
       // The article's summary plus the section that matched, as plain text.
       text: plain(shown === 0 ? sec.text : `${summary.text}\n\n${sec.heading}:\n${sec.text}`),
+      // The whole article, for "read the full article" in the chat.
+      full: plain(c.sections.map((x, i) => (i === 0 ? x.text : `${x.heading}:\n${x.text}`)).join('\n\n')),
       score: Math.round(score * 100) / 100,
       stale: Boolean(c.staleAfter && now >= c.staleAfter), // OKF §5.5
     };
   });
+}
+
+// ---- extractive answers (no AI model) ----
+
+/** A section → answer units: each bullet, and each sentence of a paragraph. */
+function units(section) {
+  const out = [];
+  for (const block of plain(section.text).split(/\n{2,}/)) {
+    const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+    const table = lines.length > 1 && lines.every((l) => / — /.test(l)); // plain() turns table rows into "a — b"
+    if (table || lines.every((l) => /^([-•]|\d+\.)\s/.test(l))) {
+      // Bullets lose their marker; numbered steps keep their number ("4. Verified or Rejected").
+      for (const l of lines) out.push({ text: l.replace(/^[-•]\s+/, ''), bullet: !/^\d+\./.test(l), step: /^\d+\./.test(l) });
+    } else {
+      for (const sentence of lines.join(' ').split(/(?<=[.!?।])\s+(?=\S)/u)) {
+        if (sentence.trim()) out.push({ text: sentence.trim(), bullet: false });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds an answer from an article by picking its passages instead of writing
+ * new text, so it can never state a rule the article doesn't contain.
+ *  - Every bullet and sentence is scored by the question words it contains,
+ *    weighted by how rare each word is in the bundle (IDF); a section whose
+ *    heading matches the question lifts all its lines.
+ *  - The answer leads with the summary's best sentences (the direct answer),
+ *    or with a single passage when it clearly answers better than the summary,
+ *    then adds the best-matching other section as a short labelled list.
+ * Returns { text, sections } — the section headings it drew from — or null.
+ */
+export function extractAnswer(index, question, articleId, { maxSummary = 2, maxSupport = 5 } = {}) {
+  const c = index.concepts.find((x) => x.id === articleId);
+  if (!c) return null;
+  const asked = new Set(expand(tokens(question)));
+  const N = index.docs.length;
+  const idf = (t) => Math.log(1 + (N - (index.df.get(t) || 0) + 0.5) / ((index.df.get(t) || 0) + 0.5));
+  const scoreText = (text) => [...new Set(expand(tokens(text)))].reduce((n, t) => n + (asked.has(t) ? idf(t) : 0), 0);
+
+  const scored = c.sections.map((sec, si) => {
+    const headBonus = si > 0 ? scoreText(sec.heading) : 0;
+    const list = units(sec).map((u, ui) => ({ ...u, si, ui, score: scoreText(u.text) + headBonus }));
+    return { heading: sec.heading, list, total: list.reduce((n, u) => n + u.score, 0), headBonus };
+  });
+
+  // 1. The summary: its best sentences, kept in reading order.
+  const summary = scored[0]?.list ?? [];
+  const lead = [...summary].sort((a, b) => b.score - a.score || a.ui - b.ui).slice(0, maxSummary).sort((a, b) => a.ui - b.ui);
+
+  // 2. The best other section, counting only lines that match about as well as the best line does,
+  //    so a passing mention ("every payment is written to a ledger") isn't tacked on.
+  const top = Math.max(0, ...scored.flatMap((x) => x.list.map((u) => u.score)));
+  const strong = (u) => u.score > 0 && u.score >= 0.5 * top;
+  const support = scored.slice(1)
+    .map((x) => ({ ...x, best: Math.max(0, ...x.list.filter(strong).map((u) => u.score)), strongTotal: x.list.filter(strong).reduce((n, u) => n + u.score, 0) }))
+    .filter((x) => x.best > 0)
+    // The section with the single best-matching line wins; a long list of weak matches doesn't.
+    .sort((a, b) => b.best - a.best || b.strongTotal - a.strongTotal)[0];
+  let picked = [];
+  if (support) {
+    const hits = support.list.filter(strong);
+    // A matching heading over a list ("The criteria a programme can set") means the list is the answer.
+    picked = (support.headBonus > 0 && support.list.every((u) => u.bullet || u.step) ? support.list : hits.length ? hits : support.list)
+      .slice(0, maxSupport);
+  }
+
+  // One passage that answers far better than anything in the summary goes first, alone.
+  const best = scored.slice(1).flatMap((x) => x.list).sort((a, b) => b.score - a.score)[0];
+  const leadBest = Math.max(0, ...lead.map((u) => u.score));
+  if (best && best.score >= 2 * Math.max(leadBest, 0.5) && !support?.headBonus) {
+    return { text: best.text, sections: [c.sections[best.si].heading] };
+  }
+
+  const parts = [];
+  if (lead.length) parts.push(lead.map((u) => u.text).join(' '));
+  if (picked.length) {
+    const body = picked.map((u) => (u.bullet ? `• ${u.text}` : u.text)).join(picked.every((u) => u.bullet || u.step) ? '\n' : ' ');
+    parts.push(`${support.heading}:\n${body}`);
+  }
+  if (!parts.length) return null;
+  return { text: parts.join('\n\n'), sections: [c.sections[0].heading, ...(picked.length ? [support.heading] : [])] };
+}
+
+/**
+ * The whole no-AI answer for a question: search the bundle, extract an answer
+ * from each of the top articles, and keep the one whose answer covers the most
+ * question words (search order breaks ties). "Can I change my interview time"
+ * matches the profile-changes article on "change", but the interviews answer
+ * covers "interview" and "time" too, so it wins.
+ * Returns { article, answer, related } or null.
+ */
+export function answerQuestion(index, question, { lang = 'en', role, k = 3 } = {}) {
+  const hits = search(index, question, { lang, role, k });
+  if (!hits.length) return null;
+  const asked = [...new Set(expand(tokens(question)))];
+  // Covered question words, each weighted by how rare it is in the bundle ("interview" outweighs "change").
+  const N = index.docs.length;
+  const idf = (t) => Math.log(1 + (N - (index.df.get(t) || 0) + 0.5) / ((index.df.get(t) || 0) + 0.5));
+  const coverage = (text) => {
+    const have = new Set(expand(tokens(text)));
+    return [...new Set(tokens(question))]
+      .filter((w) => have.has(w) || (SYNONYMS[w] || []).some((x) => have.has(x)))
+      .reduce((n, w) => n + idf(w), 0);
+  };
+  const tried = hits
+    .map((hit, rank) => ({ hit, rank, answer: extractAnswer(index, question, hit.id) }))
+    .filter((x) => x.answer)
+    .map((x) => ({ ...x, covers: coverage(x.answer.text) }));
+  if (!tried.length || !asked.length) return null;
+  tried.sort((a, b) => b.covers - a.covers || a.rank - b.rank);
+  const best = tried[0];
+  return { article: best.hit, answer: best.answer, related: hits.filter((h) => h.id !== best.hit.id) };
 }
 
 // ---- default bundle, loaded once ----
