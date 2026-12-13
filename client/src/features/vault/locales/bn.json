@@ -1,6 +1,6 @@
 {
   "kind": {
-    "birth_certificate": "জন্মনিবন্ধন সনদ",
+    "birth_certificate": "জন্মনিবন্ধন / এনআইডি",
     "transcript": "ট্রান্সক্রিপ্ট",
     "income_certificate": "আয়ের সনদ",
     "institution_id": "প্রতিষ্ঠানের আইডি"
@@ -19,7 +19,14 @@
     "institution": "প্রতিষ্ঠান",
     "monthly_income": "পরিবারের মাসিক আয়",
     "issuing_office": "ইস্যুকারী অফিস",
-    "student_id_no": "শিক্ষার্থী আইডি নম্বর"
+    "student_id_no": "শিক্ষার্থী আইডি নম্বর",
+    "nid_no": "এনআইডি নম্বর",
+    "date_of_birth": "জন্ম তারিখ",
+    "father_name": "পিতার নাম",
+    "mother_name": "মাতার নাম",
+    "district": "জেলা",
+    "upazila": "উপজেলা",
+    "id_kind": "পরিচয়পত্রের ধরন"
   },
   "event": {
     "uploaded": "আপলোড হয়েছে",
@@ -31,7 +38,8 @@
     "student_confirmed": "আপনি সঠিক তথ্য নিশ্চিত করেছেন",
     "admin_verified": "আলোকদার যাচাই করেছে",
     "admin_rejected": "আলোকদার বাতিল করেছে",
-    "deleted_by_student": "মুছে ফেলা হয়েছে"
+    "deleted_by_student": "মুছে ফেলা হয়েছে",
+    "resolved_in_onboarding": "সেট আপের সময় প্রোফাইলের সাথে মিলেছে"
   },
   "list": {
     "subtitle": "একবার আপলোড করুন — যাচাইকৃত ডকুমেন্ট প্রতিটি আবেদনে নিজে থেকেই যুক্ত হবে।",

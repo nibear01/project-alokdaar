@@ -5,9 +5,11 @@
  * unless the uploaded file name contains "mismatch", which perturbs one field per
  * kind so the H1-4 confirm flow and the admin mismatch queue can be demoed.
  */
+import { DISTRICTS } from '../lib/districts.js';
 
 const FIELD_LABELS = {
-  birth_certificate: ['full_name', 'birth_certificate_no'],
+  // The birth_certificate slot also takes an NID: both identify the student.
+  birth_certificate: ['full_name', 'birth_certificate_no', 'date_of_birth', 'father_name', 'mother_name'],
   transcript: ['full_name', 'cgpa', 'institution'],
   income_certificate: ['full_name', 'monthly_income', 'issuing_office'],
   institution_id: ['full_name', 'institution', 'student_id_no'],
@@ -117,6 +119,73 @@ async function visionText(fileUrl) {
   return r?.fullTextAnnotation?.text || '';
 }
 
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+const toAsciiDigits = (s) => s.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "15 Mar 2004", "15/03/2004", "15-03-2004", "2004-03-15" → "2004-03-15". */
+export function parseDate(raw) {
+  if (!raw) return undefined;
+  const s = toAsciiDigits(String(raw)).trim();
+  let y; let m; let d;
+  let r = s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (r) [, y, m, d] = r;
+  else if ((r = s.match(/(\d{1,2})[-/.\s](\d{1,2})[-/.\s](\d{4})/))) [, d, m, y] = r;
+  else if ((r = s.match(/(\d{1,2})[\s\-/.]*([a-z]{3})[a-z]*[\s\-/.,]*(\d{4})/i))) {
+    [, d, , y] = r;
+    m = MONTHS.indexOf(r[2].toLowerCase()) + 1;
+    if (!m) return undefined;
+  } else return undefined;
+  const date = new Date(Date.UTC(+y, +m - 1, +d));
+  if (date.getUTCDate() !== +d || +y < 1900 || date > new Date()) return undefined;
+  return date.toISOString().slice(0, 10);
+}
+
+/** First of the 64 districts named in `text` (English or Bangla). */
+export function findDistrict(text) {
+  if (!text) return undefined;
+  const lower = text.toLowerCase();
+  let best;
+  for (const [en, bn] of DISTRICTS) {
+    for (const name of [en.toLowerCase(), bn]) {
+      const i = lower.indexOf(name);
+      if (i >= 0 && (!best || i < best.i)) best = { i, en };
+    }
+  }
+  return best?.en;
+}
+
+/**
+ * NID or birth certificate → identity fields for first-login setup.
+ * English labels are preferred; Bangla labels (পিতা, মাতা, জন্ম তারিখ…) are the fallback.
+ */
+export function parseIdentity(rawText) {
+  const text = toAsciiDigits(rawText);
+  const out = {};
+  const nid = /national\s*id|\bnid\b|জাতীয়\s*পরিচয়/i.test(text);
+  out.id_kind = nid ? 'nid' : 'birth_certificate';
+
+  const value = (re) => {
+    const v = text.match(re)?.[1]?.split(/\s{2,}|\s+[^\s:]+\s*:/)[0]?.trim();
+    return v && v.length >= 2 ? v : undefined;
+  };
+  out.father_name = value(/(?:father'?s?\s*name|father|পিতার\s*নাম|পিতা)\s*[:\-]\s*(.+)/i);
+  out.mother_name = value(/(?:mother'?s?\s*name|mother|মাতার\s*নাম|মাতা)\s*[:\-]\s*(.+)/i);
+  out.date_of_birth = parseDate(value(/(?:date\s*of\s*birth|birth\s*date|d\.?\s*o\.?\s*b\.?|জন্ম\s*তারিখ)\s*[:\-]?\s*(.+)/i));
+
+  const idNo = text.match(/(?:id\s*no|nid\s*no|national\s*id\s*(?:no|number)|এনআইডি|পরিচয়পত্র\s*নম্বর)\.?\s*[:\-]?\s*([0-9][0-9\s]{8,20}[0-9])/i)?.[1]
+    || text.match(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)|জন্ম\s*নিবন্ধন\s*নম্বর)\.?\s*[:\-]?\s*([0-9][0-9\s]{8,20}[0-9])/i)?.[1];
+  const digits = idNo?.replace(/\s/g, '');
+  if (digits && [10, 13, 17].includes(digits.length)) out[nid ? 'nid_no' : 'birth_certificate_no'] = digits;
+
+  const address = value(/(?:permanent\s*address|present\s*address|address|place\s*of\s*birth|ঠিকানা|জন্মস্থান)\s*[:\-]\s*([^\n]+(?:\n[^\n:]+)?)/i);
+  out.district = findDistrict(address) || findDistrict(text);
+  out.upazila = value(/(?:upazila|thana|উপজেলা|থানা)\s*[:\-]\s*([^,;\n]+)/i);
+
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
 /** Best-effort field extraction from raw OCR text, per document kind. */
 /**
  * The student's final CGPA. A grade sheet repeats "CGPA" after every semester
@@ -158,6 +227,8 @@ export function parseFields(kind, text) {
 
   if (kind === 'birth_certificate') {
     fields.birth_certificate_no = line(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)\.?|No)\s*[:\-]?\s*([0-9]{10,20})/i);
+    Object.assign(fields, parseIdentity(text));
+    if (fields.nid_no) delete fields.birth_certificate_no;
   }
   if (kind === 'transcript') {
     fields.cgpa = finalCgpa(text);
@@ -188,7 +259,11 @@ function devExtract(kind, fileName, profile) {
     if (f === 'monthly_income' && profile.monthly_income != null) {
       fields.monthly_income = Number(profile.monthly_income);
     }
-    if (f === 'birth_certificate_no') fields.birth_certificate_no = '19982693417000123';
+    if (f === 'birth_certificate_no') fields.birth_certificate_no = '20042693417000123';
+    // Sample identity values so setup can be demoed without a real OCR engine.
+    if (f === 'date_of_birth') fields.date_of_birth = profile.date_of_birth || '2004-03-15';
+    if (f === 'father_name') fields.father_name = profile.father_name || 'Abdul Karim';
+    if (f === 'mother_name') fields.mother_name = profile.mother_name || 'Rahima Begum';
     if (f === 'issuing_office') fields.issuing_office = 'Union Parishad Office';
     if (f === 'student_id_no') fields.student_id_no = 'ID-2026-0418';
   }
@@ -229,6 +304,7 @@ export function compareToProfile(kind, fields, profile) {
   const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
   const expectations = {
     full_name: profile.name,
+    date_of_birth: profile.date_of_birth || undefined,
     cgpa: profile.cgpa != null ? Number(profile.cgpa) : undefined,
     institution: profile.institution,
     monthly_income: profile.monthly_income != null ? Number(profile.monthly_income) : undefined,

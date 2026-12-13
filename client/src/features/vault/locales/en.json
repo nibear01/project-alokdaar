@@ -1,6 +1,6 @@
 {
   "kind": {
-    "birth_certificate": "Birth certificate",
+    "birth_certificate": "Birth certificate / NID",
     "transcript": "Transcript",
     "income_certificate": "Income certificate",
     "institution_id": "Institution ID"
@@ -19,7 +19,14 @@
     "institution": "Institution",
     "monthly_income": "Monthly household income",
     "issuing_office": "Issuing office",
-    "student_id_no": "Student ID no."
+    "student_id_no": "Student ID no.",
+    "nid_no": "NID no.",
+    "date_of_birth": "Date of birth",
+    "father_name": "Father's name",
+    "mother_name": "Mother's name",
+    "district": "District",
+    "upazila": "Upazila",
+    "id_kind": "ID type"
   },
   "event": {
     "uploaded": "Uploaded",
@@ -31,7 +38,8 @@
     "student_confirmed": "You confirmed which values are correct",
     "admin_verified": "Verified by Alokdaar",
     "admin_rejected": "Rejected by Alokdaar",
-    "deleted_by_student": "Deleted"
+    "deleted_by_student": "Deleted",
+    "resolved_in_onboarding": "Matched your profile during setup"
   },
   "list": {
     "subtitle": "Upload once — verified documents are attached to every application automatically.",

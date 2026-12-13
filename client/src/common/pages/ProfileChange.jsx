@@ -14,13 +14,18 @@ import Dialog from '../components/Dialog.jsx';
 import { formatDate } from '../lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../lib/districts.js';
 
-export const FIELDS = ['name', 'phone', 'district', 'upazila', 'education_level', 'institution'];
+export const FIELDS = [
+  'name', 'phone', 'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number',
+  'district', 'upazila', 'education_level', 'institution',
+];
 
 /** Human-readable value for a profile field. */
 export function fieldValue(t, lang, field, value) {
   if (value == null || value === '') return '—';
   if (field === 'district') return districtLabel(value, lang);
   if (field === 'education_level') return t(`discovery:level.${value}`, { defaultValue: value });
+  if (field === 'id_kind') return t(`onboarding.details.${value}`, { defaultValue: value });
+  if (field === 'date_of_birth') return formatDate(value);
   return value;
 }
 
@@ -150,6 +155,17 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
         <div className="grid gap-4 sm:grid-cols-2">
           {field('name', <Input id="pe-name" value={form.name || ''} onChange={set('name')} required minLength={2} />)}
           {field('phone', <Input id="pe-phone" type="tel" value={form.phone || ''} onChange={set('phone')} />)}
+          {field('date_of_birth', <Input id="pe-date_of_birth" type="date" max={new Date().toISOString().slice(0, 10)} value={form.date_of_birth || ''} onChange={set('date_of_birth')} />)}
+          {field('id_kind', (
+            <Select id="pe-id_kind" value={form.id_kind || ''} onChange={set('id_kind')}>
+              <option value="">—</option>
+              <option value="nid">{t('onboarding.details.nid')}</option>
+              <option value="birth_certificate">{t('onboarding.details.birth_certificate')}</option>
+            </Select>
+          ))}
+          {field('id_number', <Input id="pe-id_number" inputMode="numeric" value={form.id_number || ''} onChange={set('id_number')} />)}
+          {field('father_name', <Input id="pe-father_name" value={form.father_name || ''} onChange={set('father_name')} />)}
+          {field('mother_name', <Input id="pe-mother_name" value={form.mother_name || ''} onChange={set('mother_name')} />)}
           {field('district', (
             <Select id="pe-district" value={form.district || ''} onChange={set('district')}>
               <option value="">—</option>

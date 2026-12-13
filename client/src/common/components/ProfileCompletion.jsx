@@ -1,6 +1,6 @@
 /**
  * OWNER: Common (My profile / student dashboard)
- * PURPOSE: "Your profile is 70% complete" — the 10 things a student needs on file
+ * PURPOSE: "Your profile is 70% complete" — the 11 things a student needs on file
  *          before applying goes smoothly, or a provider needs before students and
  *          donors can trust them (organisation details + first programme + interview slots). Each missing item links to where it is
  *          fixed. Inputs come from GET /me/profile, GET /documents and the auth user.
@@ -35,6 +35,7 @@ export function completionItems({ role = 'student', user, profile, docs }) {
   return [
     { key: 'email', done: Boolean(user?.email_verified), to: '/student/profile' },
     { key: 'phone', done: Boolean(profile?.phone || user?.phone), to: '/student/profile?edit=1' },
+    { key: 'identity', done: Boolean(profile?.date_of_birth && profile?.id_number), to: profile?.onboarded_at ? '/student/profile?edit=1' : '/student/welcome' },
     { key: 'location', done: Boolean(profile?.district && profile?.upazila), to: '/student/profile?edit=1' },
     { key: 'education', done: Boolean(profile?.education_level && profile?.institution), to: '/student/profile?edit=1' },
     { key: 'academic', done: Boolean(profile?.academic), to: '/student/records' },

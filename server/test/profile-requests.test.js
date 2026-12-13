@@ -26,3 +26,10 @@ test('clearing a value on file needs review', () => {
   const r = splitChanges(current, { institution: '' });
   assert.deepEqual(r.review, { institution: null });
 });
+
+test('identity fields follow the same rule (fill empty, review changes)', () => {
+  const withId = { ...current, date_of_birth: '2004-03-15', father_name: null };
+  const r = splitChanges(withId, { father_name: 'Abdul Karim', date_of_birth: '2004-03-16' });
+  assert.deepEqual(r.direct, { father_name: 'Abdul Karim' });
+  assert.deepEqual(r.review, { date_of_birth: '2004-03-16' });
+});

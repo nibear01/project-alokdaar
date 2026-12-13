@@ -1,7 +1,7 @@
 // OWNER: Hemel Uddin Chowdhury (22299367) — FR-DV-02 OCR field parsing on real-world layouts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFields } from '../src/services/ocr.js';
+import { findDistrict, parseDate, parseFields, parseIdentity } from '../src/services/ocr.js';
 
 test('ocr: a second label on the same line does not leak into the name', () => {
   const f = parseFields('transcript', 'Name: Nafiul Islam Nafis PROGRAM: BACHELOR OF SCIENCE\nCGPA: 3.80\nUniversity: BRAC University');
@@ -27,4 +27,53 @@ test('ocr: Bangla name label and income', () => {
   assert.equal(f.full_name, 'নুসরাত জাহান');
   assert.equal(f.monthly_income, 18000);
   assert.equal(f.issuing_office, 'Union Parishad');
+});
+
+/* ── NID / birth certificate → first-login setup ─────────────────────── */
+
+test('NID front: English name, Bangla parents, date and 10-digit number', () => {
+  const nid = 'Government of the People\'s Republic of Bangladesh\nNational ID Card / জাতীয় পরিচয়পত্র\n'
+    + 'নাম: নুসরাত জাহান\nName: NUSRAT JAHAN\nপিতা: আব্দুল করিম\nমাতা: রহিমা বেগম\nDate of Birth: 15 Mar 2004\nID NO: 1234 567 890';
+  const f = parseFields('birth_certificate', nid);
+  assert.equal(f.id_kind, 'nid');
+  assert.equal(f.full_name, 'NUSRAT JAHAN');
+  assert.equal(f.father_name, 'আব্দুল করিম');
+  assert.equal(f.mother_name, 'রহিমা বেগম');
+  assert.equal(f.date_of_birth, '2004-03-15');
+  assert.equal(f.nid_no, '1234567890');
+  assert.equal(f.birth_certificate_no, undefined);
+});
+
+test('birth certificate: number, parents, address district and upazila', () => {
+  const bc = 'Birth Registration Certificate\nBirth Registration Number: 20044912345678901\nName: Nusrat Jahan\n'
+    + 'Date of Birth: 15/03/2004\nFather\'s Name: Abdul Karim   Nationality: Bangladeshi\nMother\'s Name: Rahima Begum\n'
+    + 'Permanent Address: Village Char, Upazila: Chilmari, Kurigram';
+  const f = parseFields('birth_certificate', bc);
+  assert.equal(f.id_kind, 'birth_certificate');
+  assert.equal(f.birth_certificate_no, '20044912345678901');
+  assert.equal(f.father_name, 'Abdul Karim');
+  assert.equal(f.mother_name, 'Rahima Begum');
+  assert.equal(f.district, 'Kurigram');
+  assert.equal(f.upazila, 'Chilmari');
+});
+
+test('Bangla digits and labels are read', () => {
+  const f = parseIdentity('জন্ম তারিখ: ১৫/০৩/২০০৪\nজন্ম নিবন্ধন নম্বর: ২০০৪৪৯১২৩৪৫৬৭৮৯০১\nঠিকানা: চিলমারী, কুড়িগ্রাম');
+  assert.equal(f.date_of_birth, '2004-03-15');
+  assert.equal(f.birth_certificate_no, '20044912345678901');
+  assert.equal(f.district, 'Kurigram');
+});
+
+test('dates: accepted formats, impossible and future dates dropped', () => {
+  assert.equal(parseDate('2004-03-15'), '2004-03-15');
+  assert.equal(parseDate('15 March 2004'), '2004-03-15');
+  assert.equal(parseDate('15-03-2004'), '2004-03-15');
+  assert.equal(parseDate('31/02/2004'), undefined);
+  assert.equal(parseDate('01/01/2999'), undefined);
+  assert.equal(parseDate('soon'), undefined);
+});
+
+test('district: none when no district is named; ID numbers of odd length ignored', () => {
+  assert.equal(findDistrict('Village Char, somewhere'), undefined);
+  assert.equal(parseIdentity('National ID\nID NO: 12345678901').nid_no, undefined);
 });

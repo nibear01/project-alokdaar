@@ -16,6 +16,7 @@
  * (with the owner named in each file's header comment).
  */
 import Profile from '../common/pages/Profile.jsx';
+import Onboarding from '../common/pages/Onboarding.jsx';
 import ProfileRequests from '../common/pages/ProfileRequests.jsx';
 import { Route, Routes } from 'react-router-dom';
 import RequireRole from '../common/auth/RequireRole.jsx';
@@ -64,6 +65,7 @@ export default function AppRoutes() {
           {mount(collect('student'))}
           <Route path="profile" element={<Profile />} />
         </Route>
+        <Route path="/student/welcome" element={<Onboarding />} />
         {mount(collect('studentBare'))}
       </Route>
 

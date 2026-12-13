@@ -14,7 +14,7 @@ function err(message, code, status = 400, details) {
 }
 
 const KIND_LABELS = {
-  birth_certificate: 'Birth Certificate',
+  birth_certificate: 'Birth Certificate / NID',
   transcript: 'Transcript',
   income_certificate: 'Income Certificate',
   institution_id: 'Institution ID',
@@ -242,6 +242,41 @@ export async function confirmMismatch(user, id, { resolutions }) {
       note: `student_confirmed: ${mismatch.map((m) => `${m.field}=${m.resolution}`).join(', ')}`,
     });
     await client.query('COMMIT');
+    return updated;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * After first-login setup the profile may now agree with the NID / birth
+ * certificate (the student copied the name off it). If every mismatch on that
+ * document is gone, take it out of "check what we read" and on to the admin.
+ */
+export async function recheckIdentityDocument(studentId) {
+  const doc = await repo.findActive(studentId, 'birth_certificate');
+  if (!doc || doc.status !== 'action_required') return null;
+  const profile = await repo.studentProfile(studentId);
+  if (ocr.compareToProfile(doc.kind, doc.ocr_fields || {}, profile).length) return null;
+
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const resolved = (doc.mismatch || []).map((m) => ({ ...m, resolution: 'document' }));
+    const updated = await repo.saveMismatchResolution(client, doc.id, resolved);
+    await repo.insertEvent(client, {
+      documentId: doc.id, from: 'action_required', to: 'pending', actorId: studentId,
+      note: 'resolved_in_onboarding',
+    });
+    await client.query('COMMIT');
+    notifyAfterCommit({
+      toAdmins: true, kind: `document_review:${doc.id}`, dedupHours: 24,
+      title: `Document to verify — ${KIND_LABELS[doc.kind]}`,
+      body: `A student's ${KIND_LABELS[doc.kind]} is waiting for verification.`,
+    });
     return updated;
   } catch (e) {
     await client.query('ROLLBACK');

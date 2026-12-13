@@ -47,6 +47,23 @@ export async function insertUser({ name, email, passwordHash, role, phone, local
   }
 }
 
+/**
+ * A signup that never finished (email code not entered) does not own the
+ * address: registering again with the same email takes the row over with the
+ * new details. Only touches rows that are still unverified.
+ */
+export async function replaceUnverifiedUser(id, { name, passwordHash, role, phone, locale }) {
+  const { rows } = await query(
+    `UPDATE users
+     SET role = $2, name = $3, phone = NULLIF($4, ''), password_hash = $5, locale = $6,
+         otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0, updated_at = now()
+     WHERE id = $1 AND email_verified = FALSE
+     RETURNING ${PUBLIC_USER_COLS}`,
+    [id, role, name, phone || null, passwordHash, locale || 'en'],
+  );
+  return rows[0] || null;
+}
+
 export async function setOtp(userId, otpHash, expiresAt) {
   await query(
     `UPDATE users

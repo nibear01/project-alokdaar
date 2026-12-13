@@ -18,11 +18,25 @@ import { authJwt, requireRole } from '../../middleware/auth.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import { SCHOOL_LEVELS, TERTIARY_LEVELS } from '../../lib/grades.js';
 
-export const FIELDS = ['name', 'phone', 'district', 'upazila', 'education_level', 'institution'];
+export const FIELDS = [
+  'name', 'phone', 'district', 'upazila', 'education_level', 'institution',
+  // identity, set during first-login setup (onboarding.js)
+  'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number',
+];
 const USER_FIELDS = ['name', 'phone'];
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
 
 const opt = (max) => z.string().trim().max(max).nullable().optional();
+/** Identity fields, shared with the onboarding endpoint. */
+export const identitySchema = {
+  date_of_birth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+    .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v) < new Date(), 'Not a valid date of birth')
+    .nullable().optional().or(z.literal('')),
+  father_name: opt(120),
+  mother_name: opt(120),
+  id_kind: z.enum(['nid', 'birth_certificate']).nullable().optional(),
+  id_number: z.string().trim().regex(/^\d{10,17}$/, 'Digits only, 10 to 17 of them').nullable().optional().or(z.literal('')),
+};
 const requestSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().regex(/^\+?[0-9\s\-()]{7,20}$/, 'Invalid phone number').nullable().optional().or(z.literal('')),
@@ -30,6 +44,7 @@ const requestSchema = z.object({
   upazila: opt(100),
   education_level: opt(50),
   institution: opt(200),
+  ...identitySchema,
   reason: z.string().trim().max(500).optional(),
 });
 const decideSchema = z.object({
@@ -54,7 +69,9 @@ const norm = (v) => (v == null || String(v).trim() === '' ? null : String(v).tri
 
 export async function currentProfile(db, userId) {
   const { rows } = await db.query(
-    `SELECT u.name, u.phone, sp.district, sp.upazila, sp.education_level, sp.institution
+    `SELECT u.name, u.phone, sp.district, sp.upazila, sp.education_level, sp.institution,
+            to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+            sp.father_name, sp.mother_name, sp.id_kind, sp.id_number
      FROM users u LEFT JOIN student_profiles sp ON sp.user_id = u.id WHERE u.id = $1`,
     [userId],
   );

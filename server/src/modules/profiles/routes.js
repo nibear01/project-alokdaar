@@ -40,6 +40,8 @@ router.get(
     const { rows } = await query(
       `SELECT u.id, u.name, u.email, u.phone, u.locale,
               sp.district, sp.upazila, sp.education_level, sp.institution,
+              to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+              sp.father_name, sp.mother_name, sp.id_kind, sp.id_number, sp.onboarded_at,
               (SELECT to_jsonb(la) FROM latest_academic la WHERE la.student_id = u.id) AS academic,
               (SELECT to_jsonb(lh) FROM latest_household lh WHERE lh.student_id = u.id) AS household
        FROM users u

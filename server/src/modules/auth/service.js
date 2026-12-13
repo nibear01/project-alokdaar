@@ -3,6 +3,7 @@ import {
   findUserByEmail,
   findUserById,
   insertUser,
+  replaceUnverifiedUser,
   setOtp,
   incrementOtpAttempts,
   clearOtpAndMarkVerified,
@@ -75,7 +76,7 @@ export async function register(input, meta) {
   // Pre-check: friendly error + avoids a wasted insert on the common path.
   // DB unique constraint still guards the race.
   const existing = await findUserByEmail(input.email);
-  if (existing) {
+  if (existing?.email_verified) {
     const err = new Error('Email already registered');
     err.status = 409;
     err.code = 'EMAIL_TAKEN';
@@ -83,14 +84,25 @@ export async function register(input, meta) {
   }
 
   const passwordHash = await hashPassword(input.password);
-  const user = await insertUser({
+  const details = {
     name: input.name,
     email: input.email,
     passwordHash,
     role: input.role,
     phone: input.phone,
     locale: input.locale,
-  });
+  };
+  // Unfinished signup (code never entered): start it again with these details
+  // instead of locking the address forever.
+  const user = existing
+    ? await replaceUnverifiedUser(existing.id, details)
+    : await insertUser(details);
+  if (!user) {
+    const err = new Error('Email already registered');
+    err.status = 409;
+    err.code = 'EMAIL_TAKEN';
+    throw err;
+  }
 
   await issueOtp(user, meta);
   return { user: publicUser(user) };

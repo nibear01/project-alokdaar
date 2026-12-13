@@ -7,10 +7,13 @@ export async function studentProfile(studentId) {
   const { rows } = await query(
     `SELECT u.id, u.name, u.email, u.phone,
             la.cgpa, la.institution,
-            lh.monthly_income
+            lh.monthly_income,
+            to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+            sp.father_name, sp.mother_name
      FROM users u
      LEFT JOIN latest_academic la ON la.student_id = u.id
      LEFT JOIN latest_household lh ON lh.student_id = u.id
+     LEFT JOIN student_profiles sp ON sp.user_id = u.id
      WHERE u.id = $1`,
     [studentId],
   );

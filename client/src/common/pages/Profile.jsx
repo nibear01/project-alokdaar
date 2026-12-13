@@ -148,6 +148,12 @@ export default function Profile() {
           <SectionCard icon="graduation" title={t('profile.studentDetails')}>
             {sp.loading ? <SkeletonRows rows={5} /> : (
               <>
+                <Row label={t('profile.field.date_of_birth')}>{p?.date_of_birth && formatDate(p.date_of_birth)}</Row>
+                <Row label={t('profile.field.id_number')}>
+                  {p?.id_number && `${p.id_number}${p.id_kind ? ` · ${t(`onboarding.details.${p.id_kind}`)}` : ''}`}
+                </Row>
+                <Row label={t('profile.field.father_name')}>{p?.father_name}</Row>
+                <Row label={t('profile.field.mother_name')}>{p?.mother_name}</Row>
                 <Row label={t('profile.district')}>{p?.district && [districtLabel(p.district, i18n.language), p.upazila].filter(Boolean).join(', ')}</Row>
                 <Row label={t('profile.level')}>{p?.education_level && t(`discovery:level.${p.education_level}`)}</Row>
                 <Row label={t('profile.institution')}>{p?.institution}</Row>

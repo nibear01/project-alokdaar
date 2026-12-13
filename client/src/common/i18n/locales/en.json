@@ -50,7 +50,9 @@
       "platform": "Platform"
     },
     "myProfile": "My profile",
-    "profileRequests": "Profile changes"
+    "profileRequests": "Profile changes",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   },
   "actions": {
     "retry": "Try again",
@@ -389,7 +391,12 @@
       "district": "District",
       "upazila": "Upazila",
       "education_level": "Education level",
-      "institution": "Institution"
+      "institution": "Institution",
+      "date_of_birth": "Date of birth",
+      "father_name": "Father's name",
+      "mother_name": "Mother's name",
+      "id_kind": "ID type",
+      "id_number": "ID number"
     },
     "req": {
       "edit": "Edit details",
@@ -456,7 +463,8 @@
         "website": "Add a website or Facebook page",
         "contact": "Name a contact person",
         "published": "Publish your first programme",
-        "slots": "Set your interview availability"
+        "slots": "Set your interview availability",
+        "identity": "Add your date of birth and ID number"
       },
       "showDone": "Show what’s done ({{n}})",
       "bodyProvider_one": "{{n}} thing left — students and donors trust providers with complete profiles.",
@@ -490,5 +498,65 @@
   "authShell": {
     "headline1": "Education aid,",
     "headline2": "made transparent."
+  },
+  "onboarding": {
+    "title": "Set up your profile",
+    "skip": "Do this later",
+    "steps": {
+      "id": "Your ID",
+      "details": "Your details",
+      "study": "Your studies",
+      "done": "Done"
+    },
+    "id": {
+      "heading": "Start with your NID or birth certificate",
+      "body": "Take a clear photo or upload a PDF. We read your name, date of birth, parents' names and ID number from it, and you can fix anything we get wrong on the next step.",
+      "choose": "Choose a photo or PDF",
+      "hint": "JPG, PNG or PDF · up to 5 MB · the whole card, flat and in good light",
+      "reading": "Reading your document…",
+      "uploading": "Uploading…",
+      "read": "We read {{count}} details from your document. Check them on the next step.",
+      "readNone": "We couldn't read details from this file. You can type them in on the next step, or try a sharper photo.",
+      "slow": "Reading is taking longer than usual. Carry on and type your details; the document stays in your vault.",
+      "already": "You already uploaded {{kind}}. We'll use what we read from it.",
+      "replace": "Upload a different file",
+      "manual": "I'll type my details instead",
+      "private": "Only you and Alokdaar's verification team can see this document."
+    },
+    "details": {
+      "heading": "Check your details",
+      "body": "Filled in from your document where we could. Fix anything that's wrong; these must match your ID.",
+      "fromDoc": "From your document",
+      "idKind": "ID type",
+      "nid": "National ID (NID)",
+      "birth_certificate": "Birth certificate",
+      "idNumber": "ID number",
+      "idNumberHint": "10, 13 or 17 digits",
+      "dobFuture": "Enter a real date of birth",
+      "idDigits": "Use 10 to 17 digits",
+      "nameRequired": "Enter your name as it is on your ID"
+    },
+    "study": {
+      "heading": "Where you live and study",
+      "body": "Scholarships are matched on your district and education level."
+    },
+    "done": {
+      "heading": "You're all set, {{name}}",
+      "body": "Your profile is ready. Here's what helps your applications most next:",
+      "records": "Add your latest result and household details",
+      "vault": "Upload your transcript and income certificate",
+      "find": "Find scholarships you're eligible for",
+      "go": "Go to my dashboard",
+      "approval": "You've already applied for a scholarship, so changes to details already on file were sent to an admin for approval."
+    },
+    "next": "Continue",
+    "back": "Back",
+    "finish": "Finish setup",
+    "required": "Required",
+    "banner": {
+      "title": "Finish setting up your profile",
+      "body": "Upload your NID or birth certificate and we'll fill in most of it for you.",
+      "action": "Continue setup"
+    }
   }
 }

@@ -9,11 +9,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, IconBadge, PageHeader, StatCard, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProfileCompletion from '../components/ProfileCompletion.jsx';
-import { Skeleton } from '../components/Feedback.jsx';
+import { Banner, Skeleton } from '../components/Feedback.jsx';
+import { skipKey } from './Onboarding.jsx';
 import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, formatTaka, formatTakaShort, formatTime } from '../lib/format.js';
 
 function useAll(paths) {
@@ -281,6 +282,12 @@ function StudentDashboard({ name }) {
   const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile']);
   const [apps, bookmarks, docs, recs, me] = results;
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const setupPending = Boolean(me?.profile) && !me.profile.onboarded_at;
+  // First visit after sign-up: go through setup once; "Do this later" leaves a banner.
+  useEffect(() => {
+    if (setupPending && !localStorage.getItem(skipKey(user.id))) navigate('/student/welcome', { replace: true });
+  }, [setupPending, user.id, navigate]);
   const all = apps?.items || [];
   const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
@@ -297,6 +304,12 @@ function StudentDashboard({ name }) {
   return (
     <>
       <PageHeader title={t('dashboard.welcome', { name: displayName(name).split(' ')[0] })} subtitle={t('dashboard.studentSub')} />
+      {setupPending && (
+        <Banner tone="warn" icon="user" className="mb-6" title={t('onboarding.banner.title')}>
+          <p>{t('onboarding.banner.body')}</p>
+          <Button size="sm" className="mt-3" to="/student/welcome">{t('onboarding.banner.action')}</Button>
+        </Banner>
+      )}
       {loading ? <Skeleton className="mb-6 h-24" /> : <NextStepCard step={nextStep(t, all, bookmarks?.items, docs)} />}
       <StatGrid loading={loading}>
         <StatCard to="/student/applications" label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
