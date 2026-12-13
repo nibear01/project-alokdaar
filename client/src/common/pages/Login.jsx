@@ -4,13 +4,15 @@
  *          screen (login screens are excluded from the lab — RULES §1). Framed by
  *          layouts/AuthLayout.jsx. Lists the seeded demo accounts in development.
  *          Links to sign-up; an unverified account is sent to /verify-email.
+ *          Styled like the verify-email code page (components/AuthForm.jsx).
  */
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
-import { Button, Field, Input, PasswordInput } from '../components/ui.jsx';
+import { Button, cx } from '../components/ui.jsx';
+import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 
@@ -30,6 +32,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(0);
   const justVerified = Boolean(location.state?.verified);
   const justReset = Boolean(location.state?.passwordReset);
 
@@ -49,50 +52,58 @@ export default function Login() {
         return;
       }
       setError(err);
+      if (err.code === 'INVALID_CREDENTIALS') setShake((k) => k + 1);
     } finally {
       setBusy(false);
     }
   };
 
+  // A wrong email/password turns the card red like the code page; other errors stay a banner.
+  const wrong = error?.code === 'INVALID_CREDENTIALS';
+  const edit = (setter) => (e) => { setter(e.target.value); if (wrong) setError(null); };
+
   return (
     <AuthLayout>
-        <h1 className="text-2xl font-semibold">{t('login.title')}</h1>
-        <p className="mt-1 text-sm text-muted">{t('login.subtitle')}</p>
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
-          {justVerified && !error && <Banner tone="good" icon="check" title={t('login.verifiedTitle')}>{t('login.verifiedBody')}</Banner>}
-          {justReset && !error && <Banner tone="good" icon="check" title={t('forgot.doneTitle')}>{t('forgot.doneBody')}</Banner>}
-          {error && <Banner title={t('login.failed')}>{error.message}</Banner>}
-          <Field label={t('login.email')} htmlFor="email">
-            <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label={t('login.password')} htmlFor="password">
-            <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            <div className="mt-1.5 flex justify-end">
-              <Link to="/forgot-password" state={{ email: email.trim() }} className="text-xs font-semibold text-forest hover:underline">
+      <AuthHeader title={wrong ? t('login.failed') : t('login.title')} subtitle={t('login.subtitle')} invalid={wrong} />
+      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        {justVerified && !error && <Banner tone="good" icon="check" title={t('login.verifiedTitle')}>{t('login.verifiedBody')}</Banner>}
+        {justReset && !error && <Banner tone="good" icon="check" title={t('forgot.doneTitle')}>{t('forgot.doneBody')}</Banner>}
+        {error && !wrong && <Banner title={t('login.failed')}>{error.message}</Banner>}
+        <div key={shake} className={cx('space-y-4', wrong && 'otp-shake')}>
+          <AuthField label={t('login.email')} htmlFor="email">
+            <AuthInput id="email" type="email" autoComplete="email" required invalid={wrong} value={email} onChange={edit(setEmail)} />
+          </AuthField>
+          <AuthField label={t('login.password')} htmlFor="password" error={wrong ? t('login.wrong') : null}
+            extra={(
+              <Link to="/forgot-password" state={{ email: email.trim() }} className="text-xs font-semibold text-leaf hover:underline">
                 {t('login.forgot')}
               </Link>
-            </div>
-          </Field>
-          <Button type="submit" className="w-full" loading={busy}>{t('login.submit')}</Button>
-        </form>
-        <p className="mt-5 text-center text-sm text-muted">
-          {t('login.noAccount')} <Link to="/register" className="font-semibold text-forest hover:underline">{t('login.createAccount')}</Link>
-        </p>
+            )}>
+            <AuthPassword id="password" autoComplete="current-password" required invalid={wrong} value={password} onChange={edit(setPassword)} />
+          </AuthField>
+        </div>
+        <Button type="submit" className="w-full" loading={busy}>{wrong ? t('login.tryAgain') : t('login.submit')}</Button>
+      </form>
 
-        {import.meta.env.DEV && (
-          <div className="mt-6 rounded-xl border border-dashed border-line p-4">
-            <p className="text-xs font-semibold">{t('login.demoTitle')}</p>
-            <p className="text-[11px] text-muted">{t('login.demoHint')}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {DEMO.map((d) => (
-                <button key={d.role} type="button" onClick={() => { setEmail(d.email); setPassword(DEMO_PASSWORD); }}
-                  className="rounded-full border border-line px-3 py-1 text-xs capitalize hover:border-forest/40">
-                  {d.role}
-                </button>
-              ))}
-            </div>
+      {import.meta.env.DEV && (
+        <div className="mt-6 rounded-2xl border-2 border-dashed border-line p-4">
+          <p className="text-xs font-semibold">{t('login.demoTitle')}</p>
+          <p className="text-[11px] text-muted">{t('login.demoHint')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {DEMO.map((d) => (
+              <button key={d.role} type="button" onClick={() => { setEmail(d.email); setPassword(DEMO_PASSWORD); setError(null); }}
+                className="rounded-full border border-line px-3 py-1 text-xs capitalize hover:border-forest/40">
+                {d.role}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
+      )}
+
+      <AuthFooter>
+        <span className="text-muted">{t('login.noAccount')}</span>{' '}
+        <Link to="/register" className="font-semibold text-leaf underline-offset-2 hover:underline">{t('login.createAccount')}</Link>
+      </AuthFooter>
     </AuthLayout>
   );
 }

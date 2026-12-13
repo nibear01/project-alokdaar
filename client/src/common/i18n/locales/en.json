@@ -114,7 +114,9 @@
     "verifiedBody": "Your account is ready — sign in to continue.",
     "noAccount": "New to Alokdaar?",
     "createAccount": "Create an account",
-    "forgot": "Forgot password?"
+    "forgot": "Forgot password?",
+    "wrong": "Wrong email or password. Check them and try again.",
+    "tryAgain": "Try again"
   },
   "dashboard": {
     "welcome": "Welcome back, {{name}}",
