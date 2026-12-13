@@ -309,7 +309,7 @@
     "resendIn": "Resend in {{s}}s",
     "resent": "A new code has been sent.",
     "wrongEmail": "Used the wrong email? Sign up again",
-    "devHint": "Development: email delivery (SendGrid) is not configured, so the code is printed in the API server terminal as \"[email] SENDGRID not configured — OTP for …\".",
+    "devHint": "Development: no email is configured, so the code is printed in the API server terminal as \"[email] not sent … OTP for …\".",
     "err": {
       "format": "Enter the 6 digits of the code.",
       "expired": "This code has expired — press Resend code for a new one.",
@@ -317,7 +317,13 @@
       "locked": "Too many wrong attempts. Press Resend code to get a new one.",
       "notFound": "No active code for this email — press Resend code.",
       "noUser": "No account uses this email. Create an account first."
-    }
+    },
+    "invalidTitle": "Invalid code",
+    "sentTo": "We sent a 6-digit code to {{email}}.",
+    "digit": "Digit {{n}} of 6",
+    "wrong_one": "Incorrect or expired code. {{n}} attempt remaining.",
+    "wrong_other": "Incorrect or expired code. {{n}} attempts remaining.",
+    "tryAgain": "Try again"
   },
   "live": {
     "open": "Open",

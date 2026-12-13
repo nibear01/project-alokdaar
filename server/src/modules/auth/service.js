@@ -167,6 +167,7 @@ export async function verifyOtp({ email, otp }) {
     );
     err.status = 400;
     err.code = 'OTP_INVALID';
+    err.details = { attempts_left: Math.max(remaining, 0) };
     throw err;
   }
 
