@@ -21,6 +21,7 @@ import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
 import { formatGrade } from '../../common/lib/grades.js';
+import { formatTerm } from '../../common/lib/terms.js';
 import DecisionDialogs from './DecisionDialogs.jsx';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
@@ -91,18 +92,18 @@ export default function ApplicantDetail() {
 
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <div className="space-y-5">
-          <Card className="flex flex-wrap items-center gap-5 p-6">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sage font-display text-xl font-semibold">{initials(student.name)}</span>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-semibold">{displayName(student.name)}</h1>
-              <p className="mt-1 text-sm text-muted">{student.email}{student.phone ? ` · ${student.phone}` : ''} · {program.title}</p>
+          <Card className="flex flex-wrap items-center gap-4 p-5 sm:gap-5 sm:p-6">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sage font-display text-xl font-semibold sm:h-16 sm:w-16">{initials(student.name)}</span>
+            <div className="min-w-0 flex-1 basis-56">
+              <h1 className="text-2xl font-semibold sm:text-3xl">{displayName(student.name)}</h1>
+              <p className="mt-1 break-words text-sm text-muted">{student.email}{student.phone ? ` · ${student.phone}` : ''} · {program.title}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <StatusPill status={a.status} />
                 {a.duplicate_aid && <Pill tone="warn" icon="alert">{t('review:queue.duplicate')}</Pill>}
                 <Pill>{t('review:detail.applied', { date: formatDate(a.submitted_at) })}</Pill>
               </div>
             </div>
-            <div className="text-right">
+            <div className="flex w-full items-baseline justify-between gap-3 border-t border-line pt-3 sm:block sm:w-auto sm:border-0 sm:pt-0 sm:text-right">
               <p className="label-caps">{t('review:queue.col.rank')}</p>
               <p className="font-display text-5xl font-bold">{a.rank != null ? `#${formatNumber(a.rank)}` : '—'}</p>
               <p className="text-sm text-muted">{t('review:detail.score', { n: formatNumber(total, 1) })}</p>
@@ -111,7 +112,7 @@ export default function ApplicantDetail() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              [t('review:queue.col.cgpa'), formatGrade(a.score_breakdown?.merit?.cgpa, a.score_breakdown?.merit?.grade_scale), trend.at(-1)?.term],
+              [t('review:queue.col.cgpa'), formatGrade(a.score_breakdown?.merit?.cgpa, a.score_breakdown?.merit?.grade_scale), formatTerm(trend.at(-1)?.term)],
               [t('review:queue.col.attendance'), parts[2].normalized ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
               [t('review:detail.needScore'), formatNumber(Math.round(parts[1].normalized)), t('review:detail.of100')],
               [t('review:detail.income'), household ? formatTaka(household.monthly_income) : '—', household ? t('review:detail.members', { n: formatNumber(household.family_size) }) : ''],
@@ -123,13 +124,13 @@ export default function ApplicantDetail() {
           <Card className="p-6">
             <h2 className="text-xl font-semibold">{t('review:detail.trend')}</h2>
             {trend.length === 0 ? <p className="mt-3 text-sm text-muted">{t('review:detail.noTrend')}</p> : (
-              <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${x.term} ${x.cgpa}`).join(', ')}>
+              <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${formatTerm(x.term)} ${formatGrade(x.cgpa, x.grade_scale)}`).join(', ')}>
                 {trend.map((x, i) => (
                   <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
                     <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}{Number(x.grade_scale) === 5 ? '/5' : ''}</span>
                     <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][Math.min(3, i + (4 - trend.length))])}
                       style={{ height: `${(Number(x.cgpa) / maxCgpa) * 140}px` }} />
-                    <span className="text-[11px] text-muted">{x.term}</span>
+                    <span className="text-[11px] text-muted">{formatTerm(x.term)}</span>
                   </div>
                 ))}
               </div>

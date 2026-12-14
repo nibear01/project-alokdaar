@@ -20,6 +20,7 @@ import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Chip, Field, PageHeader, Pill, StatCard, Textarea, cx } from '../../common/components/ui.jsx';
 import { formatDate, formatDateTime, formatTaka } from '../../common/lib/format.js';
 import { formatGrade, gradeName } from '../../common/lib/grades.js';
+import { formatTerm } from '../../common/lib/terms.js';
 
 const TONE = { pending: 'warn', on_hold: 'bad', renewed: 'good', terminated: 'neutral' };
 const FILTERS = ['', 'on_hold', 'pending', 'renewed', 'terminated'];
@@ -78,7 +79,7 @@ function DecisionDialog({ target, onClose, onDone }) {
           {t(`renewals:action.${decision}`)}
         </Button>
       </>}>
-      <p className="text-sm">{t(`renewals:dialog.${decision}.body`, { program: r.program_title, term: r.term })}</p>
+      <p className="text-sm">{t(`renewals:dialog.${decision}.body`, { program: r.program_title, term: formatTerm(r.term) })}</p>
       <div className="mt-3 rounded-xl bg-cream p-3 text-sm">
         <p><span className="text-muted">{t('renewals:col.result')}:</span> <b>{formatGrade(r.grade, r.grade_scale)}</b> {gradeName(r.grade_scale)}
           {r.threshold != null && <> · <span className="text-muted">{t('renewals:min')}</span> {Number(r.threshold).toFixed(2)}</>}</p>
@@ -141,7 +142,7 @@ export default function RenewalsQueue() {
                     <p className="text-xs text-muted">{r.program_title}</p>
                   </td>
                   <td>
-                    <p className="font-medium">{r.term}</p>
+                    <p className="font-medium">{formatTerm(r.term)}</p>
                     <p className="text-xs text-muted">{formatDateTime(r.created_at)}</p>
                   </td>
                   <td>

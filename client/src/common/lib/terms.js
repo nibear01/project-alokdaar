@@ -4,6 +4,8 @@
  *          Plain text sorting puts "2026-fall" before "2026-spring"; this mirrors the
  *          server's academic_term_key() (migration 017) so lists and charts agree.
  */
+import i18n from '../i18n/index.js';
+import { localDigits } from './format.js';
 export const SEASONS = ['spring', 'summer', 'fall'];
 
 export function termKey(term) {
@@ -28,4 +30,17 @@ export function splitTerm(term) {
   const year = (t.match(/(\d{4})/) || [])[1] || '';
   const season = SEASONS.find((s) => t.toLowerCase().includes(s)) || '';
   return { year, season };
+}
+
+const SEASON_NAMES = {
+  en: { spring: 'Spring', summer: 'Summer', fall: 'Fall' },
+  bn: { spring: 'স্প্রিং', summer: 'সামার', fall: 'ফল' },
+};
+
+/** "2026-spring" → "Spring 2026" / "স্প্রিং ২০২৬". Anything not in that form is shown as typed. */
+export function formatTerm(term) {
+  const { year, season } = splitTerm(term);
+  if (!year || !season) return localDigits(term ?? '');
+  const names = SEASON_NAMES[i18n.language === 'bn' ? 'bn' : 'en'];
+  return `${names[season]} ${localDigits(year)}`;
 }

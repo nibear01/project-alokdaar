@@ -20,6 +20,7 @@ import Icon from '../components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatTaka, initials } from '../lib/format.js';
 import { districtLabel } from '../lib/districts.js';
 import { formatGrade } from '../lib/grades.js';
+import { formatTerm } from '../lib/terms.js';
 import { EditProfileDialog, RequestStatus } from './ProfileChange.jsx';
 import { EditOrgDialog, OrgCard } from './ProviderOrg.jsx';
 import ProfileCompletion, { completionItems, completionPercent } from '../components/ProfileCompletion.jsx';
@@ -158,7 +159,7 @@ export default function Profile() {
                 <Row label={t('profile.level')}>{p?.education_level && t(`discovery:level.${p.education_level}`)}</Row>
                 <Row label={t('profile.institution')}>{p?.institution}</Row>
                 <Row label={t('profile.latestResult')}>
-                  {p?.academic && `${formatGrade(p.academic.cgpa, p.academic.grade_scale)} · ${p.academic.term}`}
+                  {p?.academic && `${formatGrade(p.academic.cgpa, p.academic.grade_scale)} · ${formatTerm(p.academic.term)}`}
                 </Row>
                 <Row label={t('profile.household')}>
                   {p?.household && t('profile.householdValue', { income: formatTaka(p.household.monthly_income), size: p.household.family_size })}

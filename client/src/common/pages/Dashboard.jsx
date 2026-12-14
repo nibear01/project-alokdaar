@@ -229,7 +229,7 @@ function Pipeline({ apps }) {
       <div className="mt-3 grid grid-cols-4 gap-2">
         {STAGES.map((s, i) => (
           <Link key={s.key} to={`/student/applications?tab=${s.tab}`} className="rounded-lg px-2 py-1.5 hover:bg-cream">
-            <span className="flex items-center gap-1.5 text-[11px] text-muted"><span className={cx('h-2 w-2 rounded-full', s.color)} />{t(`dashboard.pipe.${s.key}`)}</span>
+            <span className="flex items-center gap-1.5 text-[11px] text-muted"><span className={cx('h-2 w-2 shrink-0 rounded-full', s.color)} />{t(`dashboard.pipe.${s.key}`)}</span>
             <span className="font-display text-xl font-semibold">{formatNumber(counts[i])}</span>
           </Link>
         ))}

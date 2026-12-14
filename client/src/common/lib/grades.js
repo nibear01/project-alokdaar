@@ -5,6 +5,7 @@
  *   SSC / HSC                          → GPA  out of 5.00
  *   Diploma / undergraduate / postgrad → CGPA out of 4.00
  */
+import { localDigits } from './format.js';
 export const SCHOOL_LEVELS = ['ssc', 'hsc'];
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -25,4 +26,4 @@ export function admittedGroups(levels) {
 }
 
 /** "3.85" or "4.80/5" — GPAs always show their scale so they're never read as a CGPA. */
-export const formatGrade = (value, scale) => (value == null || value === '' ? '—' : Number(scale) === 5 ? `${value}/5` : `${value}`);
+export const formatGrade = (value, scale) => (value == null || value === '' ? '—' : localDigits(Number(scale) === 5 ? `${value}/5` : `${value}`));

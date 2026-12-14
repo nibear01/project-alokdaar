@@ -20,10 +20,10 @@ import { Button, Card, Field, Input, PageHeader, Pill, Select, cx } from '../../
 import { Banner, ErrorState, SkeletonRows, useToast } from '../../../common/components/Feedback.jsx';
 import Dialog from '../../../common/components/Dialog.jsx';
 import Icon from '../../../common/components/Icon.jsx';
-import { formatDate, formatDateTime, formatTaka } from '../../../common/lib/format.js';
+import { formatDate, formatDateTime, formatTaka, localDigits } from '../../../common/lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../../common/lib/districts.js';
 import { formatGrade, gradeName, scaleForLevel } from '../../../common/lib/grades.js';
-import { SEASONS, compareTerms, splitTerm } from '../../../common/lib/terms.js';
+import { SEASONS, compareTerms, formatTerm, splitTerm } from '../../../common/lib/terms.js';
 
 function ProfileCard({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
@@ -116,7 +116,7 @@ function RenewalCard({ scholarships }) {
                 {latest ? (
                   <>
                     <Pill tone={RENEWAL_TONE[latest.status]} dot>{t(`discovery:renewal.status.${latest.status}`)}</Pill>
-                    <p className="mt-1 text-xs text-muted">{latest.term} · {formatGrade(latest.grade, latest.grade_scale)}</p>
+                    <p className="mt-1 text-xs text-muted">{formatTerm(latest.term)} · {formatGrade(latest.grade, latest.grade_scale)}</p>
                   </>
                 ) : <p className="text-xs text-muted">{t('discovery:renewal.none')}</p>}
               </div>
@@ -252,18 +252,18 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
           <tbody className="divide-y divide-line">
             {sorted.map((r) => (
               <tr key={r.id} className={cx(editing?.id === r.id && 'bg-sage-soft/50')}>
-                <td className="py-2 font-medium">{r.term}</td>
+                <td className="py-2 font-medium">{formatTerm(r.term)}</td>
                 <td>{formatGrade(r.cgpa, r.grade_scale)}</td>
-                <td>{r.attendance_pct != null ? `${Number(r.attendance_pct)}%` : '—'}</td>
+                <td>{r.attendance_pct != null ? `${localDigits(Number(r.attendance_pct))}%` : '—'}</td>
                 <td className="text-muted">{r.institution || '—'}</td>
                 <td className="py-1.5 text-right">
                   {r.locked ? (
                     <Pill tone="info" icon="lock" className="ml-auto" >{t('discovery:records.locked')}</Pill>
                   ) : (
                     <span className="inline-flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(r)} aria-label={t('discovery:records.editTerm', { term: r.term })}>{t('discovery:records.edit')}</Button>
-                      <Button size="sm" variant="ghost" className="text-danger" onClick={() => setToDelete({ id: r.id, label: `${r.term} · ${formatGrade(r.cgpa, r.grade_scale)}` })}
-                        aria-label={t('discovery:records.deleteTerm', { term: r.term })}>{t('discovery:records.delete')}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => startEdit(r)} aria-label={t('discovery:records.editTerm', { term: formatTerm(r.term) })}>{t('discovery:records.edit')}</Button>
+                      <Button size="sm" variant="ghost" className="text-danger" onClick={() => setToDelete({ id: r.id, label: `${formatTerm(r.term)} · ${formatGrade(r.cgpa, r.grade_scale)}` })}
+                        aria-label={t('discovery:records.deleteTerm', { term: formatTerm(r.term) })}>{t('discovery:records.delete')}</Button>
                     </span>
                   )}
                 </td>
@@ -427,7 +427,7 @@ function HouseholdCard({ rows, onSaved }) {
 
 function describe(entry, t) {
   const v = entry.after || entry.before || {};
-  if (entry.record_type === 'academic') return `${v.term} · ${formatGrade(v.cgpa, v.grade_scale)}${v.attendance_pct != null ? ` · ${Number(v.attendance_pct)}%` : ''}`;
+  if (entry.record_type === 'academic') return `${formatTerm(v.term)} · ${formatGrade(v.cgpa, v.grade_scale)}${v.attendance_pct != null ? ` · ${localDigits(Number(v.attendance_pct))}%` : ''}`;
   return `${formatTaka(v.monthly_income)} · ${t('discovery:records.membersEarners', { members: v.family_size, earners: v.earners })}`;
 }
 

@@ -18,6 +18,7 @@ import { Banner, ErrorState, SkeletonRows, useToast } from '../../common/compone
 import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Chip, Textarea, cx } from '../../common/components/ui.jsx';
 import { formatDate, formatDateTime, formatNumber, formatTaka } from '../../common/lib/format.js';
+import { formatTerm } from '../../common/lib/terms.js';
 import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
 export default function CaseDetail() {
@@ -92,7 +93,7 @@ export default function CaseDetail() {
                     <div key={r.term} className="flex flex-1 flex-col items-center gap-1.5">
                       <span className={cx('text-xs font-semibold', drop && 'text-danger')}>{r.cgpa != null ? formatNumber(r.cgpa, 2) : '—'}</span>
                       <div className={cx('w-full max-w-[4rem] rounded-t-lg', drop ? 'bg-danger/70' : 'bg-sage')} style={{ height: `${Math.max(6, Math.round((Number(r.cgpa || 0) / 4) * 110))}px` }} />
-                      <span className="text-[11px] text-muted">{r.term}</span>
+                      <span className="text-[11px] text-muted">{formatTerm(r.term)}</span>
                       {r.attendance_pct != null && <span className={cx('text-[10px]', Number(r.attendance_pct) < 75 ? 'text-danger' : 'text-muted')}>{formatNumber(r.attendance_pct)}%</span>}
                     </div>
                   );
