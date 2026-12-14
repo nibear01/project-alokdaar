@@ -43,7 +43,9 @@ export const registerSchema = z
 /** POST /api/documents/:id/confirm — resolve OCR mismatches (H1-4) */
 export const confirmSchema = z.object({
   resolutions: z
-    .record(
+    // zod 4: z.record(enum, …) demands EVERY key; a student resolves only the fields that
+    // actually mismatched, so the keys must be optional → partialRecord.
+    .partialRecord(
       z.enum(['full_name', 'cgpa', 'institution', 'monthly_income']),
       z.enum(['document', 'profile']),
     )
