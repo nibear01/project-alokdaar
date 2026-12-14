@@ -39,3 +39,11 @@ test("vault: a student can't register a file from another student's folder", asy
     (e) => e.code === 'FOREIGN_FILE', // "7" must not match folder "70"
   );
 });
+
+import { SLOT_LENGTHS, slotCreateSchema } from '../src/modules/interviews/schemas.js';
+
+test('interview slots: only the offered lengths are accepted', () => {
+  const ok = (n) => slotCreateSchema.safeParse({ weekday: 1, start_time: '16:00', duration_minutes: n }).success;
+  for (const n of SLOT_LENGTHS) assert.equal(ok(n), true, `${n}`);
+  for (const n of [50, 25, 5, 480]) assert.equal(ok(n), false, `${n}`);
+});

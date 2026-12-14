@@ -326,7 +326,8 @@
     "tooLate": "Runs past midnight — pick an earlier start or fewer minutes",
     "timesLocal": "Times shown in Bangladesh time",
     "hour": "Hour",
-    "minute": "Minute"
+    "minute": "Minute",
+    "lengthFixed": "Every slot in this programme is {{n}} min. Remove the slots above to use a different length."
   },
   "waitlist": {
     "title": "Waitlist",

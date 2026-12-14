@@ -5,10 +5,14 @@ import { z } from 'zod';
  * day + start (Dhaka wall-clock time) + length. The end is computed by the service;
  * an end_time sent by older clients is ignored.
  */
+/** Interview lengths a provider can pick for a slot (the form offers exactly these). */
+export const SLOT_LENGTHS = [15, 20, 30, 45, 60];
+
 export const slotCreateSchema = z.object({
   weekday: z.number().int().min(0).max(6),
   start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'HH:MM'),
-  duration_minutes: z.number().int().min(5).max(480).default(30),
+  duration_minutes: z.number().int().default(30)
+    .refine((n) => SLOT_LENGTHS.includes(n), `Pick one of ${SLOT_LENGTHS.join(', ')} minutes`),
 });
 
 export const slotQuerySchema = z.object({

@@ -49,6 +49,13 @@ export async function addSlot(programId, actor, input) {
     });
   }
   const existing = await repo.listSlots(programId);
+  // Every slot in a programme has the same length, so a "30 min" programme can't
+  // also offer a 4:00–4:50 slot. Remove the existing slots to change the length.
+  const length = existing[0] ? Number(existing[0].duration_minutes) : null;
+  if (length && Number(input.duration_minutes) !== length) {
+    throw err(`Slots for this programme are ${length} minutes long. Remove them first to use a different length.`,
+      'SLOT_LENGTH_MISMATCH', 409, { duration_minutes: length });
+  }
   const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const clash = existing.find((s) => s.weekday === input.weekday
     && toMin(start) < toMin(String(s.start_time)) + Number(s.duration_minutes)
@@ -127,6 +134,19 @@ export async function availableSlots(programId, actor, { from, to }) {
   return { slots: open };
 }
 
+/**
+ * Length of the weekly slot that starts at `slotStart`, or null if no slot does.
+ * The server decides the length from the slot — a client can't book 50 minutes in a 30-minute slot.
+ */
+async function slotLengthAt(programId, slotStart) {
+  const ms = Date.parse(slotStart);
+  const date = zonedDate(ms);
+  const weekday = weekdayOf(date);
+  const templates = await repo.listSlots(programId);
+  const match = templates.find((t) => t.weekday === weekday && zonedToDate(date, String(t.start_time)).getTime() === ms);
+  return match ? Number(match.duration_minutes) : null;
+}
+
 // --- schedule interview (FR-RS-06) ---
 
 export async function schedule(applicationId, actor, input) {
@@ -142,7 +162,7 @@ export async function schedule(applicationId, actor, input) {
     );
   }
 
-  const duration = input.duration_minutes ?? 30;
+  const duration = (await slotLengthAt(context.program_id, input.slot_start)) ?? input.duration_minutes ?? 30;
   if (Date.parse(input.slot_start) < Date.now()) {
     throw err('slot_start must be in the future', 'PAST_SLOT');
   }
@@ -260,7 +280,7 @@ export async function reschedule(interviewId, actor, input) {
     throw err('slot_start must be in the future', 'PAST_SLOT');
   }
 
-  const duration = input.duration_minutes ?? iv.duration_minutes;
+  const duration = (await slotLengthAt(iv.program_id, input.slot_start)) ?? input.duration_minutes ?? iv.duration_minutes;
   const conflicts = await repo.findConflicts({
     slotStart: input.slot_start,
     durationMinutes: duration,
@@ -297,7 +317,7 @@ export async function reschedule(interviewId, actor, input) {
     await client.query('BEGIN');
     const updated = await repo.updateInterview(client, iv.id, {
       slot_start: input.slot_start,
-      duration_minutes: input.duration_minutes,
+      duration_minutes: duration,
       mode: input.mode,
       notes: input.notes,
       status: 'scheduled',

@@ -13,7 +13,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Field, Input, PageHeader, Pill, Select, StatusPill, Tabs, cx } from '../../common/components/ui.jsx';
+import { Button, Card, Field, PageHeader, Pill, Select, StatusPill, Tabs, cx } from '../../common/components/ui.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import MoreMenu from '../../common/components/MoreMenu.jsx';
@@ -58,12 +58,20 @@ function TimePicker({ id, value, onChange, labels }) {
   );
 }
 
+/** Interview lengths on offer — same list the server accepts (interviews/schemas.js). */
+const SLOT_LENGTHS = [15, 20, 30, 45, 60];
+
 function SlotTemplates({ programId }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { data, reload } = useApi(`/programs/${programId}/slots`);
   const [form, setForm] = useState({ weekday: 0, start_time: '10:00', duration_minutes: 30 });
   const [failure, setFailure] = useState(null);
+  // All slots in a programme share one length; once there are slots, new ones use it.
+  const fixedLength = data?.slots?.length ? Number(data.slots[0].duration_minutes) : null;
+  useEffect(() => {
+    if (fixedLength) setForm((f) => (Number(f.duration_minutes) === fixedLength ? f : { ...f, duration_minutes: fixedLength }));
+  }, [fixedLength]);
   const dayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(i18n.language === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long' });
   // One slot = one interview; the end time follows from start + minutes.
   const endPreview = form.start_time && Number(form.duration_minutes) >= 5 ? endTime(form.start_time, form.duration_minutes) : null;
@@ -105,7 +113,13 @@ function SlotTemplates({ programId }) {
           <TimePicker id="s-from" value={form.start_time} onChange={(v) => setForm((f) => ({ ...f, start_time: v }))}
             labels={{ hour: t('review:interviews.hour'), minute: t('review:interviews.minute'), ampm: 'AM / PM' }} />
         </Field>
-        <Field label={t('review:interviews.length')} htmlFor="s-len" className="col-span-2"><Input id="s-len" type="number" min="5" max="480" step="5" required value={form.duration_minutes} onChange={(e) => setForm((f) => ({ ...f, duration_minutes: e.target.value }))} /></Field>
+        <Field label={t('review:interviews.length')} htmlFor="s-len" className="col-span-2"
+          hint={fixedLength ? t('review:interviews.lengthFixed', { n: formatNumber(fixedLength) }) : undefined}>
+          <Select id="s-len" value={form.duration_minutes} disabled={Boolean(fixedLength)}
+            onChange={(e) => setForm((f) => ({ ...f, duration_minutes: Number(e.target.value) }))}>
+            {SLOT_LENGTHS.map((n) => <option key={n} value={n}>{t('review:interviews.minutes', { n: formatNumber(n) })}</option>)}
+          </Select>
+        </Field>
         <p className={cx('col-span-2 text-xs', endPreview === null && form.start_time && Number(form.duration_minutes) >= 5 ? 'text-danger' : 'text-muted')} aria-live="polite">
           {endPreview
             ? t('review:interviews.endsAt', { time: formatClock(endPreview) })
