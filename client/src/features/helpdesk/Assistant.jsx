@@ -73,7 +73,8 @@ function Sources({ sources }) {
   );
 }
 
-function Chat({ onEscalate }) {
+/** The chat itself — full page here, and `compact` inside the floating chatbot panel (ChatbotLauncher). */
+export function Chat({ onEscalate, compact = false }) {
   const { t, i18n } = useTranslation();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -103,7 +104,7 @@ function Chat({ onEscalate }) {
   const firstQuestion = messages.find((m) => m.role === 'user')?.content || '';
 
   return (
-    <Card className="flex h-[calc(100vh-15rem)] min-h-[28rem] flex-col overflow-hidden">
+    <Card className={cx('flex flex-col overflow-hidden', compact ? 'h-full rounded-none border-0 shadow-none' : 'h-[calc(100vh-15rem)] min-h-[28rem]')}>
       <div className="flex-1 space-y-4 overflow-y-auto bg-cream/40 px-4 py-5 sm:px-6">
         {messages.length === 0 && (
           <div className="mx-auto max-w-md py-6 text-center">
@@ -122,7 +123,7 @@ function Chat({ onEscalate }) {
             </Bubble>
             {m.sources?.length > 0 && <Sources sources={m.sources} />}
             {m.programs?.length > 0 && (
-              <div className="ml-10 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={cx('ml-10 grid gap-2', !compact && 'sm:grid-cols-2 lg:grid-cols-3')}>
                 {m.programs.map((p) => (
                   <Card key={p.id} className="p-3">
                     <p className="text-sm font-semibold leading-snug">{p.title}</p>

@@ -17,6 +17,7 @@ import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
 import { LiveNotificationsProvider, NotificationBell, useLiveNotifications } from '../notifications/LiveNotifications.jsx';
 import { displayName, initials } from '../lib/format.js';
+import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // ⑥ floating assistant (students)
 
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */
 const NAV = {
@@ -223,9 +224,10 @@ export default function AppShell({ role }) {
             </div>
           </div>
         </header>
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className={cx('flex-1 px-4 py-6 md:px-8 md:py-8', role === 'student' && 'pb-24 md:pb-24')}>
           <Outlet />
         </main>
+        {role === 'student' && <ChatbotLauncher />}
       </div>
     </div>
     </LiveNotificationsProvider>

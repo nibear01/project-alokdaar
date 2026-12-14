@@ -138,5 +138,12 @@
     "received": "Thanks for reaching out — we've picked this up and will update you within one working day.",
     "provisional": "A stamped photocopy from the issuing office is accepted as provisional proof. Please upload it to your Document Vault.",
     "resolved": "This should now be fixed. If anything is still wrong, reply here and the ticket will reopen."
+  },
+  "bot": {
+    "title": "Alokdaar assistant",
+    "subtitle": "Answers from help articles and your account",
+    "open": "Open the assistant",
+    "close": "Close the assistant",
+    "fullPage": "Open full page"
   }
 }
