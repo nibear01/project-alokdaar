@@ -55,6 +55,7 @@
     "recommendSub": "Open, before deadline, matching their district, not already applied.",
     "noPrograms": "No matching open programmes right now.",
     "send": "Send these to the student",
-    "sent": "Sent to the student by in-app notification (and email/SMS if enabled)."
+    "sent": "Sent to the student by in-app notification (and email/SMS if enabled).",
+    "alreadySent": "Already sent to the student in the last 72 hours, so it was not sent again."
   }
 }

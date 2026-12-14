@@ -153,7 +153,9 @@ export default function CaseDetail() {
                 </div>
               ))}
             </div>
-            {sent && <Banner tone="good" icon="check" className="mt-3">{t('dropout:detail.sent')}</Banner>}
+            {sent && (sent.notified
+              ? <Banner tone="good" icon="check" className="mt-3">{t('dropout:detail.sent')}</Banner>
+              : <Banner tone="info" className="mt-3">{t('dropout:detail.alreadySent')}</Banner>)}
             <Button className="mt-3 w-full" variant="amber" disabled={!data.recommended_programs.length} loading={busy === 'rec'}
               onClick={async () => { const r = await run('rec', () => api(`/dropout/cases/${id}/recommend`, { method: 'POST' })); if (r) setSent(r); }}>
               {t('dropout:detail.send')}

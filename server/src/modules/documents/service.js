@@ -20,6 +20,9 @@ const KIND_LABELS = {
   institution_id: 'Institution ID',
 };
 
+/** The Cloudinary folder a student's uploads are signed into. */
+export const ownFolder = (studentId) => `alokdaar/documents/${studentId}`;
+
 function assertOwnDocument(doc, user) {
   if (!doc || doc.deleted_at) throw err('Document not found', 'NOT_FOUND', 404);
   if (user.role === 'student' && Number(doc.student_id) !== user.id) {
@@ -46,7 +49,7 @@ export function requestUploadSign(user, data) {
   const publicId = `doc_${user.id}_${data.kind}_${Date.now()}`;
   return {
     dev: false,
-    ...cloudinary.signUpload({ folder: `alokdaar/documents/${user.id}`, publicId }),
+    ...cloudinary.signUpload({ folder: ownFolder(user.id), publicId }),
   };
 }
 
@@ -60,6 +63,13 @@ export async function registerUpload(user, data) {
     if (process.env.NODE_ENV === 'production' || cloudinary.isConfigured()) {
       throw err('Direct file_url uploads are dev-only', 'CLOUDINARY_REQUIRED', 400);
     }
+  }
+
+  // Only files signed into this student's own folder (see requestUploadSign) can be
+  // registered; otherwise a student could claim, read and — on Replace — delete
+  // another student's file.
+  if (data.cloudinary_public_id && !data.cloudinary_public_id.startsWith(`${ownFolder(user.id)}/`)) {
+    throw err('That file was not uploaded to your vault', 'FOREIGN_FILE', 403);
   }
 
   const existing = await repo.findActive(user.id, data.kind);

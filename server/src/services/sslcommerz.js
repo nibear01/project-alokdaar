@@ -67,3 +67,20 @@ export async function validateIpn(valId) {
   if (!res.ok) throw new Error(`SSLCommerz validator HTTP ${res.status}`);
   return res.json();
 }
+
+/**
+ * Server-to-server lookup of a transaction by our tran_id (SSLCommerz "Transaction
+ * Query" API). Used to check a FAILED/CANCELLED IPN before believing it.
+ * @returns the gateway's records for this tran_id: [{ status, val_id, amount, ... }]
+ */
+export async function queryByTranId(tranId) {
+  const url = new URL(`${baseUrl()}/validator/api/merchantTransIDvalidationAPI.php`);
+  url.searchParams.set('tran_id', tranId);
+  url.searchParams.set('store_id', process.env.SSLCOMMERZ_STORE_ID);
+  url.searchParams.set('store_passwd', process.env.SSLCOMMERZ_STORE_PASSWORD);
+  url.searchParams.set('format', 'json');
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`SSLCommerz transaction query HTTP ${res.status}`);
+  const body = await res.json();
+  return Array.isArray(body.element) ? body.element : [];
+}

@@ -103,7 +103,7 @@ export async function confirm(client, donation, { valId, payload }) {
     `UPDATE donations
      SET status = 'confirmed', val_id = $2, gateway_payload = $3,
          confirmed_at = now(), updated_at = now()
-     WHERE id = $1 AND status = 'pending'
+     WHERE id = $1 AND status IN ('pending', 'failed') -- a validated payment always wins over an earlier failure
      RETURNING *`,
     [donation.id, valId ?? null, payload ? JSON.stringify(payload) : null],
   );

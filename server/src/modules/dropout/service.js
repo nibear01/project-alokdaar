@@ -78,8 +78,9 @@ export async function recommend(user, id) {
   if (!programs.length) return { notified: false, reason: 'no open matching programmes' };
 
   const client = await getClient();
+  let result;
   try {
-    await notify(client, {
+    result = await notify(client, {
       userId: c.student_id,
       kind: `dropout_recommendation:${c.id}`,
       title: 'Scholarships you can still apply to',
@@ -91,5 +92,7 @@ export async function recommend(user, id) {
   } finally {
     client.release();
   }
+  // notify() skips a repeat inside 72 h — say so instead of claiming it was sent again.
+  if (result?.deduped) return { notified: false, reason: 'already sent in the last 72 hours', programs };
   return { notified: true, programs };
 }

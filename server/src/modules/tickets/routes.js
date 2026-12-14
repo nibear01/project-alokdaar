@@ -36,6 +36,13 @@ const chatSchema = z.object({
   })).max(20).optional().default([]),
   locale: z.enum(['en', 'bn']).optional().default('en'),
 });
+// z.string().url() also accepts javascript: and data: links, which would become
+// clickable links in the help-desk thread — only real web links are allowed.
+export const attachmentSchema = z.object({
+  name: z.string().max(255),
+  url: z.string().trim().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'Attachments must be http(s) links'),
+});
+
 const createSchema = z.object({
   category: z.enum(['documents', 'payments', 'applications', 'account', 'other']),
   subject: z.string().trim().min(5).max(200),
@@ -46,13 +53,13 @@ const createSchema = z.object({
     role: z.enum(['user', 'assistant']),
     content: z.string().max(4000),
   })).max(40).optional(),
-  attachments: z.array(z.object({ name: z.string().max(255), url: z.string().url().max(2000) }))
+  attachments: z.array(attachmentSchema)
     .max(5).optional(),
 });
 const replySchema = z.object({
   body: z.string().trim().min(1).max(5000),
   internal: z.boolean().optional().default(false),
-  attachments: z.array(z.object({ name: z.string().max(255), url: z.string().url().max(2000) }))
+  attachments: z.array(attachmentSchema)
     .max(5).optional().default([]),
 });
 const mineSchema = z.object({

@@ -144,7 +144,15 @@ export async function handleIpn(body) {
 
   const status = (body.status || '').toUpperCase();
   if (['FAILED', 'CANCELLED', 'EXPIRED'].includes(status)) {
-    await repo.markFailed(body.tran_id, body);
+    // The endpoint is public: a forged "FAILED" must not be able to block a real payment.
+    // Ask the gateway what actually happened to this transaction before marking anything.
+    if (!gateway.isConfigured()) return { ok: false, reason: 'gateway not configured' };
+    const records = await gateway.queryByTranId(donation.tran_id);
+    const paid = records.find((r) => ['VALID', 'VALIDATED'].includes(String(r.status).toUpperCase()));
+    if (paid) return handleIpn({ tran_id: donation.tran_id, val_id: paid.val_id, status: 'VALID' });
+    const failed = records.some((r) => ['FAILED', 'CANCELLED', 'EXPIRED', 'UNATTEMPTED'].includes(String(r.status).toUpperCase()));
+    if (!failed) return { ok: false, reason: 'gateway has no failure on record' };
+    await repo.markFailed(donation.tran_id, { ipn: body, gateway: records });
     return { ok: true, marked: 'failed' };
   }
   if (!body.val_id) return { ok: false, reason: 'missing val_id' };

@@ -24,7 +24,11 @@ export function scoreStudent(academic, household) {
   const last = terms[terms.length - 1];
   const prev = terms[terms.length - 2];
 
-  if (last && prev) {
+  // A "drop" only means something between two results on the same scale. HSC (GPA out of 5)
+  // followed by a first university CGPA (out of 4) is a change of level, not a decline:
+  // HSC 5.00 → CGPA 3.40 must not flag a strong student.
+  const sameScale = (a, b) => Number(a.grade_scale || 4) === Number(b.grade_scale || 4);
+  if (last && prev && sameScale(prev, last)) {
     const drop = on4(prev) - on4(last);
     if (drop >= 0.3) add('cgpa_drop', `${shown(prev)} → ${shown(last)}`, 35);
     else if (drop >= 0.15) add('cgpa_drop', `${shown(prev)} → ${shown(last)}`, 20);
