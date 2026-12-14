@@ -52,7 +52,9 @@
     "myProfile": "My profile",
     "profileRequests": "Profile changes",
     "collapse": "Collapse menu",
-    "expand": "Expand menu"
+    "expand": "Expand menu",
+    "myScholarships": "My scholarships",
+    "disbursements": "Disbursements"
   },
   "actions": {
     "retry": "Try again",

@@ -219,6 +219,7 @@ export default function ApplicantDetail() {
               )}
               {a.status === 'shortlisted' && <Button variant="outline" className="w-full" disabled={interviews.loading} onClick={() => setScheduling(true)}><Icon name="calendar" /> {activeInterview ? t('review:detail.rescheduleInterview') : t('review:detail.schedule')}</Button>}
               {!decidable && <p className="text-sm text-muted">{t('review:detail.decided', { status: t(`status.${a.status}`) })}</p>}
+              {a.status === 'approved' && <Button className="w-full" to={`${base}/disbursements/${a.id}`}><Icon name="wallet" /> {t('disbursements:manageLink')}</Button>}
               {a.decision_remarks && <p className="rounded-xl bg-cream p-3 text-xs">{a.decision_remarks}</p>}
             </div>
           </Card>

@@ -89,6 +89,14 @@ Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HE
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
 
+## Session state (2026-12-14 · FR-M3-01 Disbursements completed, on `feature/module3`)
+
+- Rafi's FR-M3-01 is now complete: `client/src/features/disbursements/` (provider/admin Disbursements page with Scholars + Ledger tabs, scholar page, student "My scholarships" at `/student/payments`, public `/verify/award/:code`), migration `022_disbursement_edits_awards.sql` (applied to Neon).
+- Payments can be **corrected** (PATCH, reason required → `edit` ledger entry) or voided; never deleted. Unpaid installments can be changed/added.
+- **Award letters are issued by a DB trigger** on any change to `approved`; the PDF (pdfkit, 1 page) QR opens the website page via `PUBLIC_APP_URL` (fallback `CLIENT_URL`) — set `PUBLIC_APP_URL` on Render to the static site URL.
+- "Verify ledger integrity" = chain walk **plus** `crossCheck` (payment rows vs their latest ledger entry) — catches direct DB edits to `disbursements`, which the chain alone missed.
+- Test leftovers that can't be removed without rewriting the chain (ledger is append-only and a later real entry #17 sits on top): scholarship #13 (E2E test data) installment #4 with a voided test payment; Arif Hossain #29 got a 3-installment schedule, one live ৳3,800 test payment and one voided one.
+
 ## Session state (2026-12-13 · Naved)
 
 On `feature/module3` (from main 8ea5491; `module2` deleted after PR #9):
@@ -160,6 +168,9 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - JSON: `curl -X POST .../rest/api/3/issue/bulk` with API token after replacing `ALOK`.
 
 ## Gotchas
+
+- Ledger test data can't simply be deleted: every entry stores the previous entry's hash, so removing anything but the newest entries breaks `/api/ledger/verify`. Test on a throwaway DB, or clean up before anyone else adds entries.
+- `sr-only` text inside a horizontally scrolling table escapes its container unless the container is `relative` → the whole page scrolls sideways on phones.
 
 - Two Naved docx files — use the filled `CSE471_Assignment_02_Figma_Naved.docx`, not `CSE471_Assignment 02 Figma_Naved.docx`.
 - Assignment 1 assigns FRs by bracketed ID `[22201075]` etc. — don’t reassign casually.

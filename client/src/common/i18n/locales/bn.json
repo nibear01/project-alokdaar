@@ -52,7 +52,9 @@
     "myProfile": "আমার প্রোফাইল",
     "profileRequests": "প্রোফাইল পরিবর্তন",
     "collapse": "মেনু ছোট করুন",
-    "expand": "মেনু বড় করুন"
+    "expand": "মেনু বড় করুন",
+    "myScholarships": "আমার বৃত্তি",
+    "disbursements": "অর্থ বিতরণ"
   },
   "actions": {
     "retry": "আবার চেষ্টা করুন",

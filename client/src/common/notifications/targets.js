@@ -40,10 +40,9 @@ export function notificationTarget(n, role = 'student') {
   if (name.startsWith('donation_')) return '/student/donations';
   if (name.startsWith('dropout_')) return '/student/scholarships';
   if (name.startsWith('interview') || n.interview_id) return '/student/interviews';
+  // payments, schedule changes and corrections → the scholar's payments page (FR-M3-01)
+  if (name.startsWith('installment') || name.startsWith('disbursement_')) return '/student/payments';
   if (n.application_id) return `/student/applications/${n.application_id}`;
-  if (name.startsWith('installments_') || name.startsWith('disbursement_')) {
-    return idFrom(kind) && name === 'installments_scheduled' ? `/student/applications/${idFrom(kind)}` : '/student/applications';
-  }
   return null;
 }
 
@@ -78,7 +77,9 @@ export function notificationLook(kind) {
   if (k === 'application_waitlisted' || k.startsWith('program_deadline') || k === 'document_action_required') return { icon: 'clock', tone: 'warn' };
   if (k.startsWith('document_')) return { icon: 'file', tone: 'info' };
   if (k.startsWith('ticket_')) return { icon: 'lifebuoy', tone: 'info' };
-  if (k.startsWith('donation_') || k.startsWith('disbursement_') || k.startsWith('installments_')) return { icon: 'heart', tone: 'good' };
+  if (k === 'disbursement_edited' || k === 'installment_changed') return { icon: 'alert', tone: 'warn' };
+  if (k.startsWith('disbursement_') || k.startsWith('installment')) return { icon: 'wallet', tone: 'good' };
+  if (k.startsWith('donation_')) return { icon: 'heart', tone: 'good' };
   if (k.startsWith('interview')) return { icon: 'calendar', tone: 'info' };
   if (k.startsWith('program_')) return { icon: 'layers', tone: 'info' };
   return { icon: 'bell', tone: 'info' };

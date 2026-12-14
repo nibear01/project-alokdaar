@@ -193,3 +193,20 @@
    title, a URL) can stretch its column past the screen and make the whole page
    scroll sideways on phones. Let them shrink; text inside still truncates/wraps. */
 .grid > * { min-width: 0; }
+
+/* Sidebar menu: when it is taller than the window it scrolls, but with a thin dark
+   scrollbar that only appears while the pointer is over the menu (not the browser's
+   default white bar). */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+.sidebar-scroll:hover,
+.sidebar-scroll:focus-within {
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 9999px; }
+.sidebar-scroll:hover::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.22); }

@@ -57,10 +57,12 @@ export async function installmentContext(installmentId, client) {
   return rows[0] || null;
 }
 
-export async function disbursementContext(disbursementId) {
-  const { rows } = await query(
+export async function disbursementContext(disbursementId, client) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `SELECT d.*, i.application_id, i.seq, i.amount AS installment_amount,
-            a.student_id, a.program_id, p.provider_id, p.title AS program_title
+            a.student_id, a.program_id, p.provider_id, p.title AS program_title,
+            p.total_fund, p.fund_disbursed
      FROM disbursements d
      JOIN installments i ON i.id = d.installment_id
      JOIN applications a ON a.id = i.application_id
@@ -192,4 +194,160 @@ export async function awardByCode(code) {
     [code],
   );
   return rows[0] || null;
+}
+
+// ----------------------------------------------- FR-M3-01 completion (edits, verify, screens)
+
+/** Every payment row, for the integrity cross-check (optionally one provider's only). */
+export async function allDisbursements(providerId = null) {
+  const { rows } = await query(
+    `SELECT d.id, d.installment_id, d.amount, d.method, d.ref, d.paid_at, d.voided, d.void_reason,
+            p.provider_id, p.title AS program_title, u.name AS student_name, a.id AS application_id
+     FROM disbursements d
+     JOIN installments i ON i.id = d.installment_id
+     JOIN applications a ON a.id = i.application_id
+     JOIN programs p ON p.id = a.program_id
+     JOIN users u ON u.id = a.student_id
+     WHERE ($1::bigint IS NULL OR p.provider_id = $1)
+     ORDER BY d.id`,
+    [providerId],
+  );
+  return rows;
+}
+
+/** All payment records of one application — live, voided and edited — newest first. */
+export async function paymentsForApplication(applicationId) {
+  const { rows } = await query(
+    `SELECT d.id, d.installment_id, i.seq, d.amount, d.method, d.ref, d.note, d.paid_at,
+            d.voided, d.void_reason, d.voided_at, d.edited_at, d.edit_count,
+            d.receipt_confirmed_at, cu.name AS recorded_by, vu.name AS voided_by_name
+     FROM disbursements d
+     JOIN installments i ON i.id = d.installment_id
+     LEFT JOIN users cu ON cu.id = d.created_by
+     LEFT JOIN users vu ON vu.id = d.voided_by
+     WHERE i.application_id = $1
+     ORDER BY d.paid_at DESC, d.id DESC`,
+    [applicationId],
+  );
+  return rows;
+}
+
+/** The ledger trail (payments, edits, voids) of one application, oldest first. */
+export async function ledgerForApplication(applicationId) {
+  const { rows } = await query(
+    `SELECT le.id, le.entry_type, le.disbursement_id, le.payload, le.hash, le.created_at
+     FROM ledger_entries le
+     JOIN disbursements d ON d.id = le.disbursement_id
+     JOIN installments i ON i.id = d.installment_id
+     WHERE i.application_id = $1
+     ORDER BY le.id`,
+    [applicationId],
+  );
+  return rows;
+}
+
+/** Approved scholars with their schedule progress (provider: own programmes). */
+export async function scholars({ program_id, q }, providerId) {
+  const { rows } = await query(
+    `SELECT a.id AS application_id, a.decided_at, u.name AS student_name,
+            p.id AS program_id, p.title AS program_title, p.amount_per_student,
+            al.code AS award_code,
+            count(i.id)::int                                             AS installments,
+            count(i.id) FILTER (WHERE i.status = 'paid')::int            AS paid,
+            count(i.id) FILTER (WHERE i.status = 'scheduled' AND i.due_date < CURRENT_DATE)::int AS overdue,
+            count(i.id) FILTER (WHERE i.status = 'scheduled' AND i.on_hold)::int AS on_hold,
+            COALESCE(sum(i.amount) FILTER (WHERE i.status <> 'void'), 0) AS amount_scheduled,
+            COALESCE((SELECT sum(d.amount) FROM disbursements d JOIN installments i2 ON i2.id = d.installment_id
+                      WHERE i2.application_id = a.id AND NOT d.voided), 0) AS amount_paid,
+            (SELECT count(*) FROM disbursements d JOIN installments i2 ON i2.id = d.installment_id
+             WHERE i2.application_id = a.id AND NOT d.voided AND d.receipt_confirmed_at IS NULL)::int AS unconfirmed,
+            min(i.due_date) FILTER (WHERE i.status = 'scheduled')        AS next_due
+     FROM applications a
+     JOIN programs p ON p.id = a.program_id
+     JOIN users u ON u.id = a.student_id
+     LEFT JOIN award_letters al ON al.application_id = a.id
+     LEFT JOIN installments i ON i.application_id = a.id
+     WHERE a.status = 'approved'
+       AND ($1::bigint IS NULL OR p.provider_id = $1)
+       AND ($2::bigint IS NULL OR p.id = $2)
+       AND ($3::text IS NULL OR u.name ILIKE '%' || $3 || '%' OR p.title ILIKE '%' || $3 || '%')
+     GROUP BY a.id, u.id, p.id, al.code
+     ORDER BY (count(i.id) = 0) DESC, min(i.due_date) FILTER (WHERE i.status = 'scheduled') NULLS LAST, u.name`,
+    [providerId, program_id ?? null, q || null],
+  );
+  return rows;
+}
+
+/** Programme funds: budget, disbursed so far, what the approved schedules still need. */
+export async function fundSummary(providerId) {
+  const { rows } = await query(
+    `SELECT p.id, p.title, p.total_fund, p.fund_disbursed,
+            COALESCE((SELECT sum(i.amount) FROM installments i JOIN applications a ON a.id = i.application_id
+                      WHERE a.program_id = p.id AND a.status = 'approved' AND i.status = 'scheduled'), 0) AS still_scheduled,
+            (SELECT count(*) FROM applications a WHERE a.program_id = p.id AND a.status = 'approved')::int AS scholars
+     FROM programs p
+     WHERE p.status <> 'draft' AND ($1::bigint IS NULL OR p.provider_id = $1)
+       AND EXISTS (SELECT 1 FROM applications a WHERE a.program_id = p.id AND a.status = 'approved')
+     ORDER BY p.title`,
+    [providerId],
+  );
+  return rows;
+}
+
+/** A student's scholarships (approved, or with any payment history) + award codes. */
+export async function scholarshipsForStudent(studentId) {
+  const { rows } = await query(
+    `SELECT a.id AS application_id, a.status, a.decided_at, p.id AS program_id, p.title AS program_title,
+            p.amount_per_student, pu.name AS provider_name, al.code AS award_code, al.issued_at
+     FROM applications a
+     JOIN programs p ON p.id = a.program_id
+     JOIN users pu ON pu.id = p.provider_id
+     LEFT JOIN award_letters al ON al.application_id = a.id
+     WHERE a.student_id = $1
+       AND (a.status = 'approved' OR EXISTS (SELECT 1 FROM installments i WHERE i.application_id = a.id))
+     ORDER BY a.decided_at DESC NULLS LAST, a.id DESC`,
+    [studentId],
+  );
+  return rows;
+}
+
+/** Every payment record a student ever had, voided ones included (with reasons). */
+export async function historyForStudent(studentId) {
+  const { rows } = await query(
+    `SELECT d.id, i.application_id, i.seq, d.amount, d.method, d.ref, d.paid_at, d.voided,
+            d.void_reason, d.voided_at, d.edited_at, d.edit_count, d.receipt_confirmed_at,
+            p.title AS program_title
+     FROM disbursements d
+     JOIN installments i ON i.id = d.installment_id
+     JOIN applications a ON a.id = i.application_id
+     JOIN programs p ON p.id = a.program_id
+     WHERE a.student_id = $1
+     ORDER BY d.paid_at DESC, d.id DESC`,
+    [studentId],
+  );
+  return rows;
+}
+
+/** Public verify page: payout progress for one award (amounts only, no PII). */
+export async function awardProgress(code) {
+  const { rows } = await query(
+    `SELECT count(i.id)::int AS installments,
+            count(i.id) FILTER (WHERE i.status = 'paid')::int AS paid,
+            COALESCE((SELECT sum(d.amount) FROM disbursements d JOIN installments i2 ON i2.id = d.installment_id
+                      WHERE i2.application_id = al.application_id AND NOT d.voided), 0) AS amount_paid
+     FROM award_letters al
+     LEFT JOIN installments i ON i.application_id = al.application_id
+     WHERE al.code = $1
+     GROUP BY al.application_id`,
+    [code],
+  );
+  return rows[0] || null;
+}
+
+export async function providerName(providerId) {
+  const { rows } = await query(
+    `SELECT name FROM users WHERE id = $1`,
+    [providerId],
+  );
+  return rows[0]?.name || 'Alokdaar provider';
 }

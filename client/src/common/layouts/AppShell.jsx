@@ -26,6 +26,7 @@ const NAV = {
     { to: '/student/scholarships', key: 'findScholarships', section: 'scholarships' },
     { to: '/student/bookmarks', key: 'bookmarked' },
     { to: '/student/applications', key: 'myApplications' },
+    { to: '/student/payments', key: 'myScholarships' },
     { to: '/student/interviews', key: 'interviews' },
     { to: '/student/records', key: 'myRecords', section: 'profile' },
     { to: '/student/vault', key: 'documentVault' },
@@ -39,7 +40,8 @@ const NAV = {
     { to: '/provider/review', key: 'reviewQueue' },
     { to: '/provider/interviews', key: 'interviews' },
     { to: '/provider/renewals', key: 'renewals' },
-    { to: '/provider/donations', key: 'donations', section: 'funding' },
+    { to: '/provider/disbursements', key: 'disbursements', section: 'funding' },
+    { to: '/provider/donations', key: 'donations' },
     { to: '/provider/impact', key: 'impactMap' },
     { to: '/provider/analytics', key: 'analytics' },
     { to: '/provider/dropout', key: 'dropoutRisk' },
@@ -54,6 +56,7 @@ const NAV = {
     { to: '/admin/review', key: 'reviewQueue' },
     { to: '/admin/impact', key: 'impactMap' },
     { to: '/admin/analytics', key: 'analytics' },
+    { to: '/admin/disbursements', key: 'disbursements' },
     { to: '/admin/donations', key: 'donations' },
     { to: '/admin/dropout', key: 'dropoutRisk' },
     { to: '/admin/notifications', key: 'notifications', section: 'more' },
@@ -85,6 +88,8 @@ const NAV_ICONS = {
   analytics: 'chart',
   providers: 'users',
   ledger: 'link',
+  disbursements: 'wallet',
+  myScholarships: 'wallet',
 };
 
 /** Desktop sidebar can shrink to an icon rail; the choice is remembered per browser. */
@@ -99,12 +104,12 @@ function Sidebar({ role, onNavigate, collapsed = false, onToggle }) {
       <Link to="/" className={cx(collapsed ? 'flex justify-center' : 'px-2')} onClick={onNavigate} aria-label="Alokdaar">
         {collapsed ? <BrandMark size={30} onDark /> : <Logo dark suffix={suffix} />}
       </Link>
-      <nav className="mt-7 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden" aria-label="Main">
+      <nav className="sidebar-scroll -mr-2 mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-2 [@media(min-height:860px)]:mt-7" aria-label="Main">
         {NAV[role].map((item) => (
           <Fragment key={item.to}>
           {item.section && (collapsed
-            ? <hr className="mx-2 my-3 border-white/10" />
-            : <p className="mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">{t(`nav.section.${item.section}`)}</p>
+            ? <hr className="mx-2 my-2 border-white/10 [@media(min-height:860px)]:my-3" />
+            : <p className="mb-1 mt-3 px-3 text-[10px] [@media(min-height:860px)]:mt-5 font-semibold uppercase tracking-[0.14em] text-white/40">{t(`nav.section.${item.section}`)}</p>
           )}
           <NavLink
             to={item.to}
@@ -113,7 +118,7 @@ function Sidebar({ role, onNavigate, collapsed = false, onToggle }) {
             title={collapsed ? t(`nav.${item.key}`) : undefined}
             aria-label={collapsed ? t(`nav.${item.key}`) : undefined}
             className={({ isActive }) => cx(
-              'relative flex items-center gap-3 rounded-xl py-2.5 text-sm transition-colors',
+              'relative flex shrink-0 items-center gap-3 rounded-xl py-2 text-sm transition-colors [@media(min-height:860px)]:py-2.5',
               collapsed ? 'justify-center px-0' : 'px-3',
               isActive ? 'bg-sage font-semibold text-forest' : 'text-white/80 hover:bg-white/5 hover:text-white',
             )}
