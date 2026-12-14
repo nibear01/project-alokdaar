@@ -113,10 +113,10 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | review |
 
 **M5.1–M5.8 notes (2026-11-13)** — backend APIs on `feature/donations` (branched off `feature/notifications`; merge in order): `010_donations.sql` (donations, receipts, `programs.fund_raised`), `services/sslcommerz.js` (session + validator with timeouts), `modules/donations/*` (campaigns, guest/signed-in checkout, idempotent IPN with server-side validation, dev-confirm fallback, status poll, mine + recurring pause/resume/cancel, receipt JSON, donor impact, provider received + CSV). Flow doc `documents/api-flows/donations.md`. Remaining: all UI screens (Rafi), SSLCommerz sandbox keys → real IPN test (M5.3 stays "review" until then), receipt PDF (M5.5/M5.11), recurring re-charge job (needs gateway agreement).
-| M5.9 | Installment schedule + disbursement record (method, ref) | FR-M3-01 | Rafi (API: Hemel) | review |
-| M5.10 | Hash-chained ledger + integrity verify | FR-M3-01 | Rafi (API: Hemel) | review |
-| M5.11 | PDF award letter + QR → public verify page | FR-M3-01 | Rafi (API: Hemel) | in_progress |
-| M5.12 | Student confirm receipt + payment history | FR-M3-01 | Rafi (API: Hemel) | review |
+| M5.9 | Installment schedule + disbursement record (method, ref) | FR-M3-01 | Rafi (API: Hemel) | done — UI + edit with reason (2026-12-14) |
+| M5.10 | Hash-chained ledger + integrity verify | FR-M3-01 | Rafi (API: Hemel) | done — verify also cross-checks payment rows |
+| M5.11 | PDF award letter + QR → public verify page | FR-M3-01 | Rafi (API: Hemel) | done — auto-issued on approval, real PDF, /verify/award page |
+| M5.12 | Student confirm receipt + payment history | FR-M3-01 | Rafi (API: Hemel) | done — My scholarships page |
 
 \* blocked on sandbox credentials
 

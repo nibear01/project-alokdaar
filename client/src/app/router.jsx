@@ -41,8 +41,9 @@ import helpdesk from '../features/helpdesk/routes.jsx';   // ⑥ Hemel Uddin Cho
 import notifications from '../features/notifications/routes.jsx'; // FR-M2-03 Hemel Uddin Chowdhury (22299367)
 import dropout from '../features/dropout/routes.jsx';     // FR-M3-05 Hemel Uddin Chowdhury (22299367)
 import analytics from '../features/analytics/routes.jsx'; // FR-M3-04 Naved Abrar Nibir (22201025)
+import disbursements from '../features/disbursements/routes.jsx'; // FR-M3-01 Rafi Uddin Auntik (22201075)
 
-const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout, analytics];
+const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout, analytics, disbursements];
 const collect = (area) => FEATURES.flatMap((m) => m[area] || []);
 const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />);
 

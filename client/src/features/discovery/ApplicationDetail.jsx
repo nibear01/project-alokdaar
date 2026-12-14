@@ -204,6 +204,7 @@ export default function ApplicationDetail() {
             <Button variant="danger-outline" className="mt-4 w-full" disabled={!data.can_withdraw} onClick={() => setWithdrawOpen(true)}>
               {t('discovery:detailApp.withdraw')}
             </Button>
+            {app.status === 'approved' && <Button className="mt-2 w-full" to="/student/payments">{t('disbursements:studentLink')}</Button>}
             <Button variant="outline" className="mt-2 w-full" to={`/student/scholarships/${app.program_id}`}>{t('discovery:detailApp.viewProgramme')}</Button>
           </Card>
         </div>
