@@ -16,7 +16,7 @@ import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../c
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 
-const ROLES = ['student', 'provider'];
+const ROLES = ['student', 'provider', 'donor'];
 
 export default function Register() {
   const { t, i18n } = useTranslation();
@@ -89,7 +89,7 @@ export default function Register() {
 
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium">{t('register.iam')}</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2">
             {ROLES.map((r) => (
               <label key={r} className={cx('cursor-pointer rounded-2xl border-2 p-3 text-sm transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-leaf/15',
                 form.role === r ? 'border-leaf bg-sage-soft' : 'border-line hover:border-forest/30')}>

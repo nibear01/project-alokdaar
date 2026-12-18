@@ -13,6 +13,19 @@ export const orderSchema = z.object({
   donor_phone: z.string().trim().min(7).max(20).optional(),
   // which gateway the donor picked at checkout; omitted → the server default
   provider: z.enum(['sslcommerz', 'shurjopay']).optional(),
+  // this month's payment of a monthly gift: the series' first donation id
+  // (+ for guests, the first donation's transaction ref from the reminder link)
+  renewal_of: z.coerce.number().int().positive().optional(),
+  renew_token: z.string().trim().max(80).optional(),
+});
+
+export const receiptQuerySchema = z.object({
+  format: z.enum(['json', 'pdf']).optional().default('json'),
+  tran_id: z.string().trim().max(80).optional(),
+});
+
+export const renewalQuerySchema = z.object({
+  t: z.string().trim().max(80).optional(),
 });
 
 /** POST /api/donations/ipn — gateway field names (extra keys ignored) */

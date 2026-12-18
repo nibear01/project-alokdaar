@@ -45,7 +45,14 @@ const NAV = {
     { to: '/provider/impact', key: 'impactMap' },
     { to: '/provider/analytics', key: 'analytics' },
     { to: '/provider/dropout', key: 'dropoutRisk' },
-    { to: '/provider/notifications', key: 'notifications', section: 'more' },
+    { to: '/provider/my-giving', key: 'myGiving', section: 'more' },
+    { to: '/provider/notifications', key: 'notifications' },
+  ],
+  donor: [
+    { to: '/donor/donations', key: 'myDonations' },
+    { to: '/donor/my-impact', key: 'myImpact' },
+    { to: '/donate', key: 'donateNow', section: 'giving' },
+    { to: '/donor/notifications', key: 'notifications', section: 'more' },
   ],
   admin: [
     { to: '/admin', key: 'overview', end: true },
@@ -59,7 +66,8 @@ const NAV = {
     { to: '/admin/disbursements', key: 'disbursements' },
     { to: '/admin/donations', key: 'donations' },
     { to: '/admin/dropout', key: 'dropoutRisk' },
-    { to: '/admin/notifications', key: 'notifications', section: 'more' },
+    { to: '/admin/my-giving', key: 'myGiving', section: 'more' },
+    { to: '/admin/notifications', key: 'notifications' },
   ],
 };
 
@@ -90,6 +98,9 @@ const NAV_ICONS = {
   ledger: 'link',
   disbursements: 'wallet',
   myScholarships: 'wallet',
+  myImpact: 'chart',
+  donateNow: 'handHeart',
+  myGiving: 'heart',
 };
 
 /** Desktop sidebar can shrink to an icon rail; the choice is remembered per browser. */
@@ -97,7 +108,7 @@ const COLLAPSE_KEY = 'alokdaar:sidebar-collapsed';
 
 function Sidebar({ role, onNavigate, collapsed = false, onToggle }) {
   const { t } = useTranslation();
-  const suffix = role === 'provider' ? t('shell.roleProvider') : role === 'admin' ? t('shell.roleAdmin') : undefined;
+  const suffix = role === 'provider' ? t('shell.roleProvider') : role === 'admin' ? t('shell.roleAdmin') : role === 'donor' ? t('shell.roleDonor') : undefined;
   const { unread } = useLiveNotifications(); // same live count as the header bell
   return (
     <div className={cx('flex h-full flex-col bg-forest py-5 text-white', collapsed ? 'px-3' : 'px-4')}>

@@ -7,7 +7,7 @@ Auth module: `server/src/modules/auth/`. Base URL: `/api/auth`.
 | Access (JWT) | 15 min | `Authorization: Bearer <token>` header |
 | Refresh (JWT) | 7 days | `refreshToken` httpOnly cookie (`Path=/api/auth`) |
 
-Roles: `student` · `provider` · `admin` (admin cannot self-register).
+Roles: `student` · `provider` · `donor` · `admin` (admin cannot self-register). `donor` added 2026-12-18 (migration 023); donors land on `/donor/donations`.
 
 ---
 
@@ -281,10 +281,10 @@ Client                         API                         DB / Email
 - **Passwords:** bcrypt (12 rounds) — never SHA256/MD5 in production.
 - **OTP:** SHA-256 + server pepper (`JWT_SECRET`); single-use; 10 min; 5 attempts.
 - **Refresh tokens:** JWT with `sid`; only the SHA-256 hash is stored in `auth_sessions`.
-- **Cookie flags:** `HttpOnly` (no JS access), `Path=/api/auth` (not sent to other routes), `SameSite=Lax` (dev) / `None` + `Secure` (prod cross-site Vercel↔Render).
+- **Cookie flags:** `HttpOnly` (no JS access), `Path=/api/auth` (not sent to other routes), `SameSite=Lax` (dev) / `None` + `Secure` (prod, when the client and API are on different sites).
 - **Enumeration:** login and resend-otp return the same shape whether or not the account exists.
 - **Rate limits:** register/login/verify 30 per 15 min/IP; resend 10 per 15 min/IP.
-- **Admin:** role rejected at register (`role` enum is student|provider only).
+- **Admin:** role rejected at register (`role` enum is student|provider|donor only).
 
 ## Related code
 

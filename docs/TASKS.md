@@ -30,7 +30,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M1.2 | Postgres schema v1 + migrations (users, programs, applications, documents, donations, ledger, tickets, …) | Rafi | done |
 | M1.3 | JWT auth: register/login/refresh, role middleware (student/provider/admin) | Rafi | done |
 | M1.4 | Design tokens in Tailwind matching DESIGN.md palette | Rafi | review |
-| M1.5 | App shells: landing, student, provider, admin routing + sidebar nav | Rafi | review |
+| M1.5 | App shells: landing, student, provider, admin, donor routing + sidebar nav | Rafi | review — donor shell added 2026-12-18 |
 | M1.6 | react-i18next setup (bn/en) + locale files | Naved | review |
 | M1.7 | Error envelope, validation helper, global error boundary | Naved | review |
 | M1.8 | CI: lint + test on PR; GitHub branch protection | Hemel | review |
@@ -104,15 +104,18 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
 | M5.1 | Campaigns list + detail APIs/UI (progress, general fund) | FR-DN-01/02 | Rafi (API: Hemel) | review |
-| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | review |
-| M5.3 | IPN webhook: verify, idempotent confirm, fund increment | FR-DN-09 | Rafi (API: Hemel) | review |
+| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | done — SSLCommerz or ShurjoPay picker; ShurjoPay sandbox tested end to end (2026-12-18) |
+| M5.3 | IPN webhook: verify, idempotent confirm, fund increment | FR-DN-09 | Rafi (API: Hemel) | review — ShurjoPay verify tested on its sandbox; SSLCommerz IPN untested while its sandbox is offline |
 | M5.4 | Redirect/verifying/success/pending/failed screens | FR-DN-04 | Rafi | review |
-| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | review |
-| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | review |
+| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | done — real PDF (server), guests via tran_id + emailed link |
+| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | done — donor accounts, monthly reminders + "pay this month" (migration 023) |
 | M5.7 | My impact anonymized CGPA view | FR-DN-07 | Rafi (API: Hemel) | review |
-| M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | review |
+| M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | review — admin list now includes general-fund gifts |
+| M5.13 | Donor accounts (role `donor`) + role allow-lists on staff/student endpoints | FR-M3-02 | Rafi | done (2026-12-18) |
+| M5.14 | "My giving" for providers/admins; block donating to your own programme (409 `OWN_PROGRAMME`) | FR-M3-02 | Rafi | done (2026-12-18) |
 
 **M5.1–M5.8 notes (2026-11-13)** — backend APIs on `feature/donations` (branched off `feature/notifications`; merge in order): `010_donations.sql` (donations, receipts, `programs.fund_raised`), `services/sslcommerz.js` (session + validator with timeouts), `modules/donations/*` (campaigns, guest/signed-in checkout, idempotent IPN with server-side validation, dev-confirm fallback, status poll, mine + recurring pause/resume/cancel, receipt JSON, donor impact, provider received + CSV). Flow doc `documents/api-flows/donations.md`. Remaining: all UI screens (Rafi), SSLCommerz sandbox keys → real IPN test (M5.3 stays "review" until then), receipt PDF (M5.5/M5.11), recurring re-charge job (needs gateway agreement).
+**Update 2026-12-18:** UI screens, receipt PDF, ShurjoPay, donor accounts, monthly reminders and My giving are done (see `documents/api-flows/donations.md`). Still open: SSLCommerz end-to-end test once its sandbox returns; automatic card charging (needs a gateway agreement).
 | M5.9 | Installment schedule + disbursement record (method, ref) | FR-M3-01 | Rafi (API: Hemel) | done — UI + edit with reason (2026-12-14) |
 | M5.10 | Hash-chained ledger + integrity verify | FR-M3-01 | Rafi (API: Hemel) | done — verify also cross-checks payment rows |
 | M5.11 | PDF award letter + QR → public verify page | FR-M3-01 | Rafi (API: Hemel) | done — auto-issued on approval, real PDF, /verify/award page |
@@ -157,7 +160,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M7.3 | Ledger integrity audit demo + OCR mismatch demo | Rafi, Hemel | review |
 | M7.4 | Performance pass (indexes on filters, map aggregates) | Naved | todo |
 | M7.5 | Security pass (roles, webhook sig, PII in logs) | All | todo |
-| M7.6 | Deploy Vercel + Render; staging env vars | Rafi | todo |
+| M7.6 | Deploy on Render (API web service + static site); production env vars | Rafi | in_progress — services exist; add OCR/email/ShurjoPay/PUBLIC_APP_URL settings (README "Deploy") |
 | M7.7 | Final screenshots vs Figma parity check | All | todo |
 
 ---

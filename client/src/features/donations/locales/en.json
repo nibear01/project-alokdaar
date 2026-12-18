@@ -104,7 +104,9 @@
     "paySimulated": "Continue (test payment)",
     "simulatedNote": "Test mode: no payment gateway is set up on this server, so the payment is simulated.",
     "theGateway": "the payment gateway",
-    "gatewayDownHint": "Try again in a few minutes, or choose the other payment option."
+    "gatewayDownHint": "Try again in a few minutes, or choose the other payment option.",
+    "monthlyNote": "Monthly gifts: each month we'll remind you (in-app and by email) with a link to pay that month's gift. Pause or cancel any time from My donations.",
+    "ownProgramme": "This is your own programme, so you can't donate to it. You can give to other campaigns or the general fund."
   },
   "status": {
     "verifyingTitle": "Verifying your payment",
@@ -121,11 +123,12 @@
     "confirmedAt": "Confirmed",
     "ref": "Transaction ref",
     "viewReceipt": "View receipt",
-    "receiptEmailed": "Your receipt has been emailed to you.",
+    "receiptEmailed": "We've also emailed you a link to this receipt.",
     "checkAgain": "Check again",
     "tryAgain": "Try again",
     "simulate": "Simulate gateway confirmation (dev only)",
-    "backToCampaigns": "Back to campaigns"
+    "backToCampaigns": "Back to campaigns",
+    "downloadPdf": "Download receipt (PDF)"
   },
   "receipt": {
     "title": "Donation receipt",
@@ -138,7 +141,8 @@
     "date": "Date",
     "ref": "Transaction ref",
     "download": "Download PDF",
-    "footer": "This receipt was issued after the payment gateway confirmed the transaction. Disbursements from this programme are recorded on Alokdaar's public hash-chained ledger."
+    "footer": "This receipt was issued after the payment gateway confirmed the transaction. Disbursements from this programme are recorded on Alokdaar's public hash-chained ledger.",
+    "print": "Print"
   },
   "mine": {
     "subtitle": "Your gifts, receipts and monthly plans.",
@@ -170,7 +174,12 @@
     "programme": "Programme",
     "status": "Status",
     "receipt": "Receipt",
-    "emptyTitle": "You haven't donated yet"
+    "emptyTitle": "You haven't donated yet",
+    "dueBanner": "This month's gift of {{amount}} to {{program}} is due.",
+    "payNow": "Pay this month",
+    "nextDue": "next due {{date}}",
+    "monthsPaid_one": "{{n}} month paid",
+    "monthsPaid_other": "{{n}} months paid"
   },
   "impact": {
     "subtitle": "What your donations achieved — anonymised, never a student's private data.",
@@ -202,5 +211,19 @@
     "empty": "No donations in this range.",
     "emptyBody": "Gifts appear here as soon as a donor gives to one of these programmes.",
     "seeCampaigns": "See public campaigns"
+  },
+  "renew": {
+    "title": "Pay this month's gift",
+    "subtitle": "Your monthly gift goes to the same programme as before. Choose how to pay.",
+    "giftTo": "Monthly gift to",
+    "thisMonth": "This month",
+    "monthsPaid": "Months paid",
+    "due": "Due",
+    "includesTip": "Includes {{amount}} donation + {{tip}} tip.",
+    "early": "This month's gift isn't due until {{date}}. You can still pay it now.",
+    "notActive": "This monthly gift is paused or cancelled. Resume it from My donations to keep giving.",
+    "closed": "The programme this gift supports has closed, so it can no longer take donations.",
+    "otherCampaigns": "See other campaigns",
+    "signIn": "Sign in to pay your monthly gift."
   }
 }

@@ -77,6 +77,7 @@ export async function createSchedule(actor, applicationId, data) {
 export async function schedule(actor, applicationId) {
   const ctx = await repo.appContext(applicationId);
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
+  if (!['student', 'provider', 'admin'].includes(actor.role)) throw err('Forbidden', 'FORBIDDEN', 403);
   if (actor.role === 'student' && Number(ctx.student_id) !== actor.id) {
     throw err('Not your application', 'FORBIDDEN', 403);
   }
@@ -631,6 +632,7 @@ async function awardPdf({ ctx, award, url, installments }) {
 export async function awardLetter(actor, applicationId, format) {
   const ctx = await repo.appContext(applicationId);
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
+  if (!['student', 'provider', 'admin'].includes(actor.role)) throw err('Forbidden', 'FORBIDDEN', 403);
   if (actor.role === 'student' && Number(ctx.student_id) !== actor.id) {
     throw err('Not your application', 'FORBIDDEN', 403);
   }

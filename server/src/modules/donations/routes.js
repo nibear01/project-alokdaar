@@ -7,6 +7,8 @@ import {
   listCampaignsQuerySchema,
   mineQuerySchema,
   providerQuerySchema,
+  receiptQuerySchema,
+  renewalQuerySchema,
   validate,
 } from './schemas.js';
 import * as service from './service.js';
@@ -169,12 +171,33 @@ for (const action of ['pause', 'resume', 'cancel']) {
   );
 }
 
-/** GET /api/donations/:id/receipt — printable JSON (FR-DN-05) */
+/**
+ * GET /api/donations/:id/receipt[?format=pdf][&tran_id=] — receipt JSON or PDF (FR-DN-05).
+ * Signed-in donor / admin, or a guest holding the donation's transaction ref.
+ */
 router.get(
   '/donations/:id/receipt',
-  authJwt,
+  authOptional,
   handle(async (req, res) => {
-    res.json(await service.receipt(req.user, Number(req.params.id)));
+    const q = validate(receiptQuerySchema, req.query);
+    if (!req.user && !q.tran_id) throw Object.assign(new Error('Sign in to see this receipt'), { status: 401, code: 'UNAUTHENTICATED' });
+    const result = await service.receipt(req.user ?? null, Number(req.params.id), { format: q.format, tranId: q.tran_id });
+    if (result.pdf) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      return res.send(result.pdf);
+    }
+    return res.json(result);
+  }),
+);
+
+/** GET /api/donations/:id/renewal[?t=] — a monthly gift's "pay this month" details (FR-DN-06) */
+router.get(
+  '/donations/:id/renewal',
+  authOptional,
+  handle(async (req, res) => {
+    const q = validate(renewalQuerySchema, req.query);
+    res.json(await service.renewalInfo(req.user ?? null, Number(req.params.id), q.t));
   }),
 );
 

@@ -1,5 +1,6 @@
 import { getClient, query } from '../config/db.js';
 import { notify } from '../lib/notify.js';
+import { sendRecurringReminders } from '../modules/donations/service.js';
 
 /**
  * In-process scheduler (ARCHITECTURE §9: "Render worker or in-process scheduler").
@@ -103,7 +104,13 @@ export async function rejectedDocumentReminders() {
   return sent;
 }
 
-const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders];
+/** Monthly gifts that fell due get a "pay this month" reminder (FR-DN-06). */
+async function monthlyDonationReminders() {
+  const { sent } = await sendRecurringReminders();
+  return sent;
+}
+
+const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders];
 
 /**
  * Only one server copy runs the jobs per round. Every copy has its own timer, so with
@@ -160,6 +167,6 @@ export function startJobs() {
   setTimeout(tick, STARTUP_DELAY_MS);
   const handle = setInterval(tick, INTERVAL_MS);
   handle.unref?.(); // never keep the process alive on its own
-  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders');
+  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders, monthly gift reminders');
   return handle;
 }

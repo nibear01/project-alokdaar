@@ -23,4 +23,7 @@ export default {
   admin: [
     { path: 'notifications', element: <NotificationCenter /> },
   ],
+  donor: [
+    { path: 'notifications', element: <NotificationCenter /> },
+  ],
 };

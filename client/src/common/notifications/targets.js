@@ -17,14 +17,25 @@ export function notificationTarget(n, role = 'student') {
     if (name.startsWith('profile_change')) return '/admin/profile-requests';
     if (name === 'document_review') return idFrom(kind) ? `/admin/documents/${idFrom(kind)}` : '/admin/documents';
     if (name.startsWith('program_')) return '/admin/programmes';
+    if (name === 'donation_confirmed' && idFrom(kind)) return `/donate/receipt/${idFrom(kind)}`; // a gift the admin made
+    if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
     if (name.startsWith('donation_')) return '/admin/donations';
     if (n.application_id) return `/admin/applicants/${n.application_id}`;
     return '/admin/notifications';
   }
 
+  if (role === 'donor') {
+    if (name === 'donation_recurring_due') return idFrom(kind) ? `/donate/renew/${idFrom(kind)}` : '/donor/donations';
+    if (name === 'donation_confirmed') return idFrom(kind) ? `/donate/receipt/${idFrom(kind)}` : '/donor/donations';
+    if (name.startsWith('donation_')) return '/donor/donations';
+    return '/donor/notifications';
+  }
+
   if (role === 'provider') {
     if (name.startsWith('renewal_')) return '/provider/renewals';
     if (name.startsWith('interview')) return '/provider/interviews';
+    if (name === 'donation_confirmed' && idFrom(kind)) return `/donate/receipt/${idFrom(kind)}`; // a gift the provider made
+    if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
     if (name.startsWith('donation_')) return '/provider/donations';
     if (name.startsWith('program_')) return '/provider/programmes';
     if (name.startsWith('ticket_')) return '/provider/notifications';
@@ -37,6 +48,7 @@ export function notificationTarget(n, role = 'student') {
   if (name.startsWith('renewal_')) return '/student/records';
   if (name.startsWith('document_')) return '/student/vault';
   if (name.startsWith('ticket_')) return idFrom(kind) ? `/student/assistant/tickets/${idFrom(kind)}` : '/student/assistant';
+  if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
   if (name.startsWith('donation_')) return '/student/donations';
   if (name.startsWith('dropout_')) return '/student/scholarships';
   if (name.startsWith('interview') || n.interview_id) return '/student/interviews';

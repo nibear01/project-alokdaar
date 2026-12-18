@@ -45,8 +45,14 @@ Alokdaar connects students in every district of Bangladesh with verified scholar
 - **Backend:** Node.js + Express.js
 - **DB:** PostgreSQL
 - **Auth:** JWT
-- **Deploy:** Vercel (FE), Render (BE + DB)
+- **Deploy:** Render (static site for FE, web service for the API), Neon PostgreSQL
 - **External APIs:** Cloudinary, Google Cloud Vision, SSLCommerz, Google Maps/Leaflet, Google Calendar, SendGrid, BulkSMSBD/Twilio, Google Gemini
+
+> **As built (2026-12-18):** OCR runs on Tesseract (eng+ben) by default, with Google
+> Vision as an option; ShurjoPay was added next to SSLCommerz because the SSLCommerz
+> sandbox was offline (the donor picks at checkout); email goes through the Gmail API
+> (nodemailer) instead of SendGrid; the impact map uses Leaflet + leaflet.heat. Details
+> in `docs/ARCHITECTURE.md`.
 
 ## 6. Feature requirements
 
@@ -139,6 +145,8 @@ Assigned for Figma lab (each member designs 2 unique features; no login/signup/p
 
 ## 8. Open questions
 
-- Tile map vs Google Maps heatmap production choice (see ARCHITECTURE).
-- Recurring donation dunning / failed renewal handling.
-- Rate limits on Gemini assistant calls.
+- ~~Tile map vs Google Maps heatmap production choice~~ → Leaflet + heatmap (2026-12-13).
+- Recurring donations: no gateway sandbox offers auto-debit, so monthly gifts use one
+  reminder per month and a "pay this month" link (2026-12-18). True auto-debit needs a
+  gateway subscription agreement.
+- ~~Rate limits on Gemini assistant calls~~ → 20 requests/min per user on the assistant and uploads.

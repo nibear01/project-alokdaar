@@ -20,10 +20,9 @@ import { Button, Card, Field, Input, cx } from '../../common/components/ui.jsx';
 import { Banner, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber, formatTaka } from '../../common/lib/format.js';
-import { AmountChips, rememberTran } from './donationUi.jsx';
+import { AmountChips, GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran } from './donationUi.jsx';
 
 const TIP_RATE = 0.05;
-const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
 
 export default function Checkout() {
   const { id } = useParams();
@@ -48,16 +47,16 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(null);
 
-  const options = gateways.data?.providers ?? [];
   const simulated = Boolean(gateways.data?.simulated);
-  const firstAvailable = options.find((o) => o.available)?.id ?? null;
-  const provider = picked ?? gateways.data?.default ?? firstAvailable;
+  const provider = chosenGateway(gateways, picked);
   const gatewayName = provider ? GATEWAY_NAMES[provider] : null;
 
   const effective = custom ? Number(custom) : amount;
   const tipAmount = tip ? Math.round(effective * TIP_RATE) : 0;
   const total = (effective || 0) + tipAmount;
   const c = campaign.data?.campaign;
+  // Providers can't fund their own programme (the server refuses it too).
+  const ownProgramme = Boolean(c && user?.role === 'provider' && Number(c.provider_id) === Number(user.id));
   const share = c && Number(c.amount_per_student) ? (effective / Number(c.amount_per_student)) * 100 : 0;
 
   const pay = async (e) => {
@@ -103,9 +102,11 @@ export default function Checkout() {
 
       <form onSubmit={pay} className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
+          {ownProgramme && <Banner tone="warn" icon="info" title={t('donations:checkout.ownProgramme')} />}
           {failure && (
             <Banner title={failure.message}>
               {failure.code === 'CAMPAIGN_CLOSED' ? t('donations:checkout.closedHint')
+                : failure.code === 'OWN_PROGRAMME' ? t('donations:checkout.ownProgramme')
                 : failure.code === 'GATEWAY_UNAVAILABLE' || failure.code === 'GATEWAY_NOT_AVAILABLE' ? t('donations:checkout.gatewayDownHint')
                 : failure.code}
             </Banner>
@@ -129,6 +130,7 @@ export default function Checkout() {
                 {recurring && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted">{t('donations:checkout.perMonth')}</span>}
               </div>
             </Field>
+            {recurring && <p className="mt-3 flex items-start gap-2 rounded-xl bg-cream p-3 text-xs text-muted"><Icon name="refresh" className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('donations:checkout.monthlyNote')}</p>}
           </Card>
 
           <Card className="p-6">
@@ -152,37 +154,7 @@ export default function Checkout() {
               {t('donations:checkout.tip')}
             </label>
           </Card>
-          <Card className="p-6">
-            <h2 className="font-semibold">{t('donations:checkout.paymentOption')}</h2>
-            <p className="mt-1 text-xs text-muted">{t('donations:checkout.paymentOptionHint')}</p>
-            {gateways.loading ? (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
-            ) : (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('donations:checkout.paymentOption')}>
-                {options.map((o) => {
-                  const selected = provider === o.id;
-                  const usable = o.available || simulated;
-                  return (
-                    <label key={o.id}
-                      className={cx('relative flex cursor-pointer flex-col rounded-2xl border p-4 transition',
-                        selected ? 'border-leaf bg-sage-soft ring-1 ring-leaf' : 'border-line hover:border-forest/30',
-                        !usable && 'cursor-not-allowed opacity-60')}>
-                      <input type="radio" name="gateway" value={o.id} className="sr-only" checked={selected} disabled={!usable}
-                        onChange={() => setPicked(o.id)} />
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-semibold">{GATEWAY_NAMES[o.id]}</span>
-                        {selected && <Icon name="check" className="h-4 w-4 text-leaf" />}
-                      </span>
-                      <span className="mt-1 text-xs text-muted">{t(`donations:checkout.gateway.${o.id}`)}</span>
-                      {!o.available && !simulated && <span className="mt-2 text-[11px] font-medium text-amber-ink">{t('donations:checkout.gatewayUnavailable')}</span>}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-            {errors.provider && <p className="mt-2 text-xs text-danger">{errors.provider}</p>}
-            {simulated && <p className="mt-3 rounded-xl bg-cream p-3 text-[11px] text-muted">{t('donations:checkout.simulatedNote')}</p>}
-          </Card>
+          <PaymentOptions gateways={gateways} provider={provider} onPick={setPicked} error={errors.provider} />
         </div>
 
         <div className="lg:sticky lg:top-24 lg:self-start">
@@ -193,7 +165,7 @@ export default function Checkout() {
               <div className="flex justify-between"><dt className="text-muted">{t('donations:checkout.tipLine')}</dt><dd>{formatTaka(tipAmount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-3 text-base"><dt className="font-semibold">{t('donations:checkout.total')}</dt><dd className="font-display text-xl font-semibold">{formatTaka(total)}</dd></div>
             </dl>
-            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy}>
+            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy} disabled={ownProgramme}>
               {simulated ? t('donations:checkout.paySimulated') : gatewayName ? t('donations:checkout.pay', { gateway: gatewayName }) : t('donations:checkout.payGeneric')}
             </Button>
             {provider && !simulated && <p className="mt-2 text-center text-[11px] text-muted">{t(`donations:checkout.gateway.${provider}`)}</p>}

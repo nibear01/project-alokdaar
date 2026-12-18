@@ -26,7 +26,7 @@ Alokdaar is a scholarship and education-aid platform for Bangladesh. Students fi
 | Student | Finds scholarships, keeps documents in the vault, applies, attends interviews, receives stipends |
 | Provider | Publishes programmes, reviews and ranks applicants, schedules interviews, pays installments |
 | Admin | Verifies documents, approves profile changes, answers help-desk tickets |
-| Donor | Gives one-time or monthly donations to a programme or the general fund |
+| Donor | Gives one-time or monthly donations to a programme or the general fund, with or without an account |
 
 # Where to start
 

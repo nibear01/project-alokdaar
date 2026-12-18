@@ -28,7 +28,7 @@ const DECISION_FROM = {
 };
 
 function assertOwnership(detail, actor) {
-  if (actor.role === 'student') throw err('Forbidden for students', 'FORBIDDEN', 403);
+  if (!['provider', 'admin'].includes(actor.role)) throw err('Providers and admins only', 'FORBIDDEN', 403);
   if (actor.role === 'provider' && Number(detail.provider_id) !== actor.id) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
@@ -54,7 +54,7 @@ export async function getQueue(programId, actor, filters) {
   if (actor.role === 'provider' && Number(rows[0].provider_id) !== actor.id) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
-  if (actor.role === 'student') throw err('Forbidden for students', 'FORBIDDEN', 403);
+  if (!['provider', 'admin'].includes(actor.role)) throw err('Providers and admins only', 'FORBIDDEN', 403);
 
   const rowsQ = await repo.queueForProgram(programId, filters);
   const total = rowsQ.length ? Number(rowsQ[0].total_count) : 0;
@@ -109,6 +109,8 @@ export async function getDetail(applicationId, actor) {
   const detail = await repo.findDetail(applicationId);
   if (!detail) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
 
+  // Allow-list: the student who applied, the programme's provider, or an admin.
+  if (!['student', 'provider', 'admin'].includes(actor.role)) throw err('Forbidden', 'FORBIDDEN', 403);
   if (actor.role === 'student' && Number(detail.student_id) !== actor.id) {
     throw err('Forbidden', 'FORBIDDEN', 403);
   }
