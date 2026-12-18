@@ -276,6 +276,47 @@ export function finalCgpa(text) {
   return gpa.length ? gpa[gpa.length - 1] : undefined;
 }
 
+/**
+ * Extract the holder's full name from OCR text, preferring the English "Name:" line
+ * (even when NID photo borders/signature noise appear before it on the same line)
+ * BEFORE falling back to Bangla "নাম:". Bold Bangla names on BD NIDs are sometimes
+ * misread as Latin gibberish (e.g. "CRN VPN a") by Tesseract eng+ben, whereas the
+ * English "Name:" line right below it usually reads cleanly.
+ */
+function extractFullName(text, cutAtNextLabel) {
+  const clean = (v) => {
+    const out = cutAtNextLabel(v)?.replace(/^[\s|[\]{}()_~`"'.,;:—–\-•]+|[\s|[\]{}_~`"'.,;:—–\-•]+$/g, '').trim();
+    return out && out.length >= 2 ? out : undefined;
+  };
+  const BAD_NAME_PREFIX = /\b(?:father|mother|husband|wife|spouse|guardian|parent|program|programme|course|department|dept|faculty|university|college|school|institute|institution|board|exam|bank|office|company|organization|organisation|district|division|village|post|road|file|last|sur|nick|middle)(?:'s|’s|s)?\s*$/i;
+  const pickFrom = (re, skipBadPrefix = false) => {
+    for (const m of text.matchAll(re)) {
+      if (skipBadPrefix) {
+        const lineStart = text.lastIndexOf('\n', m.index) + 1;
+        const before = text.slice(lineStart, m.index).trim();
+        if (BAD_NAME_PREFIX.test(before)) continue;
+      }
+      const val = clean(m[1]);
+      if (val) return val;
+    }
+    return undefined;
+  };
+
+  // 1. Start-of-line English "Name:" / "Student Name:" / "Candidate Name:" (allowing leading photo/border noise)
+  const enStart = pickFrom(/(?:^|\n)[\s|[\]()•—–\-]*(?:student'?s?\s+|candidate'?s?\s+|applicant'?s?\s+)?name\s*[:;\-]\s*(.+)/gi);
+  if (enStart) return enStart;
+
+  // 2. Mid-line English "Name:" (e.g. NID photo artifact or signature text on the same row), skipping parent/program names
+  const enMid = pickFrom(/(?<![a-z'’])name\s*[:;\-]\s*(.+)/gi, true);
+  if (enMid) return enMid;
+
+  // 3. Fallback: Bangla "নাম:" — prefer a value that actually contains Bangla script if multiple exist
+  const bnMatches = [...text.matchAll(/(?:^|\n)[\s|[\]()•—–\-]*(?:ছাত্র|শিক্ষার্থী|পরীক্ষার্থী)?\s*(?:র\s*)?নাম\s*[:;\-]\s*(.+)/g)]
+    .map((m) => clean(m[1]))
+    .filter(Boolean);
+  return bnMatches.find((v) => /[\u0980-\u09FF]/.test(v)) || bnMatches[0];
+}
+
 export function parseFields(kind, text) {
   const fields = {};
   // Real certificates often put two labels on one line ("Name: X   PROGRAM: Y"),
@@ -293,12 +334,7 @@ export function parseFields(kind, text) {
   };
   const line = (re) => cutAtNextLabel(text.match(re)?.[1]) || undefined;
 
-  // Prefer the student's own name: "Name:" / "Student Name:" at the start of a
-  // line, not "Father's Name:" or "Programme Name:" mid-document.
-  fields.full_name =
-    line(/(?:^|\n)\s*(?:student'?s?\s+|candidate'?s?\s+)?name\s*[:\-]\s*(.+)/i) ||
-    line(/(?:^|\n)\s*(?:ছাত্র|শিক্ষার্থী|পরীক্ষার্থী)?\s*(?:র\s*)?নাম\s*[:\-]\s*(.+)/) ||
-    line(/(?<![a-z'’]\s?)name\s*[:\-]\s*(.+)/i);
+  fields.full_name = extractFullName(text, cutAtNextLabel);
 
   if (kind === 'birth_certificate') {
     fields.birth_certificate_no = line(/(?:birth\s*(?:certificate|reg(?:istration)?)\s*(?:no|number)\.?|No)\s*[:\-]?\s*([0-9]{10,20})/i);

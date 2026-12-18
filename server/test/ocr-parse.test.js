@@ -73,6 +73,22 @@ test('dates: accepted formats, impossible and future dates dropped', () => {
   assert.equal(parseDate('soon'), undefined);
 });
 
+test('NID front: prefers English Name even when photo noise precedes it and Bangla নাম is garbled', () => {
+  const nid = 'Government of the People\'s Republic of Bangladesh\nNational ID Card / জাতীয় পরিচয়পত্র\n'
+    + 'নাম: CRN VPN a\nRafiqul | Name: RAFIQUL ISLAM\nপিতা: মোঃ করিম উদ্দিন\nমাতা: রহিমা বেগম\nDate of Birth: 01 Jan 2000\nID NO: 1234567890';
+  const f = parseFields('birth_certificate', nid);
+  assert.equal(f.id_kind, 'nid');
+  assert.equal(f.full_name, 'RAFIQUL ISLAM');
+  assert.equal(f.father_name, 'মোঃ করিম উদ্দিন');
+  assert.equal(f.mother_name, 'রহিমা বেগম');
+  assert.equal(f.nid_no, '1234567890');
+});
+
+test('NID front: skips parent/program mid-line Name labels and supports semicolon OCR glitches', () => {
+  const txt = "Father's Name: Abdul Karim\nProgram Name: BSc CSE\nName; NUSRAT JAHAN";
+  assert.equal(parseFields('transcript', txt).full_name, 'NUSRAT JAHAN');
+});
+
 test('district: none when no district is named; ID numbers of odd length ignored', () => {
   assert.equal(findDistrict('Village Char, somewhere'), undefined);
   assert.equal(parseIdentity('National ID\nID NO: 12345678901').nid_no, undefined);
