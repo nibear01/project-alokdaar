@@ -32,7 +32,7 @@
     @apply text-[11px] font-medium uppercase tracking-wider text-muted;
   }
   .photo {
-    @apply bg-gradient-to-br from-[#BCD5AE] to-[#6E9A5C];
+    @apply bg-gradient-to-br from-[#2C472B] via-[#3A6034] to-[#4A7A35];
   }
   .input {
     @apply w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-forest
@@ -46,10 +46,183 @@
   }
 }
 
-/* Gentle bob for the landing hero's floating chips (animate-[float_6s_…]). */
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+/* Subtle tactile grain + warm radial light for the sage landing hero */
+.hero-sage {
+  background:
+    radial-gradient(ellipse 65% 70% at 75% 38%, rgba(252, 239, 208, 0.42), transparent 60%),
+    linear-gradient(155deg, #B5D2A5 0%, #9EC18E 52%, #8EB37E 100%);
+}
+.hero-grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Clearly visible tactile stationery grain + fine ledger-line SVG pattern + botanical washes (landing page only) */
+.landing-surface {
+  position: relative;
+  overflow: hidden;
+  background-color: #F2EEE3;
+  background-image:
+    radial-gradient(ellipse 60% 34% at 6% 10%, rgba(112, 152, 92, 0.28), transparent 65%),
+    radial-gradient(ellipse 52% 30% at 94% 44%, rgba(240, 180, 41, 0.20), transparent 60%),
+    radial-gradient(ellipse 56% 32% at 12% 82%, rgba(92, 134, 76, 0.24), transparent 64%),
+    radial-gradient(rgba(44, 71, 43, 0.17) 1.25px, transparent 1.25px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%232C472B' stroke-opacity='0.075' stroke-width='1'%3E%3Cpath d='M0 40 Q60 15 120 40 T240 40'/%3E%3Cpath d='M0 100 Q60 75 120 100 T240 100'/%3E%3Cpath d='M0 160 Q60 135 120 160 T240 160'/%3E%3Cpath d='M0 220 Q60 195 120 220 T240 220'/%3E%3Ccircle cx='120' cy='120' r='54' stroke-dasharray='3 6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 240px 240px;
+}
+.landing-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.08;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.landing-surface > * {
+  position: relative;
+  z-index: 1;
+}
+/* Gentle scroll-reveal fade-up on landing sections */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+/* Crisp fade-slide for landing interactive panel swaps (role tabs, district explorer, trust tabs) */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.panel-in { animation: panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Tasteful hand-drawn stroke draw-in (hero accent underline) & slow flowing journey dashes */
+@keyframes draw-stroke {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.draw-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-stroke 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+@keyframes dash-flow {
+  to { stroke-dashoffset: -28; }
+}
+.dash-flow { animation: dash-flow 2.4s linear infinite; }
+/* Active slide progress fill for Scholars' Voice carousel */
+@keyframes slide-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.slide-progress {
+  transform-origin: left center;
+  animation: slide-progress 5.5s linear forwards;
+}
+/* Landing-page-only "Alokdaar Lantern" spotlight (normal pointer kept — no duplicate icon) */
+.lantern-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 360px at var(--lx, 50%) var(--ly, 38%),
+    rgba(255, 226, 145, 0.04) 0%,
+    rgba(240, 180, 41, 0.03) 38%,
+    rgba(13, 20, 15, 0.34) 68%,
+    rgba(11, 17, 13, 0.54) 100%
+  );
+  transition: opacity 0.4s ease;
+}
+.lantern-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle 210px at var(--lx, 50%) var(--ly, 38%),
+    rgba(240, 180, 41, 0.22) 0%,
+    rgba(240, 180, 41, 0.08) 45%,
+    transparent 72%
+  );
+  transition: opacity 0.4s ease;
+}
+/* Restored organic circular mirror hero photo: black-and-white until hover, with subtle sheen */
+.hero-photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+}
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(100%);
+  transition: filter 0.7s ease, transform 0.7s ease;
+}
+.hero-photo:hover img {
+  filter: grayscale(0%);
+  transform: scale(1.03);
+}
+.hero-photo::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.28), rgba(255,255,255,0));
+  transform: skewX(-20deg);
+  pointer-events: none;
+  animation: hero-shine 6s ease-in-out infinite;
+}
+@keyframes hero-shine {
+  0% { left: -100%; }
+  20%, 100% { left: 200%; }
+}
+@media (hover: none) {
+  .lantern-veil, .lantern-glow { display: none; }
+}
+/* Custom tactile range slider on the landing General Fund calculator */
+.taka-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+}
+.taka-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F0B429;
+  border: 2px solid #1F2A22;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.taka-slider::-webkit-slider-thumb:hover { transform: scale(1.12); }
+.taka-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #F0B429;
+  border: 2px solid #1F2A22;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 /* Wrong verification code: the digit boxes shake once. */
 @keyframes otp-shake {
@@ -58,45 +231,6 @@
   40%, 80% { transform: translateX(6px); }
 }
 .otp-shake { animation: otp-shake 0.4s ease-in-out; }
-/* Landing hero photo: organic blob, black-and-white until hovered, with a
- * slow light sweep across it. */
-.hero-photo {
-  position: relative; overflow: hidden;
-  border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-}
-.hero-photo img {
-  display: block; width: 100%; height: 100%; object-fit: cover;
-  filter: grayscale(100%);
-  transition: filter 0.7s ease, transform 0.7s ease;
-}
-.hero-photo:hover img { filter: grayscale(0%); transform: scale(1.03); }
-.hero-photo::after {
-  content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
-  background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.3), rgba(255,255,255,0));
-  transform: skewX(-20deg); pointer-events: none;
-  animation: hero-shine 6s ease-in-out infinite;
-}
-@keyframes hero-shine {
-  0% { left: -100%; }
-  20%, 100% { left: 200%; }
-}
-/* Landing hero pointer (HeroArrow in Landing.jsx). Sits left of the photo with
- * its head on the photo's left edge; hidden below 1280px where it would cross
- * the hero text. Draws in once, then the dashes march toward the photo. */
-.hero-arrow {
-  position: absolute; z-index: 20; pointer-events: none; display: none;
-  right: calc(50% + 186px); top: calc(50% + 24px);
-  color: #1F2A22;
-}
-@media (min-width: 1280px) { .hero-arrow { display: block; } }
-.hero-arrow-reveal { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hero-arrow-draw 1.4s cubic-bezier(0.4, 0, 0.2, 1) 0.6s forwards; }
-.hero-arrow-dash { animation: hero-arrow-march 1.1s linear 2s infinite; }
-.hero-arrow-head { opacity: 0; animation: hero-arrow-fade 0.3s ease 1.9s forwards, hero-arrow-nudge 1.1s ease-in-out 2.2s infinite; }
-@keyframes hero-arrow-draw { to { stroke-dashoffset: 0; } }
-@keyframes hero-arrow-march { to { stroke-dashoffset: -16; } }
-@keyframes hero-arrow-fade { to { opacity: 1; } }
-@keyframes hero-arrow-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
 
 /* ---- "You are here" in every progress tracker ----------------------------
  * .step-current  on a round step dot: an amber ring pulses outward.

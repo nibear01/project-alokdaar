@@ -64,31 +64,38 @@ async function listModels() {
   return (await res.json()).models || [];
 }
 
-async function callModel(model, prompt, system) {
+async function callModel(model, prompt, system, history = []) {
+  const turns = Array.isArray(history)
+    ? history
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim())
+      .slice(-8)
+      .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 2000) }] }))
+    : [];
+  const contents = [...turns, { role: 'user', parts: [{ text: prompt }] }];
   return fetch(`${API}/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents,
       // Newer Flash models "think" first and those tokens count against this cap, so leave room.
-      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      generationConfig: { temperature: 0.35, maxOutputTokens: 4096 },
     }),
     signal: AbortSignal.timeout(20_000),
   });
 }
 
-/** One-shot text generation. Throws on HTTP/parse errors — callers catch and log. */
-export async function generate(prompt, { system } = {}) {
+/** One-shot or multi-turn text generation. Throws on HTTP/parse errors — callers catch and log. */
+export async function generate(prompt, { system, history } = {}) {
   let model = currentModel();
-  let res = await callModel(model, prompt, system);
+  let res = await callModel(model, prompt, system, history);
 
   if (res.status === 404) {
     const replacement = pickFlashModel(await listModels());
     if (!replacement || replacement === model) throw await httpError(res, `model "${model}"`);
     console.warn(`[gemini] model "${model}" is not available; using "${replacement}" instead. Set GEMINI_MODEL to pin one.`);
     model = replacement;
-    res = await callModel(model, prompt, system);
+    res = await callModel(model, prompt, system, history);
   }
   if (!res.ok) throw await httpError(res, `model "${model}"`);
 

@@ -175,6 +175,27 @@ export async function publicSummary() {
   return rows[0];
 }
 
+/**
+ * Lightweight list of currently open programmes for the interactive landing
+ * district explorer (FR-IM-06). Contains only public programme metadata (no
+ * applicant or per-student analytics), fetched once and cached in memory.
+ */
+export async function publicOpenPrograms() {
+  const { rows } = await query(
+    `SELECT p.id, p.title, NULLIF(btrim(p.location_district), '') AS location_district,
+            COALESCE(p.criteria->'districts', '[]'::jsonb) AS eligible_districts,
+            p.amount_per_student, p.fund_raised, p.total_fund, p.deadline,
+            u.name AS provider_name
+     FROM programs p
+     JOIN users u ON u.id = p.provider_id
+     WHERE p.status = 'open'
+       AND (p.deadline IS NULL OR p.deadline > now())
+     ORDER BY p.deadline ASC NULLS LAST, p.id
+     LIMIT 100`,
+  );
+  return rows;
+}
+
 /** Analytics overview (M6.8 base): status funnel, weekly donations, programme progress. */
 export async function overview(providerId) {
   const params = [providerId];

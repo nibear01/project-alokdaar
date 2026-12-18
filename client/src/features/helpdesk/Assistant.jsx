@@ -21,29 +21,112 @@ import { Button, Card, Chip, PageHeader, Pill, Tabs, cx } from '../../common/com
 import { formatDate, formatDateTime, formatTaka } from '../../common/lib/format.js';
 import { CreateTicketDialog, PriorityPill, TicketStatusPill, ticketCode } from './helpdeskUi.jsx';
 
-const SUGGESTIONS = ['stipend', 'docRejected', 'status', 'needScore'];
+const STARTERS = [
+  { key: 'eligible', icon: 'search' },
+  { key: 'stipend', icon: 'wallet' },
+  { key: 'docRejected', icon: 'file' },
+  { key: 'status', icon: 'layers' },
+];
+
+/** Safe inline markdown renderer (**bold** and `code`) without dangerouslySetInnerHTML. */
+function RichInline({ text }) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={idx} className="font-semibold text-forest">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={idx} className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[12px]">{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
+}
+
+/** Structured, breathable renderer for assistant messages (paragraphs + real bullet & numbered lists). */
+function MessageBody({ text, mine, error }) {
+  if (mine || error) {
+    return <p className={cx('whitespace-pre-line text-[14px] leading-[1.6]', error && 'text-danger')}>{text}</p>;
+  }
+  const blocks = String(text || '').split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return (
+    <div className="space-y-2.5 text-[14px] leading-[1.65] text-ink">
+      {blocks.map((block, bi) => {
+        const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+        const listStart = lines.findIndex((l) => /^(?:[•\-*]|\d+\.)\s+/.test(l));
+        if (listStart === -1) {
+          return (
+            <p key={bi}>
+              {lines.map((line, li) => (
+                <span key={li}>
+                  {li > 0 && <br />}
+                  <RichInline text={line} />
+                </span>
+              ))}
+            </p>
+          );
+        }
+        const lead = lines.slice(0, listStart);
+        const items = lines.slice(listStart);
+        return (
+          <div key={bi} className="space-y-1.5">
+            {lead.length > 0 && (
+              <p className="font-medium text-forest">
+                <RichInline text={lead.join(' ')} />
+              </p>
+            )}
+            <ul className="space-y-1.5 pl-0.5">
+              {items.map((item, ii) => {
+                const numbered = /^(\d+)\.\s+(.*)$/.exec(item);
+                const clean = numbered ? numbered[2] : item.replace(/^[•\-*]\s+/, '');
+                return (
+                  <li key={ii} className="flex items-start gap-2.5">
+                    {numbered ? (
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cream text-[10px] font-bold text-forest">
+                        {numbered[1]}
+                      </span>
+                    ) : (
+                      <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1"><RichInline text={clean} /></span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function Bubble({ role, children }) {
   const mine = role === 'user';
   return (
-    <div className={cx('flex gap-2.5', mine && 'justify-end')}>
-      {!mine && <span className="mt-1 h-8 w-8 shrink-0 rounded-full bg-amber" aria-hidden />}
-      <div className={cx('max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%]',
-        mine ? 'rounded-br-md bg-forest text-white' : 'rounded-bl-md border border-line bg-surface')}>
+    <div className={cx('panel-in flex items-end gap-2.5', mine && 'justify-end')}>
+      {!mine && (
+        <span className="mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber text-forest shadow-sm" aria-hidden>
+          <Icon name="sparkles" className="h-3.5 w-3.5" />
+        </span>
+      )}
+      <div className={cx(
+        'max-w-[88%] rounded-2xl px-4 py-3 sm:max-w-[78%]',
+        mine
+          ? 'rounded-br-sm bg-forest text-white shadow-sm'
+          : 'rounded-bl-sm border border-line/80 bg-white shadow-[0_1px_2px_rgba(20,30,23,0.04)]',
+      )}>
         {children}
       </div>
     </div>
   );
 }
 
-/** The help articles an answer came from; each expands to show its text. */
+/** Compact source pills; clicking one opens a tidy reading card inline. */
 function Sources({ sources }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(null);
   return (
-    <div className="ml-10 space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t('helpdesk:chat.sources')}</p>
-      <div className="flex flex-wrap gap-2">
+    <div className="ml-9 space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {sources.map((s) => (
           <button
             key={s.id}
@@ -51,22 +134,33 @@ function Sources({ sources }) {
             title={s.description}
             aria-expanded={open === s.id}
             onClick={() => setOpen(open === s.id ? null : s.id)}
-            className={cx('inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
-              open === s.id ? 'border-forest bg-forest text-white' : 'border-line bg-surface hover:border-sage')}
+            className={cx(
+              'inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+              open === s.id
+                ? 'border-forest bg-forest text-white'
+                : 'border-line/80 bg-white text-muted hover:border-sage hover:text-forest',
+            )}
           >
-            <Icon name="file" className="h-3.5 w-3.5 shrink-0" />
+            <Icon name="book" className="h-3 w-3 shrink-0" />
             <span className="truncate">{s.title}</span>
           </button>
         ))}
       </div>
       {sources.filter((s) => s.id === open).map((s) => (
-        <div key={s.id} className="rounded-xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed">
-          <p className="font-semibold">{s.title}</p>
+        <div key={s.id} className="max-w-xl rounded-xl border border-line bg-white p-4 text-[13px] leading-[1.6] shadow-sm">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-semibold text-forest">{s.title}</p>
+            <button
+              type="button"
+              onClick={() => setOpen(null)}
+              className="rounded-full p-1 text-muted hover:bg-cream hover:text-forest"
+              aria-label={t('helpdesk:chat.hideArticle')}
+            >
+              <Icon name="x" className="h-3.5 w-3.5" />
+            </button>
+          </div>
           {s.stale && <p className="mt-1 text-xs text-amber-ink">{t('helpdesk:chat.staleArticle')}</p>}
-          <p className="mt-1.5 whitespace-pre-line text-muted">{s.excerpt}</p>
-          <button type="button" className="mt-2 text-xs font-semibold text-leaf hover:underline" onClick={() => setOpen(null)}>
-            {t('helpdesk:chat.hideArticle')}
-          </button>
+          <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-line pr-1 text-muted">{s.excerpt}</p>
         </div>
       ))}
     </div>
@@ -79,6 +173,7 @@ export function Chat({ onEscalate, compact = false }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState(null);
   const endRef = useRef(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, busy]);
@@ -92,7 +187,17 @@ export function Chat({ onEscalate, compact = false }) {
     setBusy(true);
     try {
       const res = await api('/assistant/chat', { method: 'POST', body: { message, history: history.slice(-20), locale: i18n.language === 'bn' ? 'bn' : 'en' } });
-      setMessages((m) => [...m, { role: 'assistant', content: res.reply, programs: res.programs, sources: res.sources, suggest: res.suggest_ticket, provider: res.provider }]);
+      setMessages((m) => [...m, {
+        role: 'assistant',
+        content: res.reply,
+        programs: res.programs,
+        sources: res.sources,
+        actions: res.actions || [],
+        suggestions: res.suggestions || [],
+        suggest: res.suggest_ticket,
+        provider: res.provider,
+        mode: res.mode,
+      }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', content: err.message, error: true }]);
     } finally {
@@ -100,84 +205,186 @@ export function Chat({ onEscalate, compact = false }) {
     }
   };
 
+  const copyReply = async (content, idx) => {
+    try {
+      await navigator.clipboard.writeText(String(content).replace(/\*\*/g, ''));
+      setCopiedIdx(idx);
+      setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1800);
+    } catch { /* clipboard unavailable */ }
+  };
+
   const transcript = messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
   const firstQuestion = messages.find((m) => m.role === 'user')?.content || '';
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant' && !m.error);
+  const followUps = lastAssistant?.suggestions?.slice(0, 3) || [];
 
   return (
-    <Card className={cx('flex flex-col overflow-hidden', compact ? 'h-full rounded-none border-0 shadow-none' : 'h-[calc(100vh-15rem)] min-h-[28rem]')}>
-      <div className="flex-1 space-y-4 overflow-y-auto bg-cream/40 px-4 py-5 sm:px-6">
+    <Card className={cx('flex flex-col overflow-hidden', compact ? 'h-full rounded-none border-0 shadow-none' : 'h-[calc(100vh-14.5rem)] min-h-[30rem] border-line/80 shadow-sm')}>
+      {!compact && (
+        <div className="flex items-center justify-between gap-3 border-b border-line/70 bg-white px-5 py-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-forest text-amber" aria-hidden>
+              <Icon name="sparkles" className="h-4 w-4" />
+            </span>
+            <div className="leading-tight">
+              <p className="text-sm font-semibold text-forest">{t('helpdesk:bot.title')}</p>
+              <p className="flex items-center gap-1.5 text-[11px] text-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+                {lastAssistant?.provider === 'gemini' ? t('helpdesk:chat.modeGemini') : t('helpdesk:chat.modeOkf')}
+              </p>
+            </div>
+          </div>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMessages([])}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-muted transition hover:border-sage hover:text-forest"
+            >
+              <Icon name="refresh" className="h-3.5 w-3.5" />
+              {t('helpdesk:chat.clear')}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="flex-1 space-y-5 overflow-y-auto bg-[#F7F6F1] px-4 py-5 sm:px-6">
         {messages.length === 0 && (
-          <div className="mx-auto max-w-md py-6 text-center">
-            <span className="mx-auto block h-12 w-12 rounded-full bg-amber" aria-hidden />
-            <p className="mt-3 font-display text-xl font-semibold">{t('helpdesk:chat.welcomeTitle')}</p>
-            <p className="mt-1 text-sm text-muted">{t('helpdesk:chat.welcomeBody')}</p>
+          <div className={cx('mx-auto flex h-full flex-col items-center justify-center text-center', compact ? 'max-w-xs py-4' : 'max-w-lg py-6')}>
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-forest text-amber shadow-sm" aria-hidden>
+              <Icon name="sparkles" className="h-5 w-5" />
+            </span>
+            <p className={cx('mt-3 font-display font-semibold text-forest', compact ? 'text-lg' : 'text-xl')}>
+              {t('helpdesk:chat.welcomeTitle')}
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-muted sm:text-sm">{t('helpdesk:chat.welcomeBodyShort')}</p>
+            <div className={cx('mt-5 grid w-full gap-2 text-left', compact ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+              {STARTERS.map(({ key, icon }) => {
+                const prompt = t(`helpdesk:chat.suggest.${key}`);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => send(prompt)}
+                    className="group flex items-center gap-2.5 rounded-xl border border-line/80 bg-white px-3.5 py-2.5 text-left text-[13px] font-medium text-ink shadow-[0_1px_2px_rgba(20,30,23,0.03)] transition hover:border-forest/40 hover:bg-cream/60"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cream text-forest transition group-hover:bg-forest group-hover:text-white">
+                      <Icon name={icon} className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="line-clamp-2 leading-snug">{prompt}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
+
         {messages.map((m, i) => (
-          <div key={i} className="space-y-2">
+          <div key={i} className="group/msg space-y-2">
             <Bubble role={m.role}>
-              <p className={cx('whitespace-pre-line', m.error && 'text-danger')}>{m.content}</p>
-              {m.provider === 'okf' && i === messages.length - 1 && (
-                <p className="mt-2 text-[11px] text-muted">{t('helpdesk:chat.devNote')}</p>
-              )}
+              <MessageBody text={m.content} mine={m.role === 'user'} error={m.error} />
             </Bubble>
+
+            {m.actions?.length > 0 && (
+              <div className="ml-9 flex flex-wrap gap-1.5">
+                {m.actions.map((a) => (
+                  <Button key={a.to} size="sm" variant="outline" to={a.to} className="rounded-full border-forest/20 bg-white px-3 py-1 text-xs text-forest hover:border-forest hover:bg-forest hover:text-white">
+                    {a.icon && <Icon name={a.icon} className="h-3.5 w-3.5" />}
+                    {a.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+
             {m.sources?.length > 0 && <Sources sources={m.sources} />}
+
             {m.programs?.length > 0 && (
-              <div className={cx('ml-10 grid gap-2', !compact && 'sm:grid-cols-2 lg:grid-cols-3')}>
+              <div className={cx('ml-9 grid gap-2', !compact && 'sm:grid-cols-2 lg:grid-cols-3')}>
                 {m.programs.map((p) => (
-                  <Card key={p.id} className="p-3">
-                    <p className="text-sm font-semibold leading-snug">{p.title}</p>
+                  <Card key={p.id} className="border-line/80 bg-white p-3 shadow-[0_1px_2px_rgba(20,30,23,0.04)]">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[13px] font-semibold leading-snug text-forest">{p.title}</p>
+                      {typeof p.eligible === 'boolean' && (
+                        <Pill tone={p.eligible ? 'ok' : 'warn'}>
+                          {p.eligible ? t('helpdesk:chat.eligibleBadge') : t('helpdesk:chat.notEligibleBadge')}
+                        </Pill>
+                      )}
+                    </div>
                     <p className="mt-1 text-xs text-muted">
-                      {formatTaka(p.amount_per_student)}{p.deadline ? ` · ${t('helpdesk:chat.closes', { date: formatDate(p.deadline) })}` : ''}
+                      {formatTaka(p.amount_per_student)}
+                      {p.deadline ? ` · ${t('helpdesk:chat.closes', { date: formatDate(p.deadline) })}` : ''}
+                      {p.missing_docs > 0 ? ` · ${t('helpdesk:chat.missingDocs', { count: p.missing_docs })}` : ''}
                     </p>
-                    <Button size="sm" variant="outline" className="mt-2" to={`/student/scholarships/${p.id}`}>{t('actions.view')}</Button>
+                    <Button size="sm" variant="outline" className="mt-2.5 h-7 rounded-full px-3 text-xs" to={`/student/scholarships/${p.id}`}>
+                      {t('actions.view')}
+                    </Button>
                   </Card>
                 ))}
               </div>
             )}
+
             {m.role === 'assistant' && !m.error && (
-              <div className="ml-10 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <div className="ml-9 flex flex-wrap items-center gap-3 text-[11px] text-muted">
                 {m.suggest && <Pill tone="warn">{t('helpdesk:chat.suggestTicket')}</Pill>}
-                <button type="button" className="font-semibold text-leaf hover:underline" onClick={() => onEscalate(transcript, firstQuestion)}>
-                  {t('helpdesk:chat.notAnswer')}
+                <button
+                  type="button"
+                  onClick={() => copyReply(m.content, i)}
+                  className="inline-flex items-center gap-1 font-medium transition hover:text-forest"
+                >
+                  <Icon name={copiedIdx === i ? 'check' : 'copy'} className="h-3 w-3" />
+                  {copiedIdx === i ? t('helpdesk:chat.copied') : t('helpdesk:chat.copy')}
+                </button>
+                <button type="button" className="font-medium text-leaf hover:underline" onClick={() => onEscalate(transcript, firstQuestion)}>
+                  {t('helpdesk:chat.createTicketShort')}
                 </button>
               </div>
             )}
           </div>
         ))}
+
         {busy && (
           <Bubble role="assistant">
-            <span className="flex items-center gap-1.5 text-muted" role="status">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-sage" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-sage [animation-delay:120ms]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-sage [animation-delay:240ms]" />
-              <span className="ml-1 text-xs">{t('helpdesk:chat.typing')}</span>
+            <span className="flex items-center gap-1.5 py-0.5 text-muted" role="status" aria-label={t('helpdesk:chat.typing')}>
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-forest/60" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-forest/60 [animation-delay:120ms]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-forest/60 [animation-delay:240ms]" />
             </span>
           </Bubble>
         )}
         <div ref={endRef} />
       </div>
 
-      <div className="border-t border-line bg-surface px-3 py-3 sm:px-4">
-        <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
-          {SUGGESTIONS.map((s) => (
-            <Chip key={s} onClick={() => send(t(`helpdesk:chat.suggest.${s}`))}>{t(`helpdesk:chat.suggest.${s}`)}</Chip>
-          ))}
-        </div>
+      <div className="border-t border-line/70 bg-white px-3 py-3 sm:px-4">
+        {followUps.length > 0 && (
+          <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {followUps.map((label) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => send(label)}
+                className="shrink-0 rounded-full border border-line bg-[#F7F6F1] px-3 py-1 text-xs font-medium text-forest transition hover:border-forest/40 hover:bg-cream"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <textarea
-            className="input max-h-32 min-h-[44px] flex-1 resize-none rounded-2xl py-2.5"
-            rows={1}
-            value={text}
-            maxLength={2000}
-            placeholder={t('helpdesk:chat.placeholder')}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-            aria-label={t('helpdesk:chat.placeholder')}
-          />
-          <Button type="submit" loading={busy} disabled={text.trim().length < 2}>{t('helpdesk:chat.send')}</Button>
+          <div className="flex flex-1 items-end rounded-2xl border border-line bg-[#F7F6F1] px-3 py-1.5 transition focus-within:border-forest focus-within:bg-white">
+            <textarea
+              className="max-h-28 min-h-[32px] w-full resize-none bg-transparent py-1 text-sm text-ink placeholder:text-muted focus:outline-none"
+              rows={1}
+              value={text}
+              maxLength={2000}
+              placeholder={t('helpdesk:chat.placeholderShort')}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+              aria-label={t('helpdesk:chat.placeholderShort')}
+            />
+          </div>
+          <Button type="submit" loading={busy} disabled={text.trim().length < 2} className="h-[44px] rounded-2xl px-4">
+            {t('helpdesk:chat.send')}
+          </Button>
         </form>
-        <p className="mt-2 text-center text-[11px] text-muted">{t('helpdesk:chat.disclaimer')}</p>
       </div>
     </Card>
   );

@@ -56,9 +56,58 @@ export function buildImpactCsv(rows) {
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-/** GET /api/impact/public — landing headline numbers, no auth (FR-IM-06) */
+const PUBLIC_CACHE_TTL_MS = Math.max(0, Number(process.env.IMPACT_PUBLIC_CACHE_MS || 5 * 60 * 1000));
+let publicCache = null; // { data, expiresAt }
+let publicInFlight = null;
+
+/**
+ * In-memory TTL cache + in-flight request coalescing for GET /api/impact/public.
+ * Keeps landing page visits and interactive district browsing at <= 1 DB hit per
+ * TTL window regardless of concurrent visitors.
+ */
+export async function loadPublicImpact({
+  loader = async () => {
+    const [summary, open_programs] = await Promise.all([
+      repo.publicSummary(),
+      repo.publicOpenPrograms(),
+    ]);
+    return { summary, open_programs };
+  },
+  ttlMs = PUBLIC_CACHE_TTL_MS,
+  now = () => Date.now(),
+} = {}) {
+  const ts = now();
+  if (ttlMs > 0 && publicCache && ts < publicCache.expiresAt) {
+    return publicCache.data;
+  }
+  if (publicInFlight) return publicInFlight;
+
+  publicInFlight = Promise.resolve()
+    .then(loader)
+    .then((data) => {
+      if (ttlMs > 0) publicCache = { data, expiresAt: now() + ttlMs };
+      return data;
+    })
+    .finally(() => {
+      publicInFlight = null;
+    });
+
+  return publicInFlight;
+}
+
+export function clearPublicImpactCache() {
+  publicCache = null;
+  publicInFlight = null;
+}
+
+/** GET /api/impact/public — landing headline numbers + public open programmes, cached (FR-IM-06) */
 router.get('/impact/public', handle(async (_req, res) => {
-  res.json({ summary: await repo.publicSummary() });
+  const payload = await loadPublicImpact();
+  const maxAge = Math.floor(PUBLIC_CACHE_TTL_MS / 1000);
+  if (maxAge > 0) {
+    res.setHeader('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${maxAge * 2}`);
+  }
+  res.json(payload);
 }));
 
 /** GET /api/impact/summary — per-district tile-map data + CSV (FR-IM-01/04) */

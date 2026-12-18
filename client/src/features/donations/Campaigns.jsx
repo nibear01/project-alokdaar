@@ -140,13 +140,15 @@ export default function Campaigns() {
           </Card>
         )}
 
-        <Card className="mt-8 flex flex-col gap-5 border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
-          <div className="flex-1">
-            <h3 className="text-3xl font-semibold">{t('landing.generalFund')}</h3>
-            <p className="mt-2 text-sm text-white/70">{t('donations:donate.generalBody')}</p>
-            {data?.general_fund && <p className="mt-2 text-xs text-white/50">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}
+        <Card className="relative mt-8 flex flex-col gap-5 overflow-hidden border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber/15 blur-2xl" aria-hidden />
+          <div className="relative flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber">{t('landing.generalEyebrow')}</p>
+            <h3 className="mt-1.5 text-3xl font-semibold">{t('landing.generalFund')}</h3>
+            <p className="mt-2 text-sm text-white/75">{t('donations:donate.generalBody')}</p>
+            {data?.general_fund && <p className="mt-2 text-xs text-sage">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2">
             <AmountChips value={generalAmount} onChange={setGeneralAmount} amounts={[500, 1000, 5000]} dark />
             <Button variant="amber" onClick={() => navigate(`/donate/general/checkout?amount=${generalAmount}`)}>{t('donations:donate.give')}</Button>
           </div>

@@ -113,19 +113,123 @@ export function tokens(text) {
     .map(stem);
 }
 
-// Everyday words → the words the articles use.
+// High-precision domain synonyms (English, Bangla & Banglish) → canonical article terms.
+// Keep this tight so IDF stays sharp (over-broad words like "schedule", "fix" or "next" pollute unrelated articles).
 const SYNONYM_WORDS = {
-  money: 'payment', stipend: 'payment', paid: 'payment', pay: 'payment', taka: 'payment', instalment: 'installment',
-  bkash: 'payment', nagad: 'payment', late: ['payment', 'arrive'], delay: ['payment', 'arrive'], cv: 'document', certificate: 'document', paper: 'document',
-  file: 'document', photo: 'document', scan: 'document', gpa: 'cgpa', result: 'cgpa', grade: 'cgpa',
-  cancel: 'withdraw', delete: 'withdraw', change: 'edit', modify: 'edit', update: 'edit', qualify: 'eligibility',
-  eligible: 'eligibility', criteria: 'eligibility', apply: 'application', viva: 'interview', meet: 'interview',
-  donate: 'donation', donor: 'donation', ticket: 'help', support: 'help', complain: 'help', wrong: 'mismatch',
-  টাকা: 'payment', কিস্তি: 'installment', বৃত্তির: 'বৃত্তি', শর্ত: 'যোগ্যতা', দেরি: 'টাকা', আসেনি: 'টাকা', পাইনি: 'টাকা',
+  // Payments & disbursements
+  money: 'payment', stipend: 'payment', paid: 'payment', pay: 'payment', taka: 'payment',
+  tk: 'payment', bdt: 'payment', payout: 'payment', disburse: 'payment', disbursement: 'payment',
+  instalment: 'installment', kisti: 'installment', bkash: 'payment', nagad: 'payment',
+  late: ['payment', 'arrive'], delay: ['payment', 'arrive'], delayed: ['payment', 'arrive'],
+  // Documents & OCR
+  cv: 'document', certificate: 'document', paper: 'document', file: 'document',
+  photo: 'document', scan: 'document', marksheet: 'transcript', kagoj: 'document',
+  kagojpatro: 'document', sonod: 'document', batil: 'reject',
+  // Grades, eligibility & ranking
+  gpa: 'cgpa', result: 'cgpa', grade: 'cgpa',
+  qualify: 'eligibility', eligible: 'eligibility', criteria: 'eligibility',
+  joggo: 'eligibility', joggota: 'eligibility',
+  // Applications, deadlines, edit/withdraw & renewals
+  apply: 'application', abedon: 'application', britti: 'scholarship', britto: 'scholarship',
+  cancel: 'withdraw', delete: 'withdraw',
+  change: 'edit', modify: 'edit', update: 'edit',
+  wrong: 'mismatch', omil: 'mismatch',
+  renew: 'renewal', nobayon: 'renewal',
+  // Interviews
+  viva: 'interview', meet: 'interview', reschedule: 'interview', sakkhatkar: 'interview',
+  // Donations & help desk
+  donate: 'donation', donor: 'donation',
+  ticket: 'help', support: 'help', complain: 'help', sahajjo: 'help',
+  // Bangla everyday forms → canonical Bangla article terms
+  টাকা: 'payment', কিস্তি: 'installment', বৃত্তির: 'বৃত্তি', শর্ত: 'যোগ্যতা',
+  দেরি: 'টাকা', আসেনি: 'টাকা', পাইনি: 'টাকা', আয়: 'আয়ের', আয়: 'আয়ের',
+  নবায়ন: 'নবায়ন', অমিল: 'মিলছে', পুনরায়: 'আপলোড',
+  দান: 'অনুদান', অনুদানের: 'অনুদান', ভাইভা: 'সাক্ষাৎকার', রেজাল্ট: 'সিজিপিএ',
 };
+// Banglish conversational glue words ignored ONLY during search relevance checks (never stripped from tokens()).
+const BANGLISH_GLUE = new Set([
+  'amar', 'ami', 'amr', 'kobe', 'koto', 'asbe', 'ase', 'pabo', 'hoyeche', 'hoise',
+  'korte', 'korbo', 'hobe', 'kothay', 'ki', 'keno', 'kokhon', 'ekhon', 'hocche', 'holo',
+]);
 // Stemmed the same way as the text, so "change" and "changing" both find "edit". A word may map to several.
 const SYNONYMS = Object.fromEntries(Object.entries(SYNONYM_WORDS).map(([k, v]) => [stem(k), [v].flat().map(stem)]));
 const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, ...SYNONYMS[t]] : [t]));
+
+// ---- typo tolerance & multi-turn context ----
+
+/** Bounded Levenshtein edit distance (exits early when exceeding maxDist). */
+function editDistance(a, b, maxDist = 2) {
+  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let cur = i;
+    let rowMin = cur;
+    const prevRow = prev[0];
+    prev[0] = i;
+    let diag = prevRow;
+    for (let j = 1; j <= b.length; j += 1) {
+      const up = prev[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur = Math.min(up + 1, prev[j - 1] + 1, diag + cost);
+      diag = up;
+      prev[j] = cur;
+      if (cur < rowMin) rowMin = cur;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return prev[b.length];
+}
+
+/**
+ * Correct misspelled ASCII domain words against the indexed vocabulary & synonym keys.
+ * Strict thresholds (max dist 1 for len 4–6, 2 for len >= 7) prevent false hits on off-topic words.
+ */
+function spellCorrectWords(words, vocab) {
+  let changed = false;
+  const corrected = words.map((w) => {
+    if (!/^[a-z]{4,}$/.test(w) || vocab.has(w) || SYNONYMS[w]) return w;
+    const maxDist = w.length >= 7 ? 2 : 1;
+    let best = w;
+    let bestDist = maxDist + 1;
+    for (const candidate of vocab) {
+      if (!/^[a-z]{4,}$/.test(candidate)) continue;
+      if (Math.abs(candidate.length - w.length) > maxDist) continue;
+      if (candidate[0] !== w[0] && candidate[candidate.length - 1] !== w[w.length - 1]) continue;
+      const d = editDistance(w, candidate, maxDist);
+      if (d < bestDist || (d === bestDist && candidate.length === w.length)) {
+        best = candidate;
+        bestDist = d;
+      }
+    }
+    if (best !== w) changed = true;
+    return best;
+  });
+  return { words: [...new Set(corrected)], changed };
+}
+
+const FOLLOW_UP_RE = /^(and|also|what about|how about|what else|tell me more|more details?|তারপর|বিস্তারিত|আর কী)(?![\p{L}\p{M}\p{N}])/iu;
+const PRONOUN_RE = /\b(it|its|that|this|them|they|there|those|same)\b|(এটা|ওটা|সেটা|এটি|ওটি|তার|তাদের)/iu;
+
+/**
+ * Resolve short or pronoun-heavy follow-up questions using the previous user turn in `history`.
+ * Returns `{ query, expanded, sourceTurn }` so callers can search smarter without altering display text.
+ */
+export function resolveFollowUp(question, history = []) {
+  const q = String(question || '').trim();
+  const qTokens = tokens(q);
+  if (!history.length) return { query: q, expanded: false, sourceTurn: null };
+
+  const lastUser = [...history].reverse().find((m) => m?.role === 'user' && m.content && m.content.trim() !== q);
+  if (!lastUser) return { query: q, expanded: false, sourceTurn: null };
+
+  const looksFollowUp = (qTokens.length <= 5 && PRONOUN_RE.test(q))
+    || (qTokens.length <= 3 && FOLLOW_UP_RE.test(q));
+  if (!looksFollowUp) return { query: q, expanded: false, sourceTurn: null };
+
+  const prevTerms = [...new Set(tokens(lastUser.content))].filter((t) => !qTokens.includes(t)).slice(0, 4);
+  if (!prevTerms.length) return { query: q, expanded: false, sourceTurn: null };
+  return { query: `${q} ${prevTerms.join(' ')}`, expanded: true, sourceTurn: lastUser.content };
+}
 
 /**
  * One indexed document per section. Title, description and tags are added to
@@ -142,16 +246,22 @@ export function buildIndex(concepts) {
     c.allTerms = new Set([...c.headTerms, ...c.sections.flatMap((x) => expand(tokens(`${x.heading} ${x.text}`)))]);
     c.sections.forEach((s, i) => {
       const h = tokens(head);
-      const terms = expand([...h, ...h, ...h, ...tokens(s.heading), ...tokens(s.text)]);
+      const bodyTokens = [...tokens(s.heading), ...tokens(s.text)];
+      const terms = expand([...h, ...h, ...h, ...bodyTokens]);
       const tf = new Map();
       for (const t of terms) tf.set(t, (tf.get(t) || 0) + 1);
-      docs.push({ concept: c, section: i, tf, len: terms.length });
+      // Bigrams capture exact phrases like "need score", "file size", "document vault", "due date".
+      const seq = [...h, ...bodyTokens];
+      const bigrams = new Set();
+      for (let j = 0; j < seq.length - 1; j += 1) bigrams.add(`${seq[j]}_${seq[j + 1]}`);
+      docs.push({ concept: c, section: i, tf, len: terms.length, bigrams });
     });
   }
   const df = new Map();
   for (const d of docs) for (const t of d.tf.keys()) df.set(t, (df.get(t) || 0) + 1);
   const avgLen = docs.reduce((n, d) => n + d.len, 0) / (docs.length || 1);
-  return { docs, df, avgLen, concepts };
+  const vocab = new Set(df.keys());
+  return { docs, df, avgLen, concepts, vocab };
 }
 
 function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
@@ -173,71 +283,94 @@ function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
 const forRole = (c, role) => !role || role === 'admin' || !c.audience.length || c.audience.includes(role);
 
 /**
- * Best articles for a question. One hit per article (its best section), in the
- * user's language; if nothing matches there (e.g. an English question with the
- * Bangla UI) the other language is tried and the hit is swapped for its
- * translation so the reply language stays consistent.
+ * Best articles for a question. Uses hybrid BM25 + bigram phrase proximity +
+ * bilingual/Banglish synonym expansion + typo-tolerant fallback. One hit per
+ * article (its best section), in the user's language; if nothing matches there
+ * (e.g. an English question with the Bangla UI) the other language is tried
+ * and the hit is swapped for its translation so the reply language stays consistent.
  */
 export function search(index, question, { lang = 'en', role, k = 3, minScore = 1.5, now = new Date() } = {}) {
-  const words = [...new Set(tokens(question))];
-  const terms = expand(words);
-  if (!terms.length) return [];
-  const has = (set, w) => set.has(w) || (SYNONYMS[w] || []).some((x) => set.has(x));
-  // Keyword scores alone can't tell "cricket score today" from "how is the score calculated":
-  // the article must be about a word in the question, and contain at least half of its words.
-  const relevant = (c) => words.some((w) => has(c.headTerms, w))
-    && words.filter((w) => has(c.allTerms, w)).length >= Math.ceil(words.length / 2);
-  const asked = new Set(terms);
-  const scored = bm25(index, terms)
-    .map((s) => {
-      let score = s.score;
-      // A question word in the article title is the strongest "this is about that" signal.
-      if (expand(tokens(s.d.concept.title)).some((t) => asked.has(t))) score *= 1.3;
-      if (!forRole(s.d.concept, role)) score *= 0.75;
-      return { ...s, score };
-    })
-    .filter((s) => s.score >= minScore && relevant(s.d.concept));
-  const rank = (want) => {
-    const per = new Map(); // concept id → its sections, best first
-    for (const s of scored) {
-      if (s.d.concept.lang !== want) continue;
-      per.set(s.d.concept.id, [...(per.get(s.d.concept.id) || []), s]);
-    }
-    return [...per.values()].map((list) => {
-      list.sort((a, b) => b.score - a.score);
-      // The summary often wins on title words; then also show the detail section that matched.
-      const extra = list[0].d.section === 0 ? list.find((x) => x.d.section !== 0) : null;
-      return { ...list[0], extra: extra?.d.section };
-    }).sort((a, b) => b.score - a.score).slice(0, k);
-  };
-  let hits = rank(lang);
-  if (!hits.length) {
-    const byId = new Map(index.concepts.map((c) => [c.id, c]));
-    hits = rank(lang === 'bn' ? 'en' : 'bn').map((s) => {
-      const t = s.d.concept.translation && byId.get(s.d.concept.translation.replace(/^\/|\.md$/g, ''));
-      const at = (i) => (i == null ? i : Math.min(i, t.sections.length - 1));
-      return t ? { d: { concept: t, section: at(s.d.section) }, score: s.score, extra: at(s.extra) } : s;
-    });
-  }
-  return hits.map(({ d, score, extra }) => {
-    const c = d.concept;
-    const summary = c.sections[0];
-    const shown = extra != null ? extra : d.section;
-    const sec = c.sections[shown];
-    return {
-      id: c.id,
-      title: c.title,
-      description: c.description,
-      lang: c.lang,
-      section: sec.heading,
-      // The article's summary plus the section that matched, as plain text.
-      text: plain(shown === 0 ? sec.text : `${summary.text}\n\n${sec.heading}:\n${sec.text}`),
-      // The whole article, for "read the full article" in the chat.
-      full: plain(c.sections.map((x, i) => (i === 0 ? x.text : `${x.heading}:\n${x.text}`)).join('\n\n')),
-      score: Math.round(score * 100) / 100,
-      stale: Boolean(c.staleAfter && now >= c.staleAfter), // OKF §5.5
+  const rawTokens = tokens(question);
+  const rawWords = [...new Set(rawTokens)];
+  if (!rawWords.length) return [];
+
+  const runSearch = (words, seqTokens, usedTypoFix = false) => {
+    const contentWords = words.filter((w) => !BANGLISH_GLUE.has(w));
+    const activeWords = contentWords.length ? contentWords : words;
+    const terms = expand(activeWords);
+    if (!terms.length) return [];
+    const has = (set, w) => set.has(w) || (SYNONYMS[w] || []).some((x) => set.has(x));
+    // Keyword scores alone can't tell "cricket score today" from "how is the score calculated":
+    // the article must be about a word in the question, and contain at least half of its words.
+    const relevant = (c) => activeWords.some((w) => has(c.headTerms, w))
+      && activeWords.filter((w) => has(c.allTerms, w)).length >= Math.ceil(activeWords.length / 2);
+    const asked = new Set(terms);
+    const queryBigrams = [];
+    for (let i = 0; i < seqTokens.length - 1; i += 1) queryBigrams.push(`${seqTokens[i]}_${seqTokens[i + 1]}`);
+    const scored = bm25(index, terms)
+      .map((s) => {
+        let score = s.score;
+        // Exact consecutive phrase match bonus (hybrid lexical + proximity signal).
+        if (queryBigrams.length && s.d.bigrams) {
+          const phraseHits = queryBigrams.filter((bg) => s.d.bigrams.has(bg)).length;
+          if (phraseHits > 0) score += phraseHits * 0.9;
+        }
+        // A question word in the article title is the strongest "this is about that" signal.
+        if (expand(tokens(s.d.concept.title)).some((t) => asked.has(t))) score *= 1.3;
+        if (!forRole(s.d.concept, role)) score *= 0.75;
+        return { ...s, score };
+      })
+      .filter((s) => s.score >= minScore && relevant(s.d.concept));
+    const rank = (want) => {
+      const per = new Map(); // concept id → its sections, best first
+      for (const s of scored) {
+        if (s.d.concept.lang !== want) continue;
+        per.set(s.d.concept.id, [...(per.get(s.d.concept.id) || []), s]);
+      }
+      return [...per.values()].map((list) => {
+        list.sort((a, b) => b.score - a.score);
+        // The summary often wins on title words; then also show the detail section that matched.
+        const extra = list[0].d.section === 0 ? list.find((x) => x.d.section !== 0) : null;
+        return { ...list[0], extra: extra?.d.section };
+      }).sort((a, b) => b.score - a.score).slice(0, k);
     };
-  });
+    let hits = rank(lang);
+    if (!hits.length) {
+      const byId = new Map(index.concepts.map((c) => [c.id, c]));
+      hits = rank(lang === 'bn' ? 'en' : 'bn').map((s) => {
+        const t = s.d.concept.translation && byId.get(s.d.concept.translation.replace(/^\/|\.md$/g, ''));
+        const at = (i) => (i == null ? i : Math.min(i, t.sections.length - 1));
+        return t ? { d: { concept: t, section: at(s.d.section) }, score: s.score, extra: at(s.extra) } : s;
+      });
+    }
+    return hits.map(({ d, score, extra }) => {
+      const c = d.concept;
+      const summary = c.sections[0];
+      const shown = extra != null ? extra : d.section;
+      const sec = c.sections[shown];
+      return {
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        lang: c.lang,
+        section: sec.heading,
+        // The article's summary plus the section that matched, as plain text.
+        text: plain(shown === 0 ? sec.text : `${summary.text}\n\n${sec.heading}:\n${sec.text}`),
+        // The whole article, for "read the full article" in the chat.
+        full: plain(c.sections.map((x, i) => (i === 0 ? x.text : `${x.heading}:\n${x.text}`)).join('\n\n')),
+        score: Math.round(score * 100) / 100,
+        stale: Boolean(c.staleAfter && now >= c.staleAfter), // OKF §5.5
+        ...(usedTypoFix ? { fuzzy: true } : {}),
+      };
+    });
+  };
+
+  let results = runSearch(rawWords, rawTokens, false);
+  if (!results.length && index.vocab) {
+    const fixed = spellCorrectWords(rawWords, index.vocab);
+    if (fixed.changed) results = runSearch(fixed.words, fixed.words, true);
+  }
+  return results;
 }
 
 // ---- extractive answers (no AI model) ----

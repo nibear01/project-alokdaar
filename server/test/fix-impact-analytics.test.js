@@ -10,7 +10,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { pool } from '../src/config/db.js';
-import impactRouter, { buildImpactCsv, csvCell, summarySchema } from '../src/modules/impact/routes.js';
+import impactRouter, {
+  buildImpactCsv,
+  clearPublicImpactCache,
+  csvCell,
+  loadPublicImpact,
+  summarySchema,
+} from '../src/modules/impact/routes.js';
 import * as impactRepo from '../src/modules/impact/repository.js';
 import * as analyticsRepo from '../src/modules/analytics/repository.js';
 import {
@@ -359,4 +365,60 @@ test('#95, #101, #102, #120: Analytics.jsx & charts.jsx client logic', () => {
   assert.equal(helpers.rangeProblem('2026-05-10', '2026-05-01'), 'order');
   assert.equal(helpers.rangeProblem('2020-01-01', '2026-01-01'), 'tooLong');
   assert.equal(helpers.rangeProblem('2024-02-29', '2024-03-10'), null);
+});
+
+// ── Interactive landing district explorer: TTL cache + coalescing ────────
+
+test('loadPublicImpact caches responses within TTL, coalesces concurrent callers, and never caches errors', async () => {
+  clearPublicImpactCache();
+  let clock = 1_000_000;
+  let calls = 0;
+
+  // 1. Concurrent cold requests coalesce into a single DB loader invocation.
+  const loader = async () => {
+    calls += 1;
+    await new Promise((r) => setTimeout(r, 15));
+    return { summary: { students_supported: 10 }, open_programs: [{ id: calls }] };
+  };
+  const [a, b, c] = await Promise.all([
+    loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
+    loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
+    loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
+  ]);
+  assert.equal(calls, 1, '3 concurrent callers share 1 DB load');
+  assert.deepEqual(a, b);
+  assert.deepEqual(b, c);
+
+  // 2. Subsequent calls inside TTL serve directly from memory with 0 DB loads.
+  clock += 59_000;
+  const cached = await loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock });
+  assert.equal(calls, 1);
+  assert.equal(cached.open_programs[0].id, 1);
+
+  // 3. After TTL expires, next call refreshes once.
+  clock += 2_000;
+  const fresh = await loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock });
+  assert.equal(calls, 2);
+  assert.equal(fresh.open_programs[0].id, 2);
+
+  // 4. Errors are never cached.
+  clearPublicImpactCache();
+  let failCalls = 0;
+  const failing = async () => {
+    failCalls += 1;
+    throw new Error('db down');
+  };
+  await assert.rejects(() => loadPublicImpact({ loader: failing, ttlMs: 60_000, now: () => clock }), /db down/);
+  await assert.rejects(() => loadPublicImpact({ loader: failing, ttlMs: 60_000, now: () => clock }), /db down/);
+  assert.equal(failCalls, 2);
+  clearPublicImpactCache();
+});
+
+test('publicOpenPrograms queries only open, non-expired public programme fields', async () => {
+  const { calls } = await captureQueries(() => impactRepo.publicOpenPrograms(), []);
+  assert.equal(calls.length, 1);
+  const sql = calls[0].text;
+  assert.match(sql, /p\.status\s*=\s*'open'/i);
+  assert.match(sql, /p\.deadline\s+IS\s+NULL\s+OR\s+p\.deadline\s*>\s*now\(\)/i);
+  assert.match(sql, /criteria->'districts'/i);
 });

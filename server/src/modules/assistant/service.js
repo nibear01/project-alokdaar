@@ -1,7 +1,9 @@
 import { query } from '../../config/db.js';
 import { APP_TIME_ZONE } from '../../lib/time.js';
 import * as gemini from '../../services/gemini.js';
-import { answerQuestion, knowledge, search as searchKnowledge } from '../../services/knowledge.js';
+import { answerQuestion, knowledge, resolveFollowUp, search as searchKnowledge } from '../../services/knowledge.js';
+import { evaluate as evaluateEligibility } from '../discovery/eligibility.js';
+import { studentSnapshot } from '../discovery/repository.js';
 
 function err(message, code, status = 400) {
   const e = new Error(message);
@@ -10,28 +12,78 @@ function err(message, code, status = 400) {
   return e;
 }
 
-/** Live retrieval (FR-AI-01): open programmes + the student's own documents, applications and payments. */
+const PROG_STOP = new Set(('the and for are not you can how any all get has was who why but its out our '
+  + 'what when where which with from about into over does did will would should could may might '
+  + 'show list find open available new current scholarship scholarships programme program programmes programs '
+  + 'grant grants student students apply eligible eligibility qualify me my please tell give').split(' '));
+
+/** Extract meaningful search terms for programmes (keeps 3-letter acronyms like HSC, SSC, CSE, NID, GPA). */
+export function extractProgramTerms(question) {
+  const raw = String(question || '').toLowerCase().match(/[a-zঀ-৿]{3,}/g) ?? [];
+  return [...new Set(raw.filter((w) => !PROG_STOP.has(w)))].slice(0, 6);
+}
+
+/** Compute live eligibility across open programmes using the pure discovery engine. */
+export function summarizeEligibility(programs, snapshot) {
+  if (!snapshot || !Array.isArray(programs) || !programs.length) return null;
+  const evaluated = programs.map((p) => {
+    const res = evaluateEligibility(p.criteria || {}, p.required_docs || [], snapshot);
+    return { program: p, ...res };
+  });
+  const eligible = evaluated.filter((e) => e.eligible);
+  const ineligible = evaluated.filter((e) => !e.eligible);
+  return {
+    total: evaluated.length,
+    eligible,
+    ineligible,
+    byId: Object.fromEntries(evaluated.map((e) => [e.program.id, {
+      eligible: e.eligible,
+      missing_docs: e.missing_docs.length,
+      failed_reasons: e.checks.filter((c) => !c.pass).map((c) => c.reason).filter(Boolean),
+    }])),
+  };
+}
+
+/** Live retrieval (FR-AI-01): open programmes (including district/level criteria) + student's records & eligibility. */
 async function retrieve(user, question) {
-  const terms = question.toLowerCase().match(/[a-zঀ-৿]{4,}/g)?.slice(0, 6) ?? [];
+  const terms = extractProgramTerms(question);
+  const pattern = terms.join('|') || '^$';
   const { rows: matched } = await query(
-    `SELECT id, title, amount_per_student, deadline, location_district, seats_available
+    `SELECT id, title, amount_per_student, deadline, location_district, education_level, seats_available, criteria, required_docs
      FROM programs
      WHERE status = 'open' AND (deadline IS NULL OR deadline > now())
-       AND (title ~* $1 OR description ~* $1)
+       AND (
+         title ~* $1
+         OR description ~* $1
+         OR COALESCE(location_district, '') ~* $1
+         OR COALESCE(education_level, '') ~* $1
+         OR COALESCE(criteria->>'districts', '') ~* $1
+         OR COALESCE(criteria->>'education_levels', '') ~* $1
+       )
      ORDER BY deadline ASC NULLS LAST
      LIMIT 3`,
-    [terms.join('|') || '^$'],
+    [pattern],
   );
-  const { rows: openPrograms } = matched.length ? { rows: matched } : await query(
-    `SELECT id, title, amount_per_student, deadline, location_district, seats_available
+  const { rows: allOpen } = await query(
+    `SELECT id, title, amount_per_student, deadline, location_district, education_level, seats_available, criteria, required_docs
      FROM programs WHERE status = 'open' AND (deadline IS NULL OR deadline > now())
-     ORDER BY deadline ASC NULLS LAST LIMIT 3`,
+     ORDER BY deadline ASC NULLS LAST LIMIT 15`,
   );
+  const openPrograms = matched.length ? matched : allOpen.slice(0, 3);
 
-  const ctx = { programs: openPrograms, programsMatched: matched.length > 0, documents: [], applications: [], payments: [], interviews: [] };
+  const ctx = {
+    programs: openPrograms,
+    programsMatched: matched.length > 0,
+    documents: [],
+    applications: [],
+    payments: [],
+    interviews: [],
+    snapshot: null,
+    eligibility: null,
+  };
   if (user.role !== 'student') return ctx;
 
-  const [docs, apps, pays, ivs] = await Promise.all([
+  const [docs, apps, pays, ivs, snapshot] = await Promise.all([
     query(`SELECT kind, status, reject_reason FROM documents
            WHERE student_id = $1 AND superseded_at IS NULL AND deleted_at IS NULL`, [user.id]),
     query(`SELECT a.id, a.status, p.title FROM applications a JOIN programs p ON p.id = a.program_id
@@ -46,11 +98,14 @@ async function retrieve(user, question) {
            FROM interviews iv JOIN applications a ON a.id = iv.application_id JOIN programs p ON p.id = iv.program_id
            WHERE a.student_id = $1 AND iv.slot_start > now()
            ORDER BY iv.slot_start LIMIT 3`, [user.id]),
+    studentSnapshot(user.id).catch(() => null),
   ]);
   ctx.documents = docs.rows;
   ctx.applications = apps.rows;
   ctx.payments = pays.rows;
   ctx.interviews = ivs.rows;
+  ctx.snapshot = snapshot;
+  ctx.eligibility = summarizeEligibility(allOpen, snapshot);
   return ctx;
 }
 
@@ -72,22 +127,85 @@ const KIND = {
   bn: { birth_certificate: 'জন্মনিবন্ধন সনদ', transcript: 'ট্রান্সক্রিপ্ট', income_certificate: 'আয়ের সনদ', institution_id: 'প্রতিষ্ঠানের আইডি' },
 };
 
+/** Contextual deep-link buttons + follow-up prompt chips based on what the answer covered. */
+function buildActionsAndSuggestions(topics, role, bn, ctx) {
+  const isStudent = role === 'student';
+  const actions = [];
+  const suggestions = [];
+  const addAction = (label, to, icon) => {
+    if (!actions.some((a) => a.to === to)) actions.push({ label, to, icon });
+  };
+  const addSugg = (text) => {
+    if (text && !suggestions.includes(text)) suggestions.push(text);
+  };
+
+  if (topics.has('payments')) {
+    if (isStudent) addAction(bn ? 'আমার পেমেন্ট দেখুন' : 'View my payments', '/student/payments', 'wallet');
+    addSugg(bn ? 'নির্ধারিত তারিখের পর টাকা না এলে কী করব?' : 'What if my stipend arrives late?');
+    addSugg(bn ? 'আমার আবেদনগুলোর অবস্থা কী?' : 'What is the status of my applications?');
+  }
+  if (topics.has('documents')) {
+    if (isStudent) addAction(bn ? 'ডকুমেন্ট ভল্ট খুলুন' : 'Open document vault', '/student/vault', 'file');
+    addSugg(bn ? 'ডকুমেন্টের ছবি কীভাবে স্পষ্ট করে তুলব?' : 'What file size and format can I upload?');
+    addSugg(bn ? 'অ্যাপ আমার সিজিপিএ ভুল পড়লে কী করব?' : 'What if OCR reads my CGPA wrong?');
+  }
+  if (topics.has('applications') || topics.has('interviews')) {
+    if (isStudent) addAction(bn ? 'আমার আবেদন দেখুন' : 'My applications', '/student/applications', 'layers');
+    addSugg(bn ? 'আমি কি আমার সাক্ষাৎকারের সময় বদলাতে পারি?' : 'Can I change my interview time?');
+    addSugg(bn ? 'আমি কি আবেদন বাতিল বা সম্পাদনা করতে পারি?' : 'Can I edit or withdraw my application?');
+  }
+  if (topics.has('eligibility') || topics.has('programs')) {
+    if (isStudent) {
+      addAction(bn ? 'বৃত্তি খুঁজুন' : 'Find scholarships', '/student/scholarships', 'search');
+      const needsProfile = ctx?.snapshot && (ctx.snapshot.cgpa == null || ctx.snapshot.monthly_income == null || !ctx.snapshot.district);
+      if (needsProfile) addAction(bn ? 'তথ্য হালনাগাদ করুন' : 'Update my records', '/student/records', 'graduation');
+    }
+    addSugg(bn ? 'প্রয়োজন স্কোর কীভাবে হিসাব হয়?' : 'How is the need score calculated?');
+    addSugg(bn ? 'আবেদনের জন্য কোন ডকুমেন্ট লাগবে?' : 'Which documents do I need to upload?');
+  }
+  if (topics.has('ranking')) {
+    if (isStudent) addAction(bn ? 'আমার রেকর্ড দেখুন' : 'View my records', '/student/records', 'chart');
+    addSugg(bn ? 'কোন বৃত্তির জন্য আমি যোগ্য?' : 'Which scholarships am I eligible for?');
+    addSugg(bn ? 'বৃত্তি নবায়নের নিয়ম কী?' : 'How does scholarship renewal work?');
+  }
+  if (topics.has('profile')) {
+    if (isStudent) addAction(bn ? 'প্রোফাইল খুলুন' : 'Open profile', '/student/profile', 'user');
+    addSugg(bn ? 'নাম বা তথ্য পরিবর্তনের নিয়ম কী?' : 'How do I change my name or profile details?');
+  }
+  if (topics.has('renewal')) {
+    if (isStudent) addAction(bn ? 'রেকর্ড ও নবায়ন' : 'Records & renewal', '/student/records', 'refresh');
+    addSugg(bn ? 'আমার পরের কিস্তি কবে?' : 'When is my next installment due?');
+  }
+  if (!actions.length && role === 'provider') {
+    addAction(bn ? 'বিতরণ ও কিস্তি' : 'Disbursements', '/provider/disbursements', 'wallet');
+    addAction(bn ? 'নবায়ন তালিকা' : 'Renewals queue', '/provider/renewals', 'refresh');
+  }
+  if (!suggestions.length) {
+    addSugg(bn ? 'কোন বৃত্তির জন্য আমি যোগ্য?' : 'Which scholarships am I eligible for?');
+    addSugg(bn ? 'আমার বৃত্তির টাকা কবে আসবে?' : 'When will my stipend arrive?');
+  }
+  return { actions: actions.slice(0, 3), suggestions: suggestions.slice(0, 3) };
+}
+
 /**
  * The answer without any AI model (the default; Gemini is optional): the user's
- * own records by keyword intent, plus an extractive answer from the OKF help
- * bundle — sentences picked from the best article, never new text, so it can't
- * state a rule the articles don't contain. `suggest` marks questions a person
- * should handle.
+ * own records by keyword intent + real eligibility checks, plus an extractive
+ * answer from the OKF help bundle — sentences picked from the best article,
+ * never new text, so it can't state a rule the articles don't contain.
+ * `suggest` marks questions a person should handle.
  */
 export function devAnswer(question, ctx, locale, kb = null, user = null) {
   const bn = locale === 'bn';
   const q = question.toLowerCase();
   const has = (re) => re.test(q);
   const out = [];
+  const topics = new Set();
   let suggest = false;
+  let listedPrograms = false;
   const isStudent = user?.role === 'student';
 
-  if (isStudent && has(/stipend|payment|paid|installment|instalment|money|bkash|nagad|disburse|টাকা|বৃত্তির|কিস্তি/)) {
+  if (isStudent && has(/stipend|payment|paid|installment|instalment|money|payout|disburse|bkash|nagad|rocket|taka|kisti|টাকা|বৃত্তির|কিস্তি/)) {
+    topics.add('payments');
     const next = ctx.payments.find((p) => p.status === 'scheduled');
     const last = [...ctx.payments].reverse().find((p) => p.status === 'paid');
     if (!ctx.payments.length) {
@@ -109,7 +227,8 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
     suggest = !ctx.payments.length;
   }
 
-  if (isStudent && has(/document|reject|upload|vault|certificate|transcript|ডকুমেন্ট|সনদ|বাতিল/)) {
+  if (isStudent && has(/document|reject|upload|vault|certificate|transcript|marksheet|kagoj|sonod|batil|ডকুমেন্ট|সনদ|বাতিল/)) {
+    topics.add('documents');
     const rejected = ctx.documents.filter((d) => d.status === 'rejected');
     const pending = ctx.documents.filter((d) => ['pending', 'processing', 'action_required'].includes(d.status));
     const verified = ctx.documents.filter((d) => d.status === 'verified').length;
@@ -125,7 +244,8 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
     }
   }
 
-  if (isStudent && has(/status|application|applied|shortlist|অবস্থা|আবেদন/) && !has(/interview|সাক্ষাৎকার/)) {
+  if (isStudent && has(/status|application|applied|shortlist|abedon|অবস্থা|আবেদন/) && !has(/interview|viva|sakkhatkar|সাক্ষাৎকার|eligible|qualify|joggo|যোগ্য/)) {
+    topics.add('applications');
     if (!ctx.applications.length) {
       out.push(bn ? 'আপনার কোনো আবেদন নেই। বৃত্তি খুঁজুন পাতা থেকে শুরু করুন।' : 'You have no applications yet — start from Find scholarships.');
     } else {
@@ -137,29 +257,62 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
     }
   }
 
-  if (isStudent && has(/interview|viva|সাক্ষাৎকার/) && has(/when|my|next|date|time|kobe|কবে|আমার|সময়|তারিখ/)) {
+  if (isStudent && has(/interview|viva|sakkhatkar|সাক্ষাৎকার/) && has(/when|my|next|date|time|kobe|কবে|আমার|সময়|তারিখ/)) {
+    topics.add('interviews');
     const upcoming = ctx.interviews.filter((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
     if (upcoming.length) {
       upcoming.forEach((iv) => out.push(bn
         ? `${iv.title}: সাক্ষাৎকার ${when(iv.slot_start, true)}${iv.mode === 'online' ? ' (অনলাইন, লিংক নোটিফিকেশনে)' : ''}।`
         : `${iv.title}: interview on ${when(iv.slot_start)}${iv.mode === 'online' ? ' (online; the link is in your notification)' : ''}.`));
-    } else if (has(/when|next|কবে/)) {
+    } else if (has(/when|next|kobe|কবে/)) {
       out.push(bn ? 'আপনার কোনো সাক্ষাৎকার নির্ধারিত নেই।' : 'You have no interview scheduled right now.');
     }
   }
 
+  // Real eligibility evaluation against the student's live academic/household/profile snapshot.
+  const asksEligibility = isStudent && has(/am i eligible|do i qualify|which .*eligible|can i apply|eligible for|eligibility.*check|what am i missing|joggo|যোগ্যতা যাচাই|কোন বৃত্তি পাব|আবেদন করতে পারব|কোন.*যোগ্য/);
+  if (asksEligibility && ctx.eligibility) {
+    topics.add('eligibility');
+    listedPrograms = ctx.eligibility.eligible.length > 0;
+    const { eligible, ineligible, total } = ctx.eligibility;
+    if (eligible.length) {
+      const top = eligible.slice(0, 3).map((e) => {
+        const docsNote = e.missing_docs.length
+          ? (bn ? ` · ${e.missing_docs.length}টি ডকুমেন্ট বাকি` : ` · ${e.missing_docs.length} doc(s) needed`)
+          : (bn ? ' · ডকুমেন্ট প্রস্তুত' : ' · docs ready');
+        return `• **${e.program.title}** (${taka(e.program.amount_per_student)}${docsNote})`;
+      }).join('\n');
+      out.push(bn
+        ? `এই মুহূর্তে খোলা ${total}টি প্রোগ্রামের মধ্যে **${eligible.length}টির** জন্য আপনি যোগ্য:\n${top}`
+        : `Based on your current profile, you are **eligible for ${eligible.length} of ${total}** open programme(s):\n${top}`);
+    } else if (total > 0) {
+      const reasons = ineligible.slice(0, 3).map((e) => {
+        const why = e.checks.filter((c) => !c.pass).map((c) => c.reason).filter(Boolean).join('; ');
+        return `• **${e.program.title}** — ${why || (bn ? 'শর্ত মেলেনি' : 'criteria not met')}`;
+      }).join('\n');
+      out.push(bn
+        ? `আপনার বর্তমান তথ্যের ভিত্তিতে এখন খোলা ${total}টি প্রোগ্রামের কোনোটির সাথে পুরোপুরি মেলেনি। প্রধান কারণ:\n${reasons}`
+        : `Right now you don't fully match any of the ${total} open programme(s). Exact reason(s):\n${reasons}`);
+    } else {
+      out.push(bn ? 'এই মুহূর্তে কোনো বৃত্তি প্রোগ্রাম খোলা নেই।' : 'There are no open scholarship programmes right now.');
+    }
+  }
+
   if (has(/need score|merit score|ranking|\brank(ed|s)?\b|weights?\b|how .*\bscore|\bscore.*(calculat|work|decid|count)|স্কোর|র‍্যাঙ্ক/)) {
+    topics.add('ranking');
     out.push(bn
       ? 'প্রতিটি প্রোগ্রাম তিনটি অংশে স্কোর করে: মেধা (সিজিপিএ), প্রয়োজন (পরিবারের মাথাপিছু আয় ও উপার্জনকারী) এবং উপস্থিতি। প্রদানকারী তিনটির ওজন ঠিক করেন, যোগফল ১০০%। আপনার আয় যত কম ও পরিবার যত বড়, প্রয়োজন স্কোর তত বেশি।'
       : 'Each programme scores applicants on three parts: merit (CGPA), need (household income per member and number of earners) and attendance. The provider sets the weights, which always add up to 100%. Lower income per family member means a higher need score; every rank comes with its breakdown.');
   }
 
-  // "Which scholarships are open?" is answered from live programmes, not from the how-to-apply article.
-  const asksForList = /(open|available|which|list|any|new|current)\b.*(scholarship|programme|program|grant)|(scholarship|programme|program)s?\b.*\b(open|available)|বৃত্তি.*(খোলা|আছে|কোন)|কোন.*বৃত্তি/.test(q);
+  // "Which scholarships are open?" or district/level searches are answered from live programmes.
+  const asksForList = /(open|available|which|list|any|new|current|show|find)\b.*(scholarship|programme|program|grant|britto|britti)|(scholarship|programme|program|britto|britti)s?\b.*\b(open|available|in|for)|বৃত্তি.*(খোলা|আছে|কোন)|কোন.*বৃত্তি/.test(q);
   if (!out.length && asksForList && ctx.programs.length) {
+    topics.add('programs');
     out.push((bn ? 'এখনও খোলা আছে: ' : 'Programmes still open for you: ')
       + ctx.programs.map((p) => `${p.title} (${taka(p.amount_per_student)}${p.deadline ? `, ${bn ? 'শেষ' : 'closes'} ${day(p.deadline, bn)}` : ''})`).join('; ') + '.');
-    return { reply: out.join('\n\n'), suggest: false, usedArticle: null, fromRecords: false, listedPrograms: true };
+    const { actions, suggestions } = buildActionsAndSuggestions(topics, user?.role, bn, ctx);
+    return { reply: out.join('\n\n'), suggest: false, usedArticle: null, fromRecords: false, listedPrograms: true, actions, suggestions };
   }
 
   // How-to questions: the extracted answer from the best help article (OKF bundle).
@@ -169,6 +322,16 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
   const howTo = /^(how|what|why|can|should|where|do|does|is|কীভাবে|কী|কেন|কোথায়)\b|what if|কী করব|কী করতে/u.test(q.trim());
   if (kb && (!out.length || howTo || kb.article.score >= 8)) {
     usedArticle = kb.article;
+    const aid = kb.article.id || '';
+    if (/payment/.test(aid)) topics.add('payments');
+    else if (/document|check-what-we-read/.test(aid)) topics.add('documents');
+    else if (/interview/.test(aid)) topics.add('interviews');
+    else if (/eligib/.test(aid)) topics.add('eligibility');
+    else if (/rank/.test(aid)) topics.add('ranking');
+    else if (/profile/.test(aid)) topics.add('profile');
+    else if (/renew/.test(aid)) topics.add('renewal');
+    else if (/appl|edit-withdraw/.test(aid)) topics.add('applications');
+
     // Drop article lines that only repeat what the account answer already said ("3 days after the due date").
     const said = words(out.join(' '));
     const text = fromRecords
@@ -181,8 +344,10 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
     else if (text) out.push(fromRecords ? `${bn ? 'সাহায্য-নিবন্ধ থেকে' : 'From the help article'} “${usedArticle.title}”:\n${text}` : text);
   }
 
-  const asksForPrograms = /scholarship|programme|program|open|apply|বৃত্তি|প্রোগ্রাম/.test(q);
+  const asksForPrograms = /scholarship|programme|program|open|apply|britto|britti|abedon|বৃত্তি|প্রোগ্রাম/.test(q);
   if (!out.length && ctx.programs.length && asksForPrograms) {
+    topics.add('programs');
+    listedPrograms = true;
     out.push((bn ? 'এখনও খোলা আছে: ' : 'Programmes still open for you: ')
       + ctx.programs.map((p) => `${p.title} (${taka(p.amount_per_student)}${p.deadline ? `, ${bn ? 'শেষ' : 'closes'} ${day(p.deadline, bn)}` : ''})`).join('; ') + '.');
   }
@@ -191,11 +356,11 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
     const thanks = /thank|thanks|ধন্যবাদ/.test(q);
     out.push(bn
       ? `${thanks ? 'আপনাকেও ধন্যবাদ!' : 'হ্যালো! আমি আলোকদারের সহকারী।'} আমি এসব নিয়ে সাহায্য করতে পারি:\n`
-        + '• আপনার আবেদনের অবস্থা ও সাক্ষাৎকার\n• বৃত্তির টাকা ও কিস্তির তারিখ\n• ডকুমেন্ট আপলোড, বাতিল ও অমিল ঠিক করা\n'
-        + '• যোগ্যতা, র‍্যাঙ্কিং ও নবায়নের নিয়ম\n\nনিচের কোনো প্রশ্ন বেছে নিন, অথবা নিজের ভাষায় জিজ্ঞেস করুন।'
+        + '• আপনার আবেদনের অবস্থা, যোগ্যতা ও সাক্ষাৎকার\n• বৃত্তির টাকা ও কিস্তির তারিখ\n• ডকুমেন্ট আপলোড, বাতিল ও অমিল ঠিক করা\n'
+        + '• র‍্যাঙ্কিং ও নবায়নের নিয়ম\n\nনিচের কোনো প্রশ্ন বেছে নিন, অথবা নিজের ভাষায় জিজ্ঞেস করুন।'
       : `${thanks ? "You're welcome!" : "Hi! I'm Alokdaar's assistant."} I can help with:\n`
-        + '• the status of your applications and interviews\n• stipend payments and installment dates\n'
-        + '• uploading documents, rejections and fixing mismatches\n• eligibility, ranking and renewal rules\n\n'
+        + '• your application status, eligibility and interviews\n• stipend payments and installment dates\n'
+        + '• uploading documents, rejections and fixing mismatches\n• ranking and renewal rules\n\n'
         + 'Pick a question below or ask in your own words.');
   }
 
@@ -205,7 +370,16 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
       ? 'এটা আমি আপনার অ্যাকাউন্ট বা কোনো খোলা প্রোগ্রামের সাথে মেলাতে পারিনি। অন্যভাবে জিজ্ঞেস করুন, অথবা টিকেট খুলুন — হেল্প ডেস্কের একজন দায়িত্ব নেবেন।'
       : 'I could not match that to your account or an open programme. Try rephrasing, or create a ticket and a person from the help desk will take over.');
   }
-  return { reply: out.join('\n\n'), suggest, usedArticle, fromRecords, listedPrograms: out.length > 0 && !usedArticle && asksForPrograms };
+  const { actions, suggestions } = buildActionsAndSuggestions(topics, user?.role, bn, ctx);
+  return {
+    reply: out.join('\n\n'),
+    suggest,
+    usedArticle,
+    fromRecords,
+    listedPrograms: listedPrograms || (out.length > 0 && !usedArticle && asksForPrograms),
+    actions,
+    suggestions,
+  };
 }
 
 const SMALL_TALK = /^(hi+|hello+|hey+|hiya|yo|salam|assalamu ?alaikum|as-?salamu alaikum|good (morning|afternoon|evening|night)|thanks?|thank you|thx|ok(ay)?|help|who are you|what can you do|how are you|হ্যালো|হাই|সালাম|আসসালামু আলাইকুম|ধন্যবাদ|শুভ সকাল|কেমন আছেন|সাহায্য|তুমি কে|আপনি কে)(?![\p{L}\p{M}\p{N}])/u; // \b is ASCII-only, so it fails on Bangla
@@ -227,47 +401,78 @@ function findArticles(message, locale, role) {
 }
 
 /** A cited help article; the chat can expand it to the whole article. */
-const sourceOf = (a) => ({ id: a.id, title: a.title, description: a.description, excerpt: a.full || a.text, stale: a.stale });
+const sourceOf = (a) => ({ id: a.id, title: a.title, description: a.description, excerpt: a.full || a.text, stale: a.stale, fuzzy: Boolean(a.fuzzy) });
+
+/** Strip internal criteria JSON before sending programme cards to the client, while attaching eligibility status. */
+function formatProgramCard(p, eligibility) {
+  const check = eligibility?.byId?.[p.id];
+  return {
+    id: p.id,
+    title: p.title,
+    amount_per_student: p.amount_per_student,
+    deadline: p.deadline,
+    location_district: p.location_district,
+    seats_available: p.seats_available,
+    ...(check ? { eligible: check.eligible, missing_docs: check.missing_docs, failed_reasons: check.failed_reasons } : {}),
+  };
+}
 
 export function buildSystemPrompt({ locale, help, ctx }) {
+  const eligSummary = ctx.eligibility
+    ? `\nELIGIBILITY SUMMARY: ${JSON.stringify({
+      eligible_count: ctx.eligibility.eligible.length,
+      total_open: ctx.eligibility.total,
+      eligible_programs: ctx.eligibility.eligible.slice(0, 5).map((e) => ({
+        title: e.program.title, amount: e.program.amount_per_student, missing_docs: e.missing_docs,
+      })),
+      top_ineligible: ctx.eligibility.ineligible.slice(0, 3).map((e) => ({
+        title: e.program.title, reasons: e.checks.filter((c) => !c.pass).map((c) => c.reason),
+      })),
+    })}`
+    : '';
   return (
     `You are the Alokdaar scholarship platform assistant for Bangladesh students. ` +
     `Answer in ${locale === 'bn' ? 'Bangla' : 'English'}, briefly and concretely, amounts in ৳. ` +
-    `Use ONLY the facts below. For questions about the user's own account use their records; ` +
+    `You understand English, Bangla, and Banglish (romanized Bangla) queries. ` +
+    `Use ONLY the facts below. For questions about the user's own account or eligibility use their records and ELIGIBILITY SUMMARY; ` +
     `for how-to and rules questions use the help articles and cite them like [1]. ` +
     `Never invent rules, dates or amounts that are not below. ` +
     `If the user only greets or thanks you, reply warmly in one or two lines and say what you can help with. ` +
     `If the facts do not answer the question, say so and suggest creating a ticket.\n\n` +
     `HELP ARTICLES:\n${help}\n\n` +
-    `OPEN PROGRAMMES: ${JSON.stringify(ctx.programs)}\n` +
+    `OPEN PROGRAMMES: ${JSON.stringify(ctx.programs.map((p) => ({
+      id: p.id, title: p.title, amount_per_student: p.amount_per_student, deadline: p.deadline,
+      location_district: p.location_district, seats_available: p.seats_available,
+    })))}\n` +
     `USER'S DOCUMENTS: ${JSON.stringify(ctx.documents)}\nAPPLICATIONS: ${JSON.stringify(ctx.applications)}\n` +
     `PAYMENT SCHEDULE: ${JSON.stringify(ctx.payments)}\n` +
-    `INTERVIEWS: ${JSON.stringify(ctx.interviews)}`
+    `INTERVIEWS: ${JSON.stringify(ctx.interviews)}${eligSummary}`
   );
 }
 
 /**
- * Assistant chat (FR-AI-01), retrieval-augmented from two places:
- *  - the user's live records (programmes, documents, applications, payments);
- *  - the help knowledge bundle (OKF v0.2 markdown in server/knowledge, BM25).
- * By default the answer is assembled without any AI model (provider 'okf'):
- * live-record templates plus sentences extracted from the best article.
- * If GEMINI_API_KEY is set, Gemini writes the answer from the same facts. Returns the cited help articles as
- * `sources`, programme cards only when relevant, and a suggest_ticket flag
- * ("answer before ticket creation", ARCHITECTURE §5.8).
+ * Assistant chat (FR-AI-01), hybrid retrieval-augmented from two places:
+ *  - the user's live records (programmes, eligibility evaluation, documents, applications, payments, interviews);
+ *  - the help knowledge bundle (OKF v0.2 markdown in server/knowledge, hybrid BM25 + bigram + EN/BN/Banglish synonyms + typo tolerance).
+ * Multi-turn follow-ups resolve context from `history` in both OKF and Gemini modes.
  */
 export async function chat(user, { message, history = [], locale = 'en' }) {
+  const followUp = resolveFollowUp(message, history);
+  const searchQuery = followUp.query;
   const [ctx, { articles, kb }] = await Promise.all([
-    retrieve(user, message),
-    Promise.resolve(findArticles(message, locale, user.role)),
+    retrieve(user, searchQuery),
+    Promise.resolve(findArticles(searchQuery, locale, user.role)),
   ]);
-  const fallback = devAnswer(message, ctx, locale, kb, user);
+  const fallback = devAnswer(followUp.expanded ? searchQuery : message, ctx, locale, kb, user);
   let reply = fallback.reply;
   let suggest = fallback.suggest;
   let provider = 'okf';
+  let mode = followUp.expanded ? 'hybrid-okf-followup' : 'hybrid-okf';
+  let actions = fallback.actions || [];
+  let suggestions = fallback.suggestions || [];
   // The article the answer came from, then up to two related ones the user can open.
   let sources = fallback.usedArticle ? [fallback.usedArticle, ...kb.related.slice(0, 2)].map(sourceOf) : [];
-  // Programme cards only when the question is about finding programmes, not about the user's own records or a how-to.
+  // Programme cards only when the question is about finding programmes or checking eligibility.
   let showPrograms = fallback.listedPrograms || (ctx.programsMatched && !fallback.usedArticle && !fallback.fromRecords);
 
   if (gemini.isConfigured()) {
@@ -276,10 +481,10 @@ export async function chat(user, { message, history = [], locale = 'en' }) {
         ? articles.map((a, i) => `[${i + 1}] ${a.title}\n${a.text}`).join('\n\n')
         : '(none matched)';
       const sys = buildSystemPrompt({ locale, help, ctx });
-      const convo = history.slice(-6).map((m) => `${m.role}: ${m.content}`).join('\n');
-      reply = await gemini.generate(`${convo}\nuser: ${message}`, { system: sys });
+      reply = await gemini.generate(message, { system: sys, history });
       suggest = /ticket|টিকেট/i.test(reply);
       provider = 'gemini';
+      mode = 'gemini-rag';
       // Keep only the articles the answer actually cites; programme cards only when it names one.
       const cited = new Set([...reply.matchAll(/\[(\d)\]/g)].map((m) => Number(m[1]) - 1));
       sources = articles.filter((_, i) => cited.has(i)).map(sourceOf);
@@ -289,11 +494,20 @@ export async function chat(user, { message, history = [], locale = 'en' }) {
       console.error('[assistant] Gemini failed, using the help-article answer instead:', e.message);
     }
   }
+  const displayPrograms = showPrograms
+    ? (fallback.listedPrograms && ctx.eligibility?.eligible?.length
+      ? ctx.eligibility.eligible.slice(0, 3).map((e) => formatProgramCard(e.program, ctx.eligibility))
+      : ctx.programs.map((p) => formatProgramCard(p, ctx.eligibility)))
+    : [];
+
   return {
     reply,
     provider,
-    programs: showPrograms ? ctx.programs : [],
+    mode,
+    programs: displayPrograms,
     sources,
+    actions,
+    suggestions,
     suggest_ticket: suggest,
   };
 }

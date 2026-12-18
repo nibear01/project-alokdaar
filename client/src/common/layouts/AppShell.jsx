@@ -1,8 +1,9 @@
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: Signed-in app shell (Figma C2 student/admin + provider sidebars,
- *          DESIGN §2.2–2.4). Dark-green sidebar ≥1024px (collapsible to an icon
- *          rail), slide-in drawer below.
+ *          DESIGN §2.2–2.4). Top-left hamburger button toggles the full
+ *          dark-green sidebar on desktop (≥1024px) and a slide-over drawer
+ *          below 1024px.
  *          The nav lists every member's screens; the screens themselves live in
  *          features/<feature>/.
  */
@@ -11,7 +12,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Logo, cx } from '../components/ui.jsx';
-import BrandMark from '../components/BrandMark.jsx';
 import GlobalSearch from '../components/GlobalSearch.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
@@ -103,66 +103,76 @@ const NAV_ICONS = {
   myGiving: 'heart',
 };
 
-/** Desktop sidebar can shrink to an icon rail; the choice is remembered per browser. */
-const COLLAPSE_KEY = 'alokdaar:sidebar-collapsed';
+/** Desktop sidebar open/closed preference remembered per browser. */
+const SIDEBAR_KEY = 'alokdaar:sidebar-open';
+const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
 
-function Sidebar({ role, onNavigate, collapsed = false, onToggle }) {
+function roleSuffix(role, t) {
+  if (role === 'provider') return t('shell.roleProvider');
+  if (role === 'admin') return t('shell.roleAdmin');
+  if (role === 'donor') return t('shell.roleDonor');
+  return undefined;
+}
+
+function Sidebar({ role, onNavigate, onClose }) {
   const { t } = useTranslation();
-  const suffix = role === 'provider' ? t('shell.roleProvider') : role === 'admin' ? t('shell.roleAdmin') : role === 'donor' ? t('shell.roleDonor') : undefined;
+  const suffix = roleSuffix(role, t);
   const { unread } = useLiveNotifications(); // same live count as the header bell
   return (
-    <div className={cx('flex h-full flex-col bg-forest py-5 text-white', collapsed ? 'px-3' : 'px-4')}>
-      <Link to="/" className={cx(collapsed ? 'flex justify-center' : 'px-2')} onClick={onNavigate} aria-label="Alokdaar">
-        {collapsed ? <BrandMark size={30} onDark /> : <Logo dark suffix={suffix} />}
-      </Link>
+    <div className="flex h-full flex-col bg-forest px-4 py-5 text-white">
+      <div className="flex items-center justify-between gap-2 px-2">
+        <Link to="/" onClick={onNavigate} aria-label="Alokdaar">
+          <Logo dark suffix={suffix} />
+        </Link>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('nav.close')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+          >
+            <Icon name="x" className="h-4 w-4" />
+          </button>
+        )}
+      </div>
       <nav className="sidebar-scroll -mr-2 mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-2 [@media(min-height:860px)]:mt-7" aria-label="Main">
         {NAV[role].map((item) => (
           <Fragment key={item.to}>
-          {item.section && (collapsed
-            ? <hr className="mx-2 my-2 border-white/10 [@media(min-height:860px)]:my-3" />
-            : <p className="mb-1 mt-3 px-3 text-[10px] [@media(min-height:860px)]:mt-5 font-semibold uppercase tracking-[0.14em] text-white/40">{t(`nav.section.${item.section}`)}</p>
-          )}
-          <NavLink
-            to={item.to}
-            end={item.end}
-            onClick={onNavigate}
-            title={collapsed ? t(`nav.${item.key}`) : undefined}
-            aria-label={collapsed ? t(`nav.${item.key}`) : undefined}
-            className={({ isActive }) => cx(
-              'relative flex shrink-0 items-center gap-3 rounded-xl py-2 text-sm transition-colors [@media(min-height:860px)]:py-2.5',
-              collapsed ? 'justify-center px-0' : 'px-3',
-              isActive ? 'bg-sage font-semibold text-forest' : 'text-white/80 hover:bg-white/5 hover:text-white',
+            {item.section && (
+              <p className="mb-1 mt-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40 [@media(min-height:860px)]:mt-5">
+                {t(`nav.section.${item.section}`)}
+              </p>
             )}
-          >
-            {({ isActive }) => (
-              <>
-                <Icon name={NAV_ICONS[item.key] || 'grid'} className={cx('h-[18px] w-[18px] shrink-0', isActive ? 'text-leaf' : 'text-amber/90')} />
-                {!collapsed && <span className="flex-1">{t(`nav.${item.key}`)}</span>}
-                {collapsed && item.key === 'notifications' && unread > 0 && (
-                  <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-amber" aria-label={t('live.bellUnread', { count: unread })} />
-                )}
-                {!collapsed && item.key === 'notifications' && unread > 0 && (
-                  <span className={cx('flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
-                    isActive ? 'bg-forest text-white' : 'bg-amber text-forest')}
-                    aria-label={t('live.bellUnread', { count: unread })}>
-                    {unread > 99 ? '99+' : unread}
-                  </span>
-                )}
-              </>
-            )}
-          </NavLink>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              onClick={onNavigate}
+              className={({ isActive }) => cx(
+                'relative flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors [@media(min-height:860px)]:py-2.5',
+                isActive ? 'bg-sage font-semibold text-forest' : 'text-white/80 hover:bg-white/5 hover:text-white',
+              )}
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon name={NAV_ICONS[item.key] || 'grid'} className={cx('h-[18px] w-[18px] shrink-0', isActive ? 'text-leaf' : 'text-amber/90')} />
+                  <span className="flex-1">{t(`nav.${item.key}`)}</span>
+                  {item.key === 'notifications' && unread > 0 && (
+                    <span
+                      className={cx(
+                        'flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+                        isActive ? 'bg-forest text-white' : 'bg-amber text-forest',
+                      )}
+                      aria-label={t('live.bellUnread', { count: unread })}
+                    >
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
           </Fragment>
         ))}
       </nav>
-      {onToggle && (
-        <button type="button" onClick={onToggle} aria-expanded={!collapsed}
-          title={collapsed ? t('nav.expand') : t('nav.collapse')}
-          className={cx('mt-3 flex items-center gap-3 rounded-xl py-2.5 text-sm text-white/60 transition-colors hover:bg-white/5 hover:text-white',
-            collapsed ? 'justify-center px-0' : 'px-3')}>
-          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-[18px] w-[18px] shrink-0" />
-          {collapsed ? <span className="sr-only">{t('nav.expand')}</span> : <span>{t('nav.collapse')}</span>}
-        </button>
-      )}
     </div>
   );
 }
@@ -172,15 +182,49 @@ export default function AppShell({ role }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const suffix = roleSuffix(role, t);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
-  const toggleCollapsed = () => setCollapsed((c) => {
-    localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
-    return !c;
+  const [isDesktop, setIsDesktop] = useState(() => (
+    typeof window !== 'undefined' ? window.matchMedia(DESKTOP_MEDIA_QUERY).matches : true
+  ));
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
   });
 
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const onChange = (e) => {
+      setIsDesktop(e.matches);
+      if (e.matches) setDrawer(false);
+    };
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const navOpen = isDesktop ? sidebarOpen : drawer;
+  const toggleNav = () => {
+    if (isDesktop) {
+      setSidebarOpen((open) => {
+        const next = !open;
+        try { localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0'); } catch {}
+        return next;
+      });
+    } else {
+      setDrawer((open) => !open);
+    }
+  };
+
   useEffect(() => { setDrawer(false); setMenu(false); }, [location.pathname]);
+
+  // Mobile drawer closes on Escape.
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setDrawer(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawer]);
 
   // Account menu closes on a click/tap anywhere outside it, or Escape (same as the bell
   // and the "…" menus).
@@ -196,24 +240,71 @@ export default function AppShell({ role }) {
 
   return (
     <LiveNotificationsProvider role={role}>
-    <div className={cx('min-h-screen transition-[grid-template-columns] duration-200 lg:grid',
-      collapsed ? 'lg:grid-cols-[72px_1fr]' : 'lg:grid-cols-[232px_1fr]')}>
-      <aside className="no-print hidden bg-forest lg:block">
-        <div className="sticky top-0 h-screen"><Sidebar role={role} collapsed={collapsed} onToggle={toggleCollapsed} /></div>
+    <div className={cx(
+      'min-h-screen transition-[grid-template-columns] duration-200 ease-out lg:grid',
+      sidebarOpen ? 'lg:grid-cols-[232px_1fr]' : 'lg:grid-cols-[0px_1fr]',
+    )}>
+      <aside
+        id="app-sidebar"
+        aria-hidden={!sidebarOpen}
+        className={cx(
+          'no-print hidden overflow-hidden bg-forest transition-[opacity,visibility] duration-200 lg:block',
+          sidebarOpen ? 'visible opacity-100' : 'pointer-events-none invisible opacity-0',
+        )}
+      >
+        <div className="sticky top-0 h-screen w-[232px]">
+          <Sidebar role={role} />
+        </div>
       </aside>
 
-      {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-forest/50" onClick={() => setDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 w-64"><Sidebar role={role} onNavigate={() => setDrawer(false)} /></div>
+      <div
+        id="app-sidebar-drawer"
+        className={cx(
+          'no-print fixed inset-0 z-50 transition-[visibility] duration-200 lg:hidden',
+          drawer ? 'visible' : 'pointer-events-none invisible',
+        )}
+        role="dialog"
+        aria-modal={drawer || undefined}
+        aria-hidden={!drawer}
+        aria-label={t('nav.menu')}
+      >
+        <div
+          className={cx(
+            'absolute inset-0 bg-forest/50 transition-opacity duration-200',
+            drawer ? 'opacity-100' : 'opacity-0',
+          )}
+          onClick={() => setDrawer(false)}
+        />
+        <div
+          className={cx(
+            'absolute inset-y-0 left-0 w-64 shadow-xl transition-transform duration-200 ease-out',
+            drawer ? 'translate-x-0' : '-translate-x-full',
+          )}
+        >
+          <Sidebar role={role} onNavigate={() => setDrawer(false)} onClose={() => setDrawer(false)} />
         </div>
-      )}
+      </div>
 
       <div className="flex min-w-0 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
-          <button type="button" className="rounded-full p-2 lg:hidden" onClick={() => setDrawer(true)} aria-label={t('nav.menu')}>
-            <Icon name="menu" className="h-5 w-5" />
+          <button
+            type="button"
+            onClick={toggleNav}
+            aria-expanded={navOpen}
+            aria-controls={isDesktop ? 'app-sidebar' : 'app-sidebar-drawer'}
+            aria-label={navOpen ? t('nav.close') : t('nav.menu')}
+            title={navOpen ? t('nav.close') : t('nav.menu')}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-forest transition-colors hover:bg-cream"
+          >
+            <Icon name={navOpen ? 'x' : 'menu'} className="h-5 w-5" />
           </button>
+          <Link
+            to="/"
+            aria-label="Alokdaar"
+            className={cx('shrink-0', sidebarOpen && 'lg:hidden')}
+          >
+            <Logo suffix={suffix} size={28} />
+          </Link>
           <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />

@@ -90,9 +90,18 @@ export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTon
   return <Link to={to} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf">{body}</Link>;
 }
 
-/** Sage gradient placeholder used wherever Figma shows "photo — replace with licensed image". */
+/** Deep-green botanical gradient banner with subtle circular motif (shared across Landing, Donate, Detail, Bookmarks). */
 export function Photo({ className, children }) {
-  return <div className={cx('photo relative overflow-hidden', className)}>{children}</div>;
+  return (
+    <div className={cx('photo relative overflow-hidden', className)}>
+      <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
+        <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
+        <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+      </svg>
+      {children}
+    </div>
+  );
 }
 
 export function Logo({ dark = false, suffix, size = 30 }) {
