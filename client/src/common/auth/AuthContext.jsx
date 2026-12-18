@@ -56,5 +56,6 @@ export function useAuth() {
 export function homeFor(role) {
   if (role === 'provider') return '/provider';
   if (role === 'admin') return '/admin';
+  if (role === 'donor') return '/donor';
   return '/student';
 }

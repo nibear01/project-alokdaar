@@ -91,8 +91,8 @@ export default function DonationsReceived() {
                       <tr key={d.id}>
                         <td className="py-2.5">{formatDate(d.confirmed_at)}</td>
                         <td>{d.donor_name ? <>{d.donor_name}<span className="block text-xs text-muted">{d.donor_email}</span></> : <span className="text-muted">{t('donations:donate.anonymous')}</span>}</td>
-                        <td>{d.program_title}</td>
-                        <td>{d.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td>{d.program_title || t('landing.generalFund')}</td>
+                        <td>{d.monthly ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
                         <td className="text-right font-medium">{formatTaka(d.amount)}</td>
                       </tr>
                     ))}

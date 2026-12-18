@@ -22,6 +22,13 @@ export function notificationTarget(n, role = 'student') {
     return '/admin/notifications';
   }
 
+  if (role === 'donor') {
+    if (name === 'donation_recurring_due') return idFrom(kind) ? `/donate/renew/${idFrom(kind)}` : '/donor/donations';
+    if (name === 'donation_confirmed') return idFrom(kind) ? `/donate/receipt/${idFrom(kind)}` : '/donor/donations';
+    if (name.startsWith('donation_')) return '/donor/donations';
+    return '/donor/notifications';
+  }
+
   if (role === 'provider') {
     if (name.startsWith('renewal_')) return '/provider/renewals';
     if (name.startsWith('interview')) return '/provider/interviews';
@@ -37,6 +44,7 @@ export function notificationTarget(n, role = 'student') {
   if (name.startsWith('renewal_')) return '/student/records';
   if (name.startsWith('document_')) return '/student/vault';
   if (name.startsWith('ticket_')) return idFrom(kind) ? `/student/assistant/tickets/${idFrom(kind)}` : '/student/assistant';
+  if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
   if (name.startsWith('donation_')) return '/student/donations';
   if (name.startsWith('dropout_')) return '/student/scholarships';
   if (name.startsWith('interview') || n.interview_id) return '/student/interviews';

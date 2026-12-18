@@ -169,6 +169,7 @@ app.get('/api', (_req, res) => {
       'GET /api/donations/shurjopay/return',
       'POST /api/donations/sslcommerz/return',
       'GET /api/donations/gateways',
+      'GET /api/donations/:id/renewal',
       'GET  /api/donations/:id/status',
       'GET  /api/donations/mine',
       'POST /api/donations/:id/recurring/pause|resume|cancel',

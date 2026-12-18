@@ -9,6 +9,7 @@
  *     studentBare: [{ path, element }]  // signed-in student, full screen (e.g. wizard)
  *     provider:    [{ path, element }]  // relative to /provider
  *     admin:       [{ path, element }]  // relative to /admin
+ *     donor:       [{ path, element }]  // relative to /donor (individual donor accounts)
  *     landingSections: [Component]      // extra blocks injected into the landing page
  *   }
  *
@@ -18,7 +19,7 @@
 import Profile from '../common/pages/Profile.jsx';
 import Onboarding from '../common/pages/Onboarding.jsx';
 import ProfileRequests from '../common/pages/ProfileRequests.jsx';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import RequireRole from '../common/auth/RequireRole.jsx';
 import AppShell from '../common/layouts/AppShell.jsx';
 import PublicLayout from '../common/layouts/PublicLayout.jsx';
@@ -74,6 +75,14 @@ export default function AppRoutes() {
         <Route path="/provider" element={<AppShell role="provider" />}>
           <Route index element={<Dashboard />} />
           {mount(collect('provider'))}
+          <Route path="profile" element={<Profile />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireRole roles={['donor']} />}>
+        <Route path="/donor" element={<AppShell role="donor" />}>
+          <Route index element={<Navigate to="donations" replace />} />
+          {mount(collect('donor'))}
           <Route path="profile" element={<Profile />} />
         </Route>
       </Route>

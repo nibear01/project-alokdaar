@@ -104,11 +104,11 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | ID | Task | FR | Owner | Status |
 |---|---|---|---|---|
 | M5.1 | Campaigns list + detail APIs/UI (progress, general fund) | FR-DN-01/02 | Rafi (API: Hemel) | review |
-| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | review |
+| M5.2 | Checkout + SSLCommerz session (one-time/monthly) | FR-DN-03 | Rafi (API: Hemel) | done — SSLCommerz or ShurjoPay picker; ShurjoPay sandbox tested end to end (2026-12-18) |
 | M5.3 | IPN webhook: verify, idempotent confirm, fund increment | FR-DN-09 | Rafi (API: Hemel) | review |
 | M5.4 | Redirect/verifying/success/pending/failed screens | FR-DN-04 | Rafi | review |
-| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | review |
-| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | review |
+| M5.5 | Receipt generation (print + PDF) | FR-DN-05 | Rafi (JSON: Hemel) | done — real PDF (server), guests via tran_id + emailed link |
+| M5.6 | My donations + recurring pause/change/cancel | FR-DN-06 | Rafi (API: Hemel) | done — donor accounts, monthly reminders + "pay this month" (migration 023) |
 | M5.7 | My impact anonymized CGPA view | FR-DN-07 | Rafi (API: Hemel) | review |
 | M5.8 | Provider donations received + CSV | FR-DN-08 | Rafi (API: Hemel) | review |
 

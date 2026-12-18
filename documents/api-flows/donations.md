@@ -70,12 +70,42 @@ code is unchanged and works again as soon as its sandbox is back.
 - Gateway unreachable when creating an order (either gateway) → the order is marked
   failed and the donor gets `502 GATEWAY_UNAVAILABLE` ("No money was taken").
 
+## Donor accounts, monthly gifts and receipt PDF (added 2026-12-18, migration 023)
+
+- **Donor role.** `user_role` gains `donor`; Register offers Student / Provider / Donor.
+  Donors land on `/donor/donations` (My donations, My impact, Donate now, Notifications,
+  Profile). Students who give keep using `/student/donations`.
+- **Access is now allow-list based.** Several services used to say "students are blocked,
+  everyone else is staff". They now allow only the right roles, so a donor gets 403 on
+  applications, programmes, installments, award letters, analytics, the donor list, etc.
+  (verified: 9 endpoints → 403).
+- **Monthly gifts.** The sandboxes have no card-on-file subscription, so the first gift
+  starts a series (`recurring = true`, `renewal_of IS NULL`) and each later month is its
+  own donation with `renewal_of = <first gift id>`. The scheduler's
+  `monthlyDonationReminders` job finds active series whose last confirmed payment is a
+  month old and not yet reminded (`last_reminded_at`), and sends one reminder per month:
+  in-app + email for account holders, email for guests. Link: `/donate/renew/:id`
+  (guests: `?t=<first gift's tran_id>`).
+- `GET /api/donations/:id/renewal[?t=]` → series (amount, tip, months paid, next due,
+  due now, programme open?). `POST /api/donations/order { renewal_of, renew_token?, provider? }`
+  creates this month's payment with the same programme, amount, tip and donor; it is
+  confirmed by the gateway exactly like any other donation. Paused/cancelled series → 409
+  `RECURRING_NOT_ACTIVE`; only the owner (or the guest holding the token) can use it.
+- **Receipt PDF.** `GET /api/donations/:id/receipt?format=pdf` (pdfkit, one A4 page).
+  Signed-in donor or admin, or a guest with `&tran_id=`. The status page and the receipt
+  page both download it. Guests are also emailed a link to their receipt.
+- Admin donations list/CSV now includes **general-fund** gifts (it used to drop them).
+- Verified 2026-12-18: 38/38 API checks (roles, reminder sent once per month, renewal
+  copies amount/tip/programme, fund +amount only, pause blocks paying, PDFs, guest token
+  rules, general fund for admin) and the donor flow in a browser (register, sidebar, due
+  banner → pay this month → confirmed → PDF from status + receipt pages, Bangla phone).
+  All test rows removed.
+
 ## Known limits (deliberate)
 
-- Recurring **charging** needs a gateway subscription agreement — out of sandbox
-  scope. We store the monthly intent + pause/resume/cancel; the charge job joins
-  the M5.9 disbursement work once sandbox keys exist (TASKS M5.3 note).
-- Receipt is JSON for client-side print; PDF + QR belongs to M5.11.
+- No automatic card charging: monthly gifts are paid each month from a reminder link
+  (true auto-debit needs a gateway subscription agreement).
+- The PDF uses standard fonts, so Bangla names print as "?".
 
 ## Migration
 

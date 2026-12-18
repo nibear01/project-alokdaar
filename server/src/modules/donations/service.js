@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
+import { sendEmail } from '../../services/email.js';
 import * as gateway from '../../services/sslcommerz.js';
 import * as shurjopay from '../../services/shurjopay.js';
 import * as repo from './repository.js';
@@ -76,7 +77,67 @@ export async function campaignDetail(programId) {
  * Checkout (FR-DN-03): create a pending donation + SSLCommerz session.
  * Fund is NOT touched here — only the validated IPN confirms (RULES §2 Money).
  */
+/** The website's address, for links in emails and gateway redirects. */
+function siteUrl() {
+  return (process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+}
+
+/**
+ * Load a monthly series for "pay this month" (FR-DN-06). Signed-in donors must
+ * own it; guests prove it with the first donation's transaction ref (it was in
+ * their reminder link). Returns the root donation + next due date.
+ */
+async function loadSeriesFor(user, rootId, token) {
+  const root = await repo.seriesRoot(rootId);
+  if (!root) throw err('Monthly donation not found', 'NOT_FOUND', 404);
+  const owner = user ? Number(root.donor_id) === user.id : Boolean(token) && token === root.tran_id && !root.donor_id;
+  if (!owner) throw err('Not your monthly donation', 'FORBIDDEN', 403);
+  return root;
+}
+
+function seriesView(root) {
+  const last = root.last_paid_at ? new Date(root.last_paid_at) : null;
+  const due = last ? new Date(last) : null;
+  if (due) due.setMonth(due.getMonth() + 1);
+  return {
+    id: root.id,
+    program_id: root.program_id,
+    program_title: root.program_title,
+    program_open: !root.program_id || root.program_status === 'open',
+    amount: root.amount,
+    tip_amount: root.tip_amount,
+    recurring_state: root.recurring_state,
+    months_paid: root.months_paid,
+    last_paid_at: root.last_paid_at,
+    next_due_at: due,
+    due_now: Boolean(due && due <= new Date()),
+  };
+}
+
+/** GET /api/donations/:id/renewal — what the "pay this month" page shows. */
+export async function renewalInfo(user, rootId, token) {
+  return { series: seriesView(await loadSeriesFor(user, rootId, token)) };
+}
+
 export async function createOrder(user, data) {
+  if (data.renewal_of) {
+    // This month's payment of a monthly gift: same programme, amount and donor as the first one.
+    const root = await loadSeriesFor(user, data.renewal_of, data.renew_token);
+    if (root.recurring_state !== 'active') {
+      throw err('This monthly donation is paused or cancelled', 'RECURRING_NOT_ACTIVE', 409);
+    }
+    data = {
+      ...data,
+      program_id: root.program_id,
+      amount: Number(root.amount),
+      tip_amount: Number(root.tip_amount),
+      recurring: false,
+      anonymous: root.anonymous,
+      donor_name: root.donor_name ?? undefined,
+      donor_email: root.donor_email ?? undefined,
+      donor_phone: root.donor_phone ?? undefined,
+    };
+  }
   if (!user && !(data.donor_name && data.donor_email)) {
     throw err('Guest donations need donor_name and donor_email', 'GUEST_DETAILS_REQUIRED', 400);
   }
@@ -98,6 +159,7 @@ export async function createOrder(user, data) {
     donor_email: data.donor_email ?? null,
     donor_phone: data.donor_phone ?? null,
     tran_id: tranId,
+    renewal_of: data.renewal_of ?? null,
   });
 
   const anyConfigured = Object.values(GATEWAYS).some((g) => g.isConfigured());
@@ -157,11 +219,24 @@ async function confirmDonation(donation, { valId, payload }) {
       await notify(client, {
         userId: donation.donor_id,
         kind: `donation_confirmed:${donation.id}`,
-        title: 'Thank you — donation confirmed',
+        title: donation.renewal_of ? 'Thank you — this month\'s gift is confirmed' : 'Thank you — donation confirmed',
         body: `Your ৳${donation.amount} donation is confirmed. Receipt ${confirmed.receipt_no}.`,
       });
     }
     await client.query('COMMIT');
+    if (!donation.donor_id && donation.donor_email) {
+      // Guests have no account inbox: email them the receipt link (the status page lets them download the PDF).
+      const link = `${siteUrl()}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`;
+      const monthly = donation.recurring
+        ? `\n\nThis is a monthly gift. Each month we'll email you a link to give again; you can stop any time by not paying.`
+        : '';
+      sendEmail({
+        to: donation.donor_email,
+        name: donation.donor_name || undefined,
+        subject: `Your Alokdaar donation receipt ${confirmed.receipt_no}`,
+        text: `Thank you! Your ৳${donation.amount} donation is confirmed.\n\nReceipt: ${confirmed.receipt_no}\nView or download your receipt: ${link}${monthly}\n\n— Alokdaar`,
+      }).catch((e) => console.error('[donations] guest receipt email failed:', e.message));
+    }
     if (donation.program_id) {
       const { rows } = await client.query('SELECT provider_id, title FROM programs WHERE id = $1', [donation.program_id]);
       if (rows[0]) {
@@ -291,6 +366,7 @@ export async function statusOf(user, id, tranId) {
     id: d.id, status: d.status, amount: d.amount, tip_amount: d.tip_amount,
     recurring: d.recurring, recurring_state: d.recurring_state,
     program_title: d.program_title, receipt_no: d.receipt_no, confirmed_at: d.confirmed_at,
+    renewal_of: d.renewal_of,
   };
 }
 
@@ -314,29 +390,161 @@ export async function setRecurring(user, id, action) {
 }
 
 /** Printable receipt JSON — confirmed donations only (FR-DN-05). */
-export async function receipt(user, id) {
+/**
+ * Receipt (FR-DN-05): JSON for the receipt page, or a real PDF (format=pdf).
+ * The donor, an admin, or a guest holding the donation's transaction ref.
+ */
+export async function receipt(user, id, { format = 'json', tranId } = {}) {
   const d = await repo.findById(id);
   if (!d) throw err('Donation not found', 'NOT_FOUND', 404);
-  if (user.role !== 'admin' && Number(d.donor_id) !== user.id) {
-    throw err('Not your donation', 'FORBIDDEN', 403);
-  }
+  const allowed = user
+    ? user.role === 'admin' || Number(d.donor_id) === user.id
+    : Boolean(tranId) && tranId === d.tran_id;
+  if (!allowed) throw err('Not your donation', 'FORBIDDEN', 403);
   if (d.status !== 'confirmed') throw err('Receipts exist only for confirmed donations', 'NOT_CONFIRMED', 409);
-  return {
-    receipt: {
+  const r = {
       receipt_no: d.receipt_no,
       issued_at: d.receipt_issued_at,
       donor: d.anonymous ? 'Anonymous donor' : (d.account_name || d.donor_name),
-      email: d.donor_email,
+      email: d.account_email || d.donor_email,
       program: d.program_title || 'General fund',
-      type: d.recurring ? 'Monthly recurring' : 'One-time',
+      type: d.recurring || d.renewal_of ? 'Monthly recurring' : 'One-time',
       amount: d.amount,
       tip_amount: d.tip_amount,
       total: Number(d.amount) + Number(d.tip_amount),
       currency: 'BDT',
       transaction_ref: d.tran_id,
       confirmed_at: d.confirmed_at,
-    },
+      gateway: d.gateway_payload?.provider || null,
   };
+  if (format === 'pdf') {
+    return { pdf: await receiptPdf(r), filename: `alokdaar-receipt-${r.receipt_no}.pdf` };
+  }
+  return { receipt: r };
+}
+
+// Standard PDF fonts cover Latin-1 only; anything else (e.g. Bangla) would print as "?".
+const latin = (v) => String(v ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+const bdt = (n) => `BDT ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const dhakaDate = (v) => (v ? new Date(v).toLocaleString('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka',
+}).replace(/\u202f/g, ' ') : '-');
+
+async function receiptPdf(r) {
+  const { default: PDFDocument } = await import('pdfkit');
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: `Alokdaar receipt ${r.receipt_no}`, Author: 'Alokdaar' } });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const W = doc.page.width;
+    const X = 56;
+    const inner = W - X * 2;
+    const ink = '#1E2A14';
+    const muted = '#55604B';
+
+    doc.rect(0, 0, W, 96).fill(ink);
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(22).text('Alokdaar', X, 30);
+    doc.font('Helvetica').fontSize(10).fillColor('#D9E4CF').text('Education aid, made transparent', X, 58);
+    doc.roundedRect(W - X - 92, 34, 92, 28, 8).fill('#F2B705');
+    doc.fillColor(ink).font('Helvetica-Bold').fontSize(11).text('PAID', W - X - 92, 43, { width: 92, align: 'center' });
+
+    let y = 130;
+    doc.fillColor(ink).font('Helvetica-Bold').fontSize(20).text('Donation Receipt', X, y);
+    y += 32;
+    doc.font('Helvetica').fontSize(10).fillColor(muted)
+      .text(`Receipt ${latin(r.receipt_no)}   |   Issued ${dhakaDate(r.issued_at || r.confirmed_at)} (Dhaka)`, X, y);
+    y += 36;
+
+    doc.font('Helvetica').fontSize(12).fillColor(ink).text('Received with thanks from', X, y);
+    y += 20;
+    doc.font('Helvetica-Bold').fontSize(17).text(latin(r.donor || 'Donor'), X, y, { width: inner });
+    y = doc.y + 2;
+    if (r.email) { doc.font('Helvetica').fontSize(10).fillColor(muted).text(latin(r.email), X, y); y = doc.y; }
+    y += 22;
+
+    const rows = [
+      ['Donation to', latin(r.program)],
+      ['Type', r.type],
+      ['Donation', bdt(r.amount)],
+      ['Tip to Alokdaar', bdt(r.tip_amount)],
+      ['Total paid', bdt(r.total)],
+      ['Paid on', `${dhakaDate(r.confirmed_at)} (Dhaka)`],
+      ['Payment gateway', r.gateway === 'shurjopay' ? 'ShurjoPay' : r.gateway === 'sslcommerz' ? 'SSLCommerz' : 'Test payment'],
+      ['Transaction ref', latin(r.transaction_ref)],
+    ];
+    const boxH = 20 + rows.length * 24;
+    doc.roundedRect(X, y, inner, boxH, 10).fill('#F6F3EA');
+    let ry = y + 14;
+    for (const [k, v] of rows) {
+      const strong = k === 'Total paid';
+      doc.fillColor(muted).font('Helvetica').fontSize(10).text(k, X + 16, ry, { width: 150 });
+      doc.fillColor(ink).font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 12 : 10).text(v, X + 170, ry - (strong ? 1 : 0), { width: inner - 186 });
+      ry += 24;
+    }
+    y += boxH + 24;
+
+    doc.fillColor(ink).font('Helvetica').fontSize(10.5).text(
+      'Your donation is added to the programme\'s fund only after the payment gateway confirms the payment '
+      + 'server-to-server. Every payout to students is written to Alokdaar\'s tamper-evident ledger, and your '
+      + 'impact page shows anonymised results for the students your gifts support.',
+      X, y, { width: inner, lineGap: 2 },
+    );
+
+    doc.page.margins.bottom = 0;
+    const fy = doc.page.height - 80;
+    doc.moveTo(X, fy).lineTo(W - X, fy).lineWidth(0.6).strokeColor('#D5D9CC').stroke();
+    doc.fillColor(muted).font('Helvetica').fontSize(8.5).text(
+      'This receipt was generated by Alokdaar. Keep it for your records. Questions: support@alokdaar.org',
+      X, fy + 10, { width: inner },
+    );
+    doc.end();
+  });
+}
+
+/**
+ * Monthly reminders (FR-DN-06). The sandboxes have no card-on-file subscription,
+ * so when a monthly gift falls due the donor gets a "pay this month" link
+ * (in-app + email for account holders, email for guests). One reminder per month.
+ */
+export async function sendRecurringReminders() {
+  const due = await repo.dueRecurringSeries();
+  let sent = 0;
+  for (const s of due) {
+    const where = s.program_title ? `"${s.program_title}"` : 'the general fund';
+    const closed = s.program_id && s.program_status !== 'open';
+    const link = s.donor_id
+      ? `${siteUrl()}/donate/renew/${s.id}`
+      : `${siteUrl()}/donate/renew/${s.id}?t=${encodeURIComponent(s.tran_id)}`;
+    const body = closed
+      ? `Your monthly gift of ৳${s.amount} to ${where} is due, but that programme has closed. You can give to another campaign or the general fund instead.`
+      : `Your monthly gift of ৳${s.amount} to ${where} is due. Pay this month's gift: ${link}`;
+    try {
+      if (s.donor_id) {
+        // Await it (not fire-and-forget): the series is only marked reminded once the notification is saved.
+        const client = await getClient();
+        try {
+          await notify(client, {
+            userId: s.donor_id,
+            kind: `donation_recurring_due:${s.id}:${new Date(s.due_at).toISOString().slice(0, 7)}`,
+            title: 'Your monthly gift is due',
+            body,
+          });
+        } finally {
+          client.release();
+        }
+      } else if (s.email) {
+        await sendEmail({ to: s.email, name: s.name || undefined, subject: 'Your monthly Alokdaar gift is due', text: `${body}\n\n— Alokdaar` });
+      }
+      await repo.markReminded(s.id);
+      sent += 1;
+    } catch (e) {
+      console.error(`[donations] reminder for series ${s.id} failed:`, e.message);
+    }
+  }
+  return { due: due.length, sent };
 }
 
 /** Provider "Donations received" + CSV (FR-DN-08). */
@@ -356,8 +564,8 @@ export async function providerReceived(user, filters) {
     const csv = [
       'date,program,donor,email,type,amount_bdt,reference',
       ...items.map((d) =>
-        [d.confirmed_at, d.program_title, d.donor_name ?? 'Anonymous', d.donor_email ?? '',
-          d.recurring ? 'monthly' : 'one-time', d.amount, d.tran_id].map(esc).join(','),
+        [d.confirmed_at, d.program_title ?? 'General fund', d.donor_name ?? 'Anonymous', d.donor_email ?? '',
+          d.monthly ? 'monthly' : 'one-time', d.amount, d.tran_id].map(esc).join(','),
       ),
     ].join('\n');
     return { csv };

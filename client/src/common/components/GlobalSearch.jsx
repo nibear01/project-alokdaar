@@ -52,6 +52,8 @@ export default function GlobalSearch({ role, nav, navIcons }) {
             kind: 'item', id: `p${p.id}`, label: p.title, icon: 'graduation',
             meta: `${displayName(p.provider_name)} · ${formatTaka(p.amount_per_student)}`, to: `/student/scholarships/${p.id}`,
           }));
+        } else if (role === 'donor') {
+          found = []; // donors search pages only; campaigns are on /donate
         } else {
           if (!programmes.current) {
             const res = await api('/programs', { query: role === 'admin' ? { limit: 100 } : { mine: true, limit: 100 } });
@@ -104,7 +106,7 @@ export default function GlobalSearch({ role, nav, navIcons }) {
   };
 
   const showPanel = open && term.length > 0;
-  const placeholder = t(role === 'student' ? 'shell.searchStudent' : 'shell.searchProvider');
+  const placeholder = t(role === 'student' ? 'shell.searchStudent' : role === 'donor' ? 'shell.searchDonor' : 'shell.searchProvider');
 
   return (
     <div ref={box} className="relative hidden max-w-sm flex-1 sm:block">

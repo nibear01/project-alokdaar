@@ -47,7 +47,8 @@
       "selection": "Selection",
       "funding": "Funding & impact",
       "queues": "Queues",
-      "platform": "Platform"
+      "platform": "Platform",
+      "giving": "Giving"
     },
     "myProfile": "My profile",
     "profileRequests": "Profile changes",
@@ -101,7 +102,9 @@
     "searchAll": "See all scholarships matching “{{q}}”",
     "role_student": "Student",
     "role_provider": "Provider",
-    "role_admin": "Administrator"
+    "role_admin": "Administrator",
+    "roleDonor": "donor",
+    "searchDonor": "Search pages…"
   },
   "login": {
     "title": "Sign in to Alokdaar",
@@ -271,15 +274,17 @@
   },
   "register": {
     "title": "Create your account",
-    "subtitle": "Students apply for scholarships; providers run programmes and review applicants.",
+    "subtitle": "Students apply for scholarships; providers run programmes; donors fund them.",
     "iam": "I am a",
     "role": {
       "student": "Student",
-      "provider": "Provider"
+      "provider": "Provider",
+      "donor": "Donor"
     },
     "roleHint": {
       "student": "Find and apply for aid",
-      "provider": "NGO, trust or office"
+      "provider": "NGO, trust or office",
+      "donor": "Give and see your impact"
     },
     "name": "Full name",
     "orgName": "Organisation name",

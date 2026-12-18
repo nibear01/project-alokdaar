@@ -3,10 +3,14 @@
  * FEATURE: ② Online Donations to Programs
  * PURPOSE: Small pieces shared by Rafi's donation screens — campaign card,
  *          funding ring, amount chips, guest tran_id memory for the
- *          "verifying payment" poll.
+ *          "verifying payment" poll, the payment-option picker, and the
+ *          donor/student base path.
  */
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { Skeleton } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Photo, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
 
@@ -78,4 +82,61 @@ export function rememberTran(id, tranId) {
 }
 export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
+}
+
+/** Donor accounts live under /donor; students who also give use /student. */
+export function useDonorBase() {
+  const { user } = useAuth();
+  return user?.role === 'donor' ? '/donor' : '/student';
+}
+
+export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
+
+/**
+ * Payment-option picker (SSLCommerz / ShurjoPay). `gateways` is the useApi result
+ * of GET /api/donations/gateways; unavailable gateways are shown but disabled.
+ */
+export function PaymentOptions({ gateways, provider, onPick, error, className }) {
+  const { t } = useTranslation();
+  const options = gateways.data?.providers ?? [];
+  const simulated = Boolean(gateways.data?.simulated);
+  return (
+    <Card className={cx('p-6', className)}>
+      <h2 className="font-semibold">{t('donations:checkout.paymentOption')}</h2>
+      <p className="mt-1 text-xs text-muted">{t('donations:checkout.paymentOptionHint')}</p>
+      {gateways.loading ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('donations:checkout.paymentOption')}>
+          {options.map((o) => {
+            const selected = provider === o.id;
+            const usable = o.available || simulated;
+            return (
+              <label key={o.id}
+                className={cx('relative flex cursor-pointer flex-col rounded-2xl border p-4 transition',
+                  selected ? 'border-leaf bg-sage-soft ring-1 ring-leaf' : 'border-line hover:border-forest/30',
+                  !usable && 'cursor-not-allowed opacity-60')}>
+                <input type="radio" name="gateway" value={o.id} className="sr-only" checked={selected} disabled={!usable}
+                  onChange={() => onPick(o.id)} />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{GATEWAY_NAMES[o.id]}</span>
+                  {selected && <Icon name="check" className="h-4 w-4 text-leaf" />}
+                </span>
+                <span className="mt-1 text-xs text-muted">{t(`donations:checkout.gateway.${o.id}`)}</span>
+                {!o.available && !simulated && <span className="mt-2 text-[11px] font-medium text-amber-ink">{t('donations:checkout.gatewayUnavailable')}</span>}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {simulated && <p className="mt-3 rounded-xl bg-cream p-3 text-[11px] text-muted">{t('donations:checkout.simulatedNote')}</p>}
+    </Card>
+  );
+}
+
+/** Which gateway is selected: the donor's pick, else the server default, else the first usable one. */
+export function chosenGateway(gateways, picked) {
+  const options = gateways.data?.providers ?? [];
+  return picked ?? gateways.data?.default ?? options.find((o) => o.available)?.id ?? null;
 }
