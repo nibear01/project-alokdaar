@@ -45,7 +45,8 @@ const NAV = {
     { to: '/provider/impact', key: 'impactMap' },
     { to: '/provider/analytics', key: 'analytics' },
     { to: '/provider/dropout', key: 'dropoutRisk' },
-    { to: '/provider/notifications', key: 'notifications', section: 'more' },
+    { to: '/provider/my-giving', key: 'myGiving', section: 'more' },
+    { to: '/provider/notifications', key: 'notifications' },
   ],
   donor: [
     { to: '/donor/donations', key: 'myDonations' },
@@ -65,7 +66,8 @@ const NAV = {
     { to: '/admin/disbursements', key: 'disbursements' },
     { to: '/admin/donations', key: 'donations' },
     { to: '/admin/dropout', key: 'dropoutRisk' },
-    { to: '/admin/notifications', key: 'notifications', section: 'more' },
+    { to: '/admin/my-giving', key: 'myGiving', section: 'more' },
+    { to: '/admin/notifications', key: 'notifications' },
   ],
 };
 
@@ -98,6 +100,7 @@ const NAV_ICONS = {
   myScholarships: 'wallet',
   myImpact: 'chart',
   donateNow: 'handHeart',
+  myGiving: 'heart',
 };
 
 /** Desktop sidebar can shrink to an icon rail; the choice is remembered per browser. */

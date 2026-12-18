@@ -28,7 +28,7 @@ export async function campaignDetail(programId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.description, p.location_district, p.deadline, p.status,
             p.total_fund, p.fund_raised, p.amount_per_student, p.seats, p.seats_available,
-            u.name AS provider_name
+            u.name AS provider_name, p.provider_id
      FROM programs p JOIN users u ON u.id = p.provider_id
      WHERE p.id = $1`,
     [programId],

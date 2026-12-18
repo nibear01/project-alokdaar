@@ -55,6 +55,8 @@ export default function Checkout() {
   const tipAmount = tip ? Math.round(effective * TIP_RATE) : 0;
   const total = (effective || 0) + tipAmount;
   const c = campaign.data?.campaign;
+  // Providers can't fund their own programme (the server refuses it too).
+  const ownProgramme = Boolean(c && user?.role === 'provider' && Number(c.provider_id) === Number(user.id));
   const share = c && Number(c.amount_per_student) ? (effective / Number(c.amount_per_student)) * 100 : 0;
 
   const pay = async (e) => {
@@ -100,9 +102,11 @@ export default function Checkout() {
 
       <form onSubmit={pay} className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
+          {ownProgramme && <Banner tone="warn" icon="info" title={t('donations:checkout.ownProgramme')} />}
           {failure && (
             <Banner title={failure.message}>
               {failure.code === 'CAMPAIGN_CLOSED' ? t('donations:checkout.closedHint')
+                : failure.code === 'OWN_PROGRAMME' ? t('donations:checkout.ownProgramme')
                 : failure.code === 'GATEWAY_UNAVAILABLE' || failure.code === 'GATEWAY_NOT_AVAILABLE' ? t('donations:checkout.gatewayDownHint')
                 : failure.code}
             </Banner>
@@ -161,7 +165,7 @@ export default function Checkout() {
               <div className="flex justify-between"><dt className="text-muted">{t('donations:checkout.tipLine')}</dt><dd>{formatTaka(tipAmount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-3 text-base"><dt className="font-semibold">{t('donations:checkout.total')}</dt><dd className="font-display text-xl font-semibold">{formatTaka(total)}</dd></div>
             </dl>
-            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy}>
+            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy} disabled={ownProgramme}>
               {simulated ? t('donations:checkout.paySimulated') : gatewayName ? t('donations:checkout.pay', { gateway: gatewayName }) : t('donations:checkout.payGeneric')}
             </Button>
             {provider && !simulated && <p className="mt-2 text-center text-[11px] text-muted">{t(`donations:checkout.gateway.${provider}`)}</p>}

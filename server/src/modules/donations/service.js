@@ -145,6 +145,10 @@ export async function createOrder(user, data) {
     const p = await repo.campaignDetail(data.program_id);
     if (!p) throw err('Campaign not found', 'NOT_FOUND', 404);
     if (p.status !== 'open') throw err('This campaign is not accepting donations', 'CAMPAIGN_CLOSED', 409);
+    // A provider funding its own programme would inflate its "raised" total with its own money.
+    if (user?.role === 'provider' && Number(p.provider_id) === user.id) {
+      throw err('You can\'t donate to your own programme. You can give to other campaigns or the general fund.', 'OWN_PROGRAMME', 409);
+    }
   }
 
   const tranId = `ALOK-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;

@@ -55,7 +55,8 @@
     "collapse": "Collapse menu",
     "expand": "Expand menu",
     "myScholarships": "My scholarships",
-    "disbursements": "Disbursements"
+    "disbursements": "Disbursements",
+    "myGiving": "My giving"
   },
   "actions": {
     "retry": "Try again",

@@ -13,7 +13,7 @@ import { Button, Card, PageHeader, StatCard } from '../../common/components/ui.j
 import { ErrorState, SkeletonRows } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
-import { useDonorBase } from './donationUi.jsx';
+import { useGivingPaths } from './donationUi.jsx';
 
 function CgpaBar({ label, value }) {
   const v = Number(value || 0);
@@ -26,7 +26,7 @@ function CgpaBar({ label, value }) {
 }
 
 export default function MyImpact() {
-  const base = useDonorBase();
+  const paths = useGivingPaths();
   const { t } = useTranslation();
   const { data, error, loading, reload } = useApi('/donations/impact');
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -37,7 +37,7 @@ export default function MyImpact() {
 
   return (
     <>
-      <PageHeader title={t('nav.myImpact')} subtitle={t('donations:impact.subtitle')} actions={<Button variant="outline" to={`${base}/donations`}>{t('nav.myDonations')}</Button>} />
+      <PageHeader title={t('nav.myImpact')} subtitle={t('donations:impact.subtitle')} actions={<Button variant="outline" to={paths.donations}>{t('nav.myDonations')}</Button>} />
       {loading || !i ? <SkeletonRows rows={4} /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">

@@ -101,6 +101,12 @@ code is unchanged and works again as soon as its sandbox is back.
   banner → pay this month → confirmed → PDF from status + receipt pages, Bangla phone).
   All test rows removed.
 
+## Providers and admins as donors (added 2026-12-18)
+
+- Providers and admins can give like anyone else. Their own gifts are on **My giving** (`/provider/my-giving`, `/admin/my-giving`) with **My impact** next to it; `/provider/donations` and `/admin/donations` stay the list of donations their programmes *received*.
+- A provider can't donate to its **own** programme: `POST /donations/order` returns `409 OWN_PROGRAMME` (renewals too), because the organisation's own money would inflate the programme's "raised" total. `GET /campaigns/:id` now includes `provider_id` so the page can disable the donate button and show why.
+- Notifications about a gift the provider/admin made (`donation_confirmed`, `donation_recurring_due`) open the receipt / renewal page instead of the received list.
+
 ## Known limits (deliberate)
 
 - No automatic card charging: monthly gifts are paid each month from a reminder link

@@ -17,7 +17,7 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
-import { useDonorBase } from './donationUi.jsx';
+import { useGivingPaths } from './donationUi.jsx';
 
 export default function MyDonations() {
   const { t } = useTranslation();
@@ -25,7 +25,7 @@ export default function MyDonations() {
   const { data, error, loading, reload } = useApi('/donations/mine', { limit: 100 });
   const [busy, setBusy] = useState(null);
   const [cancelling, setCancelling] = useState(null);
-  const base = useDonorBase();
+  const paths = useGivingPaths();
 
   const items = data?.items || [];
   const confirmed = items.filter((d) => d.status === 'confirmed');
@@ -55,7 +55,7 @@ export default function MyDonations() {
   return (
     <>
       <PageHeader title={t('nav.myDonations')} subtitle={t('donations:mine.subtitle')}
-        actions={<><Button variant="outline" to={`${base}/my-impact`}>{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
+        actions={<><Button variant="outline" to={paths.impact}>{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
       {loading ? <SkeletonRows rows={5} /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">

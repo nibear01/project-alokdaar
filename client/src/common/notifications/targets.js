@@ -17,6 +17,8 @@ export function notificationTarget(n, role = 'student') {
     if (name.startsWith('profile_change')) return '/admin/profile-requests';
     if (name === 'document_review') return idFrom(kind) ? `/admin/documents/${idFrom(kind)}` : '/admin/documents';
     if (name.startsWith('program_')) return '/admin/programmes';
+    if (name === 'donation_confirmed' && idFrom(kind)) return `/donate/receipt/${idFrom(kind)}`; // a gift the admin made
+    if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
     if (name.startsWith('donation_')) return '/admin/donations';
     if (n.application_id) return `/admin/applicants/${n.application_id}`;
     return '/admin/notifications';
@@ -32,6 +34,8 @@ export function notificationTarget(n, role = 'student') {
   if (role === 'provider') {
     if (name.startsWith('renewal_')) return '/provider/renewals';
     if (name.startsWith('interview')) return '/provider/interviews';
+    if (name === 'donation_confirmed' && idFrom(kind)) return `/donate/receipt/${idFrom(kind)}`; // a gift the provider made
+    if (name === 'donation_recurring_due' && idFrom(kind)) return `/donate/renew/${idFrom(kind)}`;
     if (name.startsWith('donation_')) return '/provider/donations';
     if (name.startsWith('program_')) return '/provider/programmes';
     if (name.startsWith('ticket_')) return '/provider/notifications';

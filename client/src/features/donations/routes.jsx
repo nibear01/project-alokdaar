@@ -60,7 +60,13 @@ export default {
     { path: "my-impact", element: <MyImpact /> },
   ],
   provider: [
-    { path: "donations", element: <DonationsReceived /> }, // R2-9
+    { path: "donations", element: <DonationsReceived /> }, // R2-9 (received by my programmes)
+    { path: "my-giving", element: <MyDonations /> }, // donations I gave myself
+    { path: "my-impact", element: <MyImpact /> },
   ],
-  admin: [{ path: "donations", element: <DonationsReceived /> }],
+  admin: [
+    { path: "donations", element: <DonationsReceived /> },
+    { path: "my-giving", element: <MyDonations /> },
+    { path: "my-impact", element: <MyImpact /> },
+  ],
 };

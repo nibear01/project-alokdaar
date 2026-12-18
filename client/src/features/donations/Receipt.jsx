@@ -16,13 +16,13 @@ import { Button, Card, Logo } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
-import { useDonorBase } from './donationUi.jsx';
+import { useGivingPaths } from './donationUi.jsx';
 
 export default function Receipt() {
   const { id } = useParams();
   const { t } = useTranslation();
   const { data, error, loading, reload } = useApi(`/donations/${id}/receipt`);
-  const base = useDonorBase();
+  const paths = useGivingPaths();
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
   const download = async () => {
@@ -52,7 +52,7 @@ export default function Receipt() {
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
       <div className="no-print mb-4 flex justify-between">
-        <Button variant="outline" size="sm" to={`${base}/donations`}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myDonations')}</Button>
+        <Button variant="outline" size="sm" to={paths.donations}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myDonations')}</Button>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => window.print()}><Icon name="print" /> {t('donations:receipt.print')}</Button>
           <Button size="sm" loading={downloading} onClick={download}><Icon name="download" /> {t('donations:receipt.download')}</Button>

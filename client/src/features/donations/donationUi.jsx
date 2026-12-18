@@ -84,10 +84,17 @@ export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
 }
 
-/** Donor accounts live under /donor; students who also give use /student. */
-export function useDonorBase() {
+/**
+ * Where the signed-in user's own giving pages live. Donors: /donor; students:
+ * /student; providers and admins: "My giving" (their /donations page is the
+ * list of donations their programmes RECEIVED, not ones they gave).
+ */
+export function useGivingPaths() {
   const { user } = useAuth();
-  return user?.role === 'donor' ? '/donor' : '/student';
+  const role = user?.role;
+  if (role === 'provider' || role === 'admin') return { donations: `/${role}/my-giving`, impact: `/${role}/my-impact` };
+  const base = role === 'donor' ? '/donor' : '/student';
+  return { donations: `${base}/donations`, impact: `${base}/my-impact` };
 }
 
 export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };

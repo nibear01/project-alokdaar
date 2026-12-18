@@ -18,7 +18,7 @@ import { Button, Card, Pill } from '../../common/components/ui.jsx';
 import { Banner, ErrorState, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
-import { GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran, useDonorBase } from './donationUi.jsx';
+import { GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran, useGivingPaths } from './donationUi.jsx';
 
 export default function RenewDonation() {
   const { id } = useParams();
@@ -27,7 +27,7 @@ export default function RenewDonation() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user, booting } = useAuth();
-  const base = useDonorBase();
+  const paths = useGivingPaths();
   const info = useApi(booting ? null : `/donations/${id}/renewal`, token ? { t: token } : undefined);
   const gateways = useApi('/donations/gateways');
   const [picked, setPicked] = useState(null);
@@ -72,7 +72,7 @@ export default function RenewDonation() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 md:px-8">
       {user && (
-        <Link to={`${base}/donations`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+        <Link to={paths.donations} className="inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
           <Icon name="chevronLeft" className="h-4 w-4" /> {t('nav.myDonations')}
         </Link>
       )}

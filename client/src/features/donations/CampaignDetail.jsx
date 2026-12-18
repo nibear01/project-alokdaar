@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Button, Card, Photo, ProgressBar } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
@@ -31,6 +32,7 @@ export default function CampaignDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
   const [amount, setAmount] = useState(1000);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const { data, error, loading, reload } = useApi(`/campaigns/${id}`);
@@ -46,6 +48,7 @@ export default function CampaignDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
   const closed = c.status !== 'open';
+  const own = user?.role === 'provider' && Number(c.provider_id) === Number(user.id);
 
   return (
     <>
@@ -117,9 +120,10 @@ export default function CampaignDetail() {
               <div><p className="font-display text-xl font-semibold">{c.progress.days_left != null ? formatNumber(c.progress.days_left) : '—'}</p><p className="text-xs text-muted">{t('donations:donate.daysLeft')}</p></div>
             </div>
             <div className="mt-5 flex justify-center"><AmountChips value={amount} onChange={setAmount} amounts={[1000, 5000, 10000]} /></div>
-            <Button variant="amber" className="mt-4 w-full" disabled={closed} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
+            <Button variant="amber" className="mt-4 w-full" disabled={closed || own} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
               {closed ? t('donations:donate.closed') : t('donations:donate.donateToThis')}
             </Button>
+            {own && <p className="mt-2 text-xs text-muted">{t('donations:checkout.ownProgramme')}</p>}
             <Button variant="outline" className="mt-2 w-full" onClick={share}>{t('donations:share')}</Button>
           </Card>
           <Card className="p-5">
