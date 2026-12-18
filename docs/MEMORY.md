@@ -31,19 +31,20 @@ project-alokdaar/
   docs/
     PRD.md ARCHITECTURE.md RULES.md DESIGN.md TASKS.md MEMORY.md
     jira/               # FR import CSV/JSON (12 stories) + README
-  server/               # Express + pg (Neon); npm test = node --test (55 tests)
+  server/               # Express + pg (Neon); npm test = node --test (118 tests)
     .env.example        # every env key, documented (never commit server/.env)
     src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
     src/config/db.js    # pg pool (max 10)
-    src/db/migrations/  # 001–020 (run: npm run db:migrate); seed: db:seed, db:seed:demo
-    src/modules/        # applications assistant auth disbursements discovery documents donations
+    src/db/migrations/  # 001–023 (run: npm run db:migrate); seed: db:seed, db:seed:demo
+    src/modules/        # analytics applications assistant auth disbursements discovery documents donations
                         # dropout impact integrations interviews notifications profiles programs
                         # ranking records renewals tickets  (routes/service/repository/schemas)
     src/lib/            # notify.js (notify / notifyAfterCommit), ledger.js, grades.js, time.js (Dhaka time)
-    src/services/       # calendar (Google), cloudinary, ocr (vision|tesseract|dev), gemini, sms, email, sslcommerz
+    src/services/       # calendar (Google), cloudinary, ocr (vision|tesseract|dev), gemini, sms, email, sslcommerz, shurjopay, knowledge (help articles)
     src/realtime/       # WebSocket hub at /api/ws, fed by Postgres LISTEN/NOTIFY
     src/middleware/     # auth.js (authJwt, requireRole), error.js, rateLimit.js
-    src/jobs/scheduler.js  # 15-min jobs (auto-close, reminders) behind a job_runs lease
+    src/jobs/scheduler.js  # 15-min jobs (auto-close, reminders, monthly donation reminders) behind a job_runs lease
+    knowledge/          # en + bn help articles the AI assistant answers from (log.md = change log)
     test/               # node:test unit tests
   client/               # React + Vite + Tailwind; features/<feature>/ + common/
     .env.example        # VITE_API_BASE, VITE_WS_URL (optional)
@@ -55,15 +56,15 @@ project-alokdaar/
 1. **Stack:** React + Tailwind, Express + PostgreSQL (Neon), JWT. PERN. **Deployed on Render**: API = Web Service (build `npm ci && npm run db:migrate`, start `npm start`, `NODE_ENV=production` required — the server refuses to boot on Render without it); client = Static Site (`npm ci && npm run build -w client`, publish `client/dist`, rewrites `/api/*` → API URL and `/*` → `/index.html`). The API has no `/` route; check `/api/health`.
 2. **Figma lab:** 2 unique features per member, same Figma file, no login/signup/forgot/profile screens, no duplicates across members.
 3. **Palette:** cream bg, deep green chrome, amber primary CTA — shared across all shells (see DESIGN.md).
-4. **Money:** BDT; donations gated on **SSLCommerz IPN** before fund increment; disbursement ledger is **hash-chained**, edits/voids only with reason.
+4. **Money:** BDT; donations gated on **server-to-server gateway confirmation** (SSLCommerz IPN/validator or ShurjoPay verification) before fund increment; the donor picks the gateway at checkout; disbursement ledger is **hash-chained**, edits/voids only with reason.
 5. **Ranking:** CGPA + need + attendance weights **sum to 100%**, per-program adjustable, always show breakdown.
-6. **Map:** Figma shows **tile map** (one tile per district); production may add Google Maps heatmap or Leaflet later (ARCHITECTURE §6).
+6. **Map:** Figma shows a tile map; production uses **Leaflet + OpenStreetMap + leaflet.heat** with geoBoundaries district/upazila GeoJSON (ARCHITECTURE §6).
 7. **i18n:** Bangla/English via react-i18next; toggle on landing + key screens.
 8. **FR IDs** in PRD are stable identifiers — reference them in commits and tasks.
 9. **Time:** interview slots and all shown date-times are **Bangladesh time** (`APP_TIMEZONE`, default Asia/Dhaka) on a **12-hour clock with AM/PM**. Server: `server/src/lib/time.js`; client: `formatDateTime / formatTime / formatClock` in `common/lib/format.js`. Never build a datetime by appending `Z` to a wall-clock time.
 10. **Interviews:** a weekly slot = day + start + minutes (end is computed); one live interview per application (409 `INTERVIEW_EXISTS` — move it with Reschedule); the booking sends the slot's own length.
 11. **Applications:** the owning provider opening a submitted application moves it to `under_review` (event + student notification). Discovery level filter uses `criteria.education_levels`; search also filters by `provider_id`.
-12. **Branches:** `main` + `module2` (work branch; merge into main via PR, CI must be green). Old `feature/*` branches are fully merged — deleted locally, still on GitHub. Commit/push only when the user asks; commits under the user's own git name.
+12. **Branches:** `main` + `feature/module3` (work branch; merge into main via PR, CI must be green). `module2` was deleted after merging. Old `feature/*` branches are fully merged — deleted locally, still on GitHub. Commit/push only when the user asks; commits under the user's own git name.
 
 ## External services (env keys)
 
@@ -72,12 +73,13 @@ project-alokdaar/
 | Neon Postgres | Database | live. Pooled `DATABASE_URL`; realtime LISTEN needs a direct connection (derived by dropping `-pooler`, or set `DATABASE_URL_DIRECT`) |
 | Cloudinary | Document storage | keys set |
 | OCR | Vault field extraction | `OCR_PROVIDER=tesseract` (free, local, eng+ben). Google Vision key returns 403 ACCESS_DENIED (key restricted / API off / no billing) — use `vision` only after fixing it in GCP |
-| Google Calendar | Interview events + Meet | OAuth refresh token (`GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN`); Calendar API must be enabled; consent screen in Testing ⇒ token expires after 7 days (add test users) |
-| SSLCommerz | Donations | skipped for now (dev fallback) |
+| Google Calendar | Interview events + Meet | OAuth refresh token (`GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN`); Calendar API must be enabled; consent screen is now **in production** (since 2026-12-14), so the Calendar and Gmail tokens don't expire weekly; they stop on a password change, revoked access or 6 months unused (`invalid_grant` in the log) |
+| SSLCommerz | Donations (gateway 1) | code done; **sandbox + developer sign-up offline since Dec 2026** → order returns 502 `GATEWAY_UNAVAILABLE`. Shared test store `testbox`/`qwerty` |
+| ShurjoPay | Donations (gateway 2) | public sandbox merchant `sp_sandbox` / prefix `NOK`; tested end to end 2026-12-18. Return URL = `APP_URL/api/donations/shurjopay/return` |
 | Email (nodemailer) | OTP + notification emails | `EMAIL_PROVIDER=gmail` (Gmail API over HTTPS, works on Render free; `GMAIL_REFRESH_TOKEN` from `npm run google:connect -- --gmail`) or `smtp` (Gmail app password; Render free blocks SMTP ports) |
 | BulkSMSBD / Twilio | SMS + STATUS shortcode | dev fallback |
 | Google Gemini | Assistant + statement summary/originality | dev fallback without key |
-| Map | Impact choropleth | in-repo SVG (no key needed) |
+| Map | Impact map | Leaflet + OpenStreetMap tiles (no key); GeoJSON in `client/public/geo/` |
 
 Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HEAVY_MAX` (20 / min for uploads + assistant), `RATE_LIMIT_ENABLED=false` to turn off. Counted per signed-in user, per IP when anonymous.
 
@@ -88,6 +90,17 @@ Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HE
 - Naved’s assignment docx (filled): links present → `https://www.figma.com/design/PKlGDIyM8jSBx5KEJGkbll/...` and matching `/proto/...`.
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
+
+## Session state (2026-12-18 · FR-M3-02 Donations completed, on `feature/module3`)
+
+- **ShurjoPay** added next to SSLCommerz (`services/shurjopay.js`); the donor picks the gateway at checkout; `PAYMENT_PROVIDER` only pre-selects. SSLCommerz browser return route added. Gateway down → donation marked failed + 502.
+- **Donor role** (migration 023): Register offers Student / Provider / Donor; `/donor` shell (My donations, My impact, Donate now). Role checks converted to **allow-lists** (a donor used to be able to read any application).
+- **Monthly gifts:** no auto-debit; `monthlyDonationReminders` sends one reminder per month → `/donate/renew/:id` creates that month's donation (`renewal_of` = first gift).
+- **Receipt PDF** (pdfkit) for signed-in donors, admins and guests (`tran_id`); guests are emailed a link.
+- **My giving** for providers/admins (`/provider/my-giving`, `/admin/my-giving`); providers can't donate to their own programme (409 `OWN_PROGRAMME`).
+- Also this week: ⋯ menu portalled above cards; account menu closes on outside click; OCR confirm fixed for zod 4 (`z.partialRecord`); notification settings apply per account only (subtitle says so).
+- Gmail sending works (`EMAIL_PROVIDER=gmail`); seeded `@alokdaar.local` / `@example.com` addresses are never emailed.
+- Not done: SSLCommerz end-to-end test (sandbox offline), automatic card charging, guest gifts aren't linked to a later account with the same email, Bangla in PDFs.
 
 ## Session state (2026-12-14 · FR-M3-01 Disbursements completed, on `feature/module3`)
 
@@ -187,6 +200,11 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - Leaflet custom panes above the overlay pane (heat, mask) need `pointerEvents = 'none'` or they swallow hover/click on districts.
 - Analytics PDFs use pdfkit standard fonts: Latin only, Bangla text would print as `?`.
 - A stale dev server may hold port 4000 — restart it after pulling, or test on another `PORT`.
+- **zod 4:** `z.record(z.enum(...), …)` requires every enum key; use `z.partialRecord` when only some keys are sent.
+- **Run `npm install` after pulling** when `package.json` changed (a missing `nodemailer` once stopped the API from starting; the client then shows ECONNREFUSED proxy errors).
+- **PowerShell + npm workspaces:** `npm run x -w server -- --flag` fails with "Unknown cli flag"; run the script with `node` directly (e.g. `node server/src/scripts/google-connect.js --gmail`).
+- `notify()` writes one row per channel (in_app, email, sms) — count `channel = 'in_app'` in tests.
+- Payment return URLs depend on `APP_URL` (API) and `CLIENT_URL` (website); wrong values send donors to a dead page.
 
 ## Quick links (in-repo)
 
