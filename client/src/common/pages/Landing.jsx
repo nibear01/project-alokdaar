@@ -15,7 +15,7 @@ import { api } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
 import { Button, Card, IconBadge, ProgressBar, cx } from '../components/ui.jsx';
 import heroPhoto from '../../assets/student-hero.webp';
-import heroBg from '../../assets/hero-bg.jpg';
+import heroBg from '../../assets/hero-bg.webp';
 import Icon from '../components/Icon.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
 import {
