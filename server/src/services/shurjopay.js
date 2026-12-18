@@ -32,8 +32,13 @@ function prefix() {
 // Tokens live 15 minutes; reuse one until shortly before it expires.
 let cached = null;
 
-async function token() {
-  if (cached && cached.expiresAt > Date.now() + 60_000) return cached;
+export function clearTokenCache() {
+  cached = null;
+}
+
+async function token(force = false) {
+  if (!force && cached && cached.expiresAt > Date.now() + 60_000) return cached;
+  cached = null;
   const res = await fetch(`${baseUrl()}/api/get_token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -55,6 +60,18 @@ async function token() {
   return cached;
 }
 
+/** Run an authenticated ShurjoPay request; on HTTP 401 refresh the cached token once. */
+async function withAuth(requestFn) {
+  let t = await token(false);
+  let res = await requestFn(t);
+  if (res.status === 401) {
+    cached = null;
+    t = await token(true);
+    res = await requestFn(t);
+  }
+  return res;
+}
+
 /** Where ShurjoPay sends the donor back (it appends ?order_id=<sp_order_id>). */
 export function returnUrl() {
   const app = process.env.APP_URL || 'http://localhost:4000';
@@ -66,8 +83,7 @@ export function returnUrl() {
  * Our tran_id travels as order_id and comes back as customer_order_id.
  */
 export async function createSession({ tranId, total, donorName, donorEmail, donorPhone, purpose }) {
-  const t = await token();
-  const res = await fetch(t.executeUrl, {
+  const res = await withAuth((t) => fetch(t.executeUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.token}` },
     body: JSON.stringify({
@@ -90,7 +106,7 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
       value1: purpose,
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }));
   if (!res.ok) throw new Error(`ShurjoPay HTTP ${res.status}`);
   const json = await res.json();
   if (!json.checkout_url || !json.sp_order_id) {
@@ -104,13 +120,12 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
  * @returns the gateway's record { sp_code, customer_order_id, amount, method, bank_trx_id, ... } or null
  */
 export async function verify(spOrderId) {
-  const t = await token();
-  const res = await fetch(`${baseUrl()}/api/verification`, {
+  const res = await withAuth((t) => fetch(`${baseUrl()}/api/verification`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${t.token}` },
     body: JSON.stringify({ order_id: spOrderId }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  }));
   if (!res.ok) throw new Error(`ShurjoPay verification HTTP ${res.status}`);
   const json = await res.json();
   return Array.isArray(json) ? json[0] || null : null;

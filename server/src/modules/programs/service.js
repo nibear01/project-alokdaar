@@ -114,10 +114,33 @@ export async function getOwnedProgram(id, actor) {
 }
 
 export async function updateProgram(id, actor, input) {
-  const program = await getOwnedProgram(id, actor);
-  assertEditable(program, input);
-  assertGradeCriteria(input.criteria);
-  return repo.updateProgram(id, input);
+  const { getClient } = await import('../../config/db.js');
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const program = await repo.findProgramByIdForUpdate(client, id);
+    if (!program) throw lifecycleError('Program not found', 'PROGRAM_NOT_FOUND', 404);
+    if (actor.role !== 'admin' && Number(program.provider_id) !== actor.id) {
+      throw lifecycleError('Not your program', 'FORBIDDEN', 403);
+    }
+    assertEditable(program, input);
+    assertGradeCriteria(input.criteria);
+    const updated = await repo.updateProgram(id, input, client);
+    if (!updated) {
+      throw lifecycleError(
+        'Program could not be updated — seats below committed or program closed',
+        'CONFLICT',
+        409,
+      );
+    }
+    await client.query('COMMIT');
+    return updated;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 export async function transition(id, actor, action) {
@@ -141,6 +164,11 @@ export async function transition(id, actor, action) {
     if (!Number(program.amount_per_student)) {
       throw lifecycleError('Set amount_per_student before publishing', 'AMOUNT_REQUIRED');
     }
+    if (program.deadline && new Date(program.deadline) <= new Date()) {
+      throw lifecycleError('Deadline is in the past', 'DEADLINE_PAST');
+    }
+  }
+  if (action === 'resume') {
     if (program.deadline && new Date(program.deadline) <= new Date()) {
       throw lifecycleError('Deadline is in the past', 'DEADLINE_PAST');
     }

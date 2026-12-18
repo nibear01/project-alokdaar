@@ -30,10 +30,12 @@
     "terminate": "End scholarship"
   },
   "done": {
+    "renew_none": "Scholarship renewed",
     "renew_one": "Renewed — {{count}} held installment released",
     "renew_other": "Renewed — {{count}} held installments released",
     "hold_one": "Next installment put on hold",
     "hold_other": "Next installment put on hold",
+    "terminate_none": "Scholarship ended",
     "terminate_one": "Scholarship ended — {{count}} unpaid installment voided",
     "terminate_other": "Scholarship ended — {{count}} unpaid installments voided"
   },

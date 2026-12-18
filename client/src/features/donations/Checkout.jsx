@@ -20,7 +20,7 @@ import { Button, Card, Field, Input, cx } from '../../common/components/ui.jsx';
 import { Banner, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber, formatTaka } from '../../common/lib/format.js';
-import { AmountChips, GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran } from './donationUi.jsx';
+import { AmountChips, GATEWAY_NAMES, PRESET_AMOUNTS, PaymentOptions, chosenGateway, rememberTran } from './donationUi.jsx';
 
 const TIP_RATE = 0.05;
 
@@ -36,8 +36,7 @@ export default function Checkout() {
 
   const initial = Number(params.get('amount')) || 1000;
   const [recurring, setRecurring] = useState(false);
-  const [amount, setAmount] = useState(initial);
-  const [custom, setCustom] = useState([500, 1000, 5000].includes(initial) ? '' : String(initial));
+  const [amountInput, setAmountInput] = useState(String(initial));
   const [tip, setTip] = useState(true);
   const [anonymous, setAnonymous] = useState(false);
   const [name, setName] = useState('');
@@ -51,8 +50,9 @@ export default function Checkout() {
   const provider = chosenGateway(gateways, picked);
   const gatewayName = provider ? GATEWAY_NAMES[provider] : null;
 
-  const effective = custom ? Number(custom) : amount;
-  const tipAmount = tip ? Math.round(effective * TIP_RATE) : 0;
+  const effective = amountInput.trim() === '' ? 0 : Number(amountInput);
+  const activePreset = PRESET_AMOUNTS.includes(effective) ? effective : null;
+  const tipAmount = tip ? Math.round((effective || 0) * TIP_RATE) : 0;
   const total = (effective || 0) + tipAmount;
   const c = campaign.data?.campaign;
   // Providers can't fund their own programme (the server refuses it too).
@@ -120,13 +120,13 @@ export default function Checkout() {
                 </button>
               ))}
             </div>
-            <div className="mt-5"><AmountChips value={custom ? null : amount} onChange={(a) => { setAmount(a); setCustom(''); }} amounts={[500, 1000, 5000, 10000]} /></div>
+            <div className="mt-5"><AmountChips value={activePreset} onChange={(a) => setAmountInput(String(a))} amounts={PRESET_AMOUNTS} /></div>
             <Field label={t('donations:checkout.amount')} htmlFor="amount" className="mt-4" error={errors.amount}
               hint={c && effective ? t('donations:checkout.impactHint', { pct: formatNumber(Math.min(share, 999), share < 10 ? 1 : 0) }) : null}>
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold">৳</span>
-                <Input id="amount" type="number" min="10" inputMode="numeric" className="pl-8 font-display text-lg" value={custom || String(amount)}
-                  onChange={(e) => setCustom(e.target.value)} />
+                <Input id="amount" type="number" min="10" inputMode="numeric" className="pl-8 font-display text-lg" value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)} />
                 {recurring && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted">{t('donations:checkout.perMonth')}</span>}
               </div>
             </Field>

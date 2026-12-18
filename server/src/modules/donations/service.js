@@ -30,12 +30,16 @@ export function activeProvider() {
 
 const GATEWAYS = { sslcommerz: gateway, shurjopay };
 
+export function anyGatewayConfigured() {
+  return Object.values(GATEWAYS).some((g) => g.isConfigured());
+}
+
 /** Gateways a donor can pick at checkout, with which ones are usable right now. */
 export function listGateways() {
   return {
     providers: Object.entries(GATEWAYS).map(([id, g]) => ({ id, available: g.isConfigured() })),
     default: activeProvider(),
-    simulated: !Object.values(GATEWAYS).some((g) => g.isConfigured()),
+    simulated: !anyGatewayConfigured(),
   };
 }
 
@@ -77,9 +81,30 @@ export async function campaignDetail(programId) {
  * Checkout (FR-DN-03): create a pending donation + SSLCommerz session.
  * Fund is NOT touched here — only the validated IPN confirms (RULES §2 Money).
  */
+/** First trimmed origin from PUBLIC_APP_URL or comma-separated CLIENT_URL. */
+export function primaryClientUrl(raw = process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || 'http://localhost:5173') {
+  const first = String(raw || '').split(',').map((s) => s.trim()).find(Boolean) || 'http://localhost:5173';
+  return first.replace(/\/+$/, '');
+}
+
 /** The website's address, for links in emails and gateway redirects. */
 function siteUrl() {
-  return (process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  return primaryClientUrl();
+}
+
+/** Add 1 calendar month in UTC, clamping month-end days like Postgres `interval '1 month'`. */
+export function addOneMonthClamped(dateLike) {
+  if (!dateLike) return null;
+  const src = new Date(dateLike);
+  if (Number.isNaN(src.getTime())) return null;
+  const y = src.getUTCFullYear();
+  const m = src.getUTCMonth();
+  const d = src.getUTCDate();
+  const lastDayOfNext = new Date(Date.UTC(y, m + 2, 0)).getUTCDate();
+  return new Date(Date.UTC(
+    y, m + 1, Math.min(d, lastDayOfNext),
+    src.getUTCHours(), src.getUTCMinutes(), src.getUTCSeconds(), src.getUTCMilliseconds(),
+  ));
 }
 
 /**
@@ -90,15 +115,14 @@ function siteUrl() {
 async function loadSeriesFor(user, rootId, token) {
   const root = await repo.seriesRoot(rootId);
   if (!root) throw err('Monthly donation not found', 'NOT_FOUND', 404);
-  const owner = user ? Number(root.donor_id) === user.id : Boolean(token) && token === root.tran_id && !root.donor_id;
-  if (!owner) throw err('Not your monthly donation', 'FORBIDDEN', 403);
+  const isOwner = Boolean(user && root.donor_id && Number(root.donor_id) === user.id);
+  const hasGuestToken = Boolean(token && !root.donor_id && token === root.tran_id);
+  if (!isOwner && !hasGuestToken) throw err('Not your monthly donation', 'FORBIDDEN', 403);
   return root;
 }
 
-function seriesView(root) {
-  const last = root.last_paid_at ? new Date(root.last_paid_at) : null;
-  const due = last ? new Date(last) : null;
-  if (due) due.setMonth(due.getMonth() + 1);
+export function seriesView(root) {
+  const due = addOneMonthClamped(root.last_paid_at);
   return {
     id: root.id,
     program_id: root.program_id,
@@ -151,6 +175,26 @@ export async function createOrder(user, data) {
     }
   }
 
+  // Validate gateway availability BEFORE inserting a pending donation row (N9).
+  const anyConfigured = anyGatewayConfigured();
+  let provider = activeProvider();
+  if (data.provider && anyConfigured) {
+    if (!GATEWAYS[data.provider].isConfigured()) {
+      throw err('That payment option is not available right now. Please choose the other one.', 'GATEWAY_NOT_AVAILABLE', 409);
+    }
+    provider = data.provider;
+  } else if (!provider && anyConfigured) {
+    throw err('That payment option is not available right now. Please choose the other one.', 'GATEWAY_NOT_AVAILABLE', 409);
+  }
+  if (!provider && process.env.NODE_ENV === 'production') {
+    throw err('No payment gateway is configured right now. Please try again later.', 'GATEWAY_UNAVAILABLE', 503);
+  }
+
+  let account = null;
+  if (user && (!data.donor_email || !data.donor_name || !data.donor_phone)) {
+    account = await repo.findUserContact(user.id);
+  }
+
   const tranId = `ALOK-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   const donation = await repo.insert({
     donor_id: user?.id ?? null,
@@ -159,21 +203,13 @@ export async function createOrder(user, data) {
     tip_amount: data.tip_amount,
     recurring: data.recurring,
     anonymous: data.anonymous,
-    donor_name: data.donor_name ?? user?.name ?? null,
-    donor_email: data.donor_email ?? null,
-    donor_phone: data.donor_phone ?? null,
+    donor_name: data.donor_name ?? account?.name ?? user?.name ?? null,
+    donor_email: data.donor_email ?? user?.email ?? account?.email ?? null,
+    donor_phone: data.donor_phone ?? user?.phone ?? account?.phone ?? null,
     tran_id: tranId,
     renewal_of: data.renewal_of ?? null,
   });
 
-  const anyConfigured = Object.values(GATEWAYS).some((g) => g.isConfigured());
-  let provider = activeProvider();
-  if (data.provider && anyConfigured) {
-    if (!GATEWAYS[data.provider].isConfigured()) {
-      throw err('That payment option is not available right now. Please choose the other one.', 'GATEWAY_NOT_AVAILABLE', 409);
-    }
-    provider = data.provider;
-  }
   if (!provider) {
     return {
       donation_id: donation.id,
@@ -284,6 +320,7 @@ export async function handleIpn(body) {
     return { ok: true, marked: 'failed' };
   }
   if (!body.val_id) return { ok: false, reason: 'missing val_id' };
+  if (!gateway.isConfigured()) return { ok: false, reason: 'gateway not configured' };
 
   const v = await gateway.validateIpn(body.val_id);
   const vStatus = (v.status || '').toUpperCase();
@@ -291,8 +328,15 @@ export async function handleIpn(body) {
   if (!['VALID', 'VALIDATED'].includes(vStatus)) {
     return { ok: false, reason: `validator says ${v.status}` };
   }
-  if (v.tran_id !== donation.tran_id || Math.abs(Number(v.amount) - expected) > 0.01) {
-    return { ok: false, reason: 'tran_id/amount mismatch' };
+  const paid = Number(v.amount);
+  const currency = v.currency_type || v.currency;
+  if (
+    v.tran_id !== donation.tran_id
+    || !Number.isFinite(paid)
+    || Math.abs(paid - expected) > 0.01
+    || (currency && String(currency).toUpperCase() !== 'BDT')
+  ) {
+    return { ok: false, reason: 'tran_id/amount/currency mismatch' };
   }
   return confirmDonation(donation, { valId: body.val_id, payload: v });
 }
@@ -314,8 +358,9 @@ export async function settleShurjopay(spOrderId) {
   const result = shurjopay.outcome(record);
   if (result === 'paid') {
     const expected = Number(donation.amount) + Number(donation.tip_amount);
-    if (Math.abs(Number(record.amount) - expected) > 0.01 || record.currency !== 'BDT') {
-      console.error(`[donations] ShurjoPay amount mismatch on donation ${donation.id}`);
+    const paid = Number(record.amount);
+    if (!Number.isFinite(paid) || Math.abs(paid - expected) > 0.01 || String(record.currency || '').toUpperCase() !== 'BDT') {
+      console.error(`[donations] ShurjoPay amount/currency mismatch on donation ${donation.id}`);
       return { donation, status: 'pending' };
     }
     await confirmDonation(donation, {
@@ -337,9 +382,16 @@ export async function findForReturn(tranId) {
   return d ? { id: d.id, tran_id: d.tran_id } : null;
 }
 
-/** Dev-only IPN simulator — blocked in production or when the gateway is configured. */
+/** Look up an order locally by ShurjoPay's sp_order_id before calling verify(). */
+export async function findForShurjopayReturn(spOrderId) {
+  if (!spOrderId) return null;
+  const d = await repo.findBySpOrderId(spOrderId);
+  return d ? { id: d.id, tran_id: d.tran_id } : null;
+}
+
+/** Dev-only IPN simulator — blocked in production or when any gateway is configured. */
 export async function devConfirm(id) {
-  if (process.env.NODE_ENV === 'production' || activeProvider()) {
+  if (process.env.NODE_ENV === 'production' || anyGatewayConfigured()) {
     throw err('dev-confirm is disabled', 'FORBIDDEN', 403);
   }
   const donation = await repo.findById(id);
@@ -365,7 +417,7 @@ export async function statusOf(user, id, tranId) {
     }
   }
   return {
-    simulated: !d.gateway_payload?.provider && !activeProvider(),
+    simulated: !d.gateway_payload?.provider && !anyGatewayConfigured() && process.env.NODE_ENV !== 'production',
     provider: d.gateway_payload?.provider || null,
     id: d.id, status: d.status, amount: d.amount, tip_amount: d.tip_amount,
     recurring: d.recurring, recurring_state: d.recurring_state,
@@ -375,12 +427,20 @@ export async function statusOf(user, id, tranId) {
 }
 
 export async function listMine(user, filters) {
-  const rows = await repo.listMine(user.id, filters);
+  const [rows, recurring, summary] = await Promise.all([
+    repo.listMine(user.id, filters),
+    repo.listMineRecurring(user.id),
+    repo.listMineSummary(user.id),
+  ]);
   const total = rows.length ? Number(rows[0].total_count) : 0;
   return {
     items: rows.map(({ total_count, ...d }) => d),
-    recurring: rows.filter((d) => d.recurring && d.recurring_state !== 'cancelled')
-      .map(({ total_count, ...d }) => d),
+    recurring,
+    summary: {
+      total_given: Number(summary.total_given || 0),
+      confirmed_count: Number(summary.confirmed_count || 0),
+      programmes_count: Number(summary.programmes_count || 0),
+    },
     page: filters.page, limit: filters.limit, total,
   };
 }
@@ -401,10 +461,9 @@ export async function setRecurring(user, id, action) {
 export async function receipt(user, id, { format = 'json', tranId } = {}) {
   const d = await repo.findById(id);
   if (!d) throw err('Donation not found', 'NOT_FOUND', 404);
-  const allowed = user
-    ? user.role === 'admin' || Number(d.donor_id) === user.id
-    : Boolean(tranId) && tranId === d.tran_id;
-  if (!allowed) throw err('Not your donation', 'FORBIDDEN', 403);
+  const isOwnerOrAdmin = Boolean(user && (user.role === 'admin' || (d.donor_id && Number(d.donor_id) === user.id)));
+  const hasValidTran = Boolean(tranId && tranId === d.tran_id);
+  if (!isOwnerOrAdmin && !hasValidTran) throw err('Not your donation', 'FORBIDDEN', 403);
   if (d.status !== 'confirmed') throw err('Receipts exist only for confirmed donations', 'NOT_CONFIRMED', 409);
   const r = {
       receipt_no: d.receipt_no,
@@ -434,7 +493,7 @@ const dhakaDate = (v) => (v ? new Date(v).toLocaleString('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka',
 }).replace(/\u202f/g, ' ') : '-');
 
-async function receiptPdf(r) {
+export async function receiptPdf(r) {
   const { default: PDFDocument } = await import('pdfkit');
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: `Alokdaar receipt ${r.receipt_no}`, Author: 'Alokdaar' } });
@@ -479,16 +538,27 @@ async function receiptPdf(r) {
       ['Payment gateway', r.gateway === 'shurjopay' ? 'ShurjoPay' : r.gateway === 'sslcommerz' ? 'SSLCommerz' : 'Test payment'],
       ['Transaction ref', latin(r.transaction_ref)],
     ];
-    const boxH = 20 + rows.length * 24;
+    const rowHeights = rows.map(([k, v]) => {
+      const strong = k === 'Total paid';
+      doc.font('Helvetica').fontSize(10);
+      const kh = doc.heightOfString(k, { width: 150 });
+      doc.font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 12 : 10);
+      const vh = doc.heightOfString(String(v ?? ''), { width: inner - 186 });
+      return Math.max(24, Math.ceil(Math.max(kh, vh)) + 10);
+    });
+    const boxH = 24 + rowHeights.reduce((sum, h) => sum + h, 0);
     doc.roundedRect(X, y, inner, boxH, 10).fill('#F6F3EA');
     let ry = y + 14;
-    for (const [k, v] of rows) {
+    for (let i = 0; i < rows.length; i += 1) {
+      const [k, v] = rows[i];
       const strong = k === 'Total paid';
       doc.fillColor(muted).font('Helvetica').fontSize(10).text(k, X + 16, ry, { width: 150 });
+      const leftBottom = doc.y;
       doc.fillColor(ink).font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 12 : 10).text(v, X + 170, ry - (strong ? 1 : 0), { width: inner - 186 });
-      ry += 24;
+      const rightBottom = doc.y;
+      ry = Math.max(ry + rowHeights[i], Math.max(leftBottom, rightBottom) + 8);
     }
-    y += boxH + 24;
+    y = Math.max(y + boxH, ry + 10) + 20;
 
     doc.fillColor(ink).font('Helvetica').fontSize(10.5).text(
       'Your donation is added to the programme\'s fund only after the payment gateway confirms the payment '
@@ -551,6 +621,13 @@ export async function sendRecurringReminders() {
   return { due: due.length, sent };
 }
 
+/** Escape one CSV cell and neutralize spreadsheet formula triggers (=, +, -, @, \t, \r). */
+export function escapeCsvCell(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 /** Provider "Donations received" + CSV (FR-DN-08). */
 export async function providerReceived(user, filters) {
   // Admins see donations to every programme; providers only their own.
@@ -564,14 +641,13 @@ export async function providerReceived(user, filters) {
   };
   const items = rows.map(({ total_count, sum_amount, sum_recurring, count_recurring, ...d }) => d);
   if (filters.format === 'csv') {
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [
+    const csv = `\uFEFF${[
       'date,program,donor,email,type,amount_bdt,reference',
       ...items.map((d) =>
         [d.confirmed_at, d.program_title ?? 'General fund', d.donor_name ?? 'Anonymous', d.donor_email ?? '',
-          d.monthly ? 'monthly' : 'one-time', d.amount, d.tran_id].map(esc).join(','),
+          d.monthly ? 'monthly' : 'one-time', d.amount, d.tran_id].map(escapeCsvCell).join(','),
       ),
-    ].join('\n');
+    ].join('\n')}`;
     return { csv };
   }
   return { summary, items, page: filters.page, limit: filters.limit, total: summary.donations };

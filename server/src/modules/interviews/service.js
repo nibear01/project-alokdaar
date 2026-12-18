@@ -128,8 +128,16 @@ export async function removeSlot(slotId, actor) {
   return { deleted: true };
 }
 
-/** Expand weekly templates into concrete datetimes, filtering past + provider conflicts. */
-export async function availableSlots(programId, actor, { from, to }) {
+const MAX_SLOT_RANGE_DAYS = 31;
+const MAX_SLOT_RANGE_MS = MAX_SLOT_RANGE_DAYS * 24 * 3600 * 1000;
+const BLOCKED_APP_STATUSES = ["rejected", "withdrawn", "approved", "waitlisted", "draft"];
+
+/** Expand weekly templates into concrete datetimes, filtering past + provider/student conflicts. */
+export async function availableSlots(
+  programId,
+  actor,
+  { from, to, excludeId, exclude_id, studentId, student_id, application_id } = {},
+) {
   const { query } = await import("../../config/db.js");
   const { rows: prog } = await query(
     `SELECT provider_id FROM programs WHERE id = $1`,
@@ -141,7 +149,23 @@ export async function availableSlots(programId, actor, { from, to }) {
   }
 
   const fromMs = from ? Date.parse(from) : Date.now();
-  const toMs = to ? Date.parse(to) : fromMs + 14 * 24 * 3600 * 1000;
+  const rawToMs = to ? Date.parse(to) : fromMs + 14 * 24 * 3600 * 1000;
+  // Cap date range to MAX_SLOT_RANGE_DAYS (31 days) to prevent unbounded expansion.
+  const toMs = Math.min(rawToMs, fromMs + MAX_SLOT_RANGE_MS);
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
+    return { slots: [] };
+  }
+
+  let resolvedStudentId = studentId ?? student_id ?? null;
+  if (resolvedStudentId == null && application_id != null) {
+    const { rows: appRows } = await query(
+      `SELECT student_id FROM applications WHERE id = $1 AND program_id = $2`,
+      [application_id, programId],
+    );
+    if (appRows[0]) resolvedStudentId = Number(appRows[0].student_id);
+  }
+  const resolvedExcludeId = excludeId ?? exclude_id ?? null;
+
   const templates = await repo.listSlots(programId);
   const providerId = Number(prog[0].provider_id);
 
@@ -177,7 +201,8 @@ export async function availableSlots(programId, actor, { from, to }) {
       slotStart: c.slot_start,
       durationMinutes: c.duration_minutes,
       providerId,
-      studentId: -1, // provider-side picker: only provider conflicts matter here
+      studentId: resolvedStudentId ?? -1,
+      excludeId: resolvedExcludeId,
     });
     if (conflicts.length === 0) open.push(c);
   }
@@ -274,32 +299,70 @@ export async function schedule(applicationId, actor, input) {
   const client = await getClient();
   try {
     await client.query("BEGIN");
+    // Lock the application row + serialize provider/student bookings to close TOCTOU double-booking races.
+    const locked = await repo.findContextForUpdate(client, applicationId);
+    if (!locked) throw err("Application not found", "APPLICATION_NOT_FOUND", 404);
+    if (locked.status !== "shortlisted") {
+      throw err(
+        `Interviews can only be scheduled for shortlisted applications (current: ${locked.status})`,
+        "INVALID_APPLICATION_STATUS",
+        409,
+      );
+    }
+    await repo.lockParticipants(client, locked.provider_id, locked.student_id);
+
+    const lockedActive = await repo.findActiveForApplication(applicationId, client);
+    if (lockedActive) {
+      throw err(
+        `This applicant already has an interview on ${formatInAppZone(lockedActive.slot_start)}. Use Reschedule to move it.`,
+        "INTERVIEW_EXISTS",
+        409,
+        { interview_id: Number(lockedActive.id), slot_start: lockedActive.slot_start },
+      );
+    }
+    const lockedConflicts = await repo.findConflicts({
+      slotStart: input.slot_start,
+      durationMinutes: duration,
+      providerId: locked.provider_id,
+      studentId: locked.student_id,
+      client,
+    });
+    if (lockedConflicts.length > 0) {
+      throw err(
+        "Time slot conflicts with an existing interview",
+        "SLOT_CONFLICT",
+        409,
+        { conflicts: lockedConflicts },
+      );
+    }
+
     const meetLink = event
       ? event.meetLink
       : online
         ? generateMeetLink()
         : null;
+    const normalizedNotes = input.notes === "" ? null : input.notes;
     const interview = await repo.createInterview(client, {
-      programId: context.program_id,
+      programId: locked.program_id,
       applicationId,
       slotStart: input.slot_start,
       durationMinutes: duration,
       mode: input.mode,
       meetLink,
-      notes: input.notes,
+      notes: normalizedNotes,
       createdBy: actor.id,
       calendarEventId: event?.eventId,
     });
 
     const when = formatInAppZone(input.slot_start);
     await notify(client, {
-      userId: context.student_id,
+      userId: locked.student_id,
       applicationId,
       interviewId: interview.id,
       kind: "interview_scheduled",
-      title: `Interview scheduled — ${context.program_title}`,
+      title: `Interview scheduled — ${locked.program_title}`,
       body:
-        `Your interview for "${context.program_title}" is on ${when} (${input.mode}).` +
+        `Your interview for "${locked.program_title}" is on ${when} (${input.mode}).` +
         (meetLink ? ` Join: ${meetLink}` : ""),
     });
 
@@ -311,8 +374,8 @@ export async function schedule(applicationId, actor, input) {
       calendar_link: event?.htmlLink ?? null,
     };
   } catch (e) {
-    await client.query("ROLLBACK");
-    // DB write failed after Google created the event — don't leave an orphan invite behind.
+    await client.query("ROLLBACK").catch(() => {});
+    // DB write or locked re-check failed after Google created the event — don't leave an orphan invite behind.
     if (event?.eventId)
       calendar.cancelInterviewEvent(event.eventId).catch(() => {});
     throw e;
@@ -350,6 +413,13 @@ export async function reschedule(interviewId, actor, input) {
   if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
   assertProvider(iv, actor);
 
+  if (BLOCKED_APP_STATUSES.includes(iv.application_status)) {
+    throw err(
+      `Cannot reschedule interview for an application in status "${iv.application_status}"`,
+      "INVALID_APPLICATION_STATUS",
+      409,
+    );
+  }
   if (!["scheduled", "reschedule_requested"].includes(iv.status)) {
     throw err(
       `Cannot reschedule in status "${iv.status}"`,
@@ -383,9 +453,12 @@ export async function reschedule(interviewId, actor, input) {
 
   // Move (or, for interviews made before Calendar was connected, create) the Google event first.
   const online = (input.mode ?? iv.mode) === "online";
+  const normalizedNotes =
+    input.notes === undefined ? undefined : input.notes === "" ? null : input.notes;
   let meetLink =
     online && !iv.meet_link ? generateMeetLink() : online ? iv.meet_link : null;
   let calendarEventId = iv.calendar_event_id;
+  let createdNewEventId = null;
   if (calendar.isConfigured()) {
     const ev = iv.calendar_event_id
       ? await calendar.updateInterviewEvent(iv.calendar_event_id, {
@@ -401,8 +474,11 @@ export async function reschedule(interviewId, actor, input) {
           start: input.slot_start,
           durationMinutes: duration,
           online,
-          notes: input.notes ?? iv.notes,
+          notes: normalizedNotes !== undefined ? normalizedNotes : iv.notes,
         });
+    if (!iv.calendar_event_id && ev?.eventId) {
+      createdNewEventId = ev.eventId;
+    }
     calendarEventId = ev.eventId;
     meetLink = online ? ev.meetLink || iv.meet_link : null;
   }
@@ -411,11 +487,46 @@ export async function reschedule(interviewId, actor, input) {
   const client = await getClient();
   try {
     await client.query("BEGIN");
-    const updated = await repo.updateInterview(client, iv.id, {
+    const locked = await repo.findByIdForUpdate(client, interviewId);
+    if (!locked) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
+    if (BLOCKED_APP_STATUSES.includes(locked.application_status)) {
+      throw err(
+        `Cannot reschedule interview for an application in status "${locked.application_status}"`,
+        "INVALID_APPLICATION_STATUS",
+        409,
+      );
+    }
+    if (!["scheduled", "reschedule_requested"].includes(locked.status)) {
+      throw err(
+        `Cannot reschedule in status "${locked.status}"`,
+        "INVALID_TRANSITION",
+        409,
+      );
+    }
+    await repo.lockParticipants(client, locked.provider_id, locked.student_id);
+
+    const lockedConflicts = await repo.findConflicts({
+      slotStart: input.slot_start,
+      durationMinutes: duration,
+      providerId: locked.provider_id,
+      studentId: locked.student_id,
+      excludeId: locked.id,
+      client,
+    });
+    if (lockedConflicts.length > 0) {
+      throw err(
+        "Time slot conflicts with an existing interview",
+        "SLOT_CONFLICT",
+        409,
+        { conflicts: lockedConflicts },
+      );
+    }
+
+    const updated = await repo.updateInterview(client, locked.id, {
       slot_start: input.slot_start,
       duration_minutes: duration,
       mode: input.mode,
-      notes: input.notes,
+      notes: normalizedNotes,
       status: "scheduled",
       reschedule_note: null,
       proposed_slot_start: null,
@@ -425,20 +536,24 @@ export async function reschedule(interviewId, actor, input) {
 
     const when = formatInAppZone(input.slot_start);
     await notify(client, {
-      userId: iv.student_id,
-      applicationId: iv.application_id,
-      interviewId: iv.id,
+      userId: locked.student_id,
+      applicationId: locked.application_id,
+      interviewId: locked.id,
       kind: "interview_rescheduled",
-      title: `Interview rescheduled — ${iv.program_title}`,
+      title: `Interview rescheduled — ${locked.program_title}`,
       body:
-        `Your interview for "${iv.program_title}" moved to ${when}.` +
+        `Your interview for "${locked.program_title}" moved to ${when}.` +
         (updated.meet_link ? ` Join: ${updated.meet_link}` : ""),
     });
 
     await client.query("COMMIT");
     return { interview: updated };
   } catch (e) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
+    // If reschedule created a brand-new Google Calendar event and the DB rolled back, clean it up.
+    if (createdNewEventId) {
+      calendar.cancelInterviewEvent(createdNewEventId).catch(() => {});
+    }
     throw e;
   } finally {
     client.release();
@@ -452,6 +567,13 @@ export async function requestSlot(interviewId, actor, input) {
   if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
   if (actor.role !== "student" || Number(iv.student_id) !== actor.id) {
     throw err("Not your interview", "FORBIDDEN", 403);
+  }
+  if (BLOCKED_APP_STATUSES.includes(iv.application_status)) {
+    throw err(
+      `Cannot request another slot for an application in status "${iv.application_status}"`,
+      "INVALID_APPLICATION_STATUS",
+      409,
+    );
   }
   if (iv.status !== "scheduled") {
     throw err(

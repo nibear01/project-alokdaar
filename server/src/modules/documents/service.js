@@ -23,6 +23,15 @@ const KIND_LABELS = {
 /** The Cloudinary folder a student's uploads are signed into. */
 export const ownFolder = (studentId) => `alokdaar/documents/${studentId}`;
 
+/** Strict ownership & path-safety check for Cloudinary public IDs. */
+export function isValidOwnPublicId(studentId, publicId) {
+  if (typeof publicId !== 'string') return false;
+  const re = new RegExp(`^alokdaar/documents/${studentId}/[A-Za-z0-9._-]+$`);
+  if (!re.test(publicId) || publicId.includes('..')) return false;
+  const leaf = publicId.slice(publicId.lastIndexOf('/') + 1);
+  return leaf !== '.' && leaf !== '..';
+}
+
 function assertOwnDocument(doc, user) {
   if (!doc || doc.deleted_at) throw err('Document not found', 'NOT_FOUND', 404);
   if (user.role === 'student' && Number(doc.student_id) !== user.id) {
@@ -59,33 +68,42 @@ export function requestUploadSign(user, data) {
  * `replace: true` (re-upload after reject, or Replace in the preview modal).
  */
 export async function registerUpload(user, data) {
-  if (data.file_url && !data.cloudinary_public_id) {
+  if (data.file_url) {
     if (process.env.NODE_ENV === 'production' || cloudinary.isConfigured()) {
       throw err('Direct file_url uploads are dev-only', 'CLOUDINARY_REQUIRED', 400);
     }
+    if (!ocr.isSafeHttpUrl(data.file_url)) {
+      throw err('Invalid file_url', 'VALIDATION_ERROR', 400);
+    }
+  }
+  if (!data.cloudinary_public_id && !data.file_url) {
+    throw err('cloudinary_public_id is required', 'CLOUDINARY_REQUIRED', 400);
   }
 
   // Only files signed into this student's own folder (see requestUploadSign) can be
-  // registered; otherwise a student could claim, read and — on Replace — delete
-  // another student's file.
-  if (data.cloudinary_public_id && !data.cloudinary_public_id.startsWith(`${ownFolder(user.id)}/`)) {
+  // registered; strict regex + no traversal prevents reading or deleting another student's file.
+  if (data.cloudinary_public_id && !isValidOwnPublicId(user.id, data.cloudinary_public_id)) {
     throw err('That file was not uploaded to your vault', 'FOREIGN_FILE', 403);
   }
 
-  const existing = await repo.findActive(user.id, data.kind);
-  if (existing && !data.replace) {
-    throw err(
-      `You already have a ${KIND_LABELS[data.kind]} — pass replace: true to supersede it`,
-      'DOCUMENT_EXISTS',
-      409,
-      { existing_id: existing.id, existing_status: existing.status },
-    );
-  }
+  const fileUrl = data.cloudinary_public_id
+    ? cloudinary.urlFor(data.cloudinary_public_id)
+    : data.file_url;
 
   const client = await getClient();
   let doc;
+  let existing;
   try {
     await client.query('BEGIN');
+    existing = await repo.findActive(user.id, data.kind, client, { forUpdate: true });
+    if (existing && !data.replace) {
+      throw err(
+        `You already have a ${KIND_LABELS[data.kind]} — pass replace: true to supersede it`,
+        'DOCUMENT_EXISTS',
+        409,
+        { existing_id: existing.id, existing_status: existing.status },
+      );
+    }
     if (existing) {
       await repo.supersede(client, existing.id);
       await repo.insertEvent(client, {
@@ -100,9 +118,7 @@ export async function registerUpload(user, data) {
       student_id: user.id,
       kind: data.kind,
       cloudinary_public_id: data.cloudinary_public_id,
-      file_url:
-        data.file_url ??
-        (data.cloudinary_public_id ? cloudinary.urlFor(data.cloudinary_public_id) : null),
+      file_url: fileUrl,
       file_name: data.file_name,
       mime_type: data.mime_type,
       file_size_bytes: data.file_size_bytes,
@@ -118,6 +134,13 @@ export async function registerUpload(user, data) {
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
+    if (e.code === '23505' && (e.constraint === 'uniq_documents_active' || String(e.message || '').includes('uniq_documents_active'))) {
+      throw err(
+        `You already have a ${KIND_LABELS[data.kind]} — pass replace: true to supersede it`,
+        'DOCUMENT_EXISTS',
+        409,
+      );
+    }
     throw e;
   } finally {
     client.release();
@@ -126,7 +149,9 @@ export async function registerUpload(user, data) {
   // fire-and-forget: OCR must never block the upload response
   runOcr(doc.id).catch((e) => console.error(`[documents] OCR for #${doc.id} failed:`, e));
 
-  if (existing?.cloudinary_public_id) cloudinary.destroy(existing.cloudinary_public_id);
+  if (existing?.cloudinary_public_id && existing.cloudinary_public_id !== data.cloudinary_public_id) {
+    cloudinary.destroy(existing.cloudinary_public_id);
+  }
 
   return doc;
 }
@@ -225,25 +250,28 @@ export async function getDocument(user, id) {
 /** Student resolves OCR mismatches (H1-4) → pending. Profile is never silently
  *  rewritten; the chosen value is recorded for the admin to see (RULES §2). */
 export async function confirmMismatch(user, id, { resolutions }) {
-  const doc = await repo.findById(id);
-  assertOwnDocument(doc, user);
   if (user.role !== 'student') throw err('Only the student can confirm', 'FORBIDDEN', 403);
-  if (doc.status !== 'action_required') {
-    throw err(`Cannot confirm a ${doc.status} document`, 'INVALID_STATUS', 409);
-  }
-
-  const mismatch = doc.mismatch.map((m) => ({ ...m, resolution: resolutions[m.field] ?? m.resolution }));
-  const unresolved = mismatch.filter((m) => !m.resolution).map((m) => m.field);
-  if (unresolved.length) {
-    throw err('Every mismatched field needs a resolution', 'UNRESOLVED_FIELDS', 400, {
-      fields: unresolved,
-    });
-  }
 
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const doc = await repo.findById(id, client, { forUpdate: true });
+    assertOwnDocument(doc, user);
+    if (doc.superseded_at) throw err('Document not found', 'NOT_FOUND', 404);
+    if (doc.status !== 'action_required') {
+      throw err(`Cannot confirm a ${doc.status} document`, 'INVALID_STATUS', 409);
+    }
+
+    const mismatch = doc.mismatch.map((m) => ({ ...m, resolution: resolutions[m.field] ?? m.resolution }));
+    const unresolved = mismatch.filter((m) => !m.resolution).map((m) => m.field);
+    if (unresolved.length) {
+      throw err('Every mismatched field needs a resolution', 'UNRESOLVED_FIELDS', 400, {
+        fields: unresolved,
+      });
+    }
+
     const updated = await repo.saveMismatchResolution(client, id, mismatch);
+    if (!updated) throw err('Document status changed', 'INVALID_STATUS', 409);
     await repo.insertEvent(client, {
       documentId: id,
       from: 'action_required',
@@ -277,6 +305,10 @@ export async function recheckIdentityDocument(studentId) {
     await client.query('BEGIN');
     const resolved = (doc.mismatch || []).map((m) => ({ ...m, resolution: 'document' }));
     const updated = await repo.saveMismatchResolution(client, doc.id, resolved);
+    if (!updated) {
+      await client.query('ROLLBACK');
+      return null;
+    }
     await repo.insertEvent(client, {
       documentId: doc.id, from: 'action_required', to: 'pending', actorId: studentId,
       note: 'resolved_in_onboarding',
@@ -334,20 +366,21 @@ export async function adminQueue(filters) {
 }
 
 async function adminDecide(admin, id, { status, reason, noteForEvent }) {
-  const doc = await repo.findById(id);
-  if (!doc || doc.deleted_at || doc.superseded_at) throw err('Document not found', 'NOT_FOUND', 404);
-  if (!['pending', 'action_required'].includes(doc.status)) {
-    throw err(`Document is already ${doc.status}`, 'INVALID_STATUS', 409);
-  }
-
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    const doc = await repo.findById(id, client, { forUpdate: true });
+    if (!doc || doc.deleted_at || doc.superseded_at) throw err('Document not found', 'NOT_FOUND', 404);
+    if (!['pending', 'action_required'].includes(doc.status)) {
+      throw err(`Document is already ${doc.status}`, 'INVALID_STATUS', 409);
+    }
+
     const updated = await repo.decide(client, id, {
       status,
       reviewerId: admin.id,
       rejectReason: reason,
     });
+    if (!updated) throw err('Document status changed', 'INVALID_STATUS', 409);
     await repo.insertEvent(client, {
       documentId: id,
       from: doc.status,

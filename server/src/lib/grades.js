@@ -42,12 +42,14 @@ export function admittedGroups(levels) {
  */
 export function gradeCriteriaError(criteria = {}) {
   const { school, tertiary } = admittedGroups(criteria.education_levels);
-  const hasCgpa = criteria.min_cgpa !== undefined && criteria.min_cgpa !== null;
-  const hasGpa = criteria.min_gpa !== undefined && criteria.min_gpa !== null;
   const set = (k) => criteria[k] !== undefined && criteria[k] !== null;
+  const hasCgpa = set('min_cgpa');
+  const hasGpa = set('min_gpa');
+  const hasRenewalCgpa = set('renewal_min_cgpa');
+  const hasRenewalGpa = set('renewal_min_gpa');
   // renewal thresholds follow the same scale rules as the eligibility minimums
-  if (set('renewal_min_cgpa') && !tertiary) return 'This programme is only for SSC/HSC students — set a renewal GPA (out of 5), not a CGPA.';
-  if (set('renewal_min_gpa') && !school) return 'This programme is only for diploma/university students — set a renewal CGPA (out of 4), not a GPA.';
+  if (hasRenewalCgpa && !tertiary) return 'This programme is only for SSC/HSC students — set a renewal GPA (out of 5), not a CGPA.';
+  if (hasRenewalGpa && !school) return 'This programme is only for diploma/university students — set a renewal CGPA (out of 4), not a GPA.';
   if (hasCgpa && !tertiary) return 'This programme is only for SSC/HSC students — set a minimum GPA (out of 5), not a CGPA.';
   if (hasGpa && !school) return 'This programme is only for diploma/university students — set a minimum CGPA (out of 4), not a GPA.';
   // Admits both groups: one threshold alone would let the other group in with no grade check.
@@ -55,6 +57,11 @@ export function gradeCriteriaError(criteria = {}) {
     return hasCgpa
       ? 'This programme also admits SSC/HSC students — set their minimum GPA (out of 5) too (0 = no minimum).'
       : 'This programme also admits diploma/university students — set their minimum CGPA (out of 4) too (0 = no minimum).';
+  }
+  if (school && tertiary && hasRenewalCgpa !== hasRenewalGpa) {
+    return hasRenewalCgpa
+      ? 'This programme also admits SSC/HSC students — set their renewal GPA (out of 5) too (0 = no minimum).'
+      : 'This programme also admits diploma/university students — set their renewal CGPA (out of 4) too (0 = no minimum).';
   }
   return null;
 }

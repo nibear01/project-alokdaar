@@ -156,9 +156,10 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
   const [rows, setRows] = useState([{ amount: defaultAmount ? String(Number(defaultAmount)) : '', due_date: todayIso() }]);
   const { busy, error, run } = useSubmit(onDone);
 
+  const clampedMonths = Math.max(0, Math.min(36, Math.trunc(Number(months) || 0)));
   const plan = useMemo(() => (mode === 'equal'
-    ? Array.from({ length: Math.max(0, Math.min(36, Number(months) || 0)) }, (_, i) => ({ amount: Number(amount), due_date: start ? addMonths(start, i) : '' }))
-    : rows.map((r) => ({ amount: Number(r.amount), due_date: r.due_date }))), [mode, months, amount, start, rows]);
+    ? Array.from({ length: clampedMonths }, (_, i) => ({ amount: Number(amount), due_date: start ? addMonths(start, i) : '' }))
+    : rows.map((r) => ({ amount: Number(r.amount), due_date: r.due_date }))), [mode, clampedMonths, amount, start, rows]);
   const total = plan.reduce((s, r) => s + (Number.isFinite(r.amount) ? r.amount : 0), 0);
   const valid = plan.length > 0 && plan.every((r) => r.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.due_date));
 
@@ -166,7 +167,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
     () => api(`/applications/${applicationId}/installments`, {
       method: 'POST',
       body: mode === 'equal'
-        ? { months: Number(months), amount: Number(amount), start_date: start }
+        ? { months: clampedMonths, amount: Number(amount), start_date: start }
         : { custom: plan },
     }),
     t('disbursements:schedule.done'),

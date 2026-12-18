@@ -74,6 +74,19 @@ export default function StudentInterviews() {
   const laterUpcoming = upcoming.slice(1);
   const past = list.filter((i) => !upcoming.includes(i)).reverse();
 
+  const openRequest = (iv) => {
+    setWhen('');
+    setNote('');
+    setFailure(null);
+    setRequesting(iv);
+  };
+  const closeRequest = () => {
+    setRequesting(null);
+    setWhen('');
+    setNote('');
+    setFailure(null);
+  };
+
   const request = async () => {
     setFailure(null);
     // Typed dates can bypass the picker's min — never send a time in the past.
@@ -82,7 +95,7 @@ export default function StudentInterviews() {
     try {
       await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: fromDhakaInput(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
       toast(t('review:student.requested'));
-      setRequesting(null); setWhen(''); setNote('');
+      closeRequest();
       reload();
     } catch (err) { setFailure(err); } finally { setBusy(false); }
   };
@@ -104,7 +117,9 @@ export default function StudentInterviews() {
                 <div className="mt-5"><Countdown at={next.slot_start} /></div>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {next.meet_link && <Button variant="amber" href={next.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
-                  <Button variant="ghost" className="bg-white/10 text-white hover:bg-white/20" onClick={() => setRequesting(next)}>{t('review:student.request')}</Button>
+                  {next.status === 'scheduled' && (
+                    <Button variant="ghost" className="bg-white/10 text-white hover:bg-white/20" onClick={() => openRequest(next)}>{t('review:student.request')}</Button>
+                  )}
                 </div>
                 {next.notes && <p className="mt-4 rounded-xl bg-white/10 p-3 text-sm">{next.notes}</p>}
                 {next.proposed_slot_start && <p className="mt-3 text-xs text-amber">{t('review:interviews.proposed', { when: formatDateTime(next.proposed_slot_start) })}</p>}
@@ -123,7 +138,7 @@ export default function StudentInterviews() {
                       </div>
                       <StatusPill status={i.status} />
                       {i.meet_link && <Button size="sm" variant="outline" href={i.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
-                      {i.status === 'scheduled' && <Button size="sm" variant="ghost" onClick={() => setRequesting(i)}>{t('review:student.request')}</Button>}
+                      {i.status === 'scheduled' && <Button size="sm" variant="ghost" onClick={() => openRequest(i)}>{t('review:student.request')}</Button>}
                     </li>
                   ))}
                 </ul>
@@ -153,10 +168,10 @@ export default function StudentInterviews() {
         </div>
       )}
 
-      <Dialog open={Boolean(requesting)} onClose={() => setRequesting(null)} title={t('review:student.requestTitle')} icon="calendar"
+      <Dialog open={Boolean(requesting)} onClose={closeRequest} title={t('review:student.requestTitle')} icon="calendar"
         footer={(
           <>
-            <Button variant="outline" onClick={() => setRequesting(null)}>{t('actions.cancel')}</Button>
+            <Button variant="outline" onClick={closeRequest}>{t('actions.cancel')}</Button>
             <Button loading={busy} disabled={!when} onClick={request}>{t('review:student.send')}</Button>
           </>
         )}>

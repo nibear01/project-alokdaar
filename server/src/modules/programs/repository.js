@@ -37,38 +37,73 @@ export async function findProgramById(id) {
   return rows[0] || null;
 }
 
-export async function updateProgram(id, data) {
-  const { rows } = await query(
+export async function findProgramByIdForUpdate(client, id) {
+  const { rows } = await client.query(`SELECT ${COLS} FROM programs WHERE id = $1 FOR UPDATE`, [id]);
+  return rows[0] || null;
+}
+
+export async function updateProgram(id, data, client = null) {
+  const exec = client ? client.query.bind(client) : query;
+  const sets = [];
+  const where = ['id = $1', `status <> 'closed'`];
+  const params = [id];
+  const has = (k) => Object.prototype.hasOwnProperty.call(data, k) && data[k] !== undefined;
+
+  if (has('title')) {
+    params.push(data.title);
+    sets.push(`title = $${params.length}`);
+  }
+  if (has('description')) {
+    params.push(data.description);
+    sets.push(`description = $${params.length}`);
+  }
+  if (has('criteria')) {
+    params.push(JSON.stringify(data.criteria));
+    sets.push(`criteria = $${params.length}::jsonb`);
+  }
+  if (has('total_fund')) {
+    params.push(data.total_fund);
+    sets.push(`total_fund = $${params.length}`);
+  }
+  if (has('amount_per_student')) {
+    params.push(data.amount_per_student);
+    sets.push(`amount_per_student = $${params.length}`);
+  }
+  if (has('seats')) {
+    params.push(data.seats);
+    const p = `$${params.length}`;
+    sets.push(`seats = ${p}`);
+    // keep available seats in step: shift by the change in total seats
+    // (right-hand "seats" is the old value inside UPDATE)
+    sets.push(`seats_available = COALESCE(seats_available, seats) + (${p} - seats)`);
+    where.push(`COALESCE(seats_available, seats) + (${p} - seats) >= 0`);
+  }
+  if (has('required_docs')) {
+    params.push(JSON.stringify(data.required_docs));
+    sets.push(`required_docs = $${params.length}::jsonb`);
+  }
+  // Nullable fields: explicit null clears the column; omitted/undefined leaves it untouched.
+  if (has('deadline')) {
+    params.push(data.deadline);
+    sets.push(`deadline = $${params.length}`);
+  }
+  if (has('location_district')) {
+    params.push(data.location_district);
+    sets.push(`location_district = $${params.length}`);
+  }
+  if (has('education_level')) {
+    params.push(data.education_level);
+    sets.push(`education_level = $${params.length}`);
+  }
+
+  sets.push('updated_at = now()');
+
+  const { rows } = await exec(
     `UPDATE programs SET
-       title = COALESCE($2, title),
-       description = COALESCE($3, description),
-       criteria = COALESCE($4::jsonb, criteria),
-       total_fund = COALESCE($5, total_fund),
-       amount_per_student = COALESCE($6, amount_per_student),
-       seats = COALESCE($7, seats),
-       -- keep available seats in step: shift by the change in total seats
-       -- (right-hand "seats" is the old value inside UPDATE)
-       seats_available = COALESCE(seats_available, seats) + (COALESCE($7, seats) - seats),
-       required_docs = COALESCE($8::jsonb, required_docs),
-       deadline = COALESCE($9, deadline),
-       location_district = COALESCE($10, location_district),
-       education_level = COALESCE($11, education_level),
-       updated_at = now()
-     WHERE id = $1
+       ${sets.join(',\n       ')}
+     WHERE ${where.join(' AND ')}
      RETURNING ${COLS}`,
-    [
-      id,
-      data.title ?? null,
-      data.description ?? null,
-      data.criteria !== undefined ? JSON.stringify(data.criteria) : null,
-      data.total_fund ?? null,
-      data.amount_per_student ?? null,
-      data.seats ?? null,
-      data.required_docs !== undefined ? JSON.stringify(data.required_docs) : null,
-      data.deadline ?? null,
-      data.location_district ?? null,
-      data.education_level ?? null,
-    ],
+    params,
   );
   return rows[0] || null;
 }

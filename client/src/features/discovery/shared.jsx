@@ -6,7 +6,7 @@
  *          eligibility badge (exact failed criterion), programme card (grid +
  *          list variants), bookmark toggle, document-kind labels.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -58,6 +58,7 @@ export function EligibilityBadge({ eligibility, className, block = false }) {
 export function DaysLeftPill({ days }) {
   const { t } = useTranslation();
   if (days == null) return null;
+  if (days < 0) return <Pill tone="neutral">{t('discovery:card.closed')}</Pill>;
   return <Pill tone={days <= 7 ? 'warn' : 'neutral'}>{t('discovery:card.daysLeft', { count: days, n: formatNumber(days) })}</Pill>;
 }
 
@@ -67,6 +68,10 @@ export function BookmarkButton({ program, onChange, className, withLabel = false
   const toast = useToast();
   const [saved, setSaved] = useState(Boolean(program.bookmarked));
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setSaved(Boolean(program.bookmarked));
+  }, [program.id, program.bookmarked]);
 
   const toggle = async (e) => {
     e.preventDefault();

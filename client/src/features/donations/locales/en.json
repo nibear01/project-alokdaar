@@ -64,6 +64,11 @@
     "verifiedProvider": "Verified provider",
     "publicLedger": "Public ledger",
     "publicLedgerBody": "The latest anonymised ledger entries. Each row carries the start of its chain hash.",
+    "entryType": {
+      "disbursement": "Payment",
+      "edit": "Correction",
+      "void": "Void"
+    },
     "ledgerEmpty": "No disbursements recorded yet.",
     "emptyBody": "Every open campaign is fully funded right now. The general fund sends your gift where it is needed most."
   },
@@ -117,6 +122,8 @@
     "pendingBody": "We haven't received the gateway's confirmation yet. Nothing has been credited — we'll email you once it arrives.",
     "failedTitle": "Payment failed",
     "failedBody": "The payment was cancelled or declined. You have not been charged.",
+    "cancelledTitle": "Payment cancelled",
+    "cancelledBody": "You cancelled the payment before completing it. You have not been charged.",
     "amount": "Amount",
     "type": "Type",
     "receiptNo": "Receipt no.",
@@ -179,7 +186,10 @@
     "payNow": "Pay this month",
     "nextDue": "next due {{date}}",
     "monthsPaid_one": "{{n}} month paid",
-    "monthsPaid_other": "{{n}} months paid"
+    "monthsPaid_other": "{{n}} months paid",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}"
   },
   "impact": {
     "subtitle": "What your donations achieved — anonymised, never a student's private data.",

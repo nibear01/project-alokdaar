@@ -27,17 +27,33 @@ const USER_FIELDS = ['name', 'phone'];
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
 
 const opt = (max) => z.string().trim().max(max).nullable().optional();
+
+/** Reject calendar-invalid YYYY-MM-DD strings like 2020-02-31 that V8 silently rolls over (#36). */
+export function isValidCalendarDate(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 /** Identity fields, shared with the onboarding endpoint. */
 export const identitySchema = {
-  date_of_birth: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
-    .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v) < new Date(), 'Not a valid date of birth')
-    .nullable().optional().or(z.literal('')),
+  date_of_birth: z.union([
+    z.literal(''),
+    z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+      .refine((v) => isValidCalendarDate(v) && new Date(`${v}T00:00:00Z`) < new Date(), 'Not a valid date of birth'),
+  ]).nullable().optional(),
   father_name: opt(120),
   mother_name: opt(120),
-  id_kind: z.enum(['nid', 'birth_certificate']).nullable().optional(),
-  id_number: z.string().trim().regex(/^\d{10,17}$/, 'Digits only, 10 to 17 of them').nullable().optional().or(z.literal('')),
+  id_kind: z.union([z.enum(['nid', 'birth_certificate']), z.literal('').transform(() => null)]).nullable().optional(),
+  id_number: z.union([
+    z.literal(''),
+    z.string()
+      .transform((v) => v.replace(/\s+/g, ''))
+      .refine((v) => v === '' || /^\d{10,17}$/.test(v), 'Digits only, 10 to 17 of them'),
+  ]).nullable().optional(),
 };
-const requestSchema = z.object({
+export const requestSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().regex(/^\+?[0-9\s\-()]{7,20}$/, 'Invalid phone number').nullable().optional().or(z.literal('')),
   district: opt(100),

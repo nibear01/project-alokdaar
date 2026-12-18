@@ -18,6 +18,11 @@ export const slotCreateSchema = z.object({
 export const slotQuerySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
+  exclude_id: z.coerce.number().int().positive().optional(),
+  excludeId: z.coerce.number().int().positive().optional(),
+  student_id: z.coerce.number().int().positive().optional(),
+  studentId: z.coerce.number().int().positive().optional(),
+  application_id: z.coerce.number().int().positive().optional(),
 });
 
 /** New interview form — direct datetime (picked from expanded weekly slots) */
@@ -25,14 +30,14 @@ export const interviewCreateSchema = z.object({
   slot_start: z.string().datetime({ offset: true }),
   duration_minutes: z.number().int().min(5).max(480).optional(),
   mode: z.enum(['online', 'in_person', 'phone']).default('online'),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
 });
 
 export const rescheduleSchema = z.object({
   slot_start: z.string().datetime({ offset: true }),
   duration_minutes: z.number().int().min(5).max(480).optional(),
   mode: z.enum(['online', 'in_person', 'phone']).optional(),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
 });
 
 /** FR-RS-09 student asks for another slot */

@@ -12,8 +12,14 @@ function err(message, code, status = 400, details) {
 }
 
 /** Re-score every student (or one) — provider/admin button + future cron hook. */
-export async function recompute({ student_id }) {
-  const inputs = await repo.scoringInputs(student_id);
+export async function recompute(user, { student_id } = {}) {
+  const providerId = user?.role === 'provider' ? user.id : null;
+  if (providerId && student_id) {
+    if (!(await repo.isProviderScholar(providerId, student_id))) {
+      throw err('Student is not one of your scholars', 'FORBIDDEN', 403);
+    }
+  }
+  const inputs = await repo.scoringInputs({ studentId: student_id, providerId });
   const summary = { scored: 0, high: 0, medium: 0, low: 0 };
   for (const row of inputs) {
     const result = scoreStudent(row.academic, row.household);
@@ -39,10 +45,15 @@ async function loadCase(user, id) {
 }
 
 export async function listCases(user, filters) {
-  const rows = await repo.listCases({ ...filters, providerId: user.role === 'provider' ? user.id : null });
+  const providerId = user.role === 'provider' ? user.id : null;
+  const [rows, counts] = await Promise.all([
+    repo.listCases({ ...filters, providerId }),
+    repo.levelCounts(providerId),
+  ]);
   const total = rows.length ? Number(rows[0].total_count) : 0;
   return {
     items: rows.map(({ total_count, ...c }) => c),
+    counts,
     page: filters.page,
     limit: filters.limit,
     total,

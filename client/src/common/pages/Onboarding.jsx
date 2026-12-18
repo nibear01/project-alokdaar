@@ -52,10 +52,11 @@ function fromOcr(f = {}) {
 function StepId({ existing, onRead, onNext }) {
   const { t } = useTranslation();
   const input = useRef(null);
-  const [stage, setStage] = useState(existing ? 'done' : 'idle'); // idle | uploading | reading | done
+  const existingReady = Boolean(existing && existing.status !== 'processing');
+  const [stage, setStage] = useState(existingReady ? 'done' : 'idle'); // idle | uploading | reading | done
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
-  const [count, setCount] = useState(existing ? Object.keys(fromOcr(existing.ocr_fields)).length : 0);
+  const [count, setCount] = useState(existingReady ? Object.keys(fromOcr(existing.ocr_fields)).length : 0);
 
   const pick = async (file) => {
     setError(null);
@@ -79,7 +80,7 @@ function StepId({ existing, onRead, onNext }) {
       setStage('done');
     } catch (e) {
       setError(e.message);
-      setStage(existing ? 'done' : 'idle');
+      setStage(existingReady ? 'done' : 'idle');
     }
   };
 
@@ -292,8 +293,10 @@ export default function Onboarding() {
       let ocrValues = {};
       if (idDoc) {
         const { document } = await api(`/documents/${idDoc.id}`);
+        // Always record an existing active ID document (including status === 'processing')
+        // so re-uploading sends replace: true instead of failing with 409 DOCUMENT_EXISTS (#38).
+        setExisting(document);
         if (document.status !== 'processing') {
-          setExisting(document);
           ocrValues = fromOcr(document.ocr_fields);
         }
       }

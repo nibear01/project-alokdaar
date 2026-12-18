@@ -76,7 +76,7 @@ router.get(
 router.post(
   '/donations/sslcommerz/return',
   async (req, res) => {
-    const client = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const client = service.primaryClientUrl();
     const tranId = typeof req.body?.tran_id === 'string' ? req.body.tran_id.slice(0, 64) : '';
     const donation = tranId ? await service.findForReturn(tranId).catch(() => null) : null;
     if (!donation) return res.redirect(303, `${client}/donate`);
@@ -118,16 +118,18 @@ router.post(
 router.get(
   '/donations/shurjopay/return',
   async (req, res) => {
-    const client = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const client = service.primaryClientUrl();
     const spOrderId = typeof req.query.order_id === 'string' ? req.query.order_id.slice(0, 64) : '';
+    let donation = spOrderId ? await service.findForShurjopayReturn(spOrderId).catch(() => null) : null;
     try {
-      const { donation } = await service.settleShurjopay(spOrderId);
-      if (!donation) return res.redirect(302, `${client}/donate`);
-      return res.redirect(302, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
+      const settled = await service.settleShurjopay(spOrderId);
+      if (settled?.donation) donation = settled.donation;
     } catch (e) {
+      // The verifying screen keeps polling and retries ShurjoPay verification server-side.
       console.error('[donations] ShurjoPay return failed:', e.cause?.code || e.message);
-      return res.redirect(302, `${client}/donate`);
     }
+    if (!donation) return res.redirect(302, `${client}/donate`);
+    return res.redirect(302, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
   },
 );
 
@@ -223,6 +225,7 @@ router.get(
     if (result.csv !== undefined) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="donations.csv"');
+      res.setHeader('Cache-Control', 'no-store');
       return res.send(result.csv);
     }
     res.json(result);

@@ -27,13 +27,34 @@ function validate(schema, data) {
   return result.data;
 }
 
-const summarySchema = z.object({
+export const summarySchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   provider_id: z.coerce.number().int().positive().optional(),
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
   format: z.enum(['json', 'csv']).default('json'),
+}).refine((f) => !f.from || !f.to || Date.parse(f.from) <= Date.parse(f.to), {
+  message: '"from" must be on or before "to"',
+  path: ['from'],
 });
+
+/** Quote every cell; neutralize leading spreadsheet formula triggers (=, +, -, @, tab, CR). */
+export function csvCell(v) {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function buildImpactCsv(rows) {
+  const lines = [
+    'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',
+    ...rows.map((r) => [
+      r.district, r.students_supported, r.funds_committed, r.funds_disbursed,
+      r.funds_raised, r.unfunded_eligible, r.donations,
+    ].map(csvCell).join(',')),
+  ];
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
 
 /** GET /api/impact/public — landing headline numbers, no auth (FR-IM-06) */
 router.get('/impact/public', handle(async (_req, res) => {
@@ -56,15 +77,10 @@ router.get(
       to: f.to ?? null,
     });
     if (f.format === 'csv') {
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const csv = [
-        'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',
-        ...rows.map((r) => [r.district, r.students_supported, r.funds_committed, r.funds_disbursed,
-          r.funds_raised, r.unfunded_eligible, r.donations].map(esc).join(',')),
-      ].join('\n');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="impact-by-district.csv"');
-      return res.send(csv);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(buildImpactCsv(rows));
     }
     res.json({ by_district: rows });
   }),

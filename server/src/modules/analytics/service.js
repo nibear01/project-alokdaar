@@ -33,7 +33,12 @@ export function resolveRange(f, today = zonedDate(Date.now())) {
 
 const rate = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);
 
-/** Totals across the programme rows (each application belongs to one programme, so sums are exact). */
+/**
+ * Totals across the programme rows (each application belongs to one programme, so sums are exact).
+ * Note: applications, approved, rejected and disbursed reflect the active region + date filters;
+ * total_fund, fund_raised and disbursed_to_date are programme-level totals across matched programmes
+ * so fund utilization (disbursed_to_date / total_fund) stays consistent under region filters.
+ */
 export function computeKpis(programs) {
   const sum = (k) => programs.reduce((acc, p) => acc + Number(p[k] || 0), 0);
   const approved = sum('approved');
@@ -191,7 +196,7 @@ function niceMax(v) {
 }
 
 function barChart(doc, { x, y, w, h, title, rows, value, format, color, granularity }) {
-  doc.font('Helvetica-Bold').fontSize(10).fillColor(C.ink).text(title, x, y);
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(C.ink).text(title, x, y, { width: w, lineBreak: false });
   const top = y + 18;
   const left = x + 44;
   const plotW = w - 44;
@@ -201,20 +206,29 @@ function barChart(doc, { x, y, w, h, title, rows, value, format, color, granular
   for (let i = 0; i <= 2; i += 1) {
     const gy = top + plotH - (plotH * i) / 2;
     doc.moveTo(left, gy).lineTo(left + plotW, gy).lineWidth(0.5).strokeColor(C.line).stroke();
-    doc.text(format((max * i) / 2), x, gy - 4, { width: 40, align: 'right' });
+    doc.text(format((max * i) / 2), x, gy - 4, { width: 40, align: 'right', lineBreak: false });
   }
   if (!rows.length) return;
   const slot = plotW / rows.length;
-  const bw = Math.max(2, Math.min(28, slot * 0.7));
-  const every = Math.ceil(rows.length / 12);
+  // Keep bar width strictly within its slot when bucket count is large (up to ~157 weekly buckets).
+  const bw = Math.max(0.6, Math.min(28, slot * 0.7));
+  const labelW = 30;
+  const maxLabels = Math.max(2, Math.floor(plotW / labelW));
+  const every = Math.max(1, Math.ceil(rows.length / maxLabels));
+  let lastRight = -Infinity;
   rows.forEach((r, i) => {
     const v = value(r);
     const bh = (v / max) * plotH;
     const bx = left + i * slot + (slot - bw) / 2;
     if (bh > 0) doc.rect(bx, top + plotH - bh, bw, bh).fillColor(color).fill();
     if (i % every === 0) {
-      doc.fillColor(C.muted).fontSize(6.5)
-        .text(periodLabel(r.period, granularity), left + i * slot - 6, top + plotH + 4, { width: slot + 12, align: 'center' });
+      const cx = left + i * slot + slot / 2;
+      const lx = Math.max(left - 4, Math.min(left + plotW - labelW + 4, cx - labelW / 2));
+      if (lx >= lastRight + 2) {
+        doc.fillColor(C.muted).fontSize(6.5)
+          .text(periodLabel(r.period, granularity), lx, top + plotH + 4, { width: labelW, align: 'center', lineBreak: false });
+        lastRight = lx + labelW;
+      }
     }
   });
 }
@@ -267,7 +281,12 @@ function table(doc, { x, y, columns, rows, bottom }) {
 /** Render the report to a PDF Buffer (A4 portrait). */
 export function buildPdf(report, meta = {}) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: 'Alokdaar analytics report', Author: 'Alokdaar' } });
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 40, bottom: 50, left: 40, right: 40 },
+      bufferPages: true,
+      info: { Title: 'Alokdaar analytics report', Author: 'Alokdaar' },
+    });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -277,20 +296,28 @@ export function buildPdf(report, meta = {}) {
     const X = 40;
     const W = doc.page.width - 80;
     const bottom = doc.page.height - 50;
+    let y = 86;
+    const ensureSpace = (needed) => {
+      if (y + needed > bottom) {
+        doc.addPage();
+        y = doc.page.margins.top;
+      }
+    };
 
     // Header
     doc.rect(0, 0, doc.page.width, 70).fillColor(C.brand).fill();
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('Alokdaar', X, 20);
-    doc.font('Helvetica').fontSize(10).text(latin(meta.title || 'Analytics report'), X, 44);
-    doc.fontSize(8).text(`Generated ${latin(meta.generatedLabel || report.generated_at)}`, X, 24, { width: W, align: 'right' });
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(18).text('Alokdaar', X, 20, { lineBreak: false });
+    doc.font('Helvetica').fontSize(10).text(latin(meta.title || 'Analytics report'), X, 44, { width: W, lineBreak: false });
+    doc.fontSize(8).text(`Generated ${latin(meta.generatedLabel || report.generated_at)}`, X, 24, { width: W, align: 'right', lineBreak: false });
 
     // Filters
-    let y = 86;
+    ensureSpace(20);
     doc.fillColor(C.muted).font('Helvetica').fontSize(8.5);
     doc.text(`Date range: ${f.from} to ${f.to}   |   Programmes: ${latin(meta.programLabel || 'All programmes')}   |   Regions: ${latin(f.districts.length ? f.districts.join(', ') : 'All regions')}`, X, y, { width: W });
     y = doc.y + 12;
 
     // KPI tiles
+    ensureSpace(74);
     const tiles = [
       ['Applications', String(k.applications), `${k.programs} programmes`],
       ['Approval rate', pctText(k.approval_rate), `${k.approved} approved / ${k.rejected} rejected`],
@@ -301,13 +328,14 @@ export function buildPdf(report, meta = {}) {
     tiles.forEach(([label, value, sub], i) => {
       const tx = X + i * (tw + 8);
       doc.roundedRect(tx, y, tw, 58, 6).lineWidth(0.8).strokeColor(C.line).stroke();
-      doc.fillColor(C.muted).font('Helvetica').fontSize(7.5).text(label.toUpperCase(), tx + 8, y + 8, { width: tw - 16 });
+      doc.fillColor(C.muted).font('Helvetica').fontSize(7.5).text(label.toUpperCase(), tx + 8, y + 8, { width: tw - 16, lineBreak: false });
       doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(14).text(value, tx + 8, y + 21, { width: tw - 16, lineBreak: false, ellipsis: true });
       doc.fillColor(C.muted).font('Helvetica').fontSize(7).text(latin(sub), tx + 8, y + 41, { width: tw - 16, lineBreak: false, ellipsis: true });
     });
     y += 74;
 
     // Charts
+    ensureSpace(146);
     const cw = (W - 16) / 2;
     const unit = f.granularity === 'week' ? 'per week' : 'per month';
     barChart(doc, { x: X, y, w: cw, h: 130, title: `Applications ${unit}`, rows: report.series,
@@ -318,7 +346,8 @@ export function buildPdf(report, meta = {}) {
     y += 146;
 
     // By programme
-    doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(11).text('By programme', X, y);
+    ensureSpace(60);
+    doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(11).text('By programme', X, y, { lineBreak: false });
     y = table(doc, {
       x: X, y: y + 16, bottom,
       columns: [
@@ -336,8 +365,8 @@ export function buildPdf(report, meta = {}) {
 
     // By region
     y += 18;
-    if (y + 60 > bottom) { doc.addPage(); y = doc.page.margins.top; }
-    doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(11).text('By region (student district)', X, y);
+    ensureSpace(60);
+    doc.fillColor(C.ink).font('Helvetica-Bold').fontSize(11).text('By region (student district)', X, y, { lineBreak: false });
     table(doc, {
       x: X, y: y + 16, bottom,
       columns: [

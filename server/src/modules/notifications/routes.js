@@ -88,8 +88,9 @@ router.post(
 );
 
 /**
- * POST /api/notifications/sms/inbound — SMS gateway webhook (no JWT; optional
- * shared secret via SMS_WEBHOOK_SECRET). "STATUS <application_id>" → SMS reply.
+ * POST /api/notifications/sms/inbound — SMS gateway webhook (no JWT; shared
+ * secret via SMS_WEBHOOK_SECRET in header/body, required in production).
+ * "STATUS <application_id>" → SMS reply.
  */
 router.post(
   '/sms/inbound',

@@ -18,15 +18,15 @@ import MoreMenu from '../../common/components/MoreMenu.jsx';
 import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
-import { formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
+import { APP_TIME_ZONE, formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS } from '../../common/lib/districts.js';
 import { admittedGroups } from '../../common/lib/grades.js';
 import { useAreaBase } from './shared.jsx';
 
-/** YYYY-MM-DD in the user's local time zone (what <input type=date> uses). */
-function localDateString(d) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** YYYY-MM-DD in Bangladesh time (Asia/Dhaka) — avoids UTC off-by-one shifts west of UTC. */
+function dhakaDateString(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE });
 }
 
 /** amount per student × seats, or '' while either is empty. */
@@ -154,6 +154,14 @@ export function ProgrammeForm() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
   const [origDeadline, setOrigDeadline] = useState('');
+  // If POST /programs succeeds before /publish fails, keep the created draft id so retries PATCH + publish it.
+  const [createdId, setCreatedId] = useState(null);
+
+  useEffect(() => {
+    setCreatedId(null);
+  }, [id]);
+
+  const effectiveId = id || createdId;
 
   // Published programmes stay editable within guard rails enforced by the API (programs/service.js).
   const program = existing.data?.program ?? existing.data;
@@ -162,23 +170,24 @@ export function ProgrammeForm() {
   const approved = program ? Number(program.seats) - Number(program.seats_available ?? program.seats) : 0;
   const disbursed = Number(program?.fund_disbursed || 0);
   const amountLocked = live && approved > 0;
-  // Earliest selectable deadline = today (local date). A programme starts when it is created/published,
+  // Earliest selectable deadline = today in Asia/Dhaka. A programme starts when it is created/published,
   // so its deadline can never be before that day. The API enforces the same rule.
-  const today = localDateString(new Date());
+  const today = dhakaDateString(new Date());
   const [deadlineError, setDeadlineError] = useState(null);
 
   useEffect(() => {
     const p = existing.data?.program ?? existing.data;
     if (!p?.id) return;
     const c = p.criteria || {};
+    const dl = dhakaDateString(p.deadline);
     setForm({
       title: p.title, description: p.description || '', total_fund: Number(p.total_fund) || '', amount_per_student: Number(p.amount_per_student) || '',
-      seats: p.seats || '', deadline: p.deadline ? p.deadline.slice(0, 10) : '', location_district: p.location_district || '',
+      seats: p.seats || '', deadline: dl, location_district: p.location_district || '',
       education_level: p.education_level || '', min_cgpa: c.min_cgpa ?? '', min_gpa: c.min_gpa ?? '',
       renewal_min_cgpa: c.renewal_min_cgpa ?? '', renewal_min_gpa: c.renewal_min_gpa ?? '', max_household_income: c.max_household_income ?? '',
       districts: c.districts || [], education_levels: c.education_levels || [], required_docs: p.required_docs || [],
     });
-    setOrigDeadline(p.deadline ? p.deadline.slice(0, 10) : '');
+    setOrigDeadline(dl);
   }, [existing.data]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -239,12 +248,15 @@ export function ProgrammeForm() {
       title: form.title.trim(), description: form.description.trim(), criteria,
       total_fund: num(form.total_fund) ?? 0, amount_per_student: num(form.amount_per_student) ?? 0, seats: num(form.seats) ?? 0,
       required_docs: form.required_docs,
-      deadline: id && form.deadline === origDeadline ? undefined : form.deadline ? new Date(`${form.deadline}T23:59:59`).toISOString() : null,
+      deadline: effectiveId && form.deadline === origDeadline ? undefined : form.deadline ? new Date(`${form.deadline}T23:59:59+06:00`).toISOString() : null,
       location_district: form.location_district || null, education_level: form.education_level || null,
     };
     try {
-      const saved = id ? await api(`/programs/${id}`, { method: 'PATCH', body }) : await api('/programs', { method: 'POST', body });
-      const pid = id || saved.program?.id || saved.id;
+      const saved = effectiveId
+        ? await api(`/programs/${effectiveId}`, { method: 'PATCH', body })
+        : await api('/programs', { method: 'POST', body });
+      const pid = effectiveId || saved.program?.id || saved.id;
+      if (!effectiveId && pid) setCreatedId(pid);
       if (publish) await api(`/programs/${pid}/publish`, { method: 'POST' });
       toast(publish ? t('review:programmes.done.publish') : live ? t('review:programmes.savedLive') : t('review:programmes.savedDraft'));
       navigate(`${base}/programmes`);

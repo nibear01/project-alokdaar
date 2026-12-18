@@ -103,7 +103,7 @@ function refreshDerived(studentId) {
       [studentId],
     );
     for (const { program_id: programId } of rows) await rerankProgram(programId);
-    await recomputeDropout({ student_id: studentId });
+    await recomputeDropout(null, { student_id: studentId });
   })().catch((e) => console.error('[records] refresh scores failed', studentId, e.message));
 }
 
@@ -177,40 +177,54 @@ router.get('/records', ...student, handle(async (req, res) => {
   res.json({ academic: academic.rows, household: household.rows, history: history.rows });
 }));
 
+export function mapDuplicateTermError(err, term) {
+  if (err?.code === '23505') {
+    return fail(`You already have a record for ${term}`, 'DUPLICATE_TERM', 409);
+  }
+  return err;
+}
+
 /** POST /api/me/academic — add a term (semester result upload; same term = edit if unlocked) */
 router.post('/academic', ...student, handle(async (req, res) => {
   const d = validate(academicSchema, req.body);
-  const out = await tx(async (client) => {
-    const [{ rows: existing }, { rows: profile }] = await Promise.all([
-      client.query('SELECT * FROM academic_records WHERE student_id = $1 AND term = $2 FOR UPDATE', [req.user.id, d.term]),
-      client.query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]),
-    ]);
-    const prev = existing[0];
-    // an existing term keeps the scale it was entered on; a new term follows the education level
-    const scale = Number(prev?.grade_scale ?? scaleForLevel(profile[0]?.education_level));
-    assertGrade(d.cgpa, scale);
+  let out;
+  try {
+    out = await tx(async (client) => {
+      const [{ rows: existing }, { rows: profile }] = await Promise.all([
+        client.query('SELECT * FROM academic_records WHERE student_id = $1 AND term = $2 FOR UPDATE', [req.user.id, d.term]),
+        client.query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]),
+      ]);
+      const prev = existing[0];
+      // an existing term keeps the scale it was entered on; a new term follows the education level
+      const scale = Number(prev?.grade_scale ?? scaleForLevel(profile[0]?.education_level));
+      assertGrade(d.cgpa, scale);
 
-    if (prev) {
-      await assertUnlocked(client, prev);
+      if (prev) {
+        await assertUnlocked(client, prev);
+        const { rows } = await client.query(
+          `UPDATE academic_records SET cgpa = $2, attendance_pct = $3, institution = COALESCE($4, institution), updated_at = now()
+           WHERE id = $1 RETURNING *`,
+          [prev.id, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
+        );
+        const record = rows[0];
+        await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: prev.id, action: 'update', before: academicSnap(prev), after: academicSnap(record) });
+        const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
+        return { record, created: false, renewals, notices };
+      }
+
       const { rows } = await client.query(
-        `UPDATE academic_records SET cgpa = $2, attendance_pct = $3, institution = COALESCE($4, institution), updated_at = now()
-         WHERE id = $1 RETURNING *`,
-        [prev.id, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
+        `INSERT INTO academic_records (student_id, term, cgpa, attendance_pct, institution, grade_scale)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [req.user.id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null, scale],
       );
-      await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: prev.id, action: 'update', before: academicSnap(prev), after: academicSnap(rows[0]) });
-      return { record: rows[0], created: false, renewals: [], notices: [] };
-    }
-
-    const { rows } = await client.query(
-      `INSERT INTO academic_records (student_id, term, cgpa, attendance_pct, institution, grade_scale)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [req.user.id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null, scale],
-    );
-    const record = rows[0];
-    await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: record.id, action: 'create', after: academicSnap(record) });
-    const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
-    return { record, created: true, renewals, notices };
-  });
+      const record = rows[0];
+      await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: record.id, action: 'create', after: academicSnap(record) });
+      const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
+      return { record, created: true, renewals, notices };
+    });
+  } catch (e) {
+    throw mapDuplicateTermError(e, d.term);
+  }
 
   notifyAfterCommit(out.notices);
   refreshDerived(req.user.id);
@@ -225,24 +239,37 @@ router.post('/academic', ...student, handle(async (req, res) => {
 router.put('/academic/:id', ...student, handle(async (req, res) => {
   const id = idParam(req.params.id);
   const d = validate(academicSchema, req.body);
-  const record = await tx(async (client) => {
-    const prev = await ownAcademic(client, id, req.user.id);
-    await assertUnlocked(client, prev);
-    assertGrade(d.cgpa, Number(prev.grade_scale));
-    if (d.term !== prev.term) {
-      const { rows: clash } = await client.query('SELECT 1 FROM academic_records WHERE student_id = $1 AND term = $2 AND id <> $3', [req.user.id, d.term, id]);
-      if (clash.length) throw fail(`You already have a record for ${d.term}`, 'TERM_EXISTS', 409);
-    }
-    const { rows } = await client.query(
-      `UPDATE academic_records SET term = $2, cgpa = $3, attendance_pct = $4, institution = $5, updated_at = now()
-       WHERE id = $1 RETURNING *`,
-      [id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
-    );
-    await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'update', before: academicSnap(prev), after: academicSnap(rows[0]) });
-    return rows[0];
-  });
+  let out;
+  try {
+    out = await tx(async (client) => {
+      const prev = await ownAcademic(client, id, req.user.id);
+      await assertUnlocked(client, prev);
+      assertGrade(d.cgpa, Number(prev.grade_scale));
+      if (d.term !== prev.term) {
+        const { rows: clash } = await client.query('SELECT 1 FROM academic_records WHERE student_id = $1 AND term = $2 AND id <> $3', [req.user.id, d.term, id]);
+        if (clash.length) throw fail(`You already have a record for ${d.term}`, 'DUPLICATE_TERM', 409);
+      }
+      const { rows } = await client.query(
+        `UPDATE academic_records SET term = $2, cgpa = $3, attendance_pct = $4, institution = $5, updated_at = now()
+         WHERE id = $1 RETURNING *`,
+        [id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
+      );
+      const record = rows[0];
+      await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'update', before: academicSnap(prev), after: academicSnap(record) });
+      // Re-run renewal evaluation so renaming/updating an older term to the newest term cannot bypass holds/locking.
+      const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
+      return { record, renewals, notices };
+    });
+  } catch (e) {
+    throw mapDuplicateTermError(e, d.term);
+  }
+  notifyAfterCommit(out.notices);
   refreshDerived(req.user.id);
-  res.json({ record: { ...record, locked: false } });
+  res.json({
+    record: { ...out.record, locked: out.renewals.length > 0 },
+    renewals: out.renewals.map((r) => ({ id: r.id, application_id: r.application_id, status: r.status, threshold: r.threshold, below_threshold: r.below_threshold })),
+    providers_notified: out.renewals.length,
+  });
 }));
 
 /** DELETE /api/me/academic/:id */

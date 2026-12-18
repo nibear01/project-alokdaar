@@ -11,7 +11,7 @@ export async function listCampaigns({ closing_soon, page, limit }) {
     `SELECT p.id, p.title, p.description, p.location_district, p.deadline,
             p.total_fund, p.fund_raised, p.amount_per_student, p.seats, p.seats_available,
             u.name AS provider_name,
-            (SELECT count(DISTINCT COALESCE(d.donor_id, d.id)) FROM donations d
+            (SELECT count(DISTINCT COALESCE('u:' || d.donor_id::text, 'g:' || d.id::text)) FROM donations d
               WHERE d.program_id = p.id AND d.status = 'confirmed') AS donor_count,
             count(*) OVER() AS total_count
      FROM programs p
@@ -36,21 +36,32 @@ export async function campaignDetail(programId) {
   return rows[0] || null;
 }
 
+/** Anonymise a donor display name: "First L." for multi-word names, "First" for single-word. */
+export function formatDonorLabel(rawName) {
+  const parts = String(rawName || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return null;
+  if (parts.length === 1) return parts[0];
+  const initial = Array.from(parts[parts.length - 1])[0];
+  return `${parts[0]} ${initial}.`;
+}
+
 /** Recent donations for a campaign page — anonymised (FR-DN-02, PII rule §8). */
 export async function recentDonations(programId, limit = 8) {
   const { rows } = await query(
-    `SELECT d.amount, d.recurring, d.confirmed_at,
-            CASE WHEN d.anonymous OR d.donor_id IS NULL THEN NULL
-                 ELSE (SELECT split_part(u.name, ' ', 1) || ' ' ||
-                              left(split_part(u.name, ' ', array_length(string_to_array(u.name, ' '), 1)), 1) || '.'
-                       FROM users u WHERE u.id = d.donor_id) END AS donor_label
+    `SELECT d.amount, (d.recurring OR d.renewal_of IS NOT NULL) AS recurring,
+            d.renewal_of, d.confirmed_at, d.anonymous,
+            COALESCE(u.name, d.donor_name) AS raw_name
      FROM donations d
+     LEFT JOIN users u ON u.id = d.donor_id
      WHERE d.program_id = $1 AND d.status = 'confirmed'
      ORDER BY d.confirmed_at DESC
      LIMIT $2`,
     [programId, limit],
   );
-  return rows;
+  return rows.map(({ anonymous, raw_name, ...r }) => ({
+    ...r,
+    donor_label: anonymous ? null : formatDonorLabel(raw_name),
+  }));
 }
 
 export async function generalFundStats() {
@@ -62,6 +73,11 @@ export async function generalFundStats() {
   return rows[0];
 }
 
+export async function findUserContact(userId) {
+  const { rows } = await query(`SELECT name, email, phone FROM users WHERE id = $1`, [userId]);
+  return rows[0] || null;
+}
+
 export async function insert(data) {
   const { rows } = await query(
     `INSERT INTO donations
@@ -71,7 +87,7 @@ export async function insert(data) {
      RETURNING *`,
     [
       data.donor_id, data.program_id, data.amount, data.tip_amount,
-      data.recurring, data.recurring ? 'active' : null,
+      data.recurring, null,
       data.anonymous, data.donor_name, data.donor_email, data.donor_phone, data.tran_id,
       data.renewal_of ?? null,
     ],
@@ -90,6 +106,14 @@ export async function setGatewayPayload(id, payload) {
 export async function findByTranId(tranId, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(`SELECT * FROM donations WHERE tran_id = $1`, [tranId]);
+  return rows[0] || null;
+}
+
+export async function findBySpOrderId(spOrderId) {
+  const { rows } = await query(
+    `SELECT * FROM donations WHERE gateway_payload->>'sp_order_id' = $1 ORDER BY id DESC LIMIT 1`,
+    [spOrderId],
+  );
   return rows[0] || null;
 }
 
@@ -113,6 +137,10 @@ export async function confirm(client, donation, { valId, payload }) {
   const { rows } = await client.query(
     `UPDATE donations
      SET status = 'confirmed', val_id = $2, gateway_payload = $3,
+         recurring_state = CASE
+           WHEN recurring AND renewal_of IS NULL THEN COALESCE(recurring_state, 'active')
+           ELSE recurring_state
+         END,
          confirmed_at = now(), updated_at = now()
      WHERE id = $1 AND status IN ('pending', 'failed') -- a validated payment always wins over an earlier failure
      RETURNING *`,
@@ -169,11 +197,43 @@ export async function listMine(donorId, { page, limit }) {
   return rows;
 }
 
+export async function listMineRecurring(donorId) {
+  const { rows } = await query(
+    `SELECT d.id, d.program_id, p.title AS program_title, d.amount, d.tip_amount,
+            d.recurring, d.recurring_state, d.status, d.tran_id, d.confirmed_at,
+            d.created_at, r.receipt_no, d.renewal_of,
+            (SELECT max(x.confirmed_at) FROM donations x
+              WHERE (x.id = d.id OR x.renewal_of = d.id) AND x.status = 'confirmed') + interval '1 month' AS next_due_at,
+            (SELECT count(*) FROM donations x
+              WHERE (x.id = d.id OR x.renewal_of = d.id) AND x.status = 'confirmed') AS months_paid
+     FROM donations d
+     LEFT JOIN programs p ON p.id = d.program_id
+     LEFT JOIN receipts r ON r.donation_id = d.id
+     WHERE d.donor_id = $1 AND d.status = 'confirmed' AND d.recurring = TRUE AND d.renewal_of IS NULL
+       AND d.recurring_state IN ('active', 'paused')
+     ORDER BY d.created_at DESC`,
+    [donorId],
+  );
+  return rows;
+}
+
+export async function listMineSummary(donorId) {
+  const { rows } = await query(
+    `SELECT COALESCE(sum(amount), 0) AS total_given,
+            count(*)::int AS confirmed_count,
+            count(DISTINCT COALESCE(program_id, -1))::int AS programmes_count
+     FROM donations
+     WHERE donor_id = $1 AND status = 'confirmed'`,
+    [donorId],
+  );
+  return rows[0] || { total_given: 0, confirmed_count: 0, programmes_count: 0 };
+}
+
 export async function setRecurringState(donorId, id, state) {
   const { rows } = await query(
     `UPDATE donations
      SET recurring_state = $3, updated_at = now()
-     WHERE id = $1 AND donor_id = $2 AND recurring = TRUE AND renewal_of IS NULL
+     WHERE id = $1 AND donor_id = $2 AND status = 'confirmed' AND recurring = TRUE AND renewal_of IS NULL
        AND recurring_state IS DISTINCT FROM 'cancelled'
      RETURNING id, recurring_state`,
     [id, donorId, state],
@@ -189,7 +249,7 @@ export async function donorImpact(donorId) {
        WHERE donor_id = $1 AND status = 'confirmed' AND program_id IS NOT NULL
      ),
      scholars AS (
-       SELECT a.student_id, a.program_id FROM applications a
+       SELECT DISTINCT a.student_id FROM applications a
        WHERE a.status = 'approved' AND a.program_id IN (SELECT program_id FROM my_programs)
      )
      SELECT
@@ -199,13 +259,15 @@ export async function donorImpact(donorId) {
        (SELECT count(DISTINCT p.location_district) FROM my_programs mp
          JOIN programs p ON p.id = mp.program_id
          WHERE p.location_district IS NOT NULL) AS districts_reached,
-       (SELECT round(avg(first_cgpa)::numeric, 2) FROM (
+       (SELECT CASE WHEN count(first_cgpa) >= 3 THEN round(avg(first_cgpa)::numeric, 2) ELSE NULL END FROM (
           SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
-                  WHERE ar.student_id = s.student_id ORDER BY academic_term_key(ar.term) ASC, ar.created_at ASC LIMIT 1) AS first_cgpa
+                  WHERE ar.student_id = s.student_id AND ar.cgpa IS NOT NULL
+                  ORDER BY academic_term_key(ar.term) ASC, ar.created_at ASC LIMIT 1) AS first_cgpa
           FROM scholars s) t WHERE first_cgpa IS NOT NULL) AS avg_cgpa_first_term,
-       (SELECT round(avg(last_cgpa)::numeric, 2) FROM (
+       (SELECT CASE WHEN count(last_cgpa) >= 3 THEN round(avg(last_cgpa)::numeric, 2) ELSE NULL END FROM (
           SELECT (SELECT ar.cgpa * 4.0 / ar.grade_scale FROM academic_records ar
-                  WHERE ar.student_id = s.student_id ORDER BY academic_term_key(ar.term) DESC, ar.created_at DESC LIMIT 1) AS last_cgpa
+                  WHERE ar.student_id = s.student_id AND ar.cgpa IS NOT NULL
+                  ORDER BY academic_term_key(ar.term) DESC, ar.created_at DESC LIMIT 1) AS last_cgpa
           FROM scholars s) t WHERE last_cgpa IS NOT NULL) AS avg_cgpa_latest_term`,
     [donorId],
   );
@@ -223,7 +285,11 @@ export async function providerDonations(providerId, f) {
   if (f.program_id) { params.push(f.program_id); where.push(`d.program_id = $${params.length}`); }
   if (f.from) { params.push(f.from); where.push(`d.confirmed_at >= $${params.length}`); }
   if (f.to) { params.push(f.to); where.push(`d.confirmed_at <= $${params.length}`); }
-  params.push(f.limit, (f.page - 1) * f.limit);
+  let pagination = '';
+  if (f.format !== 'csv') {
+    params.push(f.limit, (f.page - 1) * f.limit);
+    pagination = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  }
 
   const { rows } = await query(
     `SELECT d.id, d.confirmed_at, d.amount, d.recurring, d.tran_id,
@@ -241,7 +307,7 @@ export async function providerDonations(providerId, f) {
      LEFT JOIN programs p ON p.id = d.program_id
      WHERE ${where.join(' AND ')}
      ORDER BY d.confirmed_at DESC
-     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+     ${pagination}`,
     params,
   );
   return rows;
@@ -293,7 +359,7 @@ export async function seriesRoot(id) {
               WHERE (x.id = d.id OR x.renewal_of = d.id) AND x.status = 'confirmed')::int AS months_paid
      FROM donations d
      LEFT JOIN programs p ON p.id = d.program_id
-     WHERE d.id = $1 AND d.recurring AND d.renewal_of IS NULL`,
+     WHERE d.id = $1 AND d.status = 'confirmed' AND d.recurring AND d.renewal_of IS NULL`,
     [id],
   );
   return rows[0] || null;

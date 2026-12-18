@@ -161,7 +161,9 @@ export default function VerifyEmail() {
   const inlineError = failure?.code === 'OTP_EXPIRED'
     ? t('verify.err.expired')
     : failure?.code === 'OTP_INVALID'
-      ? (left > 0 ? t('verify.wrong', { count: left, n: localDigits(left) }) : t('verify.err.locked'))
+      ? (typeof left === 'number'
+        ? (left > 0 ? t('verify.wrong', { count: left, n: localDigits(left) }) : t('verify.err.locked'))
+        : t('verify.err.invalid'))
       : failure?.code === 'FORMAT' ? failure.message : null;
   // Problems the boxes can't show (locked, no account…) stay in a banner.
   const hint = {

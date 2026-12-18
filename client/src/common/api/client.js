@@ -5,17 +5,59 @@
  *   - Adds `Authorization: Bearer <access token>` (token kept in memory only).
  *   - On 401 INVALID_TOKEN it calls POST /auth/refresh once (httpOnly cookie)
  *     and retries the original request.
+ *   - Coordinates refreshes across browser tabs (navigator.locks + BroadcastChannel)
+ *     so simultaneous tab expiries share one refresh instead of racing.
  *   - Throws ApiError carrying the server's `{ error, code, details }` shape.
  */
 
 const BASE = import.meta.env.VITE_API_BASE || '/api';
 
+// Unauthenticated auth endpoints that should never trigger a 401 refresh-and-retry.
+// Bearer-protected endpoints (/auth/me, /auth/sessions, /auth/logout-all) DO refresh & retry (#6).
+export const NO_REFRESH_AUTH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/verify-otp',
+  '/auth/resend-otp',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/logout',
+]);
+
+export function shouldSkipAuthRefresh(path) {
+  const clean = String(path || '').split('?')[0].replace(/\/+$/, '');
+  return NO_REFRESH_AUTH_PATHS.has(clean);
+}
+
 let accessToken = null;
+let lastRefreshed = null; // { data, at }
 let refreshing = null; // shared promise so parallel 401s trigger one refresh
 let onSessionExpired = () => {};
 
+const AUTH_CHANNEL_NAME = 'alokdaar:auth';
+const REFRESH_LOCK_NAME = 'alokdaar:auth:refresh';
+const CROSS_TAB_FRESH_MS = 10_000;
+
+let authChannel = null;
+if (typeof BroadcastChannel !== 'undefined') {
+  try {
+    authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+    authChannel.onmessage = (ev) => {
+      const msg = ev?.data;
+      if (msg?.type === 'refreshed' && msg.data?.accessToken) {
+        accessToken = msg.data.accessToken;
+        lastRefreshed = { data: msg.data, at: Date.now() };
+      }
+    };
+  } catch {
+    authChannel = null;
+  }
+}
+
 export function setAccessToken(token) {
   accessToken = token;
+  if (!token) lastRefreshed = null;
 }
 
 export function setSessionExpiredHandler(fn) {
@@ -71,18 +113,50 @@ export function socketUrl() {
   return `${proto}//${window.location.host}${BASE}/ws`;
 }
 
+async function performRefreshFetch() {
+  const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
+  if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
+  const data = await r.json();
+  accessToken = data.accessToken;
+  lastRefreshed = { data, at: Date.now() };
+  try {
+    authChannel?.postMessage({ type: 'refreshed', data });
+  } catch {
+    /* channel closed or unsupported */
+  }
+  return data;
+}
+
+async function coordinatedRefresh() {
+  const tokenBeforeLock = accessToken;
+  const run = async () => {
+    // If another tab refreshed while we waited for the lock and broadcast a
+    // fresh token with >30s left, reuse it instead of issuing a second refresh (#5).
+    if (
+      lastRefreshed &&
+      Date.now() - lastRefreshed.at < CROSS_TAB_FRESH_MS &&
+      accessToken &&
+      accessToken !== tokenBeforeLock
+    ) {
+      const exp = tokenExpiry(accessToken);
+      if (exp && exp - Date.now() / 1000 > 30) {
+        return lastRefreshed.data;
+      }
+    }
+    return performRefreshFetch();
+  };
+
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(REFRESH_LOCK_NAME, run);
+  }
+  return run();
+}
+
 export async function refreshAccessToken() {
   if (!refreshing) {
-    refreshing = fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
-      .then(async (r) => {
-        if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
-        const data = await r.json();
-        accessToken = data.accessToken;
-        return data;
-      })
-      .finally(() => {
-        refreshing = null;
-      });
+    refreshing = coordinatedRefresh().finally(() => {
+      refreshing = null;
+    });
   }
   return refreshing;
 }
@@ -105,12 +179,13 @@ export async function api(path, opts = {}, retried = false) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  if (res.status === 401 && !retried && !path.startsWith('/auth/')) {
+  if (res.status === 401 && !retried && !shouldSkipAuthRefresh(path)) {
     try {
       await refreshAccessToken();
       return api(path, opts, true);
     } catch {
       accessToken = null;
+      lastRefreshed = null;
       onSessionExpired();
     }
   }

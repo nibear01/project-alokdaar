@@ -28,14 +28,17 @@ function validate(schema, data) {
 }
 
 const bdt = z.number().positive().max(10_000_000);
+const day = z.string().refine(service.isValidCalendarDate, {
+  message: 'Invalid calendar date (expected YYYY-MM-DD)',
+});
 const scheduleSchema = z
   .object({
     months: z.number().int().min(1).max(36).optional(),
     amount: bdt.optional(),
-    start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    start_date: day.optional(),
     custom: z.array(z.object({
       amount: bdt,
-      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      due_date: day,
     })).min(1).max(36).optional(),
   })
   .refine((d) => d.months || d.custom?.length, { message: 'months or custom[] required' });
@@ -46,7 +49,6 @@ const disburseSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const editPaymentSchema = z.object({
   amount: bdt.optional(),
   method: z.enum(['bkash', 'nagad', 'bank', 'cash']).optional(),

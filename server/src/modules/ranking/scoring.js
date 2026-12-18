@@ -32,11 +32,17 @@ export function resolveScoringConfig(stored) {
   const cfg = { ...DEFAULT_SCORING };
   if (stored && typeof stored === 'object') {
     for (const key of Object.keys(DEFAULT_SCORING)) {
+      if (stored[key] === null || stored[key] === undefined || stored[key] === '') continue;
       const v = Number(stored[key]);
-      if (Number.isFinite(v) && v > 0) cfg[key] = v;
+      if (!Number.isFinite(v)) continue;
+      if (key === 'need_income_share') {
+        if (v >= 0 && v <= 1) cfg[key] = v;
+      } else if (v > 0) {
+        cfg[key] = v;
+      }
     }
   }
-  cfg.need_income_share = Math.min(1, cfg.need_income_share);
+  cfg.need_income_share = Math.min(1, Math.max(0, cfg.need_income_share));
   cfg.dependency_max = Math.max(2, cfg.dependency_max);
   return cfg;
 }

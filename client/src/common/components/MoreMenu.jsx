@@ -27,16 +27,19 @@ export default function MoreMenu({ items, label, className }) {
     const inside = (e) => box.current?.contains(e.target) || menu.current?.contains(e.target);
     const onDoc = (e) => { if (!inside(e)) setOpen(false); };
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
-    const onMove = (e) => { if (!menu.current?.contains(e.target)) setOpen(false); };
+    const onScroll = (e) => {
+      if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) setOpen(false);
+    };
+    const onResize = () => setOpen(false);
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', onMove, true);
-    window.addEventListener('resize', onMove);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', onDoc);
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onMove, true);
-      window.removeEventListener('resize', onMove);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [open]);
 

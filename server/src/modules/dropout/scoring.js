@@ -34,7 +34,7 @@ export function scoreStudent(academic, household) {
     else if (drop >= 0.15) add('cgpa_drop', `${shown(prev)} → ${shown(last)}`, 20);
   }
   if (last?.cgpa != null && on4(last) < 2.5) {
-    add('low_cgpa', Number(last.cgpa), 15);
+    add('low_cgpa', Number(last.grade_scale) === 5 ? `${Number(last.cgpa)}/5` : Number(last.cgpa), 15);
   }
 
   const att = (academic || []).filter((r) => r.attendance_pct != null).pop();

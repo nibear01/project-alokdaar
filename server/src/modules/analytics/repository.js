@@ -18,7 +18,7 @@ const PROGRAM_SCOPE = `
   AND ($1::bigint IS NULL OR p.provider_id = $1)
   AND (cardinality($2::bigint[]) = 0 OR p.id = ANY($2::bigint[]))`;
 
-const REGION = `COALESCE(NULLIF(btrim(sp.district), ''), p.location_district, 'Unknown')`;
+const REGION = `COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.location_district), ''), 'Unknown')`;
 const REGION_SCOPE = `(cardinality($3::text[]) = 0 OR ${REGION} = ANY($3::text[]))`;
 
 const inRange = (col) => `${col} >= ($4::date::timestamp AT TIME ZONE '${TZ}')
@@ -81,7 +81,13 @@ export async function series(s) {
   return rows;
 }
 
-/** One row per programme in scope: activity in range + fund position to date. */
+/**
+ * One row per programme in scope:
+ *   - applications, approved, rejected, disbursed: scoped to provider, programmes, region, AND date range.
+ *   - total_fund, fund_raised, disbursed_to_date: programme-level fund position to date (all regions),
+ *     so utilization = disbursed_to_date / total_fund stays consistent even when a region filter is active.
+ *   - Under a region filter, only programmes located in the region OR with in-range activity there are returned.
+ */
 export async function byProgram(s) {
   const { rows } = await query(
     `WITH scoped AS (${APPS}),
@@ -99,15 +105,30 @@ export async function byProgram(s) {
      ),
      paid AS (
        SELECT sc.program_id,
-              sum(d.amount) FILTER (WHERE ${inRange('d.paid_at')})::float8 AS in_range,
-              sum(d.amount)::float8 AS to_date
+              sum(d.amount) FILTER (WHERE ${inRange('d.paid_at')})::float8 AS in_range
        FROM disbursements d
        JOIN installments i ON i.id = d.installment_id
        JOIN scoped sc ON sc.id = i.application_id
-       WHERE NOT d.voided
+       WHERE NOT d.voided AND ${inRange('d.paid_at')}
        GROUP BY 1
      ),
-     touched AS (SELECT DISTINCT program_id FROM scoped)
+     paid_total AS (
+       SELECT a.program_id,
+              sum(d.amount)::float8 AS to_date
+       FROM disbursements d
+       JOIN installments i ON i.id = d.installment_id
+       JOIN applications a ON a.id = i.application_id
+       JOIN programs p ON p.id = a.program_id
+       WHERE NOT d.voided AND ${PROGRAM_SCOPE} AND a.status <> 'draft'
+       GROUP BY 1
+     ),
+     touched AS (
+       SELECT program_id FROM subs
+       UNION
+       SELECT program_id FROM decisions
+       UNION
+       SELECT program_id FROM paid WHERE in_range > 0
+     )
      SELECT p.id, p.title, p.status::text AS status, p.location_district AS district,
             u.name AS provider_name,
             COALESCE(p.total_fund, 0)::float8 AS total_fund,
@@ -116,15 +137,16 @@ export async function byProgram(s) {
             COALESCE(dc.approved, 0) AS approved,
             COALESCE(dc.rejected, 0) AS rejected,
             COALESCE(paid.in_range, 0) AS disbursed,
-            COALESCE(paid.to_date, 0) AS disbursed_to_date
+            COALESCE(pt.to_date, 0) AS disbursed_to_date
      FROM programs p
      JOIN users u ON u.id = p.provider_id
      LEFT JOIN subs ON subs.program_id = p.id
      LEFT JOIN decisions dc ON dc.program_id = p.id
      LEFT JOIN paid ON paid.program_id = p.id
+     LEFT JOIN paid_total pt ON pt.program_id = p.id
      WHERE ${PROGRAM_SCOPE}
        AND (cardinality($3::text[]) = 0
-            OR p.location_district = ANY($3::text[])
+            OR NULLIF(btrim(p.location_district), '') = ANY($3::text[])
             OR p.id IN (SELECT program_id FROM touched))
        AND $6::text IS NOT NULL -- every query binds the same six params
      ORDER BY COALESCE(subs.n, 0) DESC, p.created_at DESC`,

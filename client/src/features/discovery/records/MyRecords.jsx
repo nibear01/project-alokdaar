@@ -25,6 +25,14 @@ import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../../common/lib/
 import { formatGrade, gradeName, scaleForLevel } from '../../../common/lib/grades.js';
 import { SEASONS, compareTerms, formatTerm, splitTerm } from '../../../common/lib/terms.js';
 
+function formatFailureDetails(details) {
+  if (!details || typeof details !== 'object') return null;
+  const msgs = Object.values(details)
+    .flatMap((v) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []))
+    .filter(Boolean);
+  return msgs.length ? msgs.join(' · ') : null;
+}
+
 function ProfileCard({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -63,7 +71,7 @@ function ProfileCard({ profile, onSaved }) {
   return (
     <Card as="form" onSubmit={save} className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.profile')}</h2>
-      {failure && <Banner className="mt-3" title={failure.message} />}
+      {failure && <Banner className="mt-3" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
       <p className="mt-1 text-xs text-muted">{t('profile.req.recordsNote')}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label={t('discovery:records.district')} htmlFor="r-dist">
@@ -122,7 +130,7 @@ function RenewalCard({ scholarships }) {
               </div>
               <div className="text-xs">
                 {s.next_installment ? (
-                  s.next_installment.on_hold ? (
+                  (s.next_installment.on_hold || s.has_active_hold || latest?.status === 'on_hold') ? (
                     <p className="flex items-start gap-1.5 text-danger"><Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       {t('discovery:renewal.nextHeld', { seq: s.next_installment.seq, amount: formatTaka(s.next_installment.amount) })}</p>
                   ) : (
@@ -180,7 +188,16 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   const [failure, setFailure] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    const val = e.target.value;
+    setForm((f) => {
+      const next = { ...f, [k]: val };
+      if (k === 'year' && next.season && !seasonsFor(val).includes(next.season)) {
+        next.season = '';
+      }
+      return next;
+    });
+  };
   const sorted = useMemo(() => [...rows].sort(compareTerms).reverse(), [rows]); // newest first
   const scale = editing ? Number(editing.grade_scale) : scaleForLevel(level);
   const term = form.year && form.season ? `${form.year}-${form.season}` : '';
@@ -205,8 +222,11 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
     };
     try {
       if (editing) {
-        await api(`/me/academic/${editing.id}`, { method: 'PUT', body });
-        toast(t('discovery:records.termUpdated'));
+        const res = await api(`/me/academic/${editing.id}`, { method: 'PUT', body });
+        const held = res.renewals?.some((r) => r.status === 'on_hold');
+        toast(res.renewals?.length
+          ? t(held ? 'discovery:records.sentForRenewalHeld' : 'discovery:records.sentForRenewal', { count: res.renewals.length })
+          : t('discovery:records.termUpdated'), held ? 'bad' : undefined);
       } else {
         const res = await api('/me/academic', { method: 'POST', body });
         const held = res.renewals?.some((r) => r.status === 'on_hold');
@@ -277,7 +297,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 
       <form onSubmit={submit} className="mt-5 border-t border-line pt-5">
         <p className="mb-3 text-sm font-semibold">{editing ? t('discovery:records.editingTerm', { term: editing.term }) : t('discovery:records.addTermTitle')}</p>
-        {failure && <Banner className="mb-3" title={failure.message} />}
+        {failure && <Banner className="mb-3" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
         <div className="grid gap-3 sm:grid-cols-[110px_130px_110px_110px_1.4fr] sm:items-end">
           <Field label={t('discovery:records.year')} htmlFor="a-year">
             <Select id="a-year" value={form.year} onChange={set('year')}>
@@ -407,7 +427,7 @@ function HouseholdCard({ rows, onSaved }) {
       {(editing || adding || !latest) && (
       <form onSubmit={submit} className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2">
         <p className="text-sm font-semibold sm:col-span-2">{editing ? t('discovery:records.editingSnapshot', { date: formatDate(editing.created_at) }) : t('discovery:records.addSnapshotTitle')}</p>
-        {failure && <Banner className="sm:col-span-2" title={failure.message} />}
+        {failure && <Banner className="sm:col-span-2" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
         <Field label={t('discovery:records.income')} htmlFor="h-inc"><Input id="h-inc" type="number" min="0" required value={form.monthly_income} onChange={set('monthly_income')} /></Field>
         <Field label={t('discovery:records.familySize')} htmlFor="h-fam"><Input id="h-fam" type="number" min="1" required value={form.family_size} onChange={set('family_size')} /></Field>
         <Field label={t('discovery:records.earners')} htmlFor="h-earn"><Input id="h-earn" type="number" min="0" value={form.earners} onChange={set('earners')} /></Field>
@@ -465,7 +485,7 @@ export default function MyRecords() {
   const records = useApi('/me/records');
   const renewals = useApi('/me/renewals');
   const reloadAll = () => { profile.reload(); records.reload(); renewals.reload(); };
-  const scholarships = renewals.data?.scholarships || [];
+  const scholarships = (renewals.data?.scholarships || []).filter((s) => s.latest?.status !== 'terminated');
 
   if (profile.error || records.error) return <ErrorState error={profile.error || records.error} onRetry={reloadAll} />;
   return (

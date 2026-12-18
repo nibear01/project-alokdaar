@@ -59,17 +59,26 @@ export function dayBucket(value) {
   return 'earlier';
 }
 
-const URL_RE = /(?:\s*(?:Join|Link|Meet)\s*:\s*)?(https?:\/\/\S+?)([.,)]?)(?=\s|$)/i;
+const URL_RE = /(?:\s*(?:Join|Link|Meet)\s*:\s*|:\s+)?(https?:\/\/\S+?)([.,)]?)(?=\s|$)/i;
 const ISO_RE = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::\d{2})?\s*UTC(?:\s*\(UTC\))?/g;
+const MEETING_HOST_RE = /^https?:\/\/(?:meet\.google\.com|(?:[\w-]+\.)?zoom\.us|teams\.microsoft\.com|meet\.jit\.si)\b/i;
 
-/** Server text → { text, link }: UTC stamps become local time, a URL becomes a button. */
-export function cleanBody(body) {
-  if (!body) return { text: '', link: null };
+/** True only for actual video-meeting links or interview notifications (N15). */
+export function isMeetingLink(url, kind) {
+  if (!url) return false;
+  if (MEETING_HOST_RE.test(url)) return true;
+  const k = String(kind || '').split(':')[0];
+  return k.startsWith('interview');
+}
+
+/** Server text → { text, link, isMeeting }: UTC stamps become local time, a URL becomes a button. */
+export function cleanBody(body, kind) {
+  if (!body) return { text: '', link: null, isMeeting: false };
   let link = null;
   let text = body.replace(URL_RE, (_, url, punct) => { link = url; return punct === '.' ? '.' : ''; });
   text = text.replace(ISO_RE, (_, d, t) => formatDateTime(`${d}T${t}:00Z`));
-  text = text.replace(/\s+\./g, '.').replace(/\s{2,}/g, ' ').trim();
-  return { text, link };
+  text = text.replace(/\s+\./g, '.').replace(/\s{2,}/g, ' ').replace(/:\s*$/, '').trim();
+  return { text, link, isMeeting: isMeetingLink(link, kind) };
 }
 
 /**
@@ -109,7 +118,7 @@ export default function NotificationItem({ n, compact = false, onOpen, onToggleR
   const { t } = useTranslation();
   const look = notificationLook(n.kind);
   const unread = !n.read_at;
-  const { text, link } = cleanBody(n.body);
+  const { text, link, isMeeting } = cleanBody(n.body, n.kind);
 
   return (
     <li className={cx('group relative flex items-start gap-3 transition-colors',
@@ -137,8 +146,11 @@ export default function NotificationItem({ n, compact = false, onOpen, onToggleR
           </time>
           {link && (
             <a href={link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto relative z-10 inline-flex items-center gap-1 rounded-full bg-forest px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-forest/90">
-              <Icon name="video" className="h-3 w-3" /> {t('notifications:join')}
+              className={cx(
+                'pointer-events-auto relative z-10 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                isMeeting ? 'bg-forest text-white hover:bg-forest/90' : 'border border-line bg-surface text-forest hover:bg-cream',
+              )}>
+              <Icon name={isMeeting ? 'video' : 'link'} className="h-3 w-3" /> {isMeeting ? t('notifications:join') : t('actions.open')}
             </a>
           )}
         </div>

@@ -98,7 +98,7 @@ export default function ScholarPayments() {
                       return (
                         <tr key={i.id} className={cx('border-b border-line last:border-0', i.status === 'void' && 'text-muted line-through')}>
                           <td className="px-5 py-3 font-semibold">#{i.seq}</td>
-                          <td className="px-5 py-3">{formatTaka(i.amount)}</td>
+                          <td className="px-5 py-3">{formatTaka(i.paid_amount ?? i.amount)}</td>
                           <td className={cx('px-5 py-3', state === 'overdue' && 'font-semibold text-danger')}>{formatDate(i.due_date)}</td>
                           <td className="px-5 py-3">
                             <InstallmentBadge installment={i} />

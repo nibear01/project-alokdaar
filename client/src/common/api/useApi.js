@@ -26,18 +26,40 @@ function remember(key, value) {
  */
 export function useApi(path, query, options) {
   const queryKey = JSON.stringify(query || {});
-  const cacheKey = options?.cache && path ? `${path}?${queryKey}` : null;
+  const requestKey = path ? `${path}?${queryKey}` : null;
+  const cacheKey = options?.cache && requestKey ? requestKey : null;
   const cached = cacheKey ? memory.get(cacheKey) : undefined;
   const [data, setData] = useState(cached ?? null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(Boolean(path) && cached === undefined);
   const reqId = useRef(0);
+  const prevKey = useRef(requestKey);
+
+  // Invalidate any in-flight request when unmounting.
+  useEffect(() => () => { reqId.current += 1; }, []);
 
   const load = useCallback(async () => {
-    if (!path) return;
+    const keyChanged = prevKey.current !== requestKey;
+    prevKey.current = requestKey;
+
+    if (!path) {
+      // Clear stale data/loading and cancel any in-flight response (#109).
+      reqId.current += 1;
+      setData(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
     const id = ++reqId.current;
-    if (!cacheKey || !memory.has(cacheKey)) setLoading(true);
+    const hit = cacheKey ? memory.get(cacheKey) : undefined;
+    if (keyChanged) {
+      setData(hit !== undefined ? hit : null);
+    }
+    if (hit === undefined) setLoading(true);
+    else setLoading(false);
     setError(null);
+
     try {
       const result = await api(path, { query: JSON.parse(queryKey) });
       if (cacheKey) remember(cacheKey, result);
@@ -47,7 +69,7 @@ export function useApi(path, query, options) {
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [path, queryKey, cacheKey]);
+  }, [path, queryKey, requestKey, cacheKey]);
 
   useEffect(() => {
     load();

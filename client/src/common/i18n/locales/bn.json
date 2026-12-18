@@ -104,6 +104,7 @@
     "role_student": "শিক্ষার্থী",
     "role_provider": "প্রদানকারী",
     "role_admin": "প্রশাসক",
+    "role_donor": "দাতা",
     "roleDonor": "দাতা",
     "searchDonor": "পেজ খুঁজুন…"
   },
@@ -271,7 +272,8 @@
     "no_show": "অনুপস্থিত",
     "cancelled": "বাতিল",
     "eligible": "যোগ্য",
-    "interview": "সাক্ষাৎকার নির্ধারিত"
+    "interview": "সাক্ষাৎকার নির্ধারিত",
+    "reschedule_requested": "পুনঃনির্ধারণ অনুরোধ"
   },
   "register": {
     "title": "আপনার অ্যাকাউন্ট তৈরি করুন",

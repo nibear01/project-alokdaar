@@ -10,7 +10,7 @@
  *          decision: verify, or reject with a required reason (≥ 5 chars, quick
  *          reason chips). After deciding, jumps to the next item in the queue.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../common/api/client.js';
@@ -22,7 +22,7 @@ import { formatDateTime } from '../../../common/lib/format.js';
 import { FilePreview, eventLabel } from '../DocumentDetail.jsx';
 import { DocStatusPill, fieldValue, formatBytes } from '../vaultUi.jsx';
 
-const PROFILE_KEY = { full_name: 'name', cgpa: 'cgpa', institution: 'institution', monthly_income: 'monthly_income' };
+const PROFILE_KEY = { full_name: 'name', date_of_birth: 'date_of_birth', cgpa: 'cgpa', institution: 'institution', monthly_income: 'monthly_income' };
 const QUICK = ['blurry', 'wrongDoc', 'expired', 'incomeMismatch', 'cropped'];
 
 export default function DocumentReview() {
@@ -34,6 +34,12 @@ export default function DocumentReview() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
+
+  useEffect(() => {
+    setReason('');
+    setActionError(null);
+    setBusy(null);
+  }, [id]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <SkeletonRows rows={6} />;

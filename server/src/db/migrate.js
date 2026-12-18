@@ -1,55 +1,86 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { pool } from '../config/db.js';
+
+// Arbitrary fixed key for the session-level migration advisory lock so two
+// instances booting concurrently serialize migrations instead of racing.
+export const MIGRATE_LOCK_ID = 94102348;
 
 /**
  * Minimal migration runner.
  * Add SQL files in server/src/db/migrations/ named 001_init.sql, 002_....sql
  * They run once each, tracked in schema_migrations.
  */
-async function migrate() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      id TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `);
+export async function runMigrations({
+  dbPool = pool,
+  migrationsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
+  fsModule = fs,
+  endPool = true,
+} = {}) {
+  const client = await dbPool.connect();
+  let locked = false;
+  let failed = false;
+  const applied = [];
 
-  const fs = await import('fs/promises');
-  const path = await import('path');
-  const { fileURLToPath } = await import('url');
-  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
-
-  let files = [];
   try {
-    files = (await fs.readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
-  } catch {
-    console.log('[migrate] no migrations directory yet');
-  }
+    await client.query('SELECT pg_advisory_lock($1)', [MIGRATE_LOCK_ID]);
+    locked = true;
 
-  for (const file of files) {
-    const { rows } = await pool.query('SELECT 1 FROM schema_migrations WHERE id = $1', [file]);
-    if (rows.length) continue;
-    const sql = await fs.readFile(path.join(dir, file), 'utf8');
-    const client = await pool.connect();
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        id TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+
+    let files = [];
     try {
-      await client.query('BEGIN');
-      await client.query(sql);
-      await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [file]);
-      await client.query('COMMIT');
-      console.log(`[migrate] applied ${file}`);
+      files = (await fsModule.readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
     } catch (err) {
-      await client.query('ROLLBACK');
-      console.error(`[migrate] failed ${file}`, err);
-      process.exitCode = 1;
-      break;
-    } finally {
-      client.release();
+      if (err?.code === 'ENOENT') {
+        console.log('[migrate] no migrations directory yet');
+      } else {
+        throw err;
+      }
+    }
+
+    for (const file of files) {
+      const { rows } = await client.query('SELECT 1 FROM schema_migrations WHERE id = $1', [file]);
+      if (rows.length) continue;
+      const sql = await fsModule.readFile(path.join(migrationsDir, file), 'utf8');
+      try {
+        await client.query('BEGIN');
+        await client.query(sql);
+        await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [file]);
+        await client.query('COMMIT');
+        applied.push(file);
+        console.log(`[migrate] applied ${file}`);
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        console.error(`[migrate] failed ${file}`, err);
+        failed = true;
+        process.exitCode = 1;
+        break;
+      }
+    }
+  } finally {
+    if (locked) {
+      await client.query('SELECT pg_advisory_unlock($1)', [MIGRATE_LOCK_ID]).catch(() => {});
+    }
+    client.release();
+    if (endPool) {
+      await dbPool.end();
     }
   }
 
-  await pool.end();
+  return { applied, failed };
 }
 
-migrate().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  runMigrations().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

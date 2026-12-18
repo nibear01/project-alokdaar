@@ -2,22 +2,34 @@ import { z } from 'zod';
 
 const bdt = z.number().nonnegative().max(999999999);
 
+const criteriaSchema = z.object({
+  min_cgpa: z.number().min(0).max(4).optional(), // CGPA out of 4 — diploma / undergraduate / postgraduate
+  min_gpa: z.number().min(0).max(5).optional(),  // GPA out of 5 — SSC / HSC
+  // FR-M1-03 renewal: grade a scholar must keep each semester (defaults to min_cgpa / min_gpa)
+  renewal_min_cgpa: z.number().min(0).max(4).optional(),
+  renewal_min_gpa: z.number().min(0).max(5).optional(),
+  max_household_income: z.number().nonnegative().optional(),
+  districts: z.array(z.string().trim().min(1)).optional(),
+  education_levels: z.array(z.string().trim().min(1)).optional(),
+});
+
+const booleanQueryParam = z.preprocess((v) => {
+  if (v === undefined || v === '') return undefined;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string') {
+    const lower = v.trim().toLowerCase();
+    if (lower === 'true' || lower === '1') return true;
+    if (lower === 'false' || lower === '0') return false;
+  }
+  if (v === 1) return true;
+  if (v === 0) return false;
+  return v;
+}, z.boolean().optional());
+
 export const createProgramSchema = z.object({
   title: z.string().trim().min(3).max(200),
   description: z.string().trim().max(5000).optional().default(''),
-  criteria: z
-    .object({
-      min_cgpa: z.number().min(0).max(4).optional(), // CGPA out of 4 — diploma / undergraduate / postgraduate
-      min_gpa: z.number().min(0).max(5).optional(),  // GPA out of 5 — SSC / HSC
-      // FR-M1-03 renewal: grade a scholar must keep each semester (defaults to min_cgpa / min_gpa)
-      renewal_min_cgpa: z.number().min(0).max(4).optional(),
-      renewal_min_gpa: z.number().min(0).max(5).optional(),
-      max_household_income: z.number().nonnegative().optional(),
-      districts: z.array(z.string().trim().min(1)).optional(),
-      education_levels: z.array(z.string().trim().min(1)).optional(),
-    })
-    .optional()
-    .default({}),
+  criteria: criteriaSchema.optional().default({}),
   total_fund: bdt.default(0),
   amount_per_student: bdt.default(0),
   seats: z.number().int().nonnegative().default(0),
@@ -27,13 +39,24 @@ export const createProgramSchema = z.object({
   education_level: z.string().trim().max(50).optional().nullable(),
 });
 
-export const updateProgramSchema = createProgramSchema.partial().extend({
+// Explicit partial schema WITHOUT `.default(...)` so omitted fields are never wiped on PATCH.
+export const updateProgramSchema = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  description: z.string().trim().max(5000).optional(),
+  criteria: criteriaSchema.optional(),
+  total_fund: bdt.optional(),
+  amount_per_student: bdt.optional(),
+  seats: z.number().int().nonnegative().optional(),
+  required_docs: z.array(z.string().trim()).optional(),
+  deadline: z.string().datetime({ offset: true }).optional().nullable(),
+  location_district: z.string().trim().max(100).optional().nullable(),
+  education_level: z.string().trim().max(50).optional().nullable(),
   status: z.never().optional(), // status changes only via lifecycle endpoints
 });
 
 export const listProgramsQuerySchema = z.object({
   status: z.enum(['draft', 'open', 'paused', 'closed']).optional(),
-  mine: z.coerce.boolean().optional(),
+  mine: booleanQueryParam,
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });

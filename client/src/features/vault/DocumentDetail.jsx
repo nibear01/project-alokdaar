@@ -8,7 +8,7 @@
  *          one choice per mismatched field (the profile is never silently
  *          rewritten), plus preview, verification history, replace and delete.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -22,7 +22,7 @@ import UploadDialog from './UploadDialog.jsx';
 import { DocStatusPill, fieldValue, formatBytes } from './vaultUi.jsx';
 
 /** Fields the server actually compares with the profile (services/ocr.js compareToProfile). */
-export const COMPARED = ['full_name', 'cgpa', 'institution', 'monthly_income'];
+export const COMPARED = ['full_name', 'date_of_birth', 'cgpa', 'institution', 'monthly_income'];
 
 export function eventLabel(t, note) {
   const key = String(note || '').split(':')[0].trim();
@@ -31,7 +31,9 @@ export function eventLabel(t, note) {
 
 export function FilePreview({ doc }) {
   const { t } = useTranslation();
-  const isDev = !doc.file_url || doc.file_url.includes('dev.alokdaar.local') || doc.file_url.includes('example.com');
+  const rawUrl = typeof doc.file_url === 'string' ? doc.file_url.trim() : '';
+  const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+  const isDev = !safeUrl || safeUrl.includes('dev.alokdaar.local') || safeUrl.includes('example.com');
   const isImage = doc.mime_type?.startsWith('image/');
   if (isDev) {
     return (
@@ -44,7 +46,7 @@ export function FilePreview({ doc }) {
     );
   }
   const openLink = (
-    <a href={doc.file_url} target="_blank" rel="noreferrer"
+    <a href={safeUrl} target="_blank" rel="noreferrer"
       className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-leaf hover:underline">
       <Icon name="file" className="h-4 w-4" /> {t(isImage ? 'vault:detail.openImage' : 'vault:detail.openPdf')}
     </a>
@@ -52,8 +54,8 @@ export function FilePreview({ doc }) {
   if (isImage) {
     return (
       <div>
-        <a href={doc.file_url} target="_blank" rel="noreferrer" title={t('vault:detail.openImage')}>
-          <img src={doc.file_url} alt={doc.file_name} className="w-full cursor-zoom-in rounded-xl border border-line object-contain" />
+        <a href={safeUrl} target="_blank" rel="noreferrer" title={t('vault:detail.openImage')}>
+          <img src={safeUrl} alt={doc.file_name} className="w-full cursor-zoom-in rounded-xl border border-line object-contain" />
         </a>
         {openLink}
       </div>
@@ -62,7 +64,7 @@ export function FilePreview({ doc }) {
   // PDFs render inline (browser viewer); the link opens them full-size in a new tab.
   return (
     <div>
-      <iframe src={doc.file_url} title={doc.file_name}
+      <iframe src={safeUrl} title={doc.file_name}
         className="h-[28rem] w-full rounded-xl border border-line bg-cream/50" />
       {openLink}
     </div>
@@ -80,6 +82,13 @@ export default function DocumentDetail() {
   const [saveError, setSaveError] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [upload, setUpload] = useState(false);
+
+  useEffect(() => {
+    setChoices({});
+    setSaveError(null);
+    setConfirmDelete(false);
+    setUpload(false);
+  }, [id]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <SkeletonRows rows={6} />;

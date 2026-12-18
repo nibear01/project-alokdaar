@@ -55,6 +55,10 @@ async function http(url, init = {}) {
 // ── access token (cached until shortly before expiry) ───────────────────
 let cached = { token: null, expiresAt: 0 };
 
+export function clearTokenCache() {
+  cached = { token: null, expiresAt: 0 };
+}
+
 async function accessToken() {
   if (cached.token && Date.now() < cached.expiresAt - 60_000) return cached.token;
   const { ok, body } = await http(TOKEN_URL, {
@@ -75,13 +79,18 @@ async function accessToken() {
   return cached.token;
 }
 
-async function api(method, path, body) {
+async function api(method, path, body, retried = false) {
   const token = await accessToken();
   const res = await http(`${API}${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
+  // Cached access token may have been revoked early or expired — clear and retry once.
+  if (res.status === 401 && !retried) {
+    cached = { token: null, expiresAt: 0 };
+    return api(method, path, body, true);
+  }
   if (!res.ok && !(method === 'DELETE' && (res.status === 404 || res.status === 410))) {
     throw new CalendarError(`Google Calendar error ${res.status}: ${res.body?.error?.message || 'request failed'}`, { status: res.status });
   }
@@ -124,19 +133,30 @@ export async function createInterviewEvent({ programTitle, student, provider, st
   let created = await api('POST', `/calendars/${calendarId()}/events?conferenceDataVersion=1&sendUpdates=all`, event);
   // Meet creation is usually immediate; if still pending, read the event back once.
   if (online && !meetLinkOf(created) && created?.conferenceData?.createRequest?.status?.statusCode === 'pending') {
-    await new Promise((r) => setTimeout(r, 1500));
+    const pollMs = Number(process.env.CALENDAR_POLL_MS ?? 1500);
+    if (pollMs > 0) await new Promise((r) => setTimeout(r, pollMs));
     created = await api('GET', `/calendars/${calendarId()}/events/${encodeURIComponent(created.id)}`);
   }
   return { eventId: created.id, meetLink: online ? meetLinkOf(created) : null, htmlLink: created.htmlLink };
 }
 
-/** Move an existing event (and add Meet if the interview became online). Guests are notified. */
+/** Move an existing event (add Meet if switching to online, clear conferenceData if switching away). Guests are notified. */
 export async function updateInterviewEvent(eventId, { start, durationMinutes, online, hasMeet }) {
   const patch = {
     ...times(start, durationMinutes),
-    ...(online && !hasMeet ? { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}),
+    ...(online && !hasMeet
+      ? { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } }
+      : !online && hasMeet
+        ? { conferenceData: null }
+        : {}),
   };
-  const updated = await api('PATCH', `/calendars/${calendarId()}/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1&sendUpdates=all`, patch);
+  let updated = await api('PATCH', `/calendars/${calendarId()}/events/${encodeURIComponent(eventId)}?conferenceDataVersion=1&sendUpdates=all`, patch);
+  // Meet creation is usually immediate; if still pending, read the event back once.
+  if (online && !meetLinkOf(updated) && updated?.conferenceData?.createRequest?.status?.statusCode === 'pending') {
+    const pollMs = Number(process.env.CALENDAR_POLL_MS ?? 1500);
+    if (pollMs > 0) await new Promise((r) => setTimeout(r, pollMs));
+    updated = await api('GET', `/calendars/${calendarId()}/events/${encodeURIComponent(eventId)}`);
+  }
   return { eventId: updated.id, meetLink: online ? meetLinkOf(updated) : null };
 }
 
@@ -158,21 +178,30 @@ function stateSecret() {
   return s;
 }
 
-/** Signed, 15-minute state value so only links we generated can complete the flow. */
-export function makeState() {
-  const payload = `${Date.now() + 15 * 60_000}.${crypto.randomBytes(8).toString('hex')}`;
+/** Signed, 15-minute state value encoding target (`calendar` or `gmail`) so only links we generated can complete the flow. */
+export function makeState({ gmail = false } = {}) {
+  const target = gmail ? 'gmail' : 'calendar';
+  const payload = `${Date.now() + 15 * 60_000}.${target}_${crypto.randomBytes(8).toString('hex')}`;
   const sig = crypto.createHmac('sha256', stateSecret()).update(payload).digest('hex').slice(0, 32);
   return `${payload}.${sig}`;
 }
 
-export function verifyState(state) {
+/** Verify state and return its signed payload ({ gmail }), or null if invalid/expired. */
+export function parseState(state) {
   const parts = String(state || '').split('.');
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return null;
   const [exp, nonce, sig] = parts;
   const expected = crypto.createHmac('sha256', stateSecret()).update(`${exp}.${nonce}`).digest('hex').slice(0, 32);
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b) && Number(exp) > Date.now();
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b) || !(Number(exp) > Date.now())) {
+    return null;
+  }
+  return { gmail: nonce.startsWith('gmail_') };
+}
+
+export function verifyState(state) {
+  return parseState(state) !== null;
 }
 
 /** `gmail: true` asks for permission to send email instead of managing the calendar. */
@@ -186,7 +215,7 @@ export function consentUrl({ gmail = false } = {}) {
     access_type: 'offline', // → refresh token
     prompt: 'consent',      // always return a refresh token, even on re-consent
     include_granted_scopes: 'true',
-    state: makeState(),
+    state: makeState({ gmail }),
   });
   return `${AUTH_URL}?${params}`;
 }

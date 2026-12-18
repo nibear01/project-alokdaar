@@ -14,6 +14,7 @@ import { ErrorState, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
+import { normName } from './LeafletMap.jsx';
 
 const MEASURES = ['funds_disbursed', 'funds_committed', 'unfunded_eligible'];
 const MONEY = new Set(['funds_disbursed', 'funds_committed']);
@@ -21,11 +22,13 @@ const MONEY = new Set(['funds_disbursed', 'funds_committed']);
 export default function DistrictPanel({ district, row, detail, base, canCreate, onClose }) {
   const { t, i18n } = useTranslation();
   const [measure, setMeasure] = useState('funds_disbursed');
-  const { data, error, loading, reload } = detail;
+  const { data: rawData, error, loading, reload } = detail;
+  const data = rawData && (!rawData.district || normName(rawData.district) === normName(district)) ? rawData : null;
   const upazilas = data?.upazilas || [];
   const max = Math.max(1, ...upazilas.map((u) => Number(u[measure] || 0)));
   const fmt = (v) => (MONEY.has(measure) ? formatTaka(v) : formatNumber(v));
-  const name = districtLabel(district, i18n.language);
+  const isUnknown = normName(district) === 'unknown';
+  const name = isUnknown ? t('impact:panel.unknown') : districtLabel(district, i18n.language);
 
   return (
     <Card className="p-5">
@@ -82,7 +85,7 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
           </ul>
         </>
       )}
-      {canCreate && (
+      {canCreate && !isUnknown && (
         <Button variant="outline" className="mt-5 w-full" to={`${base}/programmes/new?district=${encodeURIComponent(district)}`}>
           {t('impact:unmet.create', { district: name })}
         </Button>

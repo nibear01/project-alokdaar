@@ -87,12 +87,21 @@ export default function CaseDetail() {
             {trend.length === 0 ? <p className="mt-2 text-sm text-muted">{t('dropout:detail.noTrend')}</p> : (
               <div className="mt-4 flex h-44 items-end gap-3">
                 {trend.map((r, i) => {
-                  const prev = trend[i - 1];
-                  const drop = prev && Number(prev.cgpa) - Number(r.cgpa) >= 0.15;
+                  const scale = Number(r.grade_scale || 4) === 5 ? 5 : 4;
+                  const prev = trend.slice(0, i).reverse().find((x) => x.cgpa != null);
+                  const prevScale = prev ? (Number(prev.grade_scale || 4) === 5 ? 5 : 4) : null;
+                  const drop = r.cgpa != null && prev != null && prevScale === scale
+                    && (Number(prev.cgpa) - Number(r.cgpa)) * (4 / scale) >= 0.15;
+                  const barHeight = r.cgpa != null
+                    ? Math.max(6, Math.min(110, Math.round((Number(r.cgpa) / scale) * 110)))
+                    : 6;
+                  const label = r.cgpa != null
+                    ? (scale === 5 ? `${formatNumber(r.cgpa, 2)}/5` : formatNumber(r.cgpa, 2))
+                    : '—';
                   return (
                     <div key={r.term} className="flex flex-1 flex-col items-center gap-1.5">
-                      <span className={cx('text-xs font-semibold', drop && 'text-danger')}>{r.cgpa != null ? formatNumber(r.cgpa, 2) : '—'}</span>
-                      <div className={cx('w-full max-w-[4rem] rounded-t-lg', drop ? 'bg-danger/70' : 'bg-sage')} style={{ height: `${Math.max(6, Math.round((Number(r.cgpa || 0) / 4) * 110))}px` }} />
+                      <span className={cx('text-xs font-semibold', drop && 'text-danger')}>{label}</span>
+                      <div className={cx('w-full max-w-[4rem] rounded-t-lg', drop ? 'bg-danger/70' : 'bg-sage')} style={{ height: `${barHeight}px` }} />
                       <span className="text-[11px] text-muted">{formatTerm(r.term)}</span>
                       {r.attendance_pct != null && <span className={cx('text-[10px]', Number(r.attendance_pct) < 75 ? 'text-danger' : 'text-muted')}>{formatNumber(r.attendance_pct)}%</span>}
                     </div>

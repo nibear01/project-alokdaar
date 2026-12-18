@@ -107,7 +107,7 @@ async function markUnderReview(detail, actor) {
 
 export async function getDetail(applicationId, actor) {
   const detail = await repo.findDetail(applicationId);
-  if (!detail) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
+  if (!detail || detail.status === 'draft') throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
 
   // Allow-list: the student who applied, the programme's provider, or an admin.
   if (!['student', 'provider', 'admin'].includes(actor.role)) throw err('Forbidden', 'FORBIDDEN', 403);
@@ -133,7 +133,7 @@ export async function getDetail(applicationId, actor) {
 
   const {
     student_name, student_email, student_phone, student_locale,
-    program_title, amount_per_student, seats, deadline, program_status, provider_id,
+    program_title, amount_per_student, seats, seats_available, deadline, program_status, provider_id,
     statement, score_breakdown, score, rank, status, duplicate_aid,
     decision_remarks, force_reason, submitted_at, decided_at,
     program_id, student_id, ai_summary, ai_originality,
@@ -153,7 +153,7 @@ export async function getDetail(applicationId, actor) {
     },
     program: {
       id: program_id, title: program_title, amount_per_student, seats,
-      deadline, status: program_status,
+      seats_available, deadline, status: program_status,
     },
     academic_trend: trend,
     household,
@@ -214,6 +214,15 @@ export function decisionNotice(row, decision, { remarks, message, waitlistPositi
   }
 }
 
+function cancelCalendarEventsAfterCommit(cancelledRows, contextLabel) {
+  for (const iv of cancelledRows || []) {
+    if (iv.calendar_event_id && calendar.isConfigured()) {
+      calendar.cancelInterviewEvent(iv.calendar_event_id)
+        .catch((e) => console.error(`[calendar] cancel after ${contextLabel} failed`, iv.id, e.message));
+    }
+  }
+}
+
 async function applyDecision(client, row, input, actor) {
   const toStatus = DECISION_TO[input.decision];
   const allowedFrom = DECISION_FROM[input.decision];
@@ -233,10 +242,13 @@ async function applyDecision(client, row, input, actor) {
   let seatsAvailable = row.seats_available;
   let waitlistPosition = null;
   let existing = null;
+  let cancelledRows = [];
 
   if (input.decision === 'approve') {
-    // duplicate-aid guard — live query, not the cached flag
-    const conflicts = await repo.findActiveScholarships(row.student_id, row.id);
+    // Lock the student's user row inside this tx before checking active scholarships
+    // so two concurrent approvals on different programmes cannot both bypass the guard.
+    await repo.lockStudentForAidCheck(client, row.student_id);
+    const conflicts = await repo.findActiveScholarships(row.student_id, row.id, client);
     if (conflicts.length > 0 && !input.force_reason) {
       throw err(
         'Student already holds an active scholarship — provide force_reason to override',
@@ -271,6 +283,10 @@ async function applyDecision(client, row, input, actor) {
     await repo.removeFromWaitlist(client, row.id);
   }
 
+  if (['approve', 'reject', 'waitlist'].includes(input.decision)) {
+    cancelledRows = await repo.cancelOpenInterviews(client, row.id);
+  }
+
   const note =
     input.decision === 'reject'
       ? input.remarks
@@ -279,10 +295,14 @@ async function applyDecision(client, row, input, actor) {
         : input.remarks ?? null;
 
   const updated = await repo.updateDecision(client, row.id, {
+    fromStatus: row.status,
     toStatus,
     remarks: input.decision === 'approve' ? input.message ?? input.remarks ?? null : input.remarks ?? null,
     forceReason: input.decision === 'approve' ? input.force_reason ?? null : null,
   });
+  if (!updated) {
+    throw err('Concurrent status change — reload and retry', 'CONFLICT', 409);
+  }
 
   await repo.insertEvent(client, {
     applicationId: row.id,
@@ -294,32 +314,37 @@ async function applyDecision(client, row, input, actor) {
   });
 
   return {
-    application: updated,
-    seats_available: seatsAvailable,
-    waitlist_position: waitlistPosition,
-    duplicate_aid_override: input.decision === 'approve' ? existing : null,
+    result: {
+      application: updated,
+      seats_available: seatsAvailable,
+      waitlist_position: waitlistPosition,
+      duplicate_aid_override: input.decision === 'approve' ? existing : null,
+      cancelled_interviews: cancelledRows.length,
+    },
+    cancelledRows,
   };
 }
 
 export async function decide(applicationId, actor, input) {
-  const row = await repo.findForDecision(applicationId);
-  if (!row) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
-  assertOwnership(row, actor);
-
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const result = await applyDecision(client, row, input, actor);
+    const row = await repo.findForDecisionForUpdate(client, applicationId);
+    if (!row) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
+    assertOwnership(row, actor);
+
+    const { result, cancelledRows } = await applyDecision(client, row, input, actor);
     await client.query('COMMIT');
     // an approval makes this student's applications elsewhere a duplicate-aid conflict
     if (input.decision === 'approve') await refreshRanking({ studentIds: [row.student_id] });
     notifyAfterCommit(decisionNotice(row, input.decision, {
       remarks: input.remarks, message: input.message, waitlistPosition: result.waitlist_position,
     }));
+    cancelCalendarEventsAfterCommit(cancelledRows, input.decision);
     return result;
   } catch (e) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();
@@ -335,31 +360,42 @@ export async function bulkDecide(programId, actor, input) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
 
+  const uniqueIds = [...new Set(input.application_ids.map(Number))];
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   const updated = [];
   const skipped = [];
   const notices = [];
+  const cancelledInterviews = [];
 
   try {
     await client.query('BEGIN');
 
-    for (const appId of input.application_ids) {
-      const row = await repo.findForDecision(appId);
-      if (!row || Number(row.program_id) !== Number(programId)) {
-        skipped.push({ id: appId, reason: 'NOT_IN_PROGRAM' });
-        continue;
-      }
+    for (let i = 0; i < uniqueIds.length; i += 1) {
+      const appId = uniqueIds[i];
+      const sp = `bulk_decide_${i}`;
+      await client.query(`SAVEPOINT ${sp}`);
       try {
-        const result = await applyDecision(
+        const row = await repo.findForDecisionForUpdate(client, appId);
+        if (!row || Number(row.program_id) !== Number(programId)) {
+          await client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+          await client.query(`RELEASE SAVEPOINT ${sp}`);
+          skipped.push({ id: appId, reason: 'NOT_IN_PROGRAM' });
+          continue;
+        }
+        const { result, cancelledRows } = await applyDecision(
           client,
           { ...row, seats_available: row.seats_available, provider_id: rows[0].provider_id },
           { decision: input.decision, remarks: input.remarks },
           actor,
         );
+        await client.query(`RELEASE SAVEPOINT ${sp}`);
         updated.push(result.application);
+        if (cancelledRows.length) cancelledInterviews.push(...cancelledRows);
         notices.push(decisionNotice(row, input.decision, { remarks: input.remarks, waitlistPosition: result.waitlist_position }));
       } catch (e) {
+        await client.query(`ROLLBACK TO SAVEPOINT ${sp}`);
+        await client.query(`RELEASE SAVEPOINT ${sp}`);
         skipped.push({ id: appId, reason: e.code || 'ERROR', message: e.message });
       }
     }
@@ -367,9 +403,10 @@ export async function bulkDecide(programId, actor, input) {
     await client.query('COMMIT');
     if (input.decision === 'approve') await refreshRanking({ studentIds: updated.map((a) => a.student_id) });
     notifyAfterCommit(notices);
+    cancelCalendarEventsAfterCommit(cancelledInterviews, `bulk_${input.decision}`);
     return { decision: input.decision, updated, skipped, counts: { updated: updated.length, skipped: skipped.length } };
   } catch (e) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();
@@ -387,37 +424,41 @@ export async function bulkDecide(programId, actor, input) {
  */
 export async function withdraw(applicationId, actor, input) {
   if (actor.role !== 'student') throw err('Students only', 'FORBIDDEN', 403);
-  const row = await repo.findForDecision(applicationId);
-  if (!row) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
-  if (Number(row.student_id) !== actor.id) throw err('Not your application', 'FORBIDDEN', 403);
 
-  const PRE_DECISION = ['submitted', 'under_review', 'shortlisted'];
-  if (PRE_DECISION.includes(row.status) && Date.parse(row.deadline) < Date.now()) {
-    throw err('Edit/withdraw is locked after the deadline', 'DEADLINE_PASSED', 409, {
-      deadline: row.deadline,
-    });
-  }
-  if (['rejected', 'withdrawn'].includes(row.status)) {
-    throw err(`Cannot withdraw from status "${row.status}"`, 'INVALID_TRANSITION', 409);
-  }
-  if (row.status === 'draft') {
-    // M2 wizard drafts are discarded, not withdrawn (DELETE /api/discovery/applications/:id)
-    throw err('Drafts are deleted, not withdrawn', 'INVALID_TRANSITION', 409);
-  }
-
-  const wasApproved = row.status === 'approved';
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
   try {
     await client.query('BEGIN');
 
+    const row = await repo.findForDecisionForUpdate(client, applicationId);
+    if (!row) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
+    if (Number(row.student_id) !== actor.id) throw err('Not your application', 'FORBIDDEN', 403);
+
+    const PRE_DECISION = ['submitted', 'under_review', 'shortlisted'];
+    if (PRE_DECISION.includes(row.status) && Date.parse(row.deadline) < Date.now()) {
+      throw err('Edit/withdraw is locked after the deadline', 'DEADLINE_PASSED', 409, {
+        deadline: row.deadline,
+      });
+    }
+    if (['rejected', 'withdrawn'].includes(row.status)) {
+      throw err(`Cannot withdraw from status "${row.status}"`, 'INVALID_TRANSITION', 409);
+    }
+    if (row.status === 'draft') {
+      // M2 wizard drafts are discarded, not withdrawn (DELETE /api/discovery/applications/:id)
+      throw err('Drafts are deleted, not withdrawn', 'INVALID_TRANSITION', 409);
+    }
+
+    const wasApproved = row.status === 'approved';
     const { rows: updatedRows } = await client.query(
       `UPDATE applications
        SET status = 'withdrawn', updated_at = now()
-       WHERE id = $1
+       WHERE id = $1 AND status = $2::application_status
        RETURNING id, program_id, student_id, status, rank, score`,
-      [row.id],
+      [row.id, row.status],
     );
+    if (!updatedRows[0]) {
+      throw err('Concurrent status change — reload and retry', 'CONFLICT', 409);
+    }
     await repo.insertEvent(client, {
       applicationId: row.id,
       fromStatus: row.status,
@@ -441,37 +482,54 @@ export async function withdraw(applicationId, actor, input) {
       // already hold an active scholarship are skipped (they stay on the waitlist, flagged)
       // and the provider decides them manually. The first conflict-free one is promoted.
       const queue = await repo.waitlistWithConflicts(client, row.program_id);
-      const next = queue.find((w) => !w.conflicts?.length) || null;
-      skipped = queue.slice(0, next ? queue.indexOf(next) : queue.length).filter((w) => w.conflicts?.length);
+      let next = null;
+      for (const candidate of queue) {
+        await repo.lockStudentForAidCheck(client, candidate.student_id);
+        const liveConflicts = await repo.findActiveScholarships(candidate.student_id, candidate.application_id, client);
+        if (liveConflicts.length > 0) {
+          skipped.push({
+            ...candidate,
+            conflicts: liveConflicts.map((c) => ({ application_id: c.application_id, program_title: c.program_title })),
+          });
+          continue;
+        }
+        next = candidate;
+        break;
+      }
       if (next) {
         // consume the freed seat for the promote — net seat change zero
         const seats = await repo.decrementSeats(client, row.program_id);
         if (seats !== null) {
-          seatsAvailable = seats;
           const { rows: promoRows } = await client.query(
             `UPDATE applications
              SET status = 'approved', decided_at = now(), updated_at = now()
-             WHERE id = $1
+             WHERE id = $1 AND status = 'waitlisted'
              RETURNING id, program_id, student_id, status, rank, score, decided_at`,
             [next.application_id],
           );
-          promoted = promoRows[0];
-          await repo.removeFromWaitlist(client, next.application_id);
-          await repo.insertEvent(client, {
-            applicationId: next.application_id,
-            fromStatus: 'waitlisted',
-            toStatus: 'approved',
-            actorId: null,
-            actorRole: 'system',
-            note: 'Auto-promoted: seat freed by withdrawal',
-          });
-          await notify(client, {
-            userId: next.student_id,
-            applicationId: next.application_id,
-            kind: 'waitlist_promoted',
-            title: `You've been promoted — ${row.program_title}`,
-            body: `A seat opened up for "${row.program_title}" and you've been approved (rank #${next.rank}).`,
-          });
+          if (promoRows[0]) {
+            seatsAvailable = seats;
+            promoted = promoRows[0];
+            await repo.removeFromWaitlist(client, next.application_id);
+            await repo.insertEvent(client, {
+              applicationId: next.application_id,
+              fromStatus: 'waitlisted',
+              toStatus: 'approved',
+              actorId: null,
+              actorRole: 'system',
+              note: 'Auto-promoted: seat freed by withdrawal',
+            });
+            await notify(client, {
+              userId: next.student_id,
+              applicationId: next.application_id,
+              kind: 'waitlist_promoted',
+              title: `You've been promoted — ${row.program_title}`,
+              body: `A seat opened up for "${row.program_title}" and you've been approved (rank #${next.rank}).`,
+            });
+          } else {
+            // Candidate changed state concurrently — restore the freed seat.
+            seatsAvailable = await repo.freeSeat(client, row.program_id);
+          }
         }
       }
     }
@@ -491,25 +549,20 @@ export async function withdraw(applicationId, actor, input) {
     });
     // The withdrawal cancelled the interviews in our DB — also cancel their Google Calendar
     // events (guests get a cancellation email). Best effort: never undo a committed withdrawal.
-    for (const iv of cancelledRows) {
-      if (iv.calendar_event_id && calendar.isConfigured()) {
-        calendar.cancelInterviewEvent(iv.calendar_event_id)
-          .catch((e) => console.error('[calendar] cancel after withdraw failed', iv.id, e.message));
-      }
-    }
+    cancelCalendarEventsAfterCommit(cancelledRows, 'withdraw');
     const { rows: finalRow } = await client.query(
       `SELECT id, program_id, student_id, status, rank, score FROM applications WHERE id = $1`,
       [row.id],
     );
     return {
-      application: finalRow[0],
+      application: finalRow[0] || updatedRows[0],
       promoted,
       skipped_duplicate_aid: skipped.map((s) => ({ application_id: s.application_id, position: s.position, conflicts: s.conflicts })),
       seats_available: seatsAvailable,
       cancelled_interviews: cancelledInterviews,
     };
   } catch (e) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();

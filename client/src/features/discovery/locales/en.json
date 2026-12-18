@@ -44,6 +44,7 @@
     "closes": "Closes {{date}}",
     "daysLeft_one": "{{n}} day left",
     "daysLeft_other": "{{n}} days left",
+    "closed": "Closed",
     "view": "View programme",
     "seeWhy": "See why"
   },
@@ -152,7 +153,9 @@
       "title": "Confirm your details",
       "sub": "These come from your records. Fix anything that is out of date — the provider sees exactly what you confirm here.",
       "academic": "Academic record",
-      "household": "Household"
+      "household": "Household",
+      "lockedNote": "Profile fields already on file are locked so they stay verified. To update them, submit a profile change request.",
+      "requestChange": "Request profile change"
     },
     "s2": {
       "title": "Attach documents",
@@ -249,6 +252,7 @@
     "remarks": "Provider remarks",
     "lockedTitle": "Editing is locked",
     "lockedBody": "The deadline passed on {{date}}, so this application can no longer be edited.",
+    "closedBody": "This programme is no longer open, so this application can no longer be edited.",
     "inDays_one": "in {{n}} day",
     "inDays_other": "in {{n}} days",
     "joinMeet": "Join Google Meet",

@@ -68,6 +68,7 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use('/api', apiLimiter);
 app.post('/api/documents', heavyLimiter);
 app.post('/api/assistant/chat', heavyLimiter);
+app.get('/api/applications/:id/ai-summary', heavyLimiter);
 
 app.use('/api/auth', authRoutes);
 // Google Calendar connect + OAuth callback (Module 2). Mounted before the /api-wide routers

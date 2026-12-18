@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 
 function accessSecret() {
@@ -24,9 +25,9 @@ export function signAccessToken(user) {
   );
 }
 
-/** Refresh JWT carries sid = session id so we can revoke per-device. */
+/** Refresh JWT carries sid = session id + unique jti so same-second rotations never collide. */
 export function signRefreshToken(userId, sessionId) {
-  return jwt.sign({ sub: String(userId), sid: sessionId }, refreshSecret(), {
+  return jwt.sign({ sub: String(userId), sid: sessionId, jti: randomUUID() }, refreshSecret(), {
     expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   });
 }

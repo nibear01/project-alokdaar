@@ -50,7 +50,8 @@ router.get('/google/connect-url', authJwt, requireRole('admin'), (req, res, next
 router.get('/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
   if (error) return page(res, 400, 'Google connection cancelled', `<p>Google returned <code>${esc(error)}</code>. Run <code>npm run google:connect</code> again.</p>`);
-  if (!calendar.verifyState(state)) {
+  const stateInfo = calendar.parseState(state);
+  if (!stateInfo) {
     return page(res, 400, 'Link expired or invalid', '<p>This link is invalid or older than 15 minutes. Run <code>npm run google:connect</code> to get a fresh one.</p>');
   }
   try {
@@ -59,7 +60,8 @@ router.get('/google/callback', async (req, res) => {
       return page(res, 400, 'No refresh token returned',
         '<p>Google did not return a refresh token. Remove the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, then run <code>npm run google:connect</code> again.</p>');
     }
-    const gmail = String(tokens.scope || '').includes(calendar.GMAIL_SCOPE);
+    // Determine target from signed OAuth state (not tokens.scope, which includes prior granted scopes).
+    const gmail = Boolean(stateInfo.gmail);
     const envVar = gmail ? 'GMAIL_REFRESH_TOKEN' : 'GOOGLE_REFRESH_TOKEN';
     return page(res, 200, gmail ? 'Gmail connected for sending ✓' : 'Google Calendar connected ✓', `
 <p>Copy this line into <code>server/.env</code> (and into the Render environment for production), then restart the API:</p>

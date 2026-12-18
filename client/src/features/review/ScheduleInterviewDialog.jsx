@@ -24,10 +24,10 @@ function groupByDay(slots) {
     if (!days.has(key)) days.set(key, []);
     days.get(key).push(s);
   });
-  return [...days.entries()].slice(0, 6);
+  return [...days.entries()];
 }
 
-/** application = { id, name } for a new interview; interview = existing row for reschedule. */
+/** application = { id, name, student_id? } for a new interview; interview = existing row for reschedule. */
 export default function ScheduleInterviewDialog({ open, onClose, programId, application, interview, onDone }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -40,21 +40,39 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setPicked(null); setFailure(null); setNotes(interview?.notes || ''); setMode(interview?.mode || 'online'); setSlots(null);
     const from = new Date().toISOString();
     const to = new Date(Date.now() + 21 * 86400000).toISOString();
-    api(`/programs/${programId}/slots/available`, { query: { from, to } })
-      .then((r) => setSlots(r.slots || []))
-      .catch((err) => { setFailure(err); setSlots([]); });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id: callers may pass a fresh object each render
-  }, [open, programId, interview?.id]);
+    const query = {
+      from,
+      to,
+      ...(interview?.id ? { exclude_id: interview.id } : {}),
+      ...(interview?.student_id || application?.student_id ? { student_id: interview?.student_id || application?.student_id } : {}),
+      ...(!(interview?.student_id || application?.student_id) && (interview?.application_id || application?.id)
+        ? { application_id: interview?.application_id || application?.id }
+        : {}),
+    };
+    api(`/programs/${programId}/slots/available`, { query })
+      .then((r) => { if (!cancelled) setSlots(r.slots || []); })
+      .catch((err) => { if (!cancelled) { setFailure(err); setSlots([]); } });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on ids: callers may pass fresh objects each render
+  }, [open, programId, interview?.id, application?.id]);
 
   const submit = async () => {
     setBusy(true);
     setFailure(null);
     try {
       // Send the slot's own length so a 45-minute slot books a 45-minute meeting.
-      const body = { slot_start: picked.slot_start, duration_minutes: picked.duration_minutes, mode, ...(notes.trim() ? { notes: notes.trim() } : {}) };
+      // Always include `notes` on reschedule (empty string clears existing notes).
+      const trimmedNotes = notes.trim();
+      const body = {
+        slot_start: picked.slot_start,
+        duration_minutes: picked.duration_minutes,
+        mode,
+        ...(interview ? { notes: trimmedNotes } : trimmedNotes ? { notes: trimmedNotes } : {}),
+      };
       const res = interview
         ? await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body })
         : await api(`/applications/${application.id}/interview`, { method: 'POST', body });
@@ -91,7 +109,7 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
       {slots === null ? <Skeleton className="mt-3 h-40" /> : slots.length === 0 ? (
         <Banner tone="warn" className="mt-3">{t('review:interviews.noSlots')}</Banner>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid max-h-72 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
           {groupByDay(slots).map(([day, list]) => (
             <div key={day}>
               <div className="rounded-xl bg-sage-soft px-3 py-2 text-center">
@@ -99,7 +117,7 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
                 <p className="font-display font-semibold">{formatDate(list[0].slot_start, { day: 'numeric', month: 'short', timeZone: APP_TIME_ZONE })}</p>
               </div>
               <div className="mt-2 space-y-1.5">
-                {list.slice(0, 6).map((s) => (
+                {list.map((s) => (
                   <button key={s.slot_start} type="button" onClick={() => setPicked(s)} aria-pressed={picked?.slot_start === s.slot_start}
                     className={cx('w-full rounded-full border py-1.5 text-xs', picked?.slot_start === s.slot_start ? 'border-info bg-info-soft font-semibold text-info' : 'border-line hover:border-forest/30')}>
                     {formatTime(s.slot_start)}–{formatTime(Date.parse(s.slot_start) + s.duration_minutes * 60000)}

@@ -147,6 +147,7 @@ const STATUS_TONE = {
   waitlisted: 'neutral', rejected: 'bad', withdrawn: 'neutral', open: 'good', paused: 'warn',
   closed: 'neutral', pending: 'warn', confirmed: 'good', failed: 'bad', verified: 'good',
   scheduled: 'info', completed: 'good', no_show: 'bad', cancelled: 'neutral', interview: 'info',
+  reschedule_requested: 'warn',
 };
 
 /** Status pill with a leading dot, label translated from common:status.* */

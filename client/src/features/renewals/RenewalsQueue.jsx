@@ -60,7 +60,11 @@ function DecisionDialog({ target, onClose, onDone }) {
     setError(null);
     try {
       const res = await api(`/renewals/${r.id}/decision`, { method: 'POST', body: { decision, note: note.trim() || undefined } });
-      toast(t(`renewals:done.${decision}`, { count: res.installments_affected }));
+      const affected = Number(res.installments_affected || 0);
+      const toastKey = affected === 0 && (decision === 'renew' || decision === 'terminate')
+        ? `renewals:done.${decision}_none`
+        : `renewals:done.${decision}`;
+      toast(t(toastKey, { count: affected }));
       setNote('');
       onDone();
     } catch (err) {
@@ -135,7 +139,10 @@ export default function RenewalsQueue() {
               <th className="px-4 text-right">{t('renewals:col.decide')}</th>
             </tr></thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => (
+              {rows.map((r) => {
+                const canDecide = (r.application_status == null || r.application_status === 'approved') && !r.scholarship_terminated;
+                const actions = canDecide ? (ACTIONS[r.status] || []) : [];
+                return (
                 <tr key={r.id} className={cx(r.status === 'on_hold' && 'bg-danger-soft/30')}>
                   <td className="px-4 py-3">
                     <Link to={`/provider/applicants/${r.application_id}`} className="font-medium hover:text-leaf">{r.student_name}</Link>
@@ -156,17 +163,18 @@ export default function RenewalsQueue() {
                   <td><Installments list={r.installments} /></td>
                   <td className="px-4 text-right">
                     <span className="inline-flex flex-wrap justify-end gap-1">
-                      {ACTIONS[r.status].map((a) => (
+                      {actions.map((a) => (
                         <Button key={a} size="sm" variant={a === 'renew' ? 'primary' : a === 'terminate' ? 'danger-outline' : 'outline'}
                           onClick={() => setTarget({ renewal: r, decision: a })}>
                           {t(`renewals:action.${a}`)}
                         </Button>
                       ))}
-                      {!ACTIONS[r.status].length && <span className="text-xs text-muted">{r.decided_at ? formatDate(r.decided_at) : '—'}</span>}
+                      {!actions.length && <span className="text-xs text-muted">{r.decided_at ? formatDate(r.decided_at) : '—'}</span>}
                     </span>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </Card>

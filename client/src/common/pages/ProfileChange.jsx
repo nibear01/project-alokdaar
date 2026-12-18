@@ -110,7 +110,11 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
   }, [open, profile]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const changed = FIELDS.filter((f) => (form[f] || '').trim() !== (profile?.[f] || ''));
+  const normalizeField = (f, raw) => {
+    const trimmed = (raw || '').trim();
+    return f === 'id_number' ? trimmed.replace(/\s+/g, '') : trimmed;
+  };
+  const changed = FIELDS.filter((f) => normalizeField(f, form[f]) !== normalizeField(f, profile?.[f]));
   const needsReview = changed.filter((f) => profile?.[f]);
 
   const submit = async (e) => {
@@ -119,7 +123,10 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
     setBusy(true);
     setFailure(null);
     try {
-      const body = Object.fromEntries(changed.map((f) => [f, form[f].trim()]));
+      const body = Object.fromEntries(changed.map((f) => {
+        const val = normalizeField(f, form[f]);
+        return [f, f === 'id_kind' && val === '' ? null : val];
+      }));
       if (reason.trim()) body.reason = reason.trim();
       const res = await api('/me/profile/requests', { method: 'POST', body });
       toast(res.request ? t('profile.req.sent') : t('profile.req.saved'));
@@ -151,7 +158,21 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
       )}>
       <form id="profile-edit" onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted">{t('profile.req.intro')}</p>
-        {failure && <Banner title={failure.message} />}
+        {failure && (
+          <Banner title={failure.message}>
+            {failure.details && typeof failure.details === 'object' && (
+              <ul className="mt-1 list-disc pl-4 text-xs">
+                {Object.entries(failure.details).flatMap(([k, msgs]) =>
+                  (Array.isArray(msgs) ? msgs : [msgs]).filter(Boolean).map((m, i) => (
+                    <li key={`${k}-${i}`}>
+                      {FIELDS.includes(k) ? `${t(`profile.field.${k}`)}: ` : ''}{String(m)}
+                    </li>
+                  )),
+                )}
+              </ul>
+            )}
+          </Banner>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {field('name', <Input id="pe-name" value={form.name || ''} onChange={set('name')} required minLength={2} />)}
           {field('phone', <Input id="pe-phone" type="tel" value={form.phone || ''} onChange={set('phone')} />)}

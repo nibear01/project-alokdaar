@@ -35,10 +35,21 @@ export const MAX_RANGE_DAYS = 3 * 366;
 
 /** Today's calendar date in Bangladesh, YYYY-MM-DD. */
 const dhakaToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' });
+const DATE_UTC = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
+const formatIsoDate = (iso) => formatDate(iso, DATE_UTC);
 
-function shiftDate(iso, { days = 0, months = 0 }) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  if (months) d.setUTCMonth(d.getUTCMonth() + months);
+export function shiftDate(iso, { days = 0, months = 0 }) {
+  const [y, m, day] = iso.split('-').map(Number);
+  let d;
+  if (months) {
+    const totalMonths = y * 12 + (m - 1) + months;
+    const ny = Math.floor(totalMonths / 12);
+    const nm = ((totalMonths % 12) + 12) % 12;
+    const lastDay = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+    d = new Date(Date.UTC(ny, nm, Math.min(day, lastDay)));
+  } else {
+    d = new Date(Date.UTC(y, m - 1, day));
+  }
   if (days) d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
@@ -53,15 +64,20 @@ export function presetRange(preset, today = dhakaToday()) {
   }
 }
 
+export function isRealDate(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 /**
  * Why a custom range can't be used: 'order' (from after to), 'tooLong' (> 3 years)
  * or 'invalid' (not a real date). null = fine.
  */
 export function rangeProblem(from, to) {
-  const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
-  if (!ok(from) || !ok(to)) return 'invalid';
+  if (!isRealDate(from) || !isRealDate(to)) return 'invalid';
   if (from > to) return 'order';
-  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
   return days > MAX_RANGE_DAYS ? 'tooLong' : null;
 }
 
@@ -232,7 +248,7 @@ export default function Analytics() {
       ) : (
         <div className={cx('space-y-6 transition-opacity', dash.loading && 'opacity-60')} aria-busy={dash.loading}>
           <p className="text-xs text-muted">
-            {t('filters.showing', { from: formatDate(d.filters.from), to: formatDate(d.filters.to), unit })}
+            {t('filters.showing', { from: formatIsoDate(d.filters.from), to: formatIsoDate(d.filters.to), unit })}
           </p>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -343,18 +359,14 @@ export default function Analytics() {
 
 function FilterBar({ filters, range, options, onChange, onReset, lang }) {
   const { t } = useTranslation('analytics');
-  const toast = useToast();
-  // What the date boxes show. Only a valid range is applied; anything else is
-  // refused with a warning and the boxes go back to the range in use.
+  // Users can edit "from" and "to" in either order (including shifting a window >3 years).
+  // Valid pairs apply immediately; invalid intermediate pairs show an inline hint without snapping back.
   const [draft, setDraft] = useState({ from: filters.from, to: filters.to });
   const [problem, setProblem] = useState(null);
-  useEffect(() => { setDraft({ from: filters.from, to: filters.to }); }, [filters.from, filters.to]);
-
-  const refuse = (why) => {
-    toast(t(`filters.rangeError.${why}`), 'warn');
+  useEffect(() => {
     setDraft({ from: filters.from, to: filters.to });
     setProblem(null);
-  };
+  }, [filters.from, filters.to]);
 
   const changeDate = (key, value) => {
     const next = { ...draft, [key]: value };
@@ -362,16 +374,14 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
     // While a year is being typed the browser reports years like 0002 or 0202; wait for a full year.
     if (!value || Number(value.slice(0, 4)) < 1900) { setProblem(null); return; }
     const why = rangeProblem(next.from, next.to);
-    if (!why) { setProblem(null); onChange({ from: next.from, to: next.to }); return; }
-    if (why === 'invalid') { setProblem(why); return; }
-    refuse(why);
+    if (!why) {
+      setProblem(null);
+      onChange({ from: next.from, to: next.to });
+      return;
+    }
+    setProblem(why);
   };
 
-  // Leaving a box with a half-typed or bad date puts the last good one back.
-  const leaveDate = () => {
-    if (draft.from === filters.from && draft.to === filters.to) return;
-    refuse(problem || rangeProblem(draft.from, draft.to) || 'invalid');
-  };
   const active = filters.program || filters.district || filters.preset !== DEFAULT_PRESET || filters.granularity !== 'auto';
   return (
     <Card className="mb-4 p-4">
@@ -414,14 +424,18 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
       {filters.preset === 'custom' && (
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:max-w-md">
           <Field label={t('filters.from')} htmlFor="an-from">
-            <Input id="an-from" type="date" value={draft.from} max={filters.to || undefined} onChange={(e) => changeDate('from', e.target.value)} onBlur={leaveDate} />
+            <Input id="an-from" type="date" value={draft.from} onChange={(e) => changeDate('from', e.target.value)} />
           </Field>
           <Field label={t('filters.to')} htmlFor="an-to">
-            <Input id="an-to" type="date" value={draft.to} min={filters.from || undefined} onChange={(e) => changeDate('to', e.target.value)} onBlur={leaveDate} />
+            <Input id="an-to" type="date" value={draft.to} onChange={(e) => changeDate('to', e.target.value)} />
           </Field>
         </div>
       )}
-      {filters.preset === 'custom' && <p className="mt-2 text-xs text-muted">{t('filters.rangeHint')}</p>}
+      {filters.preset === 'custom' && (
+        <p className={cx('mt-2 text-xs', problem ? 'text-danger' : 'text-muted')} role={problem ? 'alert' : undefined}>
+          {problem ? t(`filters.rangeReason.${problem}`) : t('filters.rangeHint')}
+        </p>
+      )}
     </Card>
   );
 }
@@ -487,7 +501,7 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
   const describe = (s) => {
     const f = fromStored(s, 0);
     const rangeText = f.preset === 'custom'
-      ? `${f.from ? formatDate(f.from) : '…'} – ${f.to ? formatDate(f.to) : '…'}`
+      ? `${f.from ? formatIsoDate(f.from) : '…'} – ${f.to ? formatIsoDate(f.to) : '…'}`
       : t(`filters.presets.${f.preset}`);
     const prog = f.program ? (programs.find((p) => String(p.id) === f.program)?.title || `#${f.program}`) : t('filters.allProgrammes');
     const region = f.district ? districtLabel(f.district, lang) : t('filters.allRegions');

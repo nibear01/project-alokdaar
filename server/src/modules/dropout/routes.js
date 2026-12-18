@@ -41,7 +41,7 @@ const guard = [authJwt, requireRole('provider', 'admin')];
 
 /** POST /api/dropout/recompute — re-score all (or one) students (FR-M3-05) */
 router.post('/recompute', ...guard, handle(async (req, res) => {
-  res.json(await service.recompute(validate(recomputeSchema, req.body ?? {})));
+  res.json(await service.recompute(req.user, validate(recomputeSchema, req.body ?? {})));
 }));
 
 /** GET /api/dropout/cases — worst first */

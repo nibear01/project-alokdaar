@@ -104,6 +104,7 @@
     "role_student": "Student",
     "role_provider": "Provider",
     "role_admin": "Administrator",
+    "role_donor": "Donor",
     "roleDonor": "donor",
     "searchDonor": "Search pages…"
   },
@@ -271,7 +272,8 @@
     "no_show": "No-show",
     "cancelled": "Cancelled",
     "eligible": "Eligible",
-    "interview": "Interview scheduled"
+    "interview": "Interview scheduled",
+    "reschedule_requested": "Reschedule requested"
   },
   "register": {
     "title": "Create your account",

@@ -11,7 +11,7 @@
  *          explainable score. The AI summary/originality panel belongs to the
  *          AI feature (FR-AI-04) and renders here when `ai_summary` exists.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -22,7 +22,7 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
 import { formatGrade } from '../../common/lib/grades.js';
 import { formatTerm } from '../../common/lib/terms.js';
-import DecisionDialogs from './DecisionDialogs.jsx';
+import DecisionDialogs, { isDecisionPending } from './DecisionDialogs.jsx';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
 
@@ -43,6 +43,12 @@ export default function ApplicantDetail() {
   const [mode, setMode] = useState(null);
   const [scheduling, setScheduling] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [decisionPending, setDecisionPending] = useState(() => isDecisionPending(id));
+
+  useEffect(() => {
+    setMode(null);
+    setDecisionPending(isDecisionPending(id));
+  }, [id]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <div className="space-y-4"><Skeleton className="h-36" /><Skeleton className="h-72" /></div>;
@@ -55,10 +61,12 @@ export default function ApplicantDetail() {
   const prev = idx > 0 ? ids[idx - 1] : null;
   const next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
   const decidable = DECIDABLE.includes(a.status);
+  const actionsDisabled = busy || decisionPending;
   const strongest = [...parts].sort((x, y) => y.points - x.points)[0];
   const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
   const needInfo = a.score_breakdown?.need; // stored need sub-parts (income / dependency)
-  const maxCgpa = Math.max(4, ...trend.map((x) => Number(x.cgpa || 0)));
+  const rawAtt = a.score_breakdown?.attendance;
+  const hasAtt = rawAtt?.attendance_pct != null || (rawAtt?.attendance_pct === undefined && rawAtt?.normalized != null);
   const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); interviews.reload(); };
   const activeInterview = (interviews.data?.interviews || []).find((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
 
@@ -84,9 +92,9 @@ export default function ApplicantDetail() {
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={!prev} onClick={() => navigate(`${base}/applicants/${prev}`)}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('review:detail.prev')}</Button>
           <Button variant="outline" size="sm" disabled={!next} onClick={() => navigate(`${base}/applicants/${next}`)}>{t('review:detail.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
-          {decidable && <Button variant="danger-outline" size="sm" onClick={() => setMode('reject')}>{t('review:decide.reject')}</Button>}
-          {['submitted', 'under_review', 'shortlisted'].includes(a.status) && <Button variant="outline" size="sm" onClick={() => setMode('waitlist')}>{t('review:decide.waitlist')}</Button>}
-          {decidable && <Button size="sm" onClick={() => setMode('approve')}>{t('review:decide.approve')}</Button>}
+          {decidable && <Button variant="danger-outline" size="sm" disabled={actionsDisabled} onClick={() => setMode('reject')}>{t('review:decide.reject')}</Button>}
+          {['submitted', 'under_review', 'shortlisted'].includes(a.status) && <Button variant="outline" size="sm" disabled={actionsDisabled} onClick={() => setMode('waitlist')}>{t('review:decide.waitlist')}</Button>}
+          {decidable && <Button size="sm" disabled={actionsDisabled} onClick={() => setMode('approve')}>{t('review:decide.approve')}</Button>}
         </div>
       </div>
 
@@ -113,7 +121,7 @@ export default function ApplicantDetail() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               [t('review:queue.col.cgpa'), formatGrade(a.score_breakdown?.merit?.cgpa, a.score_breakdown?.merit?.grade_scale), formatTerm(trend.at(-1)?.term)],
-              [t('review:queue.col.attendance'), parts[2].normalized ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
+              [t('review:queue.col.attendance'), hasAtt && parts[2].normalized != null ? `${formatNumber(parts[2].normalized)}%` : '—', t('review:detail.latestTerm')],
               [t('review:detail.needScore'), formatNumber(Math.round(parts[1].normalized)), t('review:detail.of100')],
               [t('review:detail.income'), household ? formatTaka(household.monthly_income) : '—', household ? t('review:detail.members', { n: formatNumber(household.family_size) }) : ''],
             ].map(([label, value, hint]) => (
@@ -125,14 +133,19 @@ export default function ApplicantDetail() {
             <h2 className="text-xl font-semibold">{t('review:detail.trend')}</h2>
             {trend.length === 0 ? <p className="mt-3 text-sm text-muted">{t('review:detail.noTrend')}</p> : (
               <div className="mt-5 flex h-48 items-end gap-3" role="img" aria-label={trend.map((x) => `${formatTerm(x.term)} ${formatGrade(x.cgpa, x.grade_scale)}`).join(', ')}>
-                {trend.map((x, i) => (
-                  <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
-                    <span className="text-xs font-semibold">{localDigits(Number(x.cgpa).toFixed(2))}{Number(x.grade_scale) === 5 ? '/5' : ''}</span>
-                    <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][Math.min(3, i + (4 - trend.length))])}
-                      style={{ height: `${(Number(x.cgpa) / maxCgpa) * 140}px` }} />
-                    <span className="text-[11px] text-muted">{formatTerm(x.term)}</span>
-                  </div>
-                ))}
+                {trend.map((x, i) => {
+                  const scale = Number(x.grade_scale) === 5 ? 5 : 4;
+                  const ratio = x.cgpa != null ? Math.max(0, Math.min(1, Number(x.cgpa) / scale)) : 0;
+                  const toneIdx = Math.max(0, Math.min(3, i + (4 - trend.length)));
+                  return (
+                    <div key={x.term} className="flex flex-1 flex-col items-center gap-2">
+                      <span className="text-xs font-semibold">{x.cgpa != null ? `${localDigits(Number(x.cgpa).toFixed(2))}${scale === 5 ? '/5' : ''}` : '—'}</span>
+                      <div className={cx('w-full rounded-t-lg', ['bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4'][toneIdx])}
+                        style={{ height: `${ratio * 140}px` }} />
+                      <span className="text-[11px] text-muted">{formatTerm(x.term)}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -212,8 +225,8 @@ export default function ApplicantDetail() {
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('review:detail.actions')}</h2>
             <div className="mt-3 space-y-2">
-              {decidable && <Button className="w-full" onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
-              {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
+              {decidable && <Button className="w-full" disabled={actionsDisabled} onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
+              {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} disabled={actionsDisabled} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
               {a.status === 'shortlisted' && activeInterview && (
                 <p className="rounded-xl bg-info-soft p-3 text-xs text-info">{t('review:detail.interviewOn', { when: formatDateTime(activeInterview.slot_start) })}</p>
               )}
@@ -227,11 +240,12 @@ export default function ApplicantDetail() {
       </div>
 
       <DecisionDialogs mode={mode} onClose={() => setMode(null)} onDone={reloadAll}
+        onPendingChange={(p, changedId) => { if (String(changedId) === String(id)) setDecisionPending(p); }}
         waitlistSize={waitlist.data?.total ?? 0}
         app={{ id: a.id, name: student.name, program }} />
       <ScheduleInterviewDialog open={scheduling} onClose={() => setScheduling(false)} programId={program.id}
-        application={{ id: a.id, name: student.name }}
-        interview={activeInterview ? { ...activeInterview, student_name: student.name } : undefined}
+        application={{ id: a.id, name: student.name, student_id: student.id }}
+        interview={activeInterview ? { ...activeInterview, student_name: student.name, student_id: student.id } : undefined}
         onDone={reloadAll} />
     </>
   );

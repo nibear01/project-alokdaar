@@ -134,7 +134,10 @@ export async function assertPayable(client, installment) {
 // ── NGO (provider) side ─────────────────────────────────────────────────
 
 const BASE_SELECT = `
-  SELECT r.*, a.student_id, a.program_id, p.title AS program_title, p.provider_id,
+  SELECT r.*, a.student_id, a.program_id, a.status AS application_status,
+         EXISTS (SELECT 1 FROM renewals r2 WHERE r2.application_id = r.application_id AND r2.status = 'terminated') AS scholarship_terminated,
+         EXISTS (SELECT 1 FROM renewals r2 WHERE r2.application_id = r.application_id AND r2.status = 'on_hold') AS has_active_hold,
+         p.title AS program_title, p.provider_id,
          u.name AS student_name, sp.institution, sp.education_level,
          (SELECT json_agg(json_build_object('id', i.id, 'seq', i.seq, 'amount', i.amount, 'due_date', i.due_date,
                                             'status', i.status, 'on_hold', i.on_hold, 'hold_reason', i.hold_reason)
@@ -146,6 +149,28 @@ const BASE_SELECT = `
   JOIN users u ON u.id = a.student_id
   LEFT JOIN student_profiles sp ON sp.user_id = a.student_id`;
 
+/**
+ * If a scholarship has an active renewal hold but its installments were scheduled
+ * after the hold was placed, reflect the effective hold on the next scheduled
+ * installment so provider and student views match assertPayable().
+ */
+export function normalizeRenewalInstallments(row) {
+  if (!row) return row;
+  const activeHold = Boolean(row.has_active_hold || row.status === 'on_hold');
+  if (!activeHold || row.scholarship_terminated || !Array.isArray(row.installments)) return row;
+  const alreadyHeld = row.installments.some((i) => i.status === 'scheduled' && i.on_hold);
+  if (alreadyHeld) return row;
+  let marked = false;
+  const installments = row.installments.map((i) => {
+    if (!marked && i.status === 'scheduled') {
+      marked = true;
+      return { ...i, on_hold: true, hold_reason: i.hold_reason || 'Renewal is on hold' };
+    }
+    return i;
+  });
+  return { ...row, installments };
+}
+
 export async function listForProvider(actor, { status, program_id: programId } = {}) {
   const where = ['p.provider_id = $1'];
   const params = [actor.id];
@@ -156,23 +181,39 @@ export async function listForProvider(actor, { status, program_id: programId } =
      ORDER BY (r.status = 'on_hold') DESC, (r.status = 'pending') DESC, r.created_at DESC LIMIT 200`,
     params,
   );
+  const countWhere = ['p.provider_id = $1'];
+  const countParams = [actor.id];
+  if (programId) { countParams.push(programId); countWhere.push(`a.program_id = $${countParams.length}`); }
   const { rows: counts } = await query(
     `SELECT r.status, count(*)::int AS n FROM renewals r
      JOIN applications a ON a.id = r.application_id JOIN programs p ON p.id = a.program_id
-     WHERE p.provider_id = $1 GROUP BY r.status`,
-    [actor.id],
+     WHERE ${countWhere.join(' AND ')} GROUP BY r.status`,
+    countParams,
   );
-  return { renewals: rows, counts: Object.fromEntries(counts.map((c) => [c.status, c.n])) };
+  return {
+    renewals: rows.map(normalizeRenewalInstallments),
+    counts: Object.fromEntries(counts.map((c) => [c.status, c.n])),
+  };
 }
 
 export async function decide(actor, id, { decision, note }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query(`${BASE_SELECT} WHERE r.id = $1 FOR UPDATE OF r`, [id]);
+    const { rows } = await client.query(`${BASE_SELECT} WHERE r.id = $1 FOR UPDATE OF r, a`, [id]);
     const r = rows[0];
     if (!r) throw err('Renewal not found', 'NOT_FOUND', 404);
     if (Number(r.provider_id) !== Number(actor.id)) throw err('Only the programme’s provider can decide this renewal', 'FORBIDDEN', 403);
+    if (r.application_status !== 'approved') {
+      throw err(`Cannot decide renewal — application is ${r.application_status}`, 'APPLICATION_NOT_APPROVED', 409);
+    }
+    const { rows: terminated } = await client.query(
+      `SELECT id FROM renewals WHERE application_id = $1 AND status = 'terminated' LIMIT 1`,
+      [r.application_id],
+    );
+    if (terminated.length) {
+      throw err('This scholarship has already been ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
+    }
     const problem = decisionError(r, decision, note);
     if (problem) throw err(problem, problem.startsWith('Cannot') ? 'INVALID_TRANSITION' : 'REASON_REQUIRED', problem.startsWith('Cannot') ? 409 : 400);
 
@@ -185,13 +226,26 @@ export async function decide(actor, id, { decision, note }) {
 
     let affected = 0;
     if (decision === 'renew') {
-      // lift every hold on this scholarship (payments resume)
-      const res = await client.query(
-        `UPDATE installments SET on_hold = FALSE, hold_reason = NULL, held_at = NULL, hold_renewal_id = NULL, updated_at = now()
-         WHERE application_id = $1 AND on_hold`,
-        [r.application_id],
+      // Lift installment holds only when NO other renewal for this application remains on_hold.
+      const { rows: otherHolds } = await client.query(
+        `SELECT id, term FROM renewals WHERE application_id = $1 AND status = 'on_hold' AND id <> $2 LIMIT 1`,
+        [r.application_id, id],
       );
-      affected = res.rowCount;
+      if (otherHolds.length === 0) {
+        const res = await client.query(
+          `UPDATE installments SET on_hold = FALSE, hold_reason = NULL, held_at = NULL, hold_renewal_id = NULL, updated_at = now()
+           WHERE application_id = $1 AND on_hold`,
+          [r.application_id],
+        );
+        affected = res.rowCount;
+      } else {
+        await client.query(
+          `UPDATE installments SET hold_renewal_id = $2, hold_reason = $3, updated_at = now()
+           WHERE application_id = $1 AND on_hold AND hold_renewal_id = $4`,
+          [r.application_id, otherHolds[0].id, `Renewal ${otherHolds[0].term} is still on hold`, id],
+        );
+        affected = 0;
+      }
     } else if (decision === 'hold') {
       affected = (await holdNextInstallment(client, r.application_id, id, `Held by provider: ${trimmed}`)) ? 1 : 0;
     } else {
@@ -218,7 +272,7 @@ export async function decide(actor, id, { decision, note }) {
     notifyAfterCommit({ userId: r.student_id, applicationId: r.application_id, kind: `renewal_${to}:${id}`, title, body });
 
     const { rows: fresh } = await query(`${BASE_SELECT} WHERE r.id = $1`, [id]);
-    return { renewal: fresh[0], installments_affected: affected };
+    return { renewal: normalizeRenewalInstallments(fresh[0]), installments_affected: affected };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;
@@ -233,6 +287,7 @@ export async function decide(actor, id, { decision, note }) {
 export async function listMine(student) {
   const { rows } = await query(
     `SELECT a.id AS application_id, p.id AS program_id, p.title AS program_title, p.criteria,
+            EXISTS (SELECT 1 FROM renewals r WHERE r.application_id = a.id AND r.status = 'on_hold') AS has_active_hold,
             (SELECT to_jsonb(r) FROM (
                SELECT id, term, grade, grade_scale, threshold, below_threshold, status, decision_note, decided_at, created_at
                FROM renewals WHERE application_id = a.id ORDER BY created_at DESC LIMIT 1) r) AS latest,
@@ -242,12 +297,16 @@ export async function listMine(student) {
                WHERE application_id = a.id AND status = 'scheduled' ORDER BY seq LIMIT 1) i) AS next_installment
      FROM applications a JOIN programs p ON p.id = a.program_id
      WHERE a.student_id = $1 AND a.status = 'approved'
+       AND NOT EXISTS (SELECT 1 FROM renewals r WHERE r.application_id = a.id AND r.status = 'terminated')
      ORDER BY a.decided_at DESC NULLS LAST`,
     [student.id],
   );
   return {
     scholarships: rows.map(({ criteria, ...s }) => ({
       ...s,
+      next_installment: s.next_installment && s.has_active_hold && !s.next_installment.on_hold
+        ? { ...s.next_installment, on_hold: true, hold_reason: s.next_installment.hold_reason || 'Renewal is on hold' }
+        : s.next_installment,
       threshold: {
         cgpa: evaluateRenewal({ grade: 0, scale: 4, criteria }).threshold,
         gpa: evaluateRenewal({ grade: 0, scale: 5, criteria }).threshold,

@@ -39,45 +39,58 @@ function fail(status, code, message, details) {
   return e;
 }
 
-const router = Router();
-
-router.post('/onboarding', authJwt, requireRole('student'), async (req, res, next) => {
-  const parsed = onboardingSchema.safeParse(req.body);
+export async function runOnboarding(userId, rawBody, deps = {}) {
+  const parsed = onboardingSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return next(fail(400, 'VALIDATION_ERROR', 'Validation failed', parsed.error.flatten().fieldErrors));
+    throw fail(400, 'VALIDATION_ERROR', 'Validation failed', parsed.error.flatten().fieldErrors);
   }
   const wanted = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v != null && v !== ''));
-  const userId = req.user.id;
 
-  const client = await getClient();
+  const acquireClient = deps.getClient || getClient;
+  const loadProfile = deps.currentProfile || currentProfile;
+  const writeFields = deps.applyFields || applyFields;
+  const notifyAdmins = deps.notifyAfterCommit || notifyAfterCommit;
+  const recheckDoc = deps.recheckIdentityDocument || recheckIdentityDocument;
+
+  const client = await acquireClient();
   let request = null;
   try {
     await client.query('BEGIN');
+    // Lock the user row first so first-time onboarding (when student_profiles
+    // does not exist yet) is still serialized against concurrent requests (#37).
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
     const { rows: done } = await client.query(
       'SELECT onboarded_at FROM student_profiles WHERE user_id = $1 FOR UPDATE', [userId],
     );
     if (done[0]?.onboarded_at) throw fail(409, 'ALREADY_ONBOARDED', 'Setup is already finished. Change details from My profile.');
 
-    const current = await currentProfile(client, userId);
+    const current = await loadProfile(client, userId);
     const { direct, review, previous } = splitChanges(current, wanted);
     const { rows: apps } = await client.query('SELECT 1 FROM applications WHERE student_id = $1 LIMIT 1', [userId]);
     const fresh = apps.length === 0;
     const now = fresh ? { ...direct, ...review } : direct;
 
-    if (Object.keys(now).length) await applyFields(client, userId, now);
     if (!fresh && Object.keys(review).length) {
       const { rows: open } = await client.query(
-        `SELECT id FROM profile_change_requests WHERE student_id = $1 AND status = 'pending'`, [userId],
+        `SELECT id FROM profile_change_requests WHERE student_id = $1 AND status = 'pending' FOR UPDATE`, [userId],
       );
-      if (!open.length) {
-        const { rows } = await client.query(
-          `INSERT INTO profile_change_requests (student_id, changes, previous, reason)
-           VALUES ($1, $2, $3, 'Corrected during profile setup') RETURNING *`,
-          [userId, review, previous],
+      if (open.length) {
+        // Do not silently drop edits or lock onboarded_at when a pending request blocks them (#37).
+        throw fail(
+          409,
+          'REQUEST_PENDING',
+          'You already have a pending profile change request. Cancel it from My profile or wait for review before changing existing details during setup.',
         );
-        request = rows[0];
       }
+      const { rows } = await client.query(
+        `INSERT INTO profile_change_requests (student_id, changes, previous, reason)
+         VALUES ($1, $2, $3, 'Corrected during profile setup') RETURNING *`,
+        [userId, review, previous],
+      );
+      request = rows[0];
     }
+
+    if (Object.keys(now).length) await writeFields(client, userId, now);
     await client.query(
       `INSERT INTO student_profiles (user_id, onboarded_at) VALUES ($1, now())
        ON CONFLICT (user_id) DO UPDATE SET onboarded_at = now(), updated_at = now()`,
@@ -86,13 +99,13 @@ router.post('/onboarding', authJwt, requireRole('student'), async (req, res, nex
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
     client.release();
-    return next(e);
   }
-  client.release();
 
   if (request) {
-    notifyAfterCommit({
+    notifyAdmins({
       toAdmins: true,
       kind: `profile_change_requested:${request.id}`,
       title: `Profile change request from ${wanted.name}`,
@@ -100,9 +113,20 @@ router.post('/onboarding', authJwt, requireRole('student'), async (req, res, nex
     });
   }
   // The name may now match the uploaded ID — let that document go on to review.
-  await recheckIdentityDocument(userId).catch((e) => console.warn('[onboarding] recheck failed:', e.message));
+  await recheckDoc(userId).catch((e) => console.warn('[onboarding] recheck failed:', e.message));
 
-  return res.json({ onboarded: true, request });
+  return { onboarded: true, request };
+}
+
+const router = Router();
+
+router.post('/onboarding', authJwt, requireRole('student'), async (req, res, next) => {
+  try {
+    const result = await runOnboarding(req.user.id, req.body);
+    return res.json(result);
+  } catch (e) {
+    return next(e);
+  }
 });
 
 export default router;

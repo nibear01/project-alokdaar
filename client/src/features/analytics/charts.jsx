@@ -179,7 +179,9 @@ export function ApprovalBars({ rows }) {
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-sage-soft" aria-hidden>
-              <div className="h-full rounded-full" style={{ width: `${Math.max(2, p.approval_rate)}%`, background: COLORS.approved }} />
+              {p.approval_rate > 0 && (
+                <div className="h-full rounded-full" style={{ width: `${Math.max(2, p.approval_rate)}%`, background: COLORS.approved }} />
+              )}
             </div>
           </li>
         );

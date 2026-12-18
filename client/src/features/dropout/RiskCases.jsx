@@ -28,7 +28,7 @@ export default function RiskCases() {
   const [summary, setSummary] = useState(null);
   const { data, error, loading, reload } = useApi('/dropout/cases', { level, status, limit: 100 });
   const items = data?.items || [];
-  const count = (lv) => items.filter((c) => c.level === lv).length;
+  const count = (lv) => data?.counts?.[lv] ?? summary?.[lv] ?? items.filter((c) => c.level === lv).length;
 
   const recompute = async () => {
     setBusy(true);
@@ -50,9 +50,9 @@ export default function RiskCases() {
         actions={<Button loading={busy} onClick={recompute}><Icon name="refresh" /> {t('dropout:list.recompute')}</Button>} />
 
       <div className="mb-5 grid grid-cols-3 gap-4">
-        <StatCard label={t('dropout:level.high')} value={data ? formatNumber(summary?.high ?? count('high')) : '—'} hint={t('dropout:list.highHint')} hintTone="bad" />
-        <StatCard label={t('dropout:level.medium')} value={data ? formatNumber(summary?.medium ?? count('medium')) : '—'} hintTone="warn" hint={t('dropout:list.mediumHint')} />
-        <StatCard label={t('dropout:level.low')} value={data ? formatNumber(summary?.low ?? count('low')) : '—'} hintTone="good" hint={t('dropout:list.lowHint')} />
+        <StatCard label={t('dropout:level.high')} value={data ? formatNumber(count('high')) : '—'} hint={t('dropout:list.highHint')} hintTone="bad" />
+        <StatCard label={t('dropout:level.medium')} value={data ? formatNumber(count('medium')) : '—'} hintTone="warn" hint={t('dropout:list.mediumHint')} />
+        <StatCard label={t('dropout:level.low')} value={data ? formatNumber(count('low')) : '—'} hintTone="good" hint={t('dropout:list.lowHint')} />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">

@@ -22,10 +22,11 @@ import Icon from '../../common/components/Icon.jsx';
 import { appCode, daysUntil, displayName, formatDate, formatDateTime, formatNumber, formatTaka } from '../../common/lib/format.js';
 
 const MIN_WORDS = 50;
+const MAX_WORDS = 500;
 const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
 
 /** Build the six-step progress list from the event log + current state. */
-function buildTimeline(app, events, interview, t) {
+function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
   const at = (status) => events.find((e) => e.to_status === status)?.created_at;
   const decided = ['approved', 'rejected', 'waitlisted'].includes(app.status);
   const reached = (s) => {
@@ -33,13 +34,15 @@ function buildTimeline(app, events, interview, t) {
     const current = decided ? 'decision' : interview ? 'interview' : app.status;
     return order.indexOf(s) <= order.indexOf(current);
   };
+  const interviewPassed = Boolean(interview) && new Date(interviewEnd || interview).getTime() <= Date.now();
+  const interviewDone = Boolean(interview) && (decided || interviewPassed || ['completed', 'no_show'].includes(app.interview_status));
   return [
     { key: 'submitted', label: t('discovery:detailApp.tl.submitted'), date: app.submitted_at, done: Boolean(app.submitted_at) },
     { key: 'under_review', label: t('discovery:detailApp.tl.review'), date: at('under_review') || (reached('shortlisted') ? at('shortlisted') : null), done: reached('under_review') && app.status !== 'submitted' },
     { key: 'shortlisted', label: t('discovery:detailApp.tl.shortlisted'), date: at('shortlisted'), done: Boolean(at('shortlisted')) },
-    { key: 'interview', label: t('discovery:detailApp.tl.interview'), date: interview, done: Boolean(interview) && (decided || daysUntil(interview) < 0), current: Boolean(interview) && !decided },
+    { key: 'interview', label: t('discovery:detailApp.tl.interview'), date: interview, done: interviewDone, current: Boolean(interview) && !decided && !interviewDone },
     { key: 'decision', label: decided ? t(`status.${app.status}`) : t('discovery:detailApp.tl.decision'), date: app.decided_at && decided ? app.decided_at : null, done: decided, bad: app.status === 'rejected' },
-    { key: 'disbursement', label: t('discovery:detailApp.tl.disbursement'), date: null, done: false },
+    { key: 'disbursement', label: t('discovery:detailApp.tl.disbursement'), date: disbursement.date, done: disbursement.done },
   ];
 }
 
@@ -48,7 +51,7 @@ export default function ApplicationDetail() {
   const { t } = useTranslation();
   const toast = useToast();
   const { data, error, loading, reload } = useApi(`/discovery/applications/${id}`);
-  const listing = useApi('/discovery/applications', { limit: 100 }); // carries interview_at / meet_link
+  const installmentsApi = useApi(data?.application?.status === 'approved' ? `/applications/${id}/installments` : null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -61,15 +64,41 @@ export default function ApplicationDetail() {
   if (loading || !data) return <div className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-80" /></div>;
 
   const app = data.application;
-  const row = listing.data?.items?.find((a) => String(a.id) === String(app.id));
-  const interviewAt = row?.interview_at;
-  const meetLink = row?.meet_link;
-  const timeline = buildTimeline(app, data.events, interviewAt, t);
-  // "You are here": the first step not yet done (none once the outcome is final).
-  const finished = ['rejected', 'withdrawn'].includes(app.status) || app.status === 'draft';
-  const currentStep = finished ? -1 : timeline.findIndex((s) => !s.done);
-  const deadlinePassed = app.deadline && daysUntil(app.deadline) < 0;
-  const locked = !data.can_edit && ['submitted', 'under_review'].includes(app.status) && deadlinePassed;
+  const interviewAt = app.interview_at || null;
+  const interviewEnd = app.interview_end || null;
+  const meetLink = app.meet_link || null;
+  const interviewActive = Boolean(interviewAt) &&
+    !['approved', 'rejected', 'waitlisted', 'withdrawn'].includes(app.status) &&
+    (!app.interview_status || ['scheduled', 'reschedule_requested'].includes(app.interview_status)) &&
+    new Date(interviewEnd || interviewAt).getTime() > Date.now();
+
+  const livePayments = (installmentsApi.data?.payments || []).filter((p) => !p.voided);
+  const firstPaid = livePayments[0] || (installmentsApi.data?.installments || []).find((i) => i.status === 'paid');
+  const disbursement = {
+    done: (installmentsApi.data?.totals?.paid ?? livePayments.length) > 0 || Boolean(firstPaid),
+    date: firstPaid?.paid_at || firstPaid?.created_at || null,
+  };
+
+  const timeline = buildTimeline(app, data.events, interviewAt, interviewEnd, disbursement, t);
+  const decided = ['approved', 'rejected', 'waitlisted'].includes(app.status);
+  const decisionIdx = timeline.findIndex((s) => s.key === 'decision');
+  // "You are here": never mark skipped pre-decision steps as "In progress" once decided.
+  const finished = ['rejected', 'withdrawn', 'waitlisted', 'draft'].includes(app.status);
+  let currentStep = -1;
+  if (!finished) {
+    if (app.status === 'approved') {
+      currentStep = disbursement.done ? -1 : timeline.findIndex((s) => s.key === 'disbursement');
+    } else {
+      const lastDone = timeline.reduce((acc, s, idx) => (s.done ? idx : acc), -1);
+      currentStep = lastDone + 1 < timeline.length ? lastDone + 1 : -1;
+    }
+  }
+  const deadline = app.program_deadline ?? app.deadline;
+  const deadlinePassed = Boolean(deadline) && new Date(deadline).getTime() <= Date.now();
+  const programClosed = Boolean(app.program_status) && app.program_status !== 'open';
+  const locked = !data.can_edit && ['submitted', 'under_review'].includes(app.status) && (deadlinePassed || programClosed);
+  const draftWords = countWords(draft);
+  const draftTooLong = draftWords > MAX_WORDS;
 
   const saveStatement = async () => {
     setSaving(true);
@@ -112,17 +141,17 @@ export default function ApplicationDetail() {
         <p className="eyebrow">{displayName(app.provider_name)}</p>
         <h1 className="mt-1 text-3xl font-semibold">{app.program_title}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
-          <StatusPill status={interviewAt && app.status === 'shortlisted' ? 'interview' : app.status} />
+          <StatusPill status={interviewActive && app.status === 'shortlisted' ? 'interview' : app.status} />
           {app.rank && <span>{t('discovery:myapps.rank', { rank: formatNumber(app.rank) })}</span>}
           <span>{formatTaka(app.amount_per_student)}</span>
-          <span>{t('discovery:card.closes', { date: formatDate(app.deadline) })}</span>
+          <span>{t('discovery:card.closes', { date: formatDate(deadline) })}</span>
         </div>
       </Card>
 
       {failure && <Banner className="mb-5" title={failure.message}>{failure.code}</Banner>}
       {locked && (
         <Banner tone="warn" icon="clock" className="mb-5" title={t('discovery:detailApp.lockedTitle')}>
-          {t('discovery:detailApp.lockedBody', { date: formatDate(app.deadline) })}
+          {deadlinePassed ? t('discovery:detailApp.lockedBody', { date: formatDate(deadline) }) : t('discovery:detailApp.closedBody')}
         </Banner>
       )}
 
@@ -146,7 +175,7 @@ export default function ApplicationDetail() {
                     <div className={cx(!s.done && !now && 'text-muted')}>
                       <p className={cx('font-medium', now && 'font-semibold')}>{s.label}</p>
                       <p className={cx('text-xs', now ? 'font-medium text-amber-ink' : 'text-muted')}>
-                        {s.date ? formatDateTime(s.date) : now ? t('discovery:detailApp.inProgress') : t('discovery:detailApp.pending')}
+                        {s.date ? formatDateTime(s.date) : now ? t('discovery:detailApp.inProgress') : (decided && !s.done && i < decisionIdx) ? '—' : t('discovery:detailApp.pending')}
                       </p>
                     </div>
                   </li>
@@ -164,12 +193,13 @@ export default function ApplicationDetail() {
             </div>
             {editing ? (
               <div className="mt-4">
-                <Field hint={t('discovery:wizard.s3.words', { n: formatNumber(countWords(draft)), min: formatNumber(MIN_WORDS), max: formatNumber(500) })}>
+                <Field hint={t('discovery:wizard.s3.words', { n: formatNumber(draftWords), min: formatNumber(MIN_WORDS), max: formatNumber(MAX_WORDS) })}>
                   <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-[200px]" aria-label={t('discovery:detailApp.statement')} />
                 </Field>
+                {draftTooLong && <Banner className="mt-3">{t('discovery:wizard.s3.tooLong', { max: formatNumber(MAX_WORDS) })}</Banner>}
                 <div className="mt-3 flex justify-end gap-2">
                   <Button variant="outline" size="sm" onClick={() => setEditing(false)}>{t('actions.cancel')}</Button>
-                  <Button size="sm" loading={saving} disabled={countWords(draft) < MIN_WORDS} onClick={saveStatement}>{t('actions.save')}</Button>
+                  <Button size="sm" loading={saving} disabled={draftWords < MIN_WORDS || draftTooLong} onClick={saveStatement}>{t('actions.save')}</Button>
                 </div>
               </div>
             ) : (
@@ -186,7 +216,7 @@ export default function ApplicationDetail() {
         </div>
 
         <div className="space-y-5">
-          {interviewAt && (
+          {interviewActive && (
             <Card className="border-info/20 bg-info-soft/50 p-5">
               <Pill tone="info" dot>{t('status.interview')}</Pill>
               <p className="mt-3 font-display text-xl font-semibold">{formatDateTime(interviewAt)}</p>

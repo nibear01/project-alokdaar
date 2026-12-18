@@ -47,6 +47,11 @@ export const exportSchema = z.object({ format: z.enum(['csv', 'pdf']).default('c
 
 const reportName = z.string().trim().min(1, 'Name is required').max(80);
 
+const daysBetween = (a, b) =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+const withinMaxRange = (f) => !f.from || !f.to || f.from > f.to || daysBetween(f.from, f.to) + 1 <= MAX_RANGE_DAYS;
+
 /** Stored filters: same rules, but dates stay optional (a preset like "last 6 months" stays relative). */
 const storedFilters = z.object({
   program_ids: z.array(z.coerce.number().int().positive()).max(MAX_PROGRAMS).default([]),
@@ -57,6 +62,9 @@ const storedFilters = z.object({
   granularity: z.enum(['auto', 'week', 'month']).default('auto'),
 }).refine((f) => !f.from || !f.to || f.from <= f.to, {
   message: '"from" must be on or before "to"',
+  path: ['from'],
+}).refine(withinMaxRange, {
+  message: 'Date range can be at most 3 years',
   path: ['from'],
 });
 

@@ -279,8 +279,8 @@ function Recommended({ programs, total }) {
 
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
-  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile']);
-  const [apps, bookmarks, docs, recs, me] = results;
+  const { loading, results } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile', '/me/payments']);
+  const [apps, bookmarks, docs, recs, me, payments] = results;
   const { user } = useAuth();
   const navigate = useNavigate();
   const setupPending = Boolean(me?.profile) && !me.profile.onboarded_at;
@@ -291,8 +291,8 @@ function StudentDashboard({ name }) {
   const all = apps?.items || [];
   const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
-  const approved = items.filter((a) => a.status === 'approved');
-  const aid = approved.reduce((sum, a) => sum + Number(a.amount_per_student || 0), 0);
+  // Actual disbursed aid received from /me/payments (not committed amount_per_student, #75).
+  const aid = Number(payments?.totals?.received || 0);
   // Deadlines that still matter: bookmarked programmes not applied to yet, and drafts.
   const upcoming = [
     ...(bookmarks?.items || []).filter((p) => !p.application_id).map((p) => ({ title: p.title, deadline: p.deadline, to: `/student/scholarships/${p.id}` })),
@@ -314,7 +314,7 @@ function StudentDashboard({ name }) {
       <StatGrid loading={loading}>
         <StatCard to="/student/applications" label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted })} hintTone="good" icon="clipboard" />
         <StatCard to="/student/bookmarks" label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
-        <StatCard to="/student/records" label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
+        <StatCard to="/student/payments" label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.thisYear')} icon="wallet" iconTone="dark" />
         <StatCard
           to={upcoming?.to || '/student/scholarships'}
           label={t('dashboard.nextDeadline')}

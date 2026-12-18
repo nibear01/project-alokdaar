@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeHttpUrl } from '../../services/ocr.js';
 
 export const DOCUMENT_KINDS = [
   'birth_certificate',
@@ -32,7 +33,13 @@ export const registerSchema = z
     file_size_bytes: fileSize,
     cloudinary_public_id: z.string().trim().min(1).max(255).optional(),
     // dev fallback only (Cloudinary unconfigured) — service enforces it
-    file_url: z.string().trim().url().max(2000).optional(),
+    file_url: z
+      .string()
+      .trim()
+      .url()
+      .max(2000)
+      .refine(isSafeHttpUrl, 'Must be a valid public http(s) URL')
+      .optional(),
     replace: z.boolean().optional().default(false),
   })
   .refine((d) => d.cloudinary_public_id || d.file_url, {
@@ -46,7 +53,7 @@ export const confirmSchema = z.object({
     // zod 4: z.record(enum, …) demands EVERY key; a student resolves only the fields that
     // actually mismatched, so the keys must be optional → partialRecord.
     .partialRecord(
-      z.enum(['full_name', 'cgpa', 'institution', 'monthly_income']),
+      z.enum(['full_name', 'date_of_birth', 'cgpa', 'institution', 'monthly_income']),
       z.enum(['document', 'profile']),
     )
     .refine((r) => Object.keys(r).length > 0, { message: 'At least one resolution required' }),

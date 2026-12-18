@@ -17,7 +17,7 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, PageHeader, Pill, ProgressBar, SearchInput, Select, StatCard, Tabs, cx } from '../../common/components/ui.jsx';
 import { formatDate, formatDateTime, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
-import { MethodLabel, isoDay, todayIso } from './shared.jsx';
+import { MethodLabel } from './shared.jsx';
 
 export function useBase() {
   const { pathname } = useLocation();
@@ -44,6 +44,7 @@ function FundCard({ fund }) {
 
 function ScholarBadges({ s }) {
   const { t } = useTranslation();
+  if (s.terminated) return <Pill tone="bad">{t('disbursements:student.status.ended')}</Pill>;
   if (s.installments === 0) return <Pill tone="warn" dot>{t('disbursements:badge.noSchedule')}</Pill>;
   return (
     <div className="flex flex-wrap gap-1">
@@ -114,7 +115,7 @@ function ScholarsTab() {
             </tr></thead>
             <tbody>
               {rows.map((s) => {
-                const late = s.next_due && isoDay(s.next_due) < todayIso();
+                const late = s.overdue > 0;
                 return (
                   <tr key={s.application_id} className="border-b border-line last:border-0 hover:bg-cream/60">
                     <td className="px-4 py-3">

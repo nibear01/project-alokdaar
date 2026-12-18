@@ -83,7 +83,7 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
                   return (
                     <li key={i.installment_id} className={cx('flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm', i.status === 'void' && 'text-muted line-through')}>
                       <div>
-                        <span className="font-semibold">#{i.seq}</span> · {formatTaka(i.amount)}
+                        <span className="font-semibold">#{i.seq}</span> · {formatTaka(i.paid_amount ?? pay?.amount ?? i.amount)}
                         <span className={cx('ml-2 text-xs', installmentState(i) === 'overdue' ? 'text-danger' : 'text-muted')}>{formatDate(i.due_date)}</span>
                         {pay && <p className="text-xs text-muted"><MethodLabel method={pay.method} /> · <span className="font-mono">{pay.ref}</span></p>}
                       </div>

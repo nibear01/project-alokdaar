@@ -7,7 +7,7 @@
  * PURPOSE: Public donation landing — hero with "This month on Alokdaar",
  *          filterable campaign cards, a featured campaign and the general fund.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
@@ -16,17 +16,39 @@ import { EmptyState, ErrorState, Skeleton, SkeletonCards } from '../../common/co
 import { formatNumber, formatTaka, formatTakaShort } from '../../common/lib/format.js';
 import { AmountChips, CampaignCard, FundingRing } from './donationUi.jsx';
 
+const PAGE_SIZE = 12;
+
 export default function Campaigns() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [closingSoon, setClosingSoon] = useState(false);
-  const [limit, setLimit] = useState(12);
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState([]);
   const [featuredAmount, setFeaturedAmount] = useState(5000);
   const [generalAmount, setGeneralAmount] = useState(5000);
-  const { data, error, loading, reload } = useApi('/campaigns', { closing_soon: closingSoon ? 'true' : undefined, limit });
+  const { data, error, loading, reload } = useApi('/campaigns', {
+    closing_soon: closingSoon ? 'true' : undefined,
+    page,
+    limit: PAGE_SIZE,
+  });
   const impact = useApi('/impact/public');
 
-  const items = data?.items || [];
+  useEffect(() => {
+    if (!data) return;
+    setItems((prev) => {
+      if ((data.page ?? 1) === 1) return data.items || [];
+      const seen = new Set(prev.map((c) => c.id));
+      return [...prev, ...(data.items || []).filter((c) => !seen.has(c.id))];
+    });
+  }, [data]);
+
+  const setFilter = (next) => {
+    if (next === closingSoon) return;
+    setClosingSoon(next);
+    setPage(1);
+    setItems([]);
+  };
+
   // Featured = the campaign closest to its goal that still needs money.
   const featured = [...items].filter((c) => c.progress.pct < 100).sort((a, b) => b.progress.pct - a.progress.pct)[0];
   const top = items[0];
@@ -78,21 +100,21 @@ export default function Campaigns() {
             <p className="mt-1 text-sm text-muted">{t('donations:donate.publishedBy')}</p>
           </div>
           <div className="flex gap-2">
-            <Chip active={!closingSoon} onClick={() => setClosingSoon(false)}>{t('donations:donate.all')}</Chip>
-            <Chip active={closingSoon} onClick={() => setClosingSoon(true)}>{t('donations:donate.closingSoon')}</Chip>
+            <Chip active={!closingSoon} onClick={() => setFilter(false)}>{t('donations:donate.all')}</Chip>
+            <Chip active={closingSoon} onClick={() => setFilter(true)}>{t('donations:donate.closingSoon')}</Chip>
           </div>
         </div>
 
         {error && <ErrorState error={error} onRetry={reload} />}
-        {!error && loading && !data && <SkeletonCards count={3} />}
-        {!error && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} body={t('donations:donate.emptyBody')} action={<Button variant="amber" to="/donate/general/checkout">{t('landing.giveGeneral')}</Button>} />}
+        {!error && loading && items.length === 0 && <SkeletonCards count={3} />}
+        {!error && !loading && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} body={t('donations:donate.emptyBody')} action={<Button variant="amber" to="/donate/general/checkout">{t('landing.giveGeneral')}</Button>} />}
         {items.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
           </div>
         )}
         {data && data.total > items.length && (
-          <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + 12)}>{t('donations:donate.more')}</Button></div>
+          <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setPage((p) => p + 1)}>{t('donations:donate.more')}</Button></div>
         )}
 
         {featured && (

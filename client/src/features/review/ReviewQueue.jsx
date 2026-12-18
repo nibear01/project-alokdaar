@@ -24,6 +24,7 @@ const PAGE = 25;
 const TABS = [
   ['all', {}],
   ['submitted', { status: 'submitted' }],
+  ['under_review', { status: 'under_review' }],
   ['shortlisted', { status: 'shortlisted' }],
   ['waitlisted', { status: 'waitlisted' }],
   ['approved', { status: 'approved' }],
@@ -175,6 +176,8 @@ export default function ReviewQueue() {
               <tbody className="divide-y divide-line">
                 {rows.map((a) => {
                   const [merit, need, att] = scoreParts(a.breakdown);
+                  const rawAtt = a.breakdown?.attendance;
+                  const hasAtt = rawAtt?.attendance_pct != null || (rawAtt?.attendance_pct === undefined && rawAtt?.normalized != null);
                   const id = Number(a.id);
                   return (
                     <tr key={a.id} className={cx(selected.includes(id) && 'bg-cream/60')}>
@@ -186,7 +189,7 @@ export default function ReviewQueue() {
                         {a.duplicate_aid && <Pill tone="warn" icon="alert" className="mt-1">{t('review:queue.duplicate')}</Pill>}
                       </td>
                       <td>{formatGrade(a.breakdown?.merit?.cgpa, a.breakdown?.merit?.grade_scale)}</td>
-                      <td>{att.normalized ? `${formatNumber(att.normalized)}%` : '—'}</td>
+                      <td>{hasAtt && att.normalized != null ? `${formatNumber(att.normalized)}%` : '—'}</td>
                       <td>{formatNumber(Math.round(need.normalized))}</td>
                       <td className="pr-4"><ScoreBar breakdown={a.breakdown} /></td>
                       <td className="font-display text-base font-semibold">{formatNumber(Number(a.score || 0), 1)}</td>

@@ -75,7 +75,8 @@ export default function ProgrammeDetail() {
       }
     : { label: t('discovery:detail.start'), to: data.can_apply ? `/student/apply/${p.id}` : undefined, disabled: !data.can_apply };
 
-  const phase = p.days_left != null && p.days_left >= 0 ? 0 : 1; // open → applications; closed → shortlisting
+  const isClosed = p.status !== 'open' || Boolean(p.expired) || (p.deadline != null && new Date(p.deadline).getTime() <= Date.now());
+  const phase = isClosed ? 1 : 0; // open (including no deadline) → applications; closed/past-deadline → shortlisting
   const timeline = [
     [t('discovery:detail.tl.close'), formatDate(p.deadline)],
     [t('discovery:detail.tl.shortlist'), t('discovery:detail.tl.shortlistWhen')],
@@ -115,7 +116,11 @@ export default function ProgrammeDetail() {
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.deadline')}</p>
               <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatDate(p.deadline, { day: 'numeric', month: 'short' })}</p>
-              {p.days_left != null && <Pill tone="warn" className="mt-2">{t('discovery:card.daysLeft', { count: p.days_left, n: formatNumber(p.days_left) })}</Pill>}
+              {isClosed ? (
+                <Pill tone="neutral" className="mt-2">{t('discovery:card.closed')}</Pill>
+              ) : p.days_left != null && (
+                <Pill tone="warn" className="mt-2">{t('discovery:card.daysLeft', { count: p.days_left, n: formatNumber(p.days_left) })}</Pill>
+              )}
             </Card>
           </div>
 

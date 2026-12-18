@@ -1,12 +1,29 @@
-import { query } from '../../config/db.js';
+import { getClient, query } from '../../config/db.js';
+
+const defaultDb = { query };
 
 const PUBLIC_USER_COLS = `
   id, role, name, email, phone, locale,
   email_verified, created_at, updated_at
 `;
 
-export async function findUserByEmail(email) {
-  const { rows } = await query(
+export async function withTransaction(fn) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function findUserByEmail(email, db = defaultDb) {
+  const { rows } = await db.query(
     `SELECT ${PUBLIC_USER_COLS}, password_hash, otp_hash, otp_expires_at, otp_attempts
      FROM users WHERE email = $1`,
     [email],
@@ -14,8 +31,18 @@ export async function findUserByEmail(email) {
   return rows[0] || null;
 }
 
-export async function findUserById(id) {
-  const { rows } = await query(
+export async function findUserByEmailForUpdate(email, db = defaultDb) {
+  const { rows } = await db.query(
+    `SELECT ${PUBLIC_USER_COLS}, password_hash, otp_hash, otp_expires_at, otp_attempts
+     FROM users WHERE email = $1
+     FOR UPDATE`,
+    [email],
+  );
+  return rows[0] || null;
+}
+
+export async function findUserById(id, db = defaultDb) {
+  const { rows } = await db.query(
     `SELECT ${PUBLIC_USER_COLS} FROM users WHERE id = $1`,
     [id],
   );
@@ -64,8 +91,8 @@ export async function replaceUnverifiedUser(id, { name, passwordHash, role, phon
   return rows[0] || null;
 }
 
-export async function setOtp(userId, otpHash, expiresAt) {
-  await query(
+export async function setOtp(userId, otpHash, expiresAt, db = defaultDb) {
+  await db.query(
     `UPDATE users
      SET otp_hash = $2, otp_expires_at = $3, otp_attempts = 0, updated_at = now()
      WHERE id = $1`,
@@ -73,15 +100,23 @@ export async function setOtp(userId, otpHash, expiresAt) {
   );
 }
 
-export async function incrementOtpAttempts(userId) {
-  await query(
-    `UPDATE users SET otp_attempts = otp_attempts + 1, updated_at = now() WHERE id = $1`,
-    [userId],
+/**
+ * Atomically increments otp_attempts only while strictly below maxAttempts.
+ * Returns the new attempt count, or null if the lockout cap was already reached.
+ */
+export async function incrementOtpAttempts(userId, maxAttempts = 5, db = defaultDb) {
+  const { rows } = await db.query(
+    `UPDATE users
+     SET otp_attempts = otp_attempts + 1, updated_at = now()
+     WHERE id = $1 AND otp_attempts < $2
+     RETURNING otp_attempts`,
+    [userId, maxAttempts],
   );
+  return rows[0]?.otp_attempts ?? null;
 }
 
-export async function clearOtpAndMarkVerified(userId) {
-  await query(
+export async function clearOtpAndMarkVerified(userId, db = defaultDb) {
+  await db.query(
     `UPDATE users
      SET otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0,
          email_verified = TRUE, updated_at = now()
@@ -90,8 +125,8 @@ export async function clearOtpAndMarkVerified(userId) {
   );
 }
 
-export async function clearOtp(userId) {
-  await query(
+export async function clearOtp(userId, db = defaultDb) {
+  await db.query(
     `UPDATE users
      SET otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0, updated_at = now()
      WHERE id = $1`,
@@ -100,8 +135,8 @@ export async function clearOtp(userId) {
 }
 
 /** Password reset: new hash, clear the code; proving the inbox also verifies the email. */
-export async function resetPasswordAndClearOtp(userId, passwordHash) {
-  await query(
+export async function resetPasswordAndClearOtp(userId, passwordHash, db = defaultDb) {
+  await db.query(
     `UPDATE users
      SET password_hash = $2, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0,
          email_verified = TRUE, updated_at = now()
@@ -112,44 +147,69 @@ export async function resetPasswordAndClearOtp(userId, passwordHash) {
 
 // --- sessions ---
 
-export async function createSession({ id, userId, refreshTokenHash, userAgent, ip }) {
-  const { rows } = await query(
-    `INSERT INTO auth_sessions (id, user_id, refresh_token_hash, user_agent, ip)
-     VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5::inet)
-     RETURNING id, created_at`,
-    [id || null, userId, refreshTokenHash, userAgent || null, ip || null],
+export async function createSession({ id, userId, refreshTokenHash, userAgent, ip, expiresAt }, db = defaultDb) {
+  const { rows } = await db.query(
+    `INSERT INTO auth_sessions (id, user_id, refresh_token_hash, user_agent, ip, expires_at)
+     VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5::inet, COALESCE($6, now() + interval '7 days'))
+     RETURNING id, created_at, expires_at`,
+    [id || null, userId, refreshTokenHash, userAgent || null, ip || null, expiresAt || null],
   );
   return rows[0];
 }
 
-export async function findSessionById(sessionId) {
-  const { rows } = await query(
-    `SELECT id, user_id, refresh_token_hash, revoked_at, created_at, last_used_at, user_agent, ip
+export async function findSessionById(sessionId, db = defaultDb) {
+  const { rows } = await db.query(
+    `SELECT id, user_id, refresh_token_hash, prev_refresh_token_hash, rotated_at,
+            revoked_at, expires_at, created_at, last_used_at, user_agent, ip
      FROM auth_sessions WHERE id = $1`,
     [sessionId],
   );
   return rows[0] || null;
 }
 
-export async function touchSession(sessionId, refreshTokenHash) {
-  await query(
+export async function findSessionByIdForUpdate(sessionId, db = defaultDb) {
+  const { rows } = await db.query(
+    `SELECT id, user_id, refresh_token_hash, prev_refresh_token_hash, rotated_at,
+            revoked_at, expires_at, created_at, last_used_at, user_agent, ip
+     FROM auth_sessions WHERE id = $1
+     FOR UPDATE`,
+    [sessionId],
+  );
+  return rows[0] || null;
+}
+
+export async function touchSession(sessionId, refreshTokenHash, expiresAt = null, db = defaultDb) {
+  await db.query(
     `UPDATE auth_sessions
-     SET refresh_token_hash = $2, last_used_at = now()
+     SET prev_refresh_token_hash = refresh_token_hash,
+         refresh_token_hash = $2,
+         rotated_at = now(),
+         last_used_at = now(),
+         expires_at = COALESCE($3, now() + interval '7 days')
      WHERE id = $1`,
-    [sessionId, refreshTokenHash],
+    [sessionId, refreshTokenHash, expiresAt],
   );
 }
 
-export async function revokeSession(sessionId) {
-  await query(
+export async function markSessionUsed(sessionId, db = defaultDb) {
+  await db.query(
+    `UPDATE auth_sessions
+     SET last_used_at = now()
+     WHERE id = $1`,
+    [sessionId],
+  );
+}
+
+export async function revokeSession(sessionId, db = defaultDb) {
+  await db.query(
     `UPDATE auth_sessions SET revoked_at = now()
      WHERE id = $1 AND revoked_at IS NULL`,
     [sessionId],
   );
 }
 
-export async function revokeAllUserSessions(userId) {
-  const { rowCount } = await query(
+export async function revokeAllUserSessions(userId, db = defaultDb) {
+  const { rowCount } = await db.query(
     `UPDATE auth_sessions SET revoked_at = now()
      WHERE user_id = $1 AND revoked_at IS NULL`,
     [userId],
@@ -157,11 +217,13 @@ export async function revokeAllUserSessions(userId) {
   return rowCount;
 }
 
-export async function listActiveSessions(userId) {
-  const { rows } = await query(
-    `SELECT id, user_agent, ip, created_at, last_used_at
+export async function listActiveSessions(userId, db = defaultDb) {
+  const { rows } = await db.query(
+    `SELECT id, user_agent, ip, created_at, last_used_at, expires_at
      FROM auth_sessions
-     WHERE user_id = $1 AND revoked_at IS NULL
+     WHERE user_id = $1
+       AND revoked_at IS NULL
+       AND COALESCE(expires_at, created_at + interval '7 days') > now()
      ORDER BY last_used_at DESC`,
     [userId],
   );

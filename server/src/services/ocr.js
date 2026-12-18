@@ -59,7 +59,70 @@ async function tesseractWorker() {
   return workerPromise;
 }
 
+function isPrivateIpv4(a, b) {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+/**
+ * Validate a URL is http(s) and does not point at loopback, private, link-local,
+ * or cloud-metadata hosts (guards both document registration and OCR fetches).
+ */
+export function isSafeHttpUrl(raw) {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === 'metadata.google.internal' ||
+    host === 'metadata.goog'
+  ) {
+    return false;
+  }
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const octets = ipv4.slice(1).map(Number);
+    if (octets.some((n) => n > 255)) return false;
+    return !isPrivateIpv4(octets[0], octets[1]);
+  }
+  if (host.includes(':')) {
+    if (host === '::1' || host === '::' || host === '0:0:0:0:0:0:0:1' || host === '0:0:0:0:0:0:0:0') {
+      return false;
+    }
+    if (/^fe[89ab][0-9a-f]?:/i.test(host) || /^f[cd][0-9a-f]{2}:/i.test(host)) {
+      return false;
+    }
+    const mappedHex = host.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16);
+      return !isPrivateIpv4((hi >> 8) & 0xff, hi & 0xff);
+    }
+    const mappedDotted = host.match(/^::(?:ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/i);
+    if (mappedDotted) {
+      const octets = mappedDotted.slice(1).map(Number);
+      if (octets.some((n) => n > 255)) return false;
+      return !isPrivateIpv4(octets[0], octets[1]);
+    }
+  }
+  return true;
+}
+
 async function tesseractText(fileUrl) {
+  if (!isSafeHttpUrl(fileUrl)) throw new Error('Blocked unsafe OCR URL');
   const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`Image fetch HTTP ${res.status}`);
   const image = Buffer.from(await res.arrayBuffer());
@@ -96,6 +159,7 @@ export function warmUp() {
 
 /** Pull raw text via the Vision REST API (API-key auth). */
 async function visionText(fileUrl) {
+  if (!isSafeHttpUrl(fileUrl)) throw new Error('Blocked unsafe OCR URL');
   const res = await fetch(
     `https://vision.googleapis.com/v1/images:annotate?key=${process.env.GOOGLE_VISION_API_KEY}`,
     {
@@ -136,8 +200,19 @@ export function parseDate(raw) {
     m = MONTHS.indexOf(r[2].toLowerCase()) + 1;
     if (!m) return undefined;
   } else return undefined;
-  const date = new Date(Date.UTC(+y, +m - 1, +d));
-  if (date.getUTCDate() !== +d || +y < 1900 || date > new Date()) return undefined;
+  const year = +y;
+  const month = +m;
+  const day = +d;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900) return undefined;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day ||
+    date > new Date()
+  ) {
+    return undefined;
+  }
   return date.toISOString().slice(0, 10);
 }
 

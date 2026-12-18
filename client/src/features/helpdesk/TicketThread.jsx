@@ -10,7 +10,7 @@
  *          Admins also see internal notes and the chat transcript, and can
  *          reply, add internal notes, assign to themselves and change status.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -49,6 +49,15 @@ export default function TicketThread({ admin = false }) {
   const [comment, setComment] = useState('');
   const [showTranscript, setShowTranscript] = useState(false);
   const [actionError, setActionError] = useState(null);
+
+  useEffect(() => {
+    setMode('reply');
+    setText('');
+    setRating(0);
+    setComment('');
+    setShowTranscript(false);
+    setActionError(null);
+  }, [id]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <SkeletonRows rows={6} />;
@@ -143,7 +152,7 @@ export default function TicketThread({ admin = false }) {
             );
           })}
 
-          {!admin && tk.status === 'resolved' && !tk.rating && (
+          {!admin && (tk.status === 'resolved' || tk.status === 'closed') && !tk.rating && (
             <Card className="border-amber/40 bg-amber-soft/30 p-5">
               <h2 className="text-lg font-semibold">{t('helpdesk:thread.rateTitle')}</h2>
               <p className="mt-1 text-sm text-muted">{t('helpdesk:thread.rateBody')}</p>

@@ -18,6 +18,7 @@ import './leafletMap.css';
 import Icon from '../../common/components/Icon.jsx';
 import { cx } from '../../common/components/ui.jsx';
 import { districtLabel } from '../../common/lib/districts.js';
+import { localDigits } from '../../common/lib/format.js';
 
 const BD_BOUNDS = L.latLngBounds([20.4, 87.9], [26.75, 92.8]);
 const SCALE = ['#E3EDD9', '#C7DDB8', '#A9C89A', '#7FA86A', '#4A7A35', '#1F2A22']; // tailwind map-0…5
@@ -93,7 +94,7 @@ export default function LeafletMap({
 
   useEffect(() => {
     setUpazilaGeo(null);
-    if (!selected) return undefined;
+    if (!selected || normName(selected) === 'unknown') return undefined;
     let alive = true;
     loadGeo(`/geo/upazilas/${slug(selected)}.json`).then((g) => alive && setUpazilaGeo(g)).catch(() => {});
     return () => { alive = false; };
@@ -150,7 +151,7 @@ export default function LeafletMap({
 
     map.createPane('upazilas').style.zIndex = 420;
     pane('heat', 430); // the heat glow must not swallow hover/click on districts
-    map.createPane('hotspots').style.zIndex = 660;
+    map.createPane('hotspots').style.zIndex = 620; // below Leaflet tooltipPane (650)
 
     layers.current.districts = L.geoJSON(geo.districts, {
       onEachFeature: (feature, layer) => {
@@ -302,7 +303,7 @@ export default function LeafletMap({
         pane: 'hotspots',
         keyboard: true,
         title: districtLabel(name, lang),
-        icon: L.divIcon({ className: 'impact-hotspot', html: `<span class="ring"></span><span class="dot">${i + 1}</span>`, iconSize: [26, 26] }),
+        icon: L.divIcon({ className: 'impact-hotspot', html: `<span class="ring"></span><span class="dot">${localDigits(i + 1)}</span>`, iconSize: [26, 26] }),
       })
         .bindTooltip(`<strong>${t('impact:map.hotspot')}</strong><br>${districtLabel(name, lang)}`, { direction: 'top', className: 'impact-tip', offset: [0, -12] })
         .on('click', () => onSelect(name))
@@ -328,7 +329,7 @@ export default function LeafletMap({
   }
 
   return (
-    <div ref={shell} className={cx('relative', full && 'bg-cream p-3')}>
+    <div ref={shell} className={cx('relative', full ? 'bg-cream p-3' : 'isolate z-0')}>
       <div
         ref={box}
         className={cx('impact-leaflet w-full overflow-hidden rounded-2xl bg-[#eef0ea]', full ? 'h-full' : 'h-[460px] md:h-[560px]', !geo && 'animate-pulse')}

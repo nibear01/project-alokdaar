@@ -1,12 +1,91 @@
+import { query as poolQuery } from '../config/db.js';
 import { sendEmail } from '../services/email.js';
 import * as sms from '../services/sms.js';
 import { publishNotification } from '../realtime/publish.js';
 
+const DEFAULT_COMMIT_WAIT_MS = [0, 50, 150, 400];
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    t.unref?.();
+  });
+}
+
+async function waitForCommittedRow(dbQuery, inAppId, delays) {
+  if (!inAppId) return true;
+  for (const ms of delays) {
+    if (ms > 0) await sleep(ms);
+    try {
+      const { rows } = await dbQuery('SELECT 1 FROM notifications WHERE id = $1', [inAppId]);
+      if (rows?.length) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+async function dispatchExternal({
+  inAppId,
+  emailRowId,
+  smsRowId,
+  wantEmail,
+  wantSms,
+  user,
+  title,
+  body,
+  dbQuery = poolQuery,
+  emailSender = sendEmail,
+  smsSender = sms.send,
+  commitWaitMs = DEFAULT_COMMIT_WAIT_MS,
+}) {
+  const committed = await waitForCommittedRow(dbQuery, inAppId, commitWaitMs);
+  if (!committed) return { skippedRollback: true };
+
+  let emailStatus = 'skipped';
+  if (wantEmail) {
+    try {
+      const r = await emailSender({
+        to: user.email,
+        name: user.name,
+        subject: title || 'Alokdaar update',
+        text: body || title || '',
+      });
+      emailStatus = r?.status || 'failed';
+    } catch {
+      emailStatus = 'failed';
+    }
+    if (emailRowId) {
+      await dbQuery('UPDATE notifications SET status = $2 WHERE id = $1', [emailRowId, emailStatus]).catch(() => {});
+    }
+  }
+
+  let smsStatus = 'skipped';
+  if (wantSms) {
+    try {
+      const r = await smsSender({ to: user.phone, body: `${title ? `${title}: ` : ''}${body || ''}`.slice(0, 320) });
+      smsStatus = r?.sent ? 'sent' : r?.failed ? 'failed' : 'skipped';
+    } catch {
+      smsStatus = 'failed';
+    }
+    if (smsRowId) {
+      await dbQuery('UPDATE notifications SET status = $2 WHERE id = $1', [smsRowId, smsStatus]).catch(() => {});
+    }
+  }
+
+  return { email: emailStatus, sms: smsStatus };
+}
+
 /**
  * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (nodemailer, services/email.js)
  * and SMS (BulkSMSBD/Twilio) honour the user's notification_preferences and are
- * skipped when the gateway is unconfigured. External sends carry timeouts so a
- * caller's transaction can never hang on a slow gateway.
+ * skipped when the gateway is unconfigured.
+ *
+ * DB inserts + pg_notify stay inside the caller's transaction (`client`), while
+ * external Email/SMS network calls run asynchronously after commit so open DB
+ * transactions never hold locks across slow network I/O and rolled-back
+ * transactions never send ghost emails/SMS.
  *
  * Options: `dedupHours` — skip entirely when the same (user, kind) was already
  * notified inside the window (used by scheduled reminder jobs).
@@ -14,6 +93,7 @@ import { publishNotification } from '../realtime/publish.js';
 export async function notify(
   client,
   { userId, applicationId = null, interviewId = null, kind, title, body, dedupHours = 0 },
+  _deps = {},
 ) {
   if (dedupHours > 0) {
     const { rows } = await client.query(
@@ -50,29 +130,36 @@ export async function notify(
   // commits, never if it rolls back (payload is clipped well under pg's 8 KB cap).
   await publishNotification(client, inApp);
 
-  // email — services/email.js (nodemailer via Gmail API or SMTP, 10 s timeout, never throws;
-  // demo addresses like *@alokdaar.local are skipped there)
-  let emailStatus = 'skipped';
-  if (user.email_enabled && user.email) {
-    const r = await sendEmail({
-      to: user.email,
-      name: user.name,
-      subject: title || 'Alokdaar update',
-      text: body || title || '',
+  const wantEmail = Boolean(user.email_enabled && user.email);
+  const wantSms = Boolean(user.sms_enabled && user.phone);
+
+  const emailInitial = wantEmail ? 'pending' : 'skipped';
+  const smsInitial = wantSms ? 'pending' : 'skipped';
+
+  const { rows: [emailRow] } = await insert('email', emailInitial);
+  const { rows: [smsRow] } = await insert('sms', smsInitial);
+
+  if (wantEmail || wantSms) {
+    const schedule = _deps.schedule || ((fn) => setImmediate(fn));
+    schedule(() => {
+      dispatchExternal({
+        inAppId: inApp?.id,
+        emailRowId: emailRow?.id,
+        smsRowId: smsRow?.id,
+        wantEmail,
+        wantSms,
+        user,
+        title,
+        body,
+        dbQuery: _deps.dbQuery || poolQuery,
+        emailSender: _deps.emailSender || sendEmail,
+        smsSender: _deps.smsSender || sms.send,
+        commitWaitMs: _deps.commitWaitMs || DEFAULT_COMMIT_WAIT_MS,
+      }).catch((e) => console.error('[notify] external dispatch failed', kind, e.message));
     });
-    emailStatus = r.status;
   }
-  await insert('email', emailStatus);
 
-  // sms — wrapper never throws
-  let smsStatus = 'skipped';
-  if (user.sms_enabled && user.phone) {
-    const r = await sms.send({ to: user.phone, body: `${title ? `${title}: ` : ''}${body || ''}`.slice(0, 320) });
-    smsStatus = r.sent ? 'sent' : r.failed ? 'failed' : 'skipped';
-  }
-  await insert('sms', smsStatus);
-
-  return { in_app: 'sent', email: emailStatus, sms: smsStatus };
+  return { in_app: 'sent', email: emailInitial, sms: smsInitial };
 }
 
 /**

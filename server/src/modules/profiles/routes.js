@@ -12,6 +12,8 @@ import { applyFields, currentProfile, splitChanges } from './changeRequests.js';
  */
 const router = Router();
 
+const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
+
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -22,14 +24,55 @@ function handle(fn) {
   };
 }
 
-const profileSchema = z
+const clearableText = (max) =>
+  z.union([z.string().trim().min(2).max(max), z.literal('')]).nullable().optional();
+
+export const profileSchema = z
   .object({
-    district: z.string().trim().min(2).max(100).nullable().optional(),
-    upazila: z.string().trim().min(2).max(100).nullable().optional(),
-    education_level: z.string().trim().min(2).max(50).nullable().optional(),
-    institution: z.string().trim().min(2).max(200).nullable().optional(),
+    district: clearableText(100),
+    upazila: clearableText(100),
+    education_level: clearableText(50),
+    institution: clearableText(200),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'Nothing to update' });
+
+/**
+ * Parse and split a PUT /api/me/profile request without silently stripping null/""
+ * so clearing populated fields properly triggers 409 NEEDS_APPROVAL (#106).
+ */
+export function planProfileUpdate(current, rawBody) {
+  const result = profileSchema.safeParse(rawBody);
+  if (!result.success) {
+    const err = new Error('Validation failed');
+    err.status = 400;
+    err.code = 'VALIDATION_ERROR';
+    err.details = result.error.flatten().fieldErrors;
+    throw err;
+  }
+  const d = { ...result.data };
+
+  if (typeof d.education_level === 'string' && d.education_level.trim() !== '') {
+    d.education_level = d.education_level.trim().toLowerCase();
+    if (!LEVELS.includes(d.education_level)) {
+      const err = new Error('Unknown education level');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      err.details = { education_level: [`Use one of: ${LEVELS.join(', ')}`] };
+      throw err;
+    }
+  }
+
+  const wanted = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+  const { direct, review } = splitChanges(current, wanted);
+  if (Object.keys(review).length) {
+    const err = new Error('Changing information already on file needs admin approval. Send a change request from My profile.');
+    err.status = 409;
+    err.code = 'NEEDS_APPROVAL';
+    err.details = { fields: Object.keys(review) };
+    throw err;
+  }
+  return { direct, review };
+}
 
 /** GET /api/me/profile — profile + latest academic/household snapshot */
 router.get(
@@ -59,39 +102,8 @@ router.put(
   authJwt,
   requireRole('student'),
   handle(async (req, res) => {
-    const result = profileSchema.safeParse(req.body);
-    if (!result.success) {
-      const err = new Error('Validation failed');
-      err.status = 400;
-      err.code = 'VALIDATION_ERROR';
-      err.details = result.error.flatten().fieldErrors;
-      throw err;
-    }
-    const d = result.data;
-
-    // Filling an empty field is allowed here (first-time setup). Changing or
-    // clearing a value already on file goes through an admin-approved request
-    // (POST /api/me/profile/requests, changeRequests.js).
-    if (d.education_level != null) {
-      d.education_level = d.education_level.trim().toLowerCase();
-      if (![...SCHOOL_LEVELS, ...TERTIARY_LEVELS].includes(d.education_level)) {
-        const err = new Error('Unknown education level');
-        err.status = 400;
-        err.code = 'VALIDATION_ERROR';
-        err.details = { education_level: [`Use one of: ${[...SCHOOL_LEVELS, ...TERTIARY_LEVELS].join(', ')}`] };
-        throw err;
-      }
-    }
-    const wanted = Object.fromEntries(Object.entries(d).filter(([, v]) => v != null && v !== ''));
     const current = await currentProfile({ query }, req.user.id);
-    const { direct, review } = splitChanges(current, wanted);
-    if (Object.keys(review).length) {
-      const err = new Error('Changing information already on file needs admin approval. Send a change request from My profile.');
-      err.status = 409;
-      err.code = 'NEEDS_APPROVAL';
-      err.details = { fields: Object.keys(review) };
-      throw err;
-    }
+    const { direct } = planProfileUpdate(current, req.body);
     if (Object.keys(direct).length) await applyFields({ query }, req.user.id, direct);
     const { rows } = await query('SELECT * FROM student_profiles WHERE user_id = $1', [req.user.id]);
     res.json({ profile: rows[0] });

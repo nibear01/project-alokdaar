@@ -15,12 +15,13 @@ const KEYS = {
   5: ['renewal_min_gpa', 'min_gpa'],
 };
 
-/** The renewal threshold for a result on `scale` (4 or 5), or null if the programme sets none. */
+/** The renewal threshold for a result on `scale` (4 or 5), or null if the programme sets none (or 0 = no minimum). */
 export function renewalThreshold(criteria = {}, scale = 4) {
   for (const key of KEYS[Number(scale) === 5 ? 5 : 4]) {
     const v = criteria?.[key];
     if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
-      return { threshold: Number(v), source: key };
+      const n = Number(v);
+      return n > 0 ? { threshold: n, source: key } : { threshold: null, source: null };
     }
   }
   return { threshold: null, source: null };
@@ -30,11 +31,11 @@ export function renewalThreshold(criteria = {}, scale = 4) {
  * Outcome of one semester result against a programme.
  * below → the renewal starts 'on_hold' (next installment held, provider notified);
  * otherwise 'pending' (waiting for the provider to renew). A missing grade with a
- * threshold counts as below — the scholar must report a grade to keep the money flowing.
+ * positive threshold counts as below — the scholar must report a grade to keep the money flowing.
  */
 export function evaluateRenewal({ grade, scale = 4, criteria = {} }) {
   const { threshold, source } = renewalThreshold(criteria, scale);
-  if (threshold == null) return { threshold: null, source, below: false, status: 'pending' };
+  if (threshold == null || threshold <= 0) return { threshold: null, source: null, below: false, status: 'pending' };
   const below = grade == null || Number(grade) < threshold;
   return { threshold, source, below, status: below ? 'on_hold' : 'pending' };
 }

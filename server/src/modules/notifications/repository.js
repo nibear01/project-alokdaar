@@ -8,7 +8,7 @@ export const CATEGORY_SQL = `CASE
   WHEN kind LIKE 'interview%' THEN 'interviews'
   WHEN kind LIKE 'application%' OR kind LIKE 'waitlist%' OR kind LIKE 'program%' OR kind LIKE 'status_shortcode%' THEN 'applications'
   WHEN kind LIKE 'document%' THEN 'documents'
-  WHEN kind LIKE 'donation%' OR kind LIKE 'disbursement%' OR kind LIKE 'installments%' OR kind LIKE 'renewal%' THEN 'money'
+  WHEN kind LIKE 'donation%' OR kind LIKE 'disbursement%' OR kind LIKE 'installments%' OR kind LIKE 'installment_%' OR kind LIKE 'renewal%' THEN 'money'
   WHEN kind LIKE 'ticket%' THEN 'support'
   ELSE 'other' END`;
 

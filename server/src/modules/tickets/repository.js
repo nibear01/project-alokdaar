@@ -1,5 +1,21 @@
 import { query } from '../../config/db.js';
 
+export async function findApplicationOwner(applicationId) {
+  const { rows } = await query(
+    `SELECT a.id, a.student_id, p.provider_id
+     FROM applications a
+     JOIN programs p ON p.id = a.program_id
+     WHERE a.id = $1`,
+    [applicationId],
+  );
+  return rows[0] || null;
+}
+
+export async function findUserRole(userId) {
+  const { rows } = await query(`SELECT id, role FROM users WHERE id = $1`, [userId]);
+  return rows[0] || null;
+}
+
 export async function insertTicket(client, data) {
   const { rows } = await client.query(
     `INSERT INTO tickets (user_id, category, subject, priority, application_id, chat_transcript)

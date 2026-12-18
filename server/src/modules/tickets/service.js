@@ -15,6 +15,20 @@ function err(message, code, status = 400, details) {
 
 /** Create a ticket (H2-2) — optionally carrying the assistant chat transcript. */
 export async function create(user, data) {
+  if (data.application_id != null) {
+    const app = await repo.findApplicationOwner(data.application_id);
+    if (!app) throw err('Application not found', 'NOT_FOUND', 404);
+    if (user.role === 'student' && Number(app.student_id) !== user.id) {
+      throw err('Not your application', 'FORBIDDEN', 403);
+    }
+    if (user.role === 'provider' && Number(app.provider_id) !== user.id) {
+      throw err('Not your programme', 'FORBIDDEN', 403);
+    }
+    if (user.role !== 'admin' && user.role !== 'student' && user.role !== 'provider') {
+      throw err('Cannot link an application to this ticket', 'FORBIDDEN', 403);
+    }
+  }
+
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -139,7 +153,15 @@ export async function setStatus(admin, id, { status }) {
 }
 
 export async function assign(admin, id, { assignee_id }) {
-  const row = await repo.assign(id, assignee_id ?? admin.id);
+  const targetId = assignee_id ?? admin.id;
+  if (assignee_id != null) {
+    const target = await repo.findUserRole(targetId);
+    if (!target) throw err('Assignee not found', 'NOT_FOUND', 404);
+    if (target.role !== 'admin') {
+      throw err('Tickets can only be assigned to admin users', 'INVALID_ASSIGNEE', 400);
+    }
+  }
+  const row = await repo.assign(id, targetId);
   if (!row) throw err('Ticket not found', 'NOT_FOUND', 404);
   return { ticket: row };
 }

@@ -132,12 +132,16 @@ function SlotTemplates({ programId }) {
 }
 
 export function InterviewsIndex() {
+  const { t } = useTranslation();
   const base = useAreaBase();
   const navigate = useNavigate();
-  const { data } = useProgrammes();
-  const first = (data?.programs || []).find((p) => p.status === 'open') || data?.programs?.[0];
+  const { data, error, loading, reload } = useProgrammes();
+  const list = data?.programs || [];
+  const first = list.find((p) => p.status === 'open') || list[0];
   useEffect(() => { if (first) navigate(`${base}/interviews/${first.id}`, { replace: true }); }, [first?.id, base, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <SkeletonRows rows={5} />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (loading || first) return <SkeletonRows rows={5} />;
+  return <EmptyState icon="calendar" title={t('review:queue.noProgrammes')} action={<Button to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />;
 }
 
 export default function Interviews() {
@@ -151,7 +155,14 @@ export default function Interviews() {
   const { data, error, loading, reload } = useApi(`/programs/${programId}/interviews`, { bucket });
   const shortlisted = useApi(`/programs/${programId}/applications`, { status: 'shortlisted', limit: 100 });
   const upcoming = useApi(`/programs/${programId}/interviews`, { bucket: 'upcoming' });
-  const scheduledIds = new Set((upcoming.data?.interviews || []).map((i) => String(i.application_id)));
+  const rescheduleRequests = useApi(`/programs/${programId}/interviews`, { bucket: 'reschedule_requested' });
+  const pastInterviews = useApi(`/programs/${programId}/interviews`, { bucket: 'past' });
+  const liveInterviews = [
+    ...(upcoming.data?.interviews || []),
+    ...(rescheduleRequests.data?.interviews || []),
+    ...(pastInterviews.data?.interviews || []).filter((i) => ['scheduled', 'reschedule_requested'].includes(i.status)),
+  ];
+  const scheduledIds = new Set(liveInterviews.map((i) => String(i.application_id)));
   const waiting = (shortlisted.data?.applications || []).filter((a) => !scheduledIds.has(String(a.id)));
   const [pick, setPick] = useState('');
 
@@ -159,10 +170,10 @@ export default function Interviews() {
     try {
       await api(`/interviews/${iv.id}/status`, { method: 'POST', body: { status } });
       toast(t('review:interviews.marked', { status: t(`status.${status}`) }));
-      reload(); upcoming.reload();
+      reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload();
     } catch (err) { toast(err.message, 'bad'); }
   };
-  const reloadAll = () => { reload(); upcoming.reload(); shortlisted.reload(); };
+  const reloadAll = () => { reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload(); shortlisted.reload(); };
   const list = data?.interviews || [];
 
   return (
@@ -178,7 +189,10 @@ export default function Interviews() {
                 {waiting.map((a) => <option key={a.id} value={a.id}>#{a.rank} · {displayName(a.student.name)}</option>)}
               </Select>
             </Field>
-            <Button disabled={!pick} onClick={() => setScheduleFor({ application: { id: pick, name: waiting.find((a) => String(a.id) === pick)?.student.name } })}>
+            <Button disabled={!pick} onClick={() => {
+              const chosen = waiting.find((a) => String(a.id) === pick);
+              setScheduleFor({ application: { id: pick, name: chosen?.student.name, student_id: chosen?.student.id } });
+            }}>
               <Icon name="calendar" /> {t('review:interviews.newInterview')}
             </Button>
           </Card>
@@ -209,7 +223,7 @@ export default function Interviews() {
                     </>
                   )}
                   <MoreMenu items={[
-                    iv.status === 'scheduled' && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
+                    ['scheduled', 'reschedule_requested'].includes(iv.status) && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
                     { label: t('review:interviews.openApplicant'), icon: 'user', to: `${base}/applicants/${iv.application_id}` },
                   ]} />
                 </div>

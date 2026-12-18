@@ -73,8 +73,13 @@ export function LiveNotificationsProvider({ role, children }) {
     if (items.length === 1) {
       const n = items[0];
       const look = notificationLook(n.kind);
-      const { text, link } = cleanBody(n.body);
+      const { text, link, isMeeting } = cleanBody(n.body, n.kind);
       const target = notificationTarget(n, role);
+      const toastLink = link
+        ? (isMeeting
+          ? { label: t('notifications:join'), href: link, icon: 'video' }
+          : (!target ? { label: t('actions.open'), href: link, icon: 'link' } : undefined))
+        : undefined;
       toast(text || '', look.tone, {
         key: `notification:${n.id}`,
         title: n.title,
@@ -82,7 +87,7 @@ export function LiveNotificationsProvider({ role, children }) {
         duration: 8000,
         onClick: () => open(n, target),
         action: target ? { label: t('live.open'), onClick: () => open(n, target) } : undefined,
-        link: link ? { label: t('notifications:join'), href: link, icon: 'video' } : undefined,
+        link: toastLink,
       });
       return;
     }
@@ -143,6 +148,8 @@ export function LiveNotificationsProvider({ role, children }) {
     let attempt = 0;
     let retryTimer = null;
     let fallbackTimer = null;
+    let gen = 0;
+    let connecting = false;
 
     const startFallback = () => {
       if (fallbackTimer) return;
@@ -161,16 +168,46 @@ export function LiveNotificationsProvider({ role, children }) {
     };
 
     async function connect() {
-      if (closed || (ws && ws.readyState <= 1)) return;
+      if (closed || connecting || (ws && ws.readyState <= 1)) return;
       if (typeof WebSocket === 'undefined') { startFallback(); return; }
+      clearTimeout(retryTimer);
+      retryTimer = null;
+      connecting = true;
+      const myGen = ++gen;
       let token;
-      try { token = await getFreshAccessToken(); } catch { startFallback(); scheduleReconnect(); return; }
-      if (closed) return;
+      try {
+        token = await getFreshAccessToken();
+      } catch {
+        if (myGen === gen) connecting = false;
+        if (!closed && myGen === gen) {
+          startFallback();
+          scheduleReconnect();
+        }
+        return;
+      }
+      if (closed || myGen !== gen) {
+        if (myGen === gen) connecting = false;
+        return;
+      }
+      if (ws) {
+        const prev = ws;
+        ws = null;
+        try { prev.close(1000, 'superseded'); } catch { /* ignore */ }
+      }
 
       const sock = new WebSocket(socketUrl());
       ws = sock;
-      sock.onopen = () => sock.send(JSON.stringify({ type: 'auth', token }));
+      connecting = false;
+
+      sock.onopen = () => {
+        if (closed || myGen !== gen || ws !== sock) {
+          try { sock.close(1000, 'stale'); } catch { /* ignore */ }
+          return;
+        }
+        sock.send(JSON.stringify({ type: 'auth', token }));
+      };
       sock.onmessage = (ev) => {
+        if (closed || myGen !== gen || ws !== sock) return;
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         if (msg.type === 'ready') {
@@ -190,7 +227,8 @@ export function LiveNotificationsProvider({ role, children }) {
         }
       };
       sock.onclose = (ev) => {
-        if (ws === sock) ws = null;
+        if (myGen !== gen || ws !== sock) return;
+        ws = null;
         setLive(false);
         if (closed) return;
         startFallback();
@@ -206,7 +244,7 @@ export function LiveNotificationsProvider({ role, children }) {
 
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      if (!ws) { attempt = 0; connect(); }
+      if (!ws && !connecting) { attempt = 0; connect(); }
       sync();
     };
     const onOnline = () => { attempt = 0; connect(); };
@@ -215,10 +253,16 @@ export function LiveNotificationsProvider({ role, children }) {
     window.addEventListener(EVENT, sync);
     return () => {
       closed = true;
+      gen += 1;
+      connecting = false;
       clearTimeout(retryTimer);
       clearTimeout(flushTimer.current);
       stopFallback();
-      ws?.close(1000, 'signed out');
+      if (ws) {
+        const cur = ws;
+        ws = null;
+        cur.close(1000, 'signed out');
+      }
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
       window.removeEventListener(EVENT, sync);
