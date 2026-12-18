@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as gateway from '../../services/sslcommerz.js';
+import * as shurjopay from '../../services/shurjopay.js';
 import * as repo from './repository.js';
 
 function err(message, code, status = 400, details) {
@@ -10,6 +11,31 @@ function err(message, code, status = 400, details) {
   e.code = code;
   if (details) e.details = details;
   return e;
+}
+
+/**
+ * Which payment gateway takes new orders. PAYMENT_PROVIDER picks one explicitly
+ * (sslcommerz | shurjopay); unset → whichever has credentials, SSLCommerz first.
+ * null → no gateway: dev-confirm simulates the confirmation (never in production).
+ */
+export function activeProvider() {
+  const wanted = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
+  if (wanted === 'shurjopay') return shurjopay.isConfigured() ? 'shurjopay' : null;
+  if (wanted === 'sslcommerz') return gateway.isConfigured() ? 'sslcommerz' : null;
+  if (gateway.isConfigured()) return 'sslcommerz';
+  if (shurjopay.isConfigured()) return 'shurjopay';
+  return null;
+}
+
+const GATEWAYS = { sslcommerz: gateway, shurjopay };
+
+/** Gateways a donor can pick at checkout, with which ones are usable right now. */
+export function listGateways() {
+  return {
+    providers: Object.entries(GATEWAYS).map(([id, g]) => ({ id, available: g.isConfigured() })),
+    default: activeProvider(),
+    simulated: !Object.values(GATEWAYS).some((g) => g.isConfigured()),
+  };
 }
 
 function progress(p) {
@@ -74,7 +100,15 @@ export async function createOrder(user, data) {
     tran_id: tranId,
   });
 
-  if (!gateway.isConfigured()) {
+  const anyConfigured = Object.values(GATEWAYS).some((g) => g.isConfigured());
+  let provider = activeProvider();
+  if (data.provider && anyConfigured) {
+    if (!GATEWAYS[data.provider].isConfigured()) {
+      throw err('That payment option is not available right now. Please choose the other one.', 'GATEWAY_NOT_AVAILABLE', 409);
+    }
+    provider = data.provider;
+  }
+  if (!provider) {
     return {
       donation_id: donation.id,
       tran_id: tranId,
@@ -84,15 +118,30 @@ export async function createOrder(user, data) {
     };
   }
 
-  const session = await gateway.createSession({
-    tranId,
-    total: Number(data.amount) + Number(data.tip_amount),
-    donorName: donation.donor_name,
-    donorEmail: donation.donor_email,
-    donorPhone: donation.donor_phone,
-    purpose: data.program_id ? `Donation — programme #${data.program_id}` : 'Donation — general fund',
-  });
-  return { donation_id: donation.id, tran_id: tranId, dev: false, gateway_url: session.gatewayUrl };
+  let session;
+  try {
+    session = await GATEWAYS[provider].createSession({
+      tranId,
+      total: Number(data.amount) + Number(data.tip_amount),
+      donorName: donation.donor_name,
+      donorEmail: donation.donor_email,
+      donorPhone: donation.donor_phone,
+      purpose: data.program_id ? `Donation — programme #${data.program_id}` : 'Donation — general fund',
+    });
+  } catch (e) {
+    // Gateway down/unreachable: don't leave a dangling "pending" order, and tell the donor why.
+    console.error(`[donations] ${provider} session failed:`, e.cause?.code || e.message);
+    await repo.markFailed(tranId, { provider, error: 'gateway_unavailable', detail: e.cause?.code || e.message });
+    throw err(
+      'The payment gateway is not responding right now. No money was taken — please try again in a few minutes.',
+      'GATEWAY_UNAVAILABLE', 502,
+    );
+  }
+  // Remember which gateway took the order (and ShurjoPay's own order id: its verification is looked up by it).
+  await repo.setGatewayPayload(donation.id, provider === 'shurjopay'
+    ? { provider, sp_order_id: session.spOrderId }
+    : { provider });
+  return { donation_id: donation.id, tran_id: tranId, dev: false, provider, gateway_url: session.gatewayUrl };
 }
 
 async function confirmDonation(donation, { valId, payload }) {
@@ -169,9 +218,49 @@ export async function handleIpn(body) {
   return confirmDonation(donation, { valId: body.val_id, payload: v });
 }
 
+/**
+ * Settle a ShurjoPay payment from the gateway's own verification API (never
+ * from the redirect's query string). Idempotent: a confirmed donation stays
+ * confirmed; the fund goes up exactly once inside confirmDonation.
+ * @returns { donation, status: 'confirmed'|'failed'|'pending'|null }
+ */
+export async function settleShurjopay(spOrderId) {
+  if (!spOrderId || !shurjopay.isConfigured()) return { donation: null, status: null };
+  const record = await shurjopay.verify(spOrderId);
+  if (!record) return { donation: null, status: null };
+  const donation = await repo.findByTranId(record.customer_order_id);
+  if (!donation) return { donation: null, status: null };
+  if (donation.status === 'confirmed') return { donation, status: 'confirmed' };
+
+  const result = shurjopay.outcome(record);
+  if (result === 'paid') {
+    const expected = Number(donation.amount) + Number(donation.tip_amount);
+    if (Math.abs(Number(record.amount) - expected) > 0.01 || record.currency !== 'BDT') {
+      console.error(`[donations] ShurjoPay amount mismatch on donation ${donation.id}`);
+      return { donation, status: 'pending' };
+    }
+    await confirmDonation(donation, {
+      valId: `SP-${record.order_id}`,
+      payload: { provider: 'shurjopay', sp_order_id: record.order_id, verification: record },
+    });
+    return { donation, status: 'confirmed' };
+  }
+  if (result === 'failed') {
+    await repo.markFailed(donation.tran_id, { provider: 'shurjopay', sp_order_id: record.order_id, verification: record });
+    return { donation, status: 'failed' };
+  }
+  return { donation, status: 'pending' };
+}
+
+/** Look up an order by our tran_id for a gateway's browser return. */
+export async function findForReturn(tranId) {
+  const d = await repo.findByTranId(tranId);
+  return d ? { id: d.id, tran_id: d.tran_id } : null;
+}
+
 /** Dev-only IPN simulator — blocked in production or when the gateway is configured. */
 export async function devConfirm(id) {
-  if (process.env.NODE_ENV === 'production' || gateway.isConfigured()) {
+  if (process.env.NODE_ENV === 'production' || activeProvider()) {
     throw err('dev-confirm is disabled', 'FORBIDDEN', 403);
   }
   const donation = await repo.findById(id);
@@ -186,7 +275,19 @@ export async function statusOf(user, id, tranId) {
   if (!d) throw err('Donation not found', 'NOT_FOUND', 404);
   const owner = user && d.donor_id && Number(d.donor_id) === user.id;
   if (!owner && d.tran_id !== tranId) throw err('Not your donation', 'FORBIDDEN', 403);
+  // ShurjoPay has no IPN in sandbox: if the donor closed the tab before the
+  // redirect, the verifying screen's poll asks the gateway itself.
+  if (d.status === 'pending' && d.gateway_payload?.sp_order_id && shurjopay.isConfigured()) {
+    try {
+      const r = await settleShurjopay(d.gateway_payload.sp_order_id);
+      if (r.status && r.status !== d.status) return statusOf(user, id, tranId);
+    } catch (e) {
+      console.error('[donations] ShurjoPay verify on poll failed:', e.cause?.code || e.message);
+    }
+  }
   return {
+    simulated: !d.gateway_payload?.provider && !activeProvider(),
+    provider: d.gateway_payload?.provider || null,
     id: d.id, status: d.status, amount: d.amount, tip_amount: d.tip_amount,
     recurring: d.recurring, recurring_state: d.recurring_state,
     program_title: d.program_title, receipt_no: d.receipt_no, confirmed_at: d.confirmed_at,

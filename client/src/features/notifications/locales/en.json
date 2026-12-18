@@ -11,7 +11,7 @@
   "prev": "Previous",
   "prefs": {
     "title": "How we reach you",
-    "subtitle": "In-app notifications are always on. Choose the other channels.",
+    "subtitle": "These settings apply only to this account. In-app notifications are always on; choose the other channels.",
     "inApp": "In-app",
     "inAppHint": "Always on — this page and the dashboard",
     "email": "Email",

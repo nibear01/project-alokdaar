@@ -78,6 +78,14 @@ export async function insert(data) {
   return rows[0];
 }
 
+/** Store the gateway's reference (e.g. ShurjoPay sp_order_id) on a pending order. */
+export async function setGatewayPayload(id, payload) {
+  await query(
+    `UPDATE donations SET gateway_payload = $2, updated_at = now() WHERE id = $1 AND status = 'pending'`,
+    [id, JSON.stringify(payload)],
+  );
+}
+
 export async function findByTranId(tranId, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(`SELECT * FROM donations WHERE tran_id = $1`, [tranId]);

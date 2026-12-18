@@ -125,7 +125,7 @@ export default function PaymentStatus() {
           {phase === 'confirmed' && !user && <p className="text-xs text-muted">{t('donations:status.receiptEmailed')}</p>}
           {phase === 'pending' && <Button variant="outline" onClick={retryPoll}><Icon name="refresh" /> {t('donations:status.checkAgain')}</Button>}
           {phase === 'failed' && <Button variant="amber" to="/donate">{t('donations:status.tryAgain')}</Button>}
-          {phase === 'verifying' && import.meta.env.DEV && (
+          {phase === 'verifying' && import.meta.env.DEV && donation?.simulated && (
             <Button variant="outline" size="sm" loading={simulating} onClick={simulate}>{t('donations:status.simulate')}</Button>
           )}
           <Button variant="ghost" to="/donate">{t('donations:status.backToCampaigns')}</Button>

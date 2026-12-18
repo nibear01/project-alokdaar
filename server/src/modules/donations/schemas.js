@@ -11,6 +11,8 @@ export const orderSchema = z.object({
   donor_name: z.string().trim().min(2).max(120).optional(),
   donor_email: z.string().trim().email().max(255).optional(),
   donor_phone: z.string().trim().min(7).max(20).optional(),
+  // which gateway the donor picked at checkout; omitted → the server default
+  provider: z.enum(['sslcommerz', 'shurjopay']).optional(),
 });
 
 /** POST /api/donations/ipn — gateway field names (extra keys ignored) */
