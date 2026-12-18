@@ -42,6 +42,34 @@ same confirm transaction. Blocked in production or once the gateway is configure
 (`total_raised`, recurring vs one-time split) + rows (donor hidden when anonymous);
 `format=csv` streams `donations.csv` (FR-DN-08).
 
+## Second gateway: ShurjoPay (added 2026-12-18)
+
+The SSLCommerz sandbox (and its developer sign-up site) was offline, so ShurjoPay was
+added **next to** SSLCommerz behind the same order → verify → confirm flow. SSLCommerz
+code is unchanged and works again as soon as its sandbox is back.
+
+- `PAYMENT_PROVIDER=sslcommerz | shurjopay` picks the gateway for new orders. Unset →
+  whichever has credentials (SSLCommerz first). Chosen gateway without credentials →
+  dev mode (`dev-confirm`), never a silent switch to the other one.
+- `services/shurjopay.js`: `get_token` (cached ~15 min) → `secret-pay` (our `tran_id`
+  is sent as `order_id`; ShurjoPay's `sp_order_id` is stored in `gateway_payload`) →
+  donor pays on ShurjoPay → browser returns to
+  `GET /api/donations/shurjopay/return?order_id=<sp_order_id>`.
+- **Confirmation is server-to-server only:** the return route calls ShurjoPay's
+  `/api/verification`; `sp_code 1000` = paid (amount + currency must match) →
+  `confirmDonation` (fund +amount once, receipt, notifications). 1001/1002 → failed.
+  Anything else stays pending. The query string itself is never trusted.
+- The verifying screen's status poll also asks ShurjoPay for pending orders, so a donor
+  who closes the tab before the redirect still gets confirmed.
+- Sandbox: `https://sandbox.shurjopayment.com` with ShurjoPay's published shared test
+  merchant (`SHURJOPAY_USERNAME=sp_sandbox`, prefix `NOK`). The checkout page has test
+  SUCCESS / FAILED buttons after a test card is entered.
+- Verified 2026-12-18 against the real sandbox: paid order → confirmed, receipt issued,
+  fund +150 once; return URL replayed twice → no second increment; forged `order_id` →
+  nothing changed; FAILED → donation failed, fund unchanged. Test rows removed afterwards.
+- Gateway unreachable when creating an order (either gateway) → the order is marked
+  failed and the donor gets `502 GATEWAY_UNAVAILABLE` ("No money was taken").
+
 ## Known limits (deliberate)
 
 - Recurring **charging** needs a gateway subscription agreement — out of sandbox

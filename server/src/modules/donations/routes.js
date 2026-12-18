@@ -58,6 +58,37 @@ router.get(
 
 // ---- checkout + gateway ----
 
+/** GET /api/donations/gateways — payment options for the checkout page */
+router.get(
+  '/donations/gateways',
+  handle(async (_req, res) => {
+    res.json(service.listGateways());
+  }),
+);
+
+/**
+ * POST /api/donations/sslcommerz/return — SSLCommerz sends the donor's browser
+ * here (form POST) after paying, failing or cancelling. Same server-side
+ * validation as the IPN; then the donor goes to the verifying screen.
+ */
+router.post(
+  '/donations/sslcommerz/return',
+  async (req, res) => {
+    const client = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const tranId = typeof req.body?.tran_id === 'string' ? req.body.tran_id.slice(0, 64) : '';
+    const donation = tranId ? await service.findForReturn(tranId).catch(() => null) : null;
+    if (!donation) return res.redirect(303, `${client}/donate`);
+    try {
+      const data = validate(ipnSchema, req.body ?? {});
+      await service.handleIpn(data);
+    } catch (e) {
+      // The verifying screen keeps polling; the IPN can still confirm it.
+      console.error('[donations] SSLCommerz return failed:', e.cause?.code || e.message);
+    }
+    return res.redirect(303, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
+  },
+);
+
 /** POST /api/donations/order — signed-in or guest (FR-DN-03) */
 router.post(
   '/donations/order',
@@ -75,6 +106,27 @@ router.post(
     const data = validate(ipnSchema, req.body ?? {});
     res.json(await service.handleIpn(data));
   }),
+);
+
+/**
+ * GET /api/donations/shurjopay/return?order_id=<sp_order_id> — ShurjoPay sends
+ * the donor's browser here after paying or cancelling. We verify with the
+ * gateway server-to-server, then send the donor to the verifying screen.
+ */
+router.get(
+  '/donations/shurjopay/return',
+  async (req, res) => {
+    const client = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const spOrderId = typeof req.query.order_id === 'string' ? req.query.order_id.slice(0, 64) : '';
+    try {
+      const { donation } = await service.settleShurjopay(spOrderId);
+      if (!donation) return res.redirect(302, `${client}/donate`);
+      return res.redirect(302, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
+    } catch (e) {
+      console.error('[donations] ShurjoPay return failed:', e.cause?.code || e.message);
+      return res.redirect(302, `${client}/donate`);
+    }
+  },
 );
 
 /** POST /api/donations/:id/dev-confirm — simulate validated IPN (dev only) */

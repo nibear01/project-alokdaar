@@ -24,9 +24,10 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
     total_amount: String(total),
     currency: 'BDT',
     tran_id: tranId,
-    success_url: process.env.SSLCOMMERZ_SUCCESS_URL || `${app}/donate/result?state=success`,
-    fail_url: process.env.SSLCOMMERZ_FAIL_URL || `${app}/donate/result?state=failed`,
-    cancel_url: process.env.SSLCOMMERZ_CANCEL_URL || `${app}/donate/result?state=cancelled`,
+    // The donor's browser comes back here (form POST); the server validates and redirects to the status page.
+    success_url: process.env.SSLCOMMERZ_SUCCESS_URL || `${app}/api/donations/sslcommerz/return`,
+    fail_url: process.env.SSLCOMMERZ_FAIL_URL || `${app}/api/donations/sslcommerz/return`,
+    cancel_url: process.env.SSLCOMMERZ_CANCEL_URL || `${app}/api/donations/sslcommerz/return`,
     ipn_url: `${app}/api/donations/ipn`,
     product_name: purpose,
     product_category: 'donation',

@@ -2,9 +2,13 @@
  * OWNER: Common (shared by all members)
  * PURPOSE: "⋯" overflow menu so rows show one main action and tuck the rest
  *          away. items: [{ label, icon?, to? | onClick?, danger? }].
- *          Closes on outside click, Esc, or after choosing an item.
+ *          Closes on outside click, Esc, scroll/resize, or after choosing an item.
+ *          The menu is portalled to <body> with fixed positioning so it always
+ *          floats above neighbouring cards (which form their own stacking
+ *          contexts) and is never clipped by an overflow container.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
@@ -13,17 +17,42 @@ import { cx } from './ui.jsx';
 export default function MoreMenu({ items, label, className }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const box = useRef(null);
+  const menu = useRef(null);
   const visible = items.filter(Boolean);
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDoc = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const inside = (e) => box.current?.contains(e.target) || menu.current?.contains(e.target);
+    const onDoc = (e) => { if (!inside(e)) setOpen(false); };
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onMove = (e) => { if (!menu.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
   }, [open]);
+
+  // Place the menu under the button, right-aligned; flip above when there's no room below.
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const b = box.current?.getBoundingClientRect();
+    if (!b) return;
+    const width = 192; // w-48
+    const height = menu.current?.offsetHeight || 0;
+    const gap = 6;
+    const below = b.bottom + gap;
+    const top = height && below + height > window.innerHeight - 8 && b.top - gap - height > 8 ? b.top - gap - height : below;
+    const left = Math.min(Math.max(8, b.right - width), window.innerWidth - width - 8);
+    setPos({ top, left });
+  }, [open, visible.length]);
 
   // Keep row layouts aligned when a row has nothing extra to offer.
   if (!visible.length) return <span className={cx('inline-block h-8 w-8', className)} aria-hidden />;
@@ -37,8 +66,9 @@ export default function MoreMenu({ items, label, className }) {
         className={cx('flex h-8 w-8 items-center justify-center rounded-full border border-line text-forest hover:bg-cream', open && 'bg-cream')}>
         <Icon name="moreH" className="h-4 w-4" strokeWidth={3} />
       </button>
-      {open && (
-        <div role="menu" className="card absolute right-0 z-30 mt-1.5 w-48 origin-top-right animate-[pop-in_140ms_ease-out] p-1 shadow-lg">
+      {open && createPortal(
+        <div role="menu" ref={menu} style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
+          className="card fixed z-[60] w-48 origin-top-right animate-[pop-in_140ms_ease-out] p-1 shadow-lg">
           {visible.map((it, i) => (
             <div key={it.label} className={cx(it.danger && i > 0 && 'mt-1 border-t border-line pt-1')}>
               {it.to ? (
@@ -52,7 +82,8 @@ export default function MoreMenu({ items, label, className }) {
               )}
             </div>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
