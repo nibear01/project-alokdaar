@@ -198,7 +198,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
             <Input id="sch-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
           <Field htmlFor="sch-start" label={t('disbursements:schedule.start')}>
-            <Input id="sch-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Input id="sch-start" type="date" min={todayIso()} value={start} onChange={(e) => setStart(e.target.value)} />
           </Field>
           {valid && (
             <p className="text-sm text-muted sm:col-span-3">
@@ -214,7 +214,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
                 <Input id={`row-amt-${i}`} type="number" min={1} placeholder={t('disbursements:schedule.amount')} value={r.amount} onChange={(e) => setRow(i, 'amount', e.target.value)} />
               </Field>
               <Field className="flex-1" htmlFor={`row-due-${i}`} label={t('disbursements:col.due')}>
-                <Input id={`row-due-${i}`} type="date" value={r.due_date} onChange={(e) => setRow(i, 'due_date', e.target.value)} />
+                <Input id={`row-due-${i}`} type="date" min={todayIso()} value={r.due_date} onChange={(e) => setRow(i, 'due_date', e.target.value)} />
               </Field>
               <Button variant="ghost" size="sm" className="mb-1" aria-label={t('disbursements:schedule.removeRow')} disabled={rows.length === 1}
                 onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Icon name="x" className="h-4 w-4" /></Button>
@@ -266,7 +266,7 @@ export function InstallmentDialog({ target, onClose, onDone }) {
           <Input id="inst-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <Field htmlFor="inst-due" label={t('disbursements:col.due')}>
-          <Input id="inst-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <Input id="inst-due" type="date" min={todayIso()} value={due} onChange={(e) => setDue(e.target.value)} />
         </Field>
       </div>
       <FormError>{error}</FormError>
