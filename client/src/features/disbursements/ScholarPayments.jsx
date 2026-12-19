@@ -132,7 +132,7 @@ export default function ScholarPayments() {
               <ul className="divide-y divide-line">
                 {payments.map((p) => (
                   <li key={p.id} className={cx('flex flex-wrap items-start justify-between gap-3 px-5 py-4', p.voided && 'bg-forest/[0.02]')}>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1 basis-64">
                       <p className={cx('font-semibold', p.voided && 'text-muted line-through')}>
                         {formatTaka(p.amount)} · <MethodLabel method={p.method} /> <span className="font-mono text-xs font-normal text-muted">{p.ref}</span>
                       </p>
@@ -147,7 +147,7 @@ export default function ScholarPayments() {
                           ? <Pill tone="good" icon="check">{t('disbursements:detail.confirmed', { date: formatDate(p.receipt_confirmed_at) })}</Pill>
                           : <Pill tone="info">{t('disbursements:detail.notConfirmed')}</Pill>)}
                       </div>
-                      {p.voided && <p className="mt-1 text-xs text-danger">{t('disbursements:detail.voidedBy', { reason: p.void_reason })}</p>}
+                      {p.voided && <p className="mt-1 text-xs text-danger [overflow-wrap:anywhere]">{t('disbursements:detail.voidedBy', { reason: p.void_reason })}</p>}
                     </div>
                     {!p.voided && approved && (
                       <div className="flex gap-1.5">
@@ -176,7 +176,7 @@ export default function ScholarPayments() {
                       <span className="text-muted"><MethodLabel method={e.method} /> · <span className="font-mono text-xs">{e.ref}</span></span>
                       <span className="text-xs text-muted">#{payments.find((p) => String(p.id) === String(e.disbursement_id))?.seq ?? '—'} · {formatDateTime(e.created_at)}</span>
                     </div>
-                    {e.reason && <p className="mt-0.5 text-xs text-muted">“{e.reason}”</p>}
+                    {e.reason && <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">“{e.reason}”</p>}
                     <p className="font-mono text-[11px] text-muted" title={e.hash}>{e.hash.slice(0, 16)}…</p>
                   </li>
                 ))}

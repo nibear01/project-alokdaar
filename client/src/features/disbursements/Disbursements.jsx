@@ -243,7 +243,7 @@ function LedgerTab() {
                     <td className="px-4 py-3 font-mono text-xs text-muted">{e.id}</td>
                     <td className="px-4 py-3">
                       <Pill tone={ENTRY_TONE[e.entry_type] || 'neutral'}>{t(`disbursements:entryType.${e.entry_type}`, { defaultValue: e.entry_type })}</Pill>
-                      {e.payload?.reason && <p className="mt-1 max-w-[220px] text-xs text-muted">“{e.payload.reason}”</p>}
+                      {e.payload?.reason && <p className="mt-1 max-w-[220px] text-xs text-muted [overflow-wrap:anywhere]">“{e.payload.reason}”</p>}
                     </td>
                     <td className="px-4 py-3"><p className="font-medium">{e.student_name}</p><p className="text-xs text-muted">{e.program_title}</p></td>
                     <td className="px-4 py-3 font-semibold">{formatTaka(e.payload?.amount)}</td>

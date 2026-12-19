@@ -153,12 +153,12 @@ export default function MyScholarships() {
               <ul className="divide-y divide-line">
                 {history.map((h) => (
                   <li key={h.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1 basis-64">
                       <p className={cx('font-semibold', h.voided && 'text-muted line-through')}>
                         {formatTaka(h.amount)} · <MethodLabel method={h.method} /> <span className="font-mono text-xs font-normal text-muted">{h.ref}</span>
                       </p>
                       <p className="text-xs text-muted">{h.program_title} · {t('disbursements:col.installment')} #{h.seq} · {formatDateTime(h.paid_at)}</p>
-                      {h.voided && <p className="mt-1 flex items-center gap-1 text-xs text-danger"><Icon name="alert" className="h-3.5 w-3.5" />{t('disbursements:student.voidedNote', { reason: h.void_reason })}</p>}
+                      {h.voided && <p className="mt-1 flex items-start gap-1 text-xs text-danger [overflow-wrap:anywhere]"><Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{t('disbursements:student.voidedNote', { reason: h.void_reason })}</span></p>}
                       {!h.voided && h.edit_count > 0 && <p className="mt-1 text-xs text-amber-ink">{t('disbursements:student.editedNote')}</p>}
                     </div>
                     {!h.voided && (h.receipt_confirmed_at
