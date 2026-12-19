@@ -2,6 +2,7 @@ import { query } from '../../config/db.js';
 import { APP_TIME_ZONE } from '../../lib/time.js';
 import * as gemini from '../../services/gemini.js';
 import { answerQuestion, knowledge, resolveFollowUp, search as searchKnowledge } from '../../services/knowledge.js';
+import { ensureFresh as ensureFreshArticles } from '../knowledge/service.js';
 import { evaluate as evaluateEligibility } from '../discovery/eligibility.js';
 import { studentSnapshot } from '../discovery/repository.js';
 
@@ -390,7 +391,8 @@ export function isSmallTalk(q) {
 }
 
 /** Help articles + the extracted answer for a question; never lets a broken bundle break the chat. */
-function findArticles(message, locale, role) {
+async function findArticles(message, locale, role) {
+  await ensureFreshArticles(); // admin-written articles; logs and keeps the last index on failure
   try {
     const index = knowledge();
     return { articles: searchKnowledge(index, message, { lang: locale, role, k: 3 }), kb: answerQuestion(index, message, { lang: locale, role }) };
@@ -461,7 +463,7 @@ export async function chat(user, { message, history = [], locale = 'en' }) {
   const searchQuery = followUp.query;
   const [ctx, { articles, kb }] = await Promise.all([
     retrieve(user, searchQuery),
-    Promise.resolve(findArticles(searchQuery, locale, user.role)),
+    findArticles(searchQuery, locale, user.role),
   ]);
   const fallback = devAnswer(followUp.expanded ? searchQuery : message, ctx, locale, kb, user);
   let reply = fallback.reply;

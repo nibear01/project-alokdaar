@@ -487,11 +487,44 @@ export function answerQuestion(index, question, { lang = 'en', role, k = 3 } = {
   return { article: best.hit, answer: best.answer, related: hits.filter((h) => h.id !== best.hit.id) };
 }
 
-// ---- default bundle, loaded once ----
+// ---- admin-written articles (stored in the database) ----
 
+/**
+ * A knowledge_articles row → the same concept shape loadBundle() gives a markdown file.
+ * Its id is `admin/<lang>/<row id>`, so it can never clash with a bundle file.
+ */
+export function conceptFromArticle(row) {
+  return {
+    id: `admin/${row.lang}/${row.id}`,
+    type: 'Help Article',
+    title: row.title,
+    description: row.description || '',
+    tags: (row.tags || []).map(String),
+    lang: row.lang,
+    audience: row.audience || [],
+    status: 'stable',
+    staleAfter: null,
+    translation: null,
+    sources: [],
+    sections: sections(row.body),
+  };
+}
+
+// ---- default bundle + admin articles, indexed once ----
+
+let bundle;
+let extra = [];
 let cached;
-/** The app's bundle, parsed and indexed on first use. */
+
+/** Replace the admin-written concepts; the next knowledge() call rebuilds the index. */
+export function setExtraConcepts(concepts) {
+  extra = concepts;
+  cached = undefined;
+}
+
+/** The app's bundle plus admin articles, parsed and indexed on first use. */
 export function knowledge() {
-  if (!cached) cached = buildIndex(loadBundle(DEFAULT_DIR));
+  if (!bundle) bundle = loadBundle(DEFAULT_DIR);
+  if (!cached) cached = buildIndex([...bundle, ...extra]);
   return cached;
 }

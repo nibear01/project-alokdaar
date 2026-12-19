@@ -11,6 +11,7 @@ import bn from './locales/bn.json';
 import Assistant from './Assistant.jsx';
 import TicketThread from './TicketThread.jsx';
 import HelpdeskInbox from './admin/HelpdeskInbox.jsx';
+import KnowledgeAdmin from './admin/KnowledgeAdmin.jsx';
 
 registerLocales('helpdesk', en, bn);
 
@@ -22,5 +23,6 @@ export default {
   admin: [
     { path: 'helpdesk', element: <HelpdeskInbox /> },                       // H2-5
     { path: 'helpdesk/:id', element: <TicketThread admin /> },              // H2-6
+    { path: 'knowledge', element: <KnowledgeAdmin /> },                     // assistant help articles
   ],
 };

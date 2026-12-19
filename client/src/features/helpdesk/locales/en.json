@@ -159,5 +159,46 @@
     "open": "Open the assistant",
     "close": "Close the assistant",
     "fullPage": "Open full page"
+  },
+  "kb": {
+    "title": "Help articles",
+    "subtitle": "Teach the assistant something new. Published articles are used in answers within a minute — no code change needed.",
+    "new": "New article",
+    "editTitle": "Edit article",
+    "save": "Save article",
+    "saved": "Article saved",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleted": "Article deleted",
+    "deleteTitle": "Delete this article?",
+    "deleteBody": "“{{title}}” will no longer be used by the assistant. This can't be undone.",
+    "published": "Published",
+    "hidden": "Hidden",
+    "everyone": "Everyone",
+    "updated": "Updated {{date}}",
+    "emptyTitle": "No articles yet",
+    "emptyBody": "The assistant still answers from the built-in articles. Add one to cover something they miss.",
+    "lang": {
+      "en": "English",
+      "bn": "বাংলা"
+    },
+    "audience": {
+      "student": "Students",
+      "provider": "Providers",
+      "donor": "Donors"
+    },
+    "f": {
+      "lang": "Language",
+      "audience": "Who it's for",
+      "audienceHint": "Leave all off for everyone.",
+      "title": "Title",
+      "description": "One-line summary",
+      "descriptionHint": "Helps the assistant match questions to this article.",
+      "tags": "Keywords",
+      "tagsHint": "Comma separated, e.g. hostel, allowance, monthly",
+      "body": "Article",
+      "bodyHint": "Markdown. The first paragraph is the short answer; start more sections with ## Heading.",
+      "published": "Published (the assistant can use it)"
+    }
   }
 }

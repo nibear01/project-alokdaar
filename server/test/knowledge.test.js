@@ -178,3 +178,24 @@ test('answers only contain text that is in the article', () => {
 test('nothing relevant → no answer, so the chat offers a ticket', () => {
   assert.equal(ask('cricket score today'), null);
 });
+
+test('admin-written articles from the database are searchable next to the bundle', async () => {
+  const { buildIndex, conceptFromArticle, loadBundle, search: find, setExtraConcepts, knowledge: kb } = await import('../src/services/knowledge.js');
+  const row = {
+    id: 7, lang: 'en', title: 'Hostel seat allowance', description: 'Some programmes add a hostel allowance.',
+    tags: ['hostel', 'allowance'], audience: ['student'],
+    body: 'Programmes may add a monthly hostel allowance on top of the stipend.\n\n## How to claim\n\nUpload your hostel receipt to the Document vault.',
+  };
+  const c = conceptFromArticle(row);
+  assert.equal(c.id, 'admin/en/7');
+  assert.equal(c.sections.length, 2);
+
+  const hits = find(buildIndex([...loadBundle(), c]), 'how do I claim the hostel allowance', { lang: 'en' });
+  assert.equal(hits[0]?.id, 'admin/en/7');
+
+  // setExtraConcepts swaps them into the shared index and back out
+  setExtraConcepts([conceptFromArticle(row)]);
+  assert.equal(find(kb(), 'hostel allowance', { lang: 'en' })[0]?.id, 'admin/en/7');
+  setExtraConcepts([]);
+  assert.ok(!find(kb(), 'hostel allowance', { lang: 'en' }).some((h) => h.id === 'admin/en/7'));
+});

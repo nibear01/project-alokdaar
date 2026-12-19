@@ -24,6 +24,7 @@ import recordRoutes from './modules/records/routes.js';
 import renewalRoutes from './modules/renewals/routes.js';
 import disbursementRoutes from './modules/disbursements/routes.js';
 import ticketRoutes from './modules/tickets/routes.js';
+import knowledgeRoutes from './modules/knowledge/routes.js';
 import integrationRoutes from './modules/integrations/routes.js';
 import { startJobs } from './jobs/scheduler.js';
 import { warmUp as warmUpOcr } from './services/ocr.js';
@@ -93,6 +94,7 @@ app.use('/api/me', recordRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api', disbursementRoutes);
 app.use('/api', ticketRoutes);
+app.use('/api/admin/knowledge', knowledgeRoutes);
 
 app.get('/api/health', async (_req, res) => {
   try {
