@@ -750,7 +750,8 @@ const STRIP_ITEMS = [
  */
 function LanternOverlay() {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = useState(true);
+  // Off by default: the veil also dims text and buttons away from the cursor.
+  const [enabled, setEnabled] = useState(false);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -790,7 +791,7 @@ function LanternOverlay() {
         </>
       )}
 
-      {/* Subtle corner toggle so visitors can switch full room-light on/off anytime */}
+      {/* Subtle corner toggle so visitors can try lantern mode (the page starts fully lit) */}
       <button
         type="button"
         onClick={() => setEnabled((v) => !v)}
