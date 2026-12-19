@@ -43,6 +43,13 @@ export function todayDhakaIso(now = new Date()) {
   return now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' });
 }
 
+/** A new or changed due date cannot be before today (Dhaka). ISO strings compare correctly as text. */
+function assertNotPast(iso, field = 'due_date') {
+  if (iso < todayDhakaIso()) {
+    throw err(`${field} cannot be in the past`, 'DUE_DATE_IN_PAST', 400, { [field]: iso });
+  }
+}
+
 function assertProviderOwns(ctx, actor) {
   if (actor.role === 'admin') return;
   if (actor.role !== 'provider' || Number(ctx.provider_id) !== actor.id) {
@@ -76,6 +83,7 @@ export async function createSchedule(actor, applicationId, data) {
       if (!isValidCalendarDate(c.due_date)) {
         throw err(`Invalid due_date: ${c.due_date}`, 'VALIDATION_ERROR', 400);
       }
+      assertNotPast(c.due_date);
     }
     items = data.custom.map((c, i) => ({ seq: i + 1, amount: c.amount, due_date: c.due_date }));
   } else {
@@ -85,6 +93,7 @@ export async function createSchedule(actor, applicationId, data) {
     if (!isValidCalendarDate(startIso)) {
       throw err(`Invalid start_date: ${startIso}`, 'VALIDATION_ERROR', 400);
     }
+    assertNotPast(startIso, 'start_date');
     items = Array.from({ length: data.months }, (_, i) => ({
       seq: i + 1,
       amount,
@@ -176,6 +185,10 @@ export async function editInstallment(actor, installmentId, data) {
     if (inst.status !== 'scheduled') {
       throw err('Only unpaid installments can be changed — correct a paid one by editing its payment', 'INVALID_STATUS', 409);
     }
+    // only a CHANGED date is checked (pg gives DATE as local-midnight Date, so format in local time), so fixing the amount of an already-overdue installment still works
+    if (data.due_date !== undefined && data.due_date !== (inst.due_date instanceof Date ? inst.due_date.toLocaleDateString('sv-SE') : String(inst.due_date).slice(0, 10))) {
+      assertNotPast(data.due_date);
+    }
     const { rows } = await client.query(
       `UPDATE installments SET amount = COALESCE($2, amount), due_date = COALESCE($3::date, due_date), updated_at = now()
        WHERE id = $1 AND status = 'scheduled' RETURNING *`,
@@ -206,6 +219,7 @@ export async function addInstallment(actor, applicationId, data) {
   if (!isValidCalendarDate(data.due_date)) {
     throw err(`Invalid due_date: ${data.due_date}`, 'VALIDATION_ERROR', 400);
   }
+  assertNotPast(data.due_date);
   const client = await getClient();
   try {
     await client.query('BEGIN');

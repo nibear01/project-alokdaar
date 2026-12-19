@@ -662,7 +662,7 @@ test('N7: editInstallment locks FOR UPDATE + checks approved/scheduled; addInsta
   };
   await withMockDb({ connectFn: async () => termClient }, async () => {
     await assert.rejects(
-      () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2026-06-01' }),
+      () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2099-06-01' }),
       (e) => e.status === 409 && e.code === 'SCHOLARSHIP_TERMINATED',
     );
   });
@@ -680,7 +680,7 @@ test('N7: editInstallment locks FOR UPDATE + checks approved/scheduled; addInsta
   };
   await withMockDb({ connectFn: async () => raceClient }, async () => {
     await assert.rejects(
-      () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2026-06-01' }),
+      () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2099-06-01' }),
       (e) => e.status === 409 && e.code === 'CONFLICT',
     );
   });
@@ -748,4 +748,11 @@ test('N13: receiptPdf generates valid PDF for long wrapped programme titles', as
   });
   assert.ok(Buffer.isBuffer(buf) && buf.length > 1000);
   assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
+});
+
+test('addInstallment refuses a due date before today', async () => {
+  await assert.rejects(
+    () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2020-01-01' }),
+    (e) => e.status === 400 && e.code === 'DUE_DATE_IN_PAST',
+  );
 });
