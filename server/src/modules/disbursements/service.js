@@ -351,13 +351,15 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
     if (!d) throw err('Disbursement not found', 'NOT_FOUND', 404);
     assertProviderOwns(d, actor);
     if (d.voided) throw err('Already voided', 'ALREADY_VOIDED', 409);
+    if (d.receipt_confirmed_at) throw err('The student has confirmed receiving this payment', 'RECEIPT_CONFIRMED', 409);
 
     const upd = await client.query(
       `UPDATE disbursements SET voided = TRUE, void_reason = $2, voided_by = $3, voided_at = now()
-       WHERE id = $1 AND NOT voided`,
+       WHERE id = $1 AND NOT voided AND receipt_confirmed_at IS NULL`,
       [disbursementId, reason, actor.id],
     );
-    if (upd.rowCount !== 1) throw err('Already voided', 'ALREADY_VOIDED', 409);
+    // 0 rows: voided or confirmed by someone else after the read above
+    if (upd.rowCount !== 1) throw err('This payment was voided or confirmed in the meantime', 'ALREADY_VOIDED', 409);
 
     const nextInstallmentStatus = d.application_status === 'approved' && !d.renewal_terminated ? 'scheduled' : 'void';
     await client.query(
@@ -421,6 +423,7 @@ export async function editDisbursement(actor, disbursementId, data) {
     if (!d) throw err('Disbursement not found', 'NOT_FOUND', 404);
     assertProviderOwns(d, actor);
     if (d.voided) throw err('A voided payment cannot be edited', 'ALREADY_VOIDED', 409);
+    if (d.receipt_confirmed_at) throw err('The student has confirmed receiving this payment', 'RECEIPT_CONFIRMED', 409);
 
     const next = {
       amount: data.amount ?? Number(d.amount),
@@ -440,18 +443,16 @@ export async function editDisbursement(actor, disbursementId, data) {
     }
 
     const materialChange = changed.some((k) => k !== 'note');
-    const wasConfirmed = Boolean(d.receipt_confirmed_at);
 
     const { rows } = await client.query(
       `UPDATE disbursements
        SET amount = $2, method = $3, ref = $4, note = $5,
-           receipt_confirmed_at = CASE WHEN $6 THEN NULL ELSE receipt_confirmed_at END,
            edited_at = now(), edit_count = edit_count + 1
-       WHERE id = $1 AND NOT voided
+       WHERE id = $1 AND NOT voided AND receipt_confirmed_at IS NULL
        RETURNING *`,
-      [disbursementId, next.amount, next.method, next.ref, next.note, materialChange],
+      [disbursementId, next.amount, next.method, next.ref, next.note],
     );
-    if (!rows[0]) throw err('A voided payment cannot be edited', 'ALREADY_VOIDED', 409);
+    if (!rows[0]) throw err('This payment was voided or confirmed in the meantime', 'ALREADY_VOIDED', 409);
     if (delta !== 0) {
       await client.query(
         `UPDATE programs SET fund_disbursed = fund_disbursed + $2, updated_at = now() WHERE id = $1`,
@@ -483,7 +484,7 @@ export async function editDisbursement(actor, disbursementId, data) {
         applicationId: d.application_id,
         kind: `disbursement_edited:${disbursementId}:${entry.id}`,
         title: `A payment record was corrected — ${d.program_title}`,
-        body: `Installment ${d.seq} now reads ৳${Number(next.amount)} by ${next.method} (ref ${next.ref}). Reason: ${data.reason}.${wasConfirmed ? ' Please re-confirm you received it.' : ''}`,
+        body: `Installment ${d.seq} now reads ৳${Number(next.amount)} by ${next.method} (ref ${next.ref}). Reason: ${data.reason}.`,
       });
     }
     await client.query('COMMIT');

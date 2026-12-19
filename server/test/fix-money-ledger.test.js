@@ -461,50 +461,54 @@ test('#67: confirmReceipt() checks AND NOT voided and throws 409 if rowCount ===
   });
 });
 
-/* ── N1: editDisbursement() resets receipt_confirmed_at on material edit ─ */
+/* ── N1: a payment the student confirmed can no longer be corrected or voided ─ */
 
-test('N1: editDisbursement() clears receipt_confirmed_at on amount/method/ref change and keeps it on note-only edit', async () => {
-  const runEdit = async (patch) => {
-    let updateParams = null;
-    let notifBody = null;
-    const mockClient = {
-      query: async (sql, params) => {
+test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; unconfirmed edit still works', async () => {
+  const makeClient = (confirmedAt) => {
+    const sqls = [];
+    return {
+      sqls,
+      query: async (sql) => {
+        sqls.push(sql);
         if (sql.includes('FROM disbursements d')) {
           return {
             rows: [{
               id: 10, installment_id: 20, application_id: 5, seq: 1, program_id: 2, provider_id: 9,
               student_id: 3, program_title: 'P', amount: '1000.00', method: 'bkash', ref: 'TRX1', note: 'old',
               paid_at: '2026-01-01T00:00:00Z', voided: false, total_fund: '10000', fund_disbursed: '1000',
-              receipt_confirmed_at: '2026-01-02T00:00:00Z',
+              receipt_confirmed_at: confirmedAt,
             }],
           };
         }
-        if (sql.includes('UPDATE disbursements')) {
-          updateParams = params;
-          return { rows: [{ id: 10, receipt_confirmed_at: params[5] ? null : '2026-01-02T00:00:00Z' }] };
-        }
+        if (sql.includes('UPDATE disbursements')) return { rows: [{ id: 10 }], rowCount: 1 };
         if (sql.includes('FROM users u')) {
           return { rows: [{ email: 's@e.co', phone: null, name: 'Stu', email_enabled: false, sms_enabled: false }] };
         }
         if (sql.includes('INSERT INTO ledger_entries')) return { rows: [{ id: 99, hash: 'h' }] };
-        if (sql.includes('INSERT INTO notifications')) { notifBody = params[6]; return { rows: [{ id: 1 }] }; }
-        return { rows: [], rowCount: 1 };
+        return { rows: [{ id: 1 }], rowCount: 1 };
       },
       release: () => {},
     };
-    await withMockDb({ connectFn: async () => mockClient }, async () => {
-      await disbService.editDisbursement({ id: 9, role: 'provider' }, 10, { ...patch, reason: 'Fixing typo' });
-    });
-    return { clearFlag: updateParams[5], notifBody };
   };
+  const provider = { id: 9, role: 'provider' };
+  const confirmed = (e) => e.status === 409 && e.code === 'RECEIPT_CONFIRMED';
 
-  const mat = await runEdit({ amount: 1500 });
-  assert.equal(mat.clearFlag, true);
-  assert.match(mat.notifBody, /re-confirm/i);
+  for (const run of [
+    () => disbService.editDisbursement(provider, 10, { amount: 1500, reason: 'Fixing typo' }),
+    () => disbService.voidDisbursement(provider, 10, { reason: 'Wrong transfer' }),
+  ]) {
+    const client = makeClient('2026-01-02T00:00:00Z');
+    await withMockDb({ connectFn: async () => client }, async () => {
+      await assert.rejects(run, confirmed);
+    });
+    assert.ok(!client.sqls.some((q) => q.includes('UPDATE disbursements')), 'nothing written');
+  }
 
-  const noteOnly = await runEdit({ note: 'new note' });
-  assert.equal(noteOnly.clearFlag, false);
-  assert.equal(noteOnly.notifBody, null);
+  const client = makeClient(null);
+  await withMockDb({ connectFn: async () => client }, async () => {
+    await disbService.editDisbursement(provider, 10, { amount: 1500, reason: 'Fixing typo' });
+  });
+  assert.match(client.sqls.find((q) => q.includes('UPDATE disbursements')), /receipt_confirmed_at IS NULL/);
 });
 
 /* ── N2: ShurjoPay token refresh on 401 ───────────────────────────────── */

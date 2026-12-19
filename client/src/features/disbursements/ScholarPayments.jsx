@@ -149,7 +149,7 @@ export default function ScholarPayments() {
                       </div>
                       {p.voided && <p className="mt-1 text-xs text-danger [overflow-wrap:anywhere]">{t('disbursements:detail.voidedBy', { reason: p.void_reason })}</p>}
                     </div>
-                    {!p.voided && approved && (
+                    {!p.voided && !p.receipt_confirmed_at && approved && (
                       <div className="flex gap-1.5">
                         <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'edit', payment: p })}>{t('disbursements:detail.edit')}</Button>
                         <Button size="sm" variant="danger-outline" onClick={() => setDialog({ kind: 'void', payment: p })}>{t('disbursements:detail.void')}</Button>
@@ -167,19 +167,26 @@ export default function ScholarPayments() {
             <p className="mt-0.5 text-xs text-muted">{t('disbursements:detail.trailBody')}</p>
             {ledger.length === 0 ? <p className="mt-4 text-sm text-muted">{t('disbursements:detail.trailEmpty')}</p> : (
               <ol className="mt-4 space-y-3 border-l-2 border-line pl-4">
-                {ledger.map((e) => (
+                {ledger.map((e) => {
+                  const paid = payments.find((p) => String(p.id) === String(e.disbursement_id));
+                  // the ledger has no 'confirm' entry, so a received payment shows its receipt on the payment row
+                  const received = e.entry_type === 'payment' && paid?.receipt_confirmed_at && !paid.voided;
+                  return (
                   <li key={e.id} className="relative">
                     <span className={cx('absolute -left-[23px] top-1.5 h-3 w-3 rounded-full border-2 border-surface', e.entry_type === 'void' ? 'bg-danger' : e.entry_type === 'edit' ? 'bg-amber' : 'bg-leaf')} />
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <Pill tone={ENTRY_TONE[e.entry_type]}>{t(`disbursements:entryType.${e.entry_type}`)}</Pill>
+                      {received
+                        ? <Pill tone="good" icon="check">{t('disbursements:detail.confirmed', { date: formatDate(paid.receipt_confirmed_at) })}</Pill>
+                        : <Pill tone={ENTRY_TONE[e.entry_type]}>{t(`disbursements:entryType.${e.entry_type}`)}</Pill>}
                       <span className="font-semibold">{formatTaka(e.amount)}</span>
                       <span className="text-muted"><MethodLabel method={e.method} /> · <span className="font-mono text-xs">{e.ref}</span></span>
-                      <span className="text-xs text-muted">#{payments.find((p) => String(p.id) === String(e.disbursement_id))?.seq ?? '—'} · {formatDateTime(e.created_at)}</span>
+                      <span className="text-xs text-muted">#{paid?.seq ?? '—'} · {formatDateTime(e.created_at)}</span>
                     </div>
                     {e.reason && <p className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">“{e.reason}”</p>}
                     <p className="font-mono text-[11px] text-muted" title={e.hash}>{e.hash.slice(0, 16)}…</p>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             )}
           </Card>
