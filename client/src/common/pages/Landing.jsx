@@ -750,8 +750,7 @@ const STRIP_ITEMS = [
  */
 function LanternOverlay() {
   const { t } = useTranslation();
-  // Off by default: the veil also dims text and buttons away from the cursor.
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(true);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -791,7 +790,7 @@ function LanternOverlay() {
         </>
       )}
 
-      {/* Subtle corner toggle so visitors can try lantern mode (the page starts fully lit) */}
+      {/* Subtle corner toggle so visitors can switch full room-light on/off anytime */}
       <button
         type="button"
         onClick={() => setEnabled((v) => !v)}
@@ -805,10 +804,6 @@ function LanternOverlay() {
   );
 }
 
-// Lantern mode is temporarily off on the deployed site (production builds).
-// It still runs in local dev; set VITE_LANTERN=true at build time to bring it back.
-const LANTERN_ENABLED = import.meta.env.DEV || import.meta.env.VITE_LANTERN === 'true';
-
 export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
   const [howRole, setHowRole] = useState('student');
@@ -819,7 +814,7 @@ export default function Landing({ extraSections = [] }) {
 
   return (
     <>
-      {LANTERN_ENABLED && <LanternOverlay />}
+      <LanternOverlay />
 
       {/* Hero — golden-hour Bangladeshi campus backdrop with atmospheric forest scrim */}
       <section className="relative overflow-hidden bg-forest text-white">
