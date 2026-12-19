@@ -44,9 +44,45 @@ export function signUpload({ folder, publicId }) {
   };
 }
 
+/** Strict safety check on Cloudinary public IDs (no traversal or URL metacharacters). */
+export function isValidPublicId(publicId) {
+  if (typeof publicId !== 'string' || !publicId) return false;
+  if (!/^[A-Za-z0-9._/-]+$/.test(publicId)) return false;
+  if (publicId.includes('..') || publicId.startsWith('/') || publicId.endsWith('/') || publicId.includes('//')) {
+    return false;
+  }
+  return !publicId.split('/').some((seg) => seg === '.' || seg === '..');
+}
+
+function assertPublicId(publicId) {
+  if (!isValidPublicId(publicId)) {
+    const e = new Error('Invalid Cloudinary public_id');
+    e.status = 400;
+    e.code = 'INVALID_PUBLIC_ID';
+    throw e;
+  }
+}
+
 /** Delivery URL for a stored asset (documents live in a non-public folder). */
 export function urlFor(publicId) {
+  assertPublicId(publicId);
   return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/${publicId}`;
+}
+
+/**
+ * JPEG rendition for OCR: Google Vision images:annotate can't read a PDF by URL,
+ * so ask Cloudinary for page 1 as a JPEG (capped at 2000px, plenty for text).
+ * Works for PDFs and images alike, and even when raw PDF delivery is disabled.
+ */
+export function ocrUrlFor(publicId, page = 1) {
+  assertPublicId(publicId);
+  return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/pg_${page},w_2000,c_limit/${publicId}.jpg`;
+}
+
+/** OCR renditions for every page of a PDF (up to `max`); an image has one page. */
+export function ocrUrlsFor(publicId, { pdf = false, max = 6 } = {}) {
+  const pages = pdf ? max : 1;
+  return Array.from({ length: pages }, (_, i) => ocrUrlFor(publicId, i + 1));
 }
 
 /** Best-effort destroy on replace/delete; never throws (timeout 10s). */

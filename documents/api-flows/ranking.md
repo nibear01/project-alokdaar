@@ -12,9 +12,19 @@ score = (w_merit · merit + w_need · need + w_attendance · attendance) / 100
 - Weights are integers **summing to exactly 100** (zod + DB CHECK).
 - Scoring params live per-program in `scoring_config` JSONB:
   - `max_cgpa` (default 4.0) — merit = cgpa / max_cgpa × 100
-  - `need_reference_income` (default 30000) — need = clamp(1 − income/ref, 0, 1) × 100
   - `attendance_max` (default 100) — attendance = value / attendance_max × 100
-- Every ranked row persists `score`, `rank`, `score_breakdown` (per-part raw, weight, points).
+  - **Financial need** uses income, earning members and family size (Module 2 requirement):
+    - `need_reference_income` (default **10000** ৳ per member/month) — income part = clamp(1 − (income ÷ family size) / ref) × 100
+    - `dependency_max` (default **6**) — dependency part = clamp((family size ÷ earners − 1) / (dependency_max − 1)) × 100; no earning member → 100
+    - `need_income_share` (default **0.7**) — need = share × income part + (1 − share) × dependency part
+    - earners unknown → need = income part only
+    - e.g. 5 people, 1 earner, ৳7,000 → income part 86, dependency part 80 → need = 0.7·86 + 0.3·80 = **84.2**;
+      the same family with 2 earners → dependency 30 → need **69.2**
+- Every ranked row persists `score`, `rank`, `score_breakdown` (per part: `normalized` 0–100, `weight`, `points`;
+  the `need` part also stores `income_per_member`, `earners`, `members_per_earner`, `income_component`,
+  `dependency_component`, `income_share` — shown in the provider's "Why this rank?" panel).
+- Scores are recomputed when weights are saved (`PUT /weights`). The formula change of 2026-12-06 was applied
+  to every programme with a one-time re-rank.
 
 ---
 
@@ -104,3 +114,17 @@ need      = (1 − 12000/30000) = 0.6 → 60 × 0.30 = 18.0
 attendance= 92/100 × 100 = 92    → 92 × 0.20 = 18.4
 total     = 83.9
 ```
+
+## When scores are recomputed
+
+Scores are stored on each application and refreshed automatically (`refreshRanking` in `modules/ranking/service.js`):
+
+- **Application submitted:** that programme is re-ranked before the response, so the new applicant shows up in the queue with a rank and a score breakdown straight away.
+- **Student edits records** (academic or household): every programme where the student has an open application is re-ranked.
+- **Approval:** the duplicate-aid flag is rechecked on all of that student's other applications.
+- **Withdrawal:** the programme is re-ranked, and flags are rechecked for the withdrawn and the promoted student.
+- **Weights saved:** the programme is re-ranked, as before.
+
+## Auto-promotion and duplicate aid
+
+When an approved student withdraws, the freed seat goes to the first waitlisted applicant who does **not** already hold an active scholarship. Waitlisted applicants with a conflict are skipped: they stay on the waitlist, flagged, for the provider to decide manually. The provider's withdrawal notification lists them, and the withdraw response includes `skipped_duplicate_aid`. If nobody conflict-free is left, the seat stays open.

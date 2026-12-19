@@ -1,20 +1,22 @@
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: Account sign-up (student or provider). Not a Figma lab screen (auth
- *          screens are excluded from the lab — RULES §1); styled like Login.
+ *          screens are excluded from the lab — RULES §1); styled like Login and
+ *          the verify-email code page (components/AuthForm.jsx).
  * API: POST /api/auth/register → a 6-digit code is emailed (or, in dev without
- *      SendGrid, printed in the API server's terminal) → /verify-email.
+ *      email configured, printed in the API server's terminal) → /verify-email.
  *      Admin accounts cannot sign up; they are seeded.
  */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, Field, Input, Logo, cx } from '../components/ui.jsx';
+import { Button, cx } from '../components/ui.jsx';
+import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 
-const ROLES = ['student', 'provider'];
+const ROLES = ['student', 'provider', 'donor'];
 
 export default function Register() {
   const { t, i18n } = useTranslation();
@@ -23,6 +25,7 @@ export default function Register() {
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(0);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const validate = () => {
@@ -39,7 +42,7 @@ export default function Register() {
     ev.preventDefault();
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) { setShake((k) => k + 1); return; }
     setBusy(true);
     setFailure(null);
     try {
@@ -60,66 +63,75 @@ export default function Register() {
       // Map server field errors (VALIDATION_ERROR details) onto the form.
       if (err.details) setErrors(Object.fromEntries(Object.entries(err.details).map(([k, v]) => [k, v?.[0]])));
       setFailure(err);
+      if (err.details || err.code === 'EMAIL_TAKEN') setShake((k) => k + 1);
     } finally {
       setBusy(false);
     }
   };
 
+  const taken = failure?.code === 'EMAIL_TAKEN';
+  const invalid = taken || Object.values(errors).some(Boolean);
+  // Editing a field clears its red state.
+  const edit = (k) => (e) => {
+    set(k)(e);
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: null }));
+    if (k === 'email' && taken) setFailure(null);
+  };
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
-      </div>
-      <Card className="w-full max-w-md p-8">
-        <h1 className="text-2xl font-semibold">{t('register.title')}</h1>
-        <p className="mt-1 text-sm text-muted">{t('register.subtitle')}</p>
+    <AuthLayout>
+      <AuthHeader title={t('register.title')} subtitle={t('register.subtitle')} />
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
-          {failure && (
-            <Banner title={failure.code === 'EMAIL_TAKEN' ? t('register.taken') : failure.message}>
-              {failure.code === 'EMAIL_TAKEN' && <Link to="/login" state={{ email: form.email.trim().toLowerCase() }} className="font-semibold underline">{t('register.signInInstead')}</Link>}
-              {failure.code === 'RATE_LIMITED' && t('register.rateLimited')}
-            </Banner>
-          )}
+      <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
+        {failure && !taken && (
+          <Banner title={failure.message}>{failure.code === 'RATE_LIMITED' && t('register.rateLimited')}</Banner>
+        )}
 
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">{t('register.iam')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {ROLES.map((r) => (
-                <label key={r} className={cx('cursor-pointer rounded-xl border p-3 text-sm transition-colors',
-                  form.role === r ? 'border-leaf bg-sage-soft' : 'border-line hover:border-forest/30')}>
-                  <input type="radio" name="role" value={r} checked={form.role === r} onChange={set('role')} className="sr-only" />
-                  <span className="block font-semibold">{t(`register.role.${r}`)}</span>
-                  <span className="block text-xs text-muted">{t(`register.roleHint.${r}`)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">{t('register.iam')}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {ROLES.map((r) => (
+              <label key={r} className={cx('cursor-pointer rounded-2xl border-2 p-3 text-sm transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-leaf/15',
+                form.role === r ? 'border-leaf bg-sage-soft' : 'border-line hover:border-forest/30')}>
+                <input type="radio" name="role" value={r} checked={form.role === r} onChange={set('role')} className="sr-only" />
+                <span className="block font-semibold">{t(`register.role.${r}`)}</span>
+                <span className="block text-xs text-muted">{t(`register.roleHint.${r}`)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
-          <Field label={form.role === 'provider' ? t('register.orgName') : t('register.name')} htmlFor="r-name" error={errors.name}>
-            <Input id="r-name" autoComplete={form.role === 'provider' ? 'organization' : 'name'} value={form.name} onChange={set('name')} />
-          </Field>
-          <Field label={t('login.email')} htmlFor="r-email" error={errors.email} hint={t('register.emailHint')}>
-            <Input id="r-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} />
-          </Field>
-          <Field label={t('register.phone')} htmlFor="r-phone" error={errors.phone} hint={t('register.phoneHint')}>
-            <Input id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" value={form.phone} onChange={set('phone')} />
-          </Field>
-          <Field label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={t('register.passwordHint')}>
-            <Input id="r-pass" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
-          </Field>
-          <Field label={t('register.confirm')} htmlFor="r-confirm" error={errors.confirm}>
-            <Input id="r-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
-          </Field>
+        <div key={shake} className={cx('space-y-4', invalid && shake && 'otp-shake')}>
+          <AuthField label={form.role === 'provider' ? t('register.orgName') : t('register.name')} htmlFor="r-name" error={errors.name}>
+            <AuthInput id="r-name" autoComplete={form.role === 'provider' ? 'organization' : 'name'} invalid={Boolean(errors.name)} value={form.name} onChange={edit('name')} />
+          </AuthField>
+          <AuthField label={t('login.email')} htmlFor="r-email" hint={t('register.emailHint')}
+            error={taken ? (
+              <span>
+                {t('register.taken')}{' '}
+                <Link to="/login" state={{ email: form.email.trim().toLowerCase() }} className="underline">{t('register.signInInstead')}</Link>
+              </span>
+            ) : errors.email}>
+            <AuthInput id="r-email" type="email" autoComplete="email" invalid={taken || Boolean(errors.email)} value={form.email} onChange={edit('email')} />
+          </AuthField>
+          <AuthField label={t('register.phone')} htmlFor="r-phone" error={errors.phone} hint={t('register.phoneHint')}>
+            <AuthInput id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" invalid={Boolean(errors.phone)} value={form.phone} onChange={edit('phone')} />
+          </AuthField>
+          <AuthField label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={t('register.passwordHint')}>
+            <AuthPassword id="r-pass" autoComplete="new-password" invalid={Boolean(errors.password)} value={form.password} onChange={edit('password')} />
+          </AuthField>
+          <AuthField label={t('register.confirm')} htmlFor="r-confirm" error={errors.confirm}>
+            <AuthPassword id="r-confirm" autoComplete="new-password" invalid={Boolean(errors.confirm)} value={form.confirm} onChange={edit('confirm')} />
+          </AuthField>
+        </div>
 
-          <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>
-        </form>
+        <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>
+      </form>
 
-        <p className="mt-6 text-center text-sm text-muted">
-          {t('register.haveAccount')} <Link to="/login" className="font-semibold text-forest hover:underline">{t('login.submit')}</Link>
-        </p>
-      </Card>
-    </div>
+      <AuthFooter>
+        <span className="text-muted">{t('register.haveAccount')}</span>{' '}
+        <Link to="/login" className="font-semibold text-leaf underline-offset-2 hover:underline">{t('login.submit')}</Link>
+      </AuthFooter>
+    </AuthLayout>
   );
 }

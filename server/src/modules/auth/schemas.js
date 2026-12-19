@@ -7,8 +7,8 @@ export const registerSchema = z.object({
     .string()
     .min(8, 'Password must be at least 8 characters')
     .max(128),
-  role: z.enum(['student', 'provider'], {
-    errorMap: () => ({ message: 'Role must be student or provider' }),
+  role: z.enum(['student', 'provider', 'donor'], {
+    errorMap: () => ({ message: 'Role must be student, provider or donor' }),
   }),
   phone: z
     .string()
@@ -26,6 +26,16 @@ export const verifyOtpSchema = z.object({
 
 export const resendOtpSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Code must be 6 digits'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
 export const loginSchema = z.object({

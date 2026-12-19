@@ -1,11 +1,12 @@
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ② Online Donations to Programs
- * FR: FR-DN-03 (checkout: one-time / monthly, amounts, donor details, summary, Pay with SSLCommerz)
+ * FR: FR-DN-03 (checkout: one-time / monthly, amounts, donor details, payment option, summary)
  * FIGMA: R2-3 Donation checkout (desktop + mobile)
- * API: GET /api/campaigns/:id · POST /api/donations/order
+ * API: GET /api/campaigns/:id · GET /api/donations/gateways · POST /api/donations/order
  * PURPOSE: Builds the order. Guests must give name + email; signed-in donors
- *          are prefilled. On success the browser goes to the SSLCommerz gateway
+ *          are prefilled. The donor picks SSLCommerz or ShurjoPay; on success the
+ *          browser goes to that gateway's page
  *          (or, in dev without keys, to the verifying screen). The fund is NOT
  *          credited here — only after the validated IPN (FR-DN-09).
  */
@@ -19,7 +20,7 @@ import { Button, Card, Field, Input, cx } from '../../common/components/ui.jsx';
 import { Banner, Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber, formatTaka } from '../../common/lib/format.js';
-import { AmountChips, rememberTran } from './donationUi.jsx';
+import { AmountChips, GATEWAY_NAMES, PRESET_AMOUNTS, PaymentOptions, chosenGateway, rememberTran } from './donationUi.jsx';
 
 const TIP_RATE = 0.05;
 
@@ -31,11 +32,11 @@ export default function Checkout() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const campaign = useApi(general ? null : `/campaigns/${id}`);
+  const gateways = useApi('/donations/gateways');
 
   const initial = Number(params.get('amount')) || 1000;
   const [recurring, setRecurring] = useState(false);
-  const [amount, setAmount] = useState(initial);
-  const [custom, setCustom] = useState([500, 1000, 5000].includes(initial) ? '' : String(initial));
+  const [amountInput, setAmountInput] = useState(String(initial));
   const [tip, setTip] = useState(true);
   const [anonymous, setAnonymous] = useState(false);
   const [name, setName] = useState('');
@@ -43,11 +44,19 @@ export default function Checkout() {
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState(null);
 
-  const effective = custom ? Number(custom) : amount;
-  const tipAmount = tip ? Math.round(effective * TIP_RATE) : 0;
+  const simulated = Boolean(gateways.data?.simulated);
+  const provider = chosenGateway(gateways, picked);
+  const gatewayName = provider ? GATEWAY_NAMES[provider] : null;
+
+  const effective = amountInput.trim() === '' ? 0 : Number(amountInput);
+  const activePreset = PRESET_AMOUNTS.includes(effective) ? effective : null;
+  const tipAmount = tip ? Math.round((effective || 0) * TIP_RATE) : 0;
   const total = (effective || 0) + tipAmount;
   const c = campaign.data?.campaign;
+  // Providers can't fund their own programme (the server refuses it too).
+  const ownProgramme = Boolean(c && user?.role === 'provider' && Number(c.provider_id) === Number(user.id));
   const share = c && Number(c.amount_per_student) ? (effective / Number(c.amount_per_student)) * 100 : 0;
 
   const pay = async (e) => {
@@ -56,6 +65,7 @@ export default function Checkout() {
     if (!effective || effective < 10) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(10) });
     if (!user && name.trim().length < 2) errs.name = t('donations:checkout.nameRequired');
     if (!user && !/^\S+@\S+\.\S+$/.test(email)) errs.email = t('donations:checkout.emailRequired');
+    if (!simulated && !provider) errs.provider = t('donations:checkout.pickGateway');
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -65,11 +75,12 @@ export default function Checkout() {
       const order = await api('/donations/order', { method: 'POST', body: {
         program_id: general ? null : Number(id),
         amount: effective, tip_amount: tipAmount, recurring, anonymous,
+        ...(provider && !simulated ? { provider } : {}),
         ...(user ? {} : { donor_name: name.trim(), donor_email: email.trim() }),
       } });
       rememberTran(order.donation_id, order.tran_id);
       if (order.gateway_url) {
-        window.location.assign(order.gateway_url); // SSLCommerz hosted page; it returns to /donate/status/:id
+        window.location.assign(order.gateway_url); // gateway's hosted page; it returns to /donate/status/:id
       } else {
         navigate(`/donate/status/${order.donation_id}?tran_id=${encodeURIComponent(order.tran_id)}`);
       }
@@ -91,9 +102,13 @@ export default function Checkout() {
 
       <form onSubmit={pay} className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
+          {ownProgramme && <Banner tone="warn" icon="info" title={t('donations:checkout.ownProgramme')} />}
           {failure && (
             <Banner title={failure.message}>
-              {failure.code === 'CAMPAIGN_CLOSED' ? t('donations:checkout.closedHint') : failure.code}
+              {failure.code === 'CAMPAIGN_CLOSED' ? t('donations:checkout.closedHint')
+                : failure.code === 'OWN_PROGRAMME' ? t('donations:checkout.ownProgramme')
+                : failure.code === 'GATEWAY_UNAVAILABLE' || failure.code === 'GATEWAY_NOT_AVAILABLE' ? t('donations:checkout.gatewayDownHint')
+                : failure.code}
             </Banner>
           )}
           <Card className="p-6">
@@ -105,16 +120,17 @@ export default function Checkout() {
                 </button>
               ))}
             </div>
-            <div className="mt-5"><AmountChips value={custom ? null : amount} onChange={(a) => { setAmount(a); setCustom(''); }} amounts={[500, 1000, 5000, 10000]} /></div>
+            <div className="mt-5"><AmountChips value={activePreset} onChange={(a) => setAmountInput(String(a))} amounts={PRESET_AMOUNTS} /></div>
             <Field label={t('donations:checkout.amount')} htmlFor="amount" className="mt-4" error={errors.amount}
               hint={c && effective ? t('donations:checkout.impactHint', { pct: formatNumber(Math.min(share, 999), share < 10 ? 1 : 0) }) : null}>
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold">৳</span>
-                <Input id="amount" type="number" min="10" inputMode="numeric" className="pl-8 font-display text-lg" value={custom || String(amount)}
-                  onChange={(e) => setCustom(e.target.value)} />
+                <Input id="amount" type="number" min="10" inputMode="numeric" className="pl-8 font-display text-lg" value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)} />
                 {recurring && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted">{t('donations:checkout.perMonth')}</span>}
               </div>
             </Field>
+            {recurring && <p className="mt-3 flex items-start gap-2 rounded-xl bg-cream p-3 text-xs text-muted"><Icon name="refresh" className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('donations:checkout.monthlyNote')}</p>}
           </Card>
 
           <Card className="p-6">
@@ -138,6 +154,7 @@ export default function Checkout() {
               {t('donations:checkout.tip')}
             </label>
           </Card>
+          <PaymentOptions gateways={gateways} provider={provider} onPick={setPicked} error={errors.provider} />
         </div>
 
         <div className="lg:sticky lg:top-24 lg:self-start">
@@ -148,10 +165,12 @@ export default function Checkout() {
               <div className="flex justify-between"><dt className="text-muted">{t('donations:checkout.tipLine')}</dt><dd>{formatTaka(tipAmount)}</dd></div>
               <div className="flex justify-between border-t border-line pt-3 text-base"><dt className="font-semibold">{t('donations:checkout.total')}</dt><dd className="font-display text-xl font-semibold">{formatTaka(total)}</dd></div>
             </dl>
-            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy}>{t('donations:checkout.pay')}</Button>
-            <p className="mt-2 text-center text-[11px] text-muted">{t('donations:checkout.methods')}</p>
+            <Button type="submit" variant="amber" className="mt-5 w-full" loading={busy} disabled={ownProgramme}>
+              {simulated ? t('donations:checkout.paySimulated') : gatewayName ? t('donations:checkout.pay', { gateway: gatewayName }) : t('donations:checkout.payGeneric')}
+            </Button>
+            {provider && !simulated && <p className="mt-2 text-center text-[11px] text-muted">{t(`donations:checkout.gateway.${provider}`)}</p>}
             <p className="mt-4 flex items-start gap-2 rounded-xl bg-cream p-3 text-[11px] text-muted">
-              <Icon name="shield" className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('donations:checkout.ipnNote')}
+              <Icon name="shield" className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('donations:checkout.ipnNote', { gateway: gatewayName || t('donations:checkout.theGateway') })}
             </p>
           </Card>
         </div>

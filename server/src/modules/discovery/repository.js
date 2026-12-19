@@ -1,10 +1,11 @@
 import { query } from '../../config/db.js';
 
 /** Everything eligibility needs about one student, in one query. */
-export async function studentSnapshot(studentId) {
-  const { rows } = await query(
+export async function studentSnapshot(studentId, client) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `SELECT u.id, u.name,
-            la.cgpa, la.attendance_pct, la.institution AS record_institution,
+            la.cgpa, la.grade_scale, la.attendance_pct, la.institution AS record_institution,
             lh.monthly_income, lh.family_size,
             sp.district, sp.upazila, sp.education_level,
             COALESCE((SELECT array_agg(d.kind::text) FROM documents d
@@ -21,21 +22,59 @@ export async function studentSnapshot(studentId) {
   return rows[0] || null;
 }
 
-/** Open programmes matching the base filters (eligibility is computed in JS). */
-export async function openPrograms(studentId, f) {
-  const where = [`p.status = 'open'`];
+/** Providers with at least one open, unexpired programme (for the provider filter). */
+export async function openProviders() {
+  const { rows } = await query(
+    `SELECT u.id, u.name, count(*)::int AS open_programs
+     FROM programs p JOIN users u ON u.id = p.provider_id
+     WHERE p.status = 'open' AND (p.deadline IS NULL OR p.deadline > now())
+     GROUP BY u.id, u.name ORDER BY u.name`,
+  );
+  return rows;
+}
+
+/** Build the SQL + params for openPrograms (exported for unit testing). */
+export function buildOpenProgramsQuery(studentId, f = {}) {
+  const where = [`p.status = 'open'`, `(p.deadline IS NULL OR p.deadline > now())`];
   const params = [studentId];
   if (f.search) {
     params.push(`%${f.search}%`);
     where.push(`(p.title ILIKE $${params.length} OR p.description ILIKE $${params.length}
                  OR u.name ILIKE $${params.length})`);
   }
-  if (f.district) { params.push(f.district); where.push(`p.location_district = $${params.length}`); }
-  if (f.education_level) { params.push(f.education_level); where.push(`p.education_level = $${params.length}`); }
+  if (f.district) {
+    params.push(f.district);
+    const n = params.length;
+    where.push(`(
+      LOWER(TRIM(COALESCE(p.location_district, ''))) = LOWER(TRIM($${n}))
+      OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(
+          CASE WHEN jsonb_typeof(p.criteria->'districts') = 'array' THEN p.criteria->'districts' ELSE '[]'::jsonb END
+        ) AS d(val)
+        WHERE LOWER(TRIM(d.val)) = LOWER(TRIM($${n}))
+      )
+      OR (
+        (p.location_district IS NULL OR TRIM(p.location_district) = '')
+        AND COALESCE(
+          CASE WHEN jsonb_typeof(p.criteria->'districts') = 'array' THEN jsonb_array_length(p.criteria->'districts') ELSE 0 END,
+          0
+        ) = 0
+      )
+    )`);
+  }
+  if (f.provider_id) { params.push(f.provider_id); where.push(`p.provider_id = $${params.length}`); }
+  // Level filter uses the eligible-levels list (criteria.education_levels), not the single
+  // headline level: a diploma + undergraduate programme shows up for either. Programmes with
+  // no level restriction admit everyone, so they match any level.
+  if (f.education_level) {
+    params.push(f.education_level);
+    where.push(`(COALESCE(jsonb_array_length(p.criteria->'education_levels'), 0) = 0
+                 OR p.criteria->'education_levels' ? $${params.length})`);
+  }
   if (f.min_amount) { params.push(f.min_amount); where.push(`p.amount_per_student >= $${params.length}`); }
   if (f.deadline_within_days) {
     params.push(f.deadline_within_days);
-    where.push(`p.deadline IS NOT NULL AND p.deadline < now() + ($${params.length} || ' days')::interval`);
+    where.push(`p.deadline IS NOT NULL AND p.deadline > now() AND p.deadline <= now() + ($${params.length} || ' days')::interval`);
   }
   const order = {
     deadline: 'p.deadline ASC NULLS LAST',
@@ -43,8 +82,7 @@ export async function openPrograms(studentId, f) {
     newest: 'p.id DESC',
   }[f.sort] || 'p.deadline ASC NULLS LAST';
 
-  const { rows } = await query(
-    `SELECT p.id, p.title, p.description, p.criteria, p.required_docs,
+  const sql = `SELECT p.id, p.title, p.description, p.criteria, p.required_docs,
             p.amount_per_student, p.total_fund, p.fund_raised, p.seats, p.seats_available,
             p.deadline, p.location_district, p.education_level,
             u.name AS provider_name,
@@ -57,9 +95,14 @@ export async function openPrograms(studentId, f) {
             AND a.status <> 'withdrawn'
      WHERE ${where.join(' AND ')}
      ORDER BY ${order}, p.id
-     LIMIT 200`,
-    params,
-  );
+     LIMIT 200`;
+  return { sql, params };
+}
+
+/** Open programmes matching the base filters (eligibility is computed in JS). */
+export async function openPrograms(studentId, f) {
+  const { sql, params } = buildOpenProgramsQuery(studentId, f);
+  const { rows } = await query(sql, params);
   return rows;
 }
 
@@ -131,18 +174,45 @@ export async function findOwn(studentId, applicationId) {
   const { rows } = await query(
     `SELECT a.*, p.title AS program_title, p.deadline, p.status AS program_status,
             p.required_docs, p.criteria, p.amount_per_student,
-            u.name AS provider_name, p.provider_id
+            u.name AS provider_name, p.provider_id,
+            i.slot_start AS interview_at, i.slot_end AS interview_end,
+            i.meet_link, i.status AS interview_status
      FROM applications a
      JOIN programs p ON p.id = a.program_id
      JOIN users u ON u.id = p.provider_id
+     LEFT JOIN LATERAL (
+       SELECT slot_start,
+              (slot_start + make_interval(mins => duration_minutes)) AS slot_end,
+              meet_link, status
+       FROM interviews
+       WHERE application_id = a.id AND status <> 'cancelled'
+       ORDER BY (status IN ('scheduled', 'reschedule_requested')) DESC, slot_start DESC
+       LIMIT 1
+     ) i ON TRUE
      WHERE a.id = $1 AND a.student_id = $2`,
     [applicationId, studentId],
   );
   return rows[0] || null;
 }
 
-export async function saveStatement(applicationId, statement) {
-  const { rows } = await query(
+export async function findOwnForUpdate(client, studentId, applicationId) {
+  const { rows } = await client.query(
+    `SELECT a.*, p.title AS program_title, p.deadline, p.status AS program_status,
+            p.required_docs, p.criteria, p.amount_per_student,
+            u.name AS provider_name, p.provider_id
+     FROM applications a
+     JOIN programs p ON p.id = a.program_id
+     JOIN users u ON u.id = p.provider_id
+     WHERE a.id = $1 AND a.student_id = $2
+     FOR UPDATE OF a`,
+    [applicationId, studentId],
+  );
+  return rows[0] || null;
+}
+
+export async function saveStatement(applicationId, statement, client) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `UPDATE applications SET statement = $2 WHERE id = $1 RETURNING id, statement, status`,
     [applicationId, statement],
   );
@@ -182,7 +252,15 @@ export async function listOwn(studentId, { status, page, limit }) {
      FROM applications a
      JOIN programs p ON p.id = a.program_id
      JOIN users u ON u.id = p.provider_id
-     LEFT JOIN interviews i ON i.application_id = a.id AND i.status NOT IN ('cancelled')
+     -- The application's current interview only: a live one first (latest if there are
+     -- several), else the most recent past one. A plain join returned one row per interview,
+     -- and the student's screens showed whichever came first.
+     LEFT JOIN LATERAL (
+       SELECT slot_start, meet_link FROM interviews
+       WHERE application_id = a.id AND status <> 'cancelled'
+       ORDER BY (status IN ('scheduled', 'reschedule_requested')) DESC, slot_start DESC
+       LIMIT 1
+     ) i ON TRUE
      WHERE ${where.join(' AND ')}
      ORDER BY COALESCE(a.submitted_at, now()) DESC, a.id DESC
      LIMIT $${params.length - 1} OFFSET $${params.length}`,

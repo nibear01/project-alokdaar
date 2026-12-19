@@ -12,8 +12,14 @@ function err(message, code, status = 400, details) {
 }
 
 /** Re-score every student (or one) — provider/admin button + future cron hook. */
-export async function recompute({ student_id }) {
-  const inputs = await repo.scoringInputs(student_id);
+export async function recompute(user, { student_id } = {}) {
+  const providerId = user?.role === 'provider' ? user.id : null;
+  if (providerId && student_id) {
+    if (!(await repo.isProviderScholar(providerId, student_id))) {
+      throw err('Student is not one of your scholars', 'FORBIDDEN', 403);
+    }
+  }
+  const inputs = await repo.scoringInputs({ studentId: student_id, providerId });
   const summary = { scored: 0, high: 0, medium: 0, low: 0 };
   for (const row of inputs) {
     const result = scoreStudent(row.academic, row.household);
@@ -24,11 +30,30 @@ export async function recompute({ student_id }) {
   return summary;
 }
 
-export async function listCases(filters) {
-  const rows = await repo.listCases(filters);
+/**
+ * Load a case the caller may see. Admins see every case; a provider only sees
+ * students approved on one of their own programmes (404, not 403, so case ids
+ * of other students are not confirmed to exist).
+ */
+async function loadCase(user, id) {
+  const c = await repo.caseDetail(id);
+  if (!c) throw err('Case not found', 'NOT_FOUND', 404);
+  if (user.role === 'provider' && !(await repo.isProviderScholar(user.id, c.student_id))) {
+    throw err('Case not found', 'NOT_FOUND', 404);
+  }
+  return c;
+}
+
+export async function listCases(user, filters) {
+  const providerId = user.role === 'provider' ? user.id : null;
+  const [rows, counts] = await Promise.all([
+    repo.listCases({ ...filters, providerId }),
+    repo.levelCounts(providerId),
+  ]);
   const total = rows.length ? Number(rows[0].total_count) : 0;
   return {
     items: rows.map(({ total_count, ...c }) => c),
+    counts,
     page: filters.page,
     limit: filters.limit,
     total,
@@ -36,9 +61,8 @@ export async function listCases(filters) {
 }
 
 /** Case detail: factors, trend, household, notes, programme recommendations. */
-export async function getCase(id) {
-  const c = await repo.caseDetail(id);
-  if (!c) throw err('Case not found', 'NOT_FOUND', 404);
+export async function getCase(user, id) {
+  const c = await loadCase(user, id);
   return {
     case: c,
     notes: await repo.notesFor(id),
@@ -47,27 +71,27 @@ export async function getCase(id) {
 }
 
 export async function addNote(user, id, { body }) {
-  const c = await repo.caseDetail(id);
-  if (!c) throw err('Case not found', 'NOT_FOUND', 404);
+  await loadCase(user, id);
   return { note: await repo.addNote(id, user.id, body) };
 }
 
-export async function setStatus(id, { status }) {
+export async function setStatus(user, id, { status }) {
+  await loadCase(user, id);
   const row = await repo.setStatus(id, status);
   if (!row) throw err('Case not found', 'NOT_FOUND', 404);
   return { case: row };
 }
 
 /** Send the student their top open-programme matches (in-app/email/SMS). */
-export async function recommend(id) {
-  const c = await repo.caseDetail(id);
-  if (!c) throw err('Case not found', 'NOT_FOUND', 404);
+export async function recommend(user, id) {
+  const c = await loadCase(user, id);
   const programs = await repo.recommendedPrograms(c.student_id);
   if (!programs.length) return { notified: false, reason: 'no open matching programmes' };
 
   const client = await getClient();
+  let result;
   try {
-    await notify(client, {
+    result = await notify(client, {
       userId: c.student_id,
       kind: `dropout_recommendation:${c.id}`,
       title: 'Scholarships you can still apply to',
@@ -79,5 +103,7 @@ export async function recommend(id) {
   } finally {
     client.release();
   }
+  // notify() skips a repeat inside 72 h — say so instead of claiming it was sent again.
+  if (result?.deduped) return { notified: false, reason: 'already sent in the last 72 hours', programs };
   return { notified: true, programs };
 }

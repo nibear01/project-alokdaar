@@ -19,7 +19,7 @@ export { DISTRICT_SHAPES };
 
 const FILL = ['fill-map-0', 'fill-map-1', 'fill-map-2', 'fill-map-3', 'fill-map-4', 'fill-map-5'];
 const SWATCH = ['bg-map-0', 'bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4', 'bg-map-5'];
-const norm = (s) => String(s || '').trim().toLowerCase();
+const norm = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** 0 → lightest, max → darkest; 6 steps. */
 export function bucketOf(value, max) {
@@ -57,12 +57,12 @@ export function MapAttribution({ className }) {
  * @param loading     pulsing silhouette while data loads
  */
 export default function DistrictMap({
-  values = new Map(), selected, onSelect, formatValue = String, decorative = false, loading = false, showLabels = true, className,
+  values = new Map(), selected, onSelect, formatValue = String, decorative = false, loading = false, showLabels = true, scaleMax, baseFill = 'fill-map-0', className,
 }) {
   const { i18n } = useTranslation();
   const wrap = useRef(null);
   const [hover, setHover] = useState(null); // { name, x, y }
-  const max = Math.max(0, ...values.values());
+  const max = scaleMax ?? Math.max(0, ...values.values());
   const interactive = !decorative && !loading;
 
   // Draw the selected district last so its outline sits on top of its neighbours.
@@ -99,7 +99,7 @@ export default function DistrictMap({
             >
               <path
                 d={d}
-                className={cx(isSel ? 'fill-forest' : FILL[b], 'transition-colors')}
+                className={cx(isSel ? 'fill-forest' : b === 0 ? baseFill : FILL[b], 'transition-colors')}
                 stroke={isSel ? '#F0B429' : '#FFFFFF'}
                 strokeWidth={isSel ? 3 : 1}
                 strokeLinejoin="round"
@@ -126,7 +126,7 @@ export default function DistrictMap({
       </svg>
 
       {hover && (
-        <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lg"
+        <div className="pointer-events-none select-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lg"
           style={{ left: hover.x, top: hover.y - 10 }}>
           <p className="font-semibold">{districtLabel(hover.name, i18n.language)}</p>
           <p className="opacity-80">{formatValue(values.get(norm(hover.name)) || 0)}</p>

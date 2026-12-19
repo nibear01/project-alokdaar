@@ -38,7 +38,11 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ user, booting, login, logout }), [user, booting, login, logout]);
+  const refreshUser = useCallback(async () => {
+    try { const data = await api('/auth/me'); if (data?.user) setUser(data.user); } catch { /* keep current */ }
+  }, []);
+
+  const value = useMemo(() => ({ user, booting, login, logout, refreshUser }), [user, booting, login, logout, refreshUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -52,5 +56,6 @@ export function useAuth() {
 export function homeFor(role) {
   if (role === 'provider') return '/provider';
   if (role === 'admin') return '/admin';
+  if (role === 'donor') return '/donor';
   return '/student';
 }

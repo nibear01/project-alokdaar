@@ -11,8 +11,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../common/api/client.js';
+import { api, downloadFile } from '../../common/api/client.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { useToast } from '../../common/components/Feedback.jsx';
 import { Button, Card } from '../../common/components/ui.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
@@ -26,11 +27,14 @@ export default function PaymentStatus() {
   const [params] = useSearchParams();
   const { t } = useTranslation();
   const { user } = useAuth();
+  const toast = useToast();
   const tranId = params.get('tran_id') || recallTran(id);
   const [donation, setDonation] = useState(null);
-  const [phase, setPhase] = useState('verifying'); // verifying | confirmed | pending | failed | error
+  const [phase, setPhase] = useState('verifying'); // verifying | confirmed | pending | failed | cancelled | error
   const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [simulating, setSimulating] = useState(false);
+  const [pollRun, setPollRun] = useState(0);
   const started = useRef(Date.now());
 
   const check = useCallback(async () => {
@@ -39,6 +43,7 @@ export default function PaymentStatus() {
       setDonation(d);
       if (d.status === 'confirmed') setPhase('confirmed');
       else if (d.status === 'failed') setPhase('failed');
+      else if (d.status === 'cancelled') setPhase('cancelled');
       else if (Date.now() - started.current > GIVE_UP_MS) setPhase('pending');
       return d.status;
     } catch (err) {
@@ -57,22 +62,48 @@ export default function PaymentStatus() {
     };
     loop();
     return () => { alive = false; clearTimeout(timer); };
-  }, [check]);
+  }, [check, pollRun]);
 
   // Dev-only: stand in for the SSLCommerz IPN when no sandbox keys exist.
   const simulate = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api(`/donations/${id}/dev-confirm`, { method: 'POST' });
       await check();
     } catch (err) {
-      setError(err);
+      setActionError(err.message);
+      toast(err.message, 'bad');
     } finally {
       setSimulating(false);
     }
   };
 
-  const retryPoll = () => { started.current = Date.now(); setPhase('verifying'); check(); };
+  const [downloading, setDownloading] = useState(false);
+  const downloadPdf = async () => {
+    setDownloading(true);
+    setActionError(null);
+    try {
+      await downloadFile(
+        `/donations/${id}/receipt`,
+        { format: 'pdf', ...(tranId ? { tran_id: tranId } : {}) },
+        `alokdaar-receipt-${donation?.receipt_no || id}.pdf`,
+      );
+    } catch (err) {
+      setActionError(err.message);
+      toast(err.message, 'bad');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const retryPoll = () => {
+    started.current = Date.now();
+    setError(null);
+    setActionError(null);
+    setPhase('verifying');
+    setPollRun((n) => n + 1);
+  };
 
   const views = {
     verifying: {
@@ -95,6 +126,11 @@ export default function PaymentStatus() {
       title: t('donations:status.failedTitle'),
       body: t('donations:status.failedBody'),
     },
+    cancelled: {
+      icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-soft text-amber-ink"><Icon name="x" className="h-7 w-7" strokeWidth={3} /></span>,
+      title: t('donations:status.cancelledTitle'),
+      body: t('donations:status.cancelledBody'),
+    },
     error: {
       icon: <span className="flex h-14 w-14 items-center justify-center rounded-full bg-danger-soft text-danger"><Icon name="alert" className="h-7 w-7" /></span>,
       title: t('states.errorTitle'),
@@ -109,11 +145,12 @@ export default function PaymentStatus() {
         <div className="flex justify-center">{v.icon}</div>
         <h1 className="mt-5 text-3xl font-semibold">{v.title}</h1>
         <p className="mt-2 text-sm text-muted">{v.body}</p>
+        {actionError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{actionError}</p>}
 
         {donation && (
           <dl className="mt-6 space-y-1.5 rounded-xl bg-cream p-4 text-left text-xs">
             <div className="flex justify-between"><dt className="text-muted">{t('donations:status.amount')}</dt><dd>{formatTaka(Number(donation.amount) + Number(donation.tip_amount || 0))}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted">{t('donations:status.type')}</dt><dd>{donation.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">{t('donations:status.type')}</dt><dd>{donation.recurring || donation.renewal_of ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</dd></div>
             {donation.receipt_no && <div className="flex justify-between"><dt className="text-muted">{t('donations:status.receiptNo')}</dt><dd className="font-mono">{donation.receipt_no}</dd></div>}
             {donation.confirmed_at && <div className="flex justify-between"><dt className="text-muted">{t('donations:status.confirmedAt')}</dt><dd>{formatDateTime(donation.confirmed_at)}</dd></div>}
             {tranId && <div className="flex justify-between gap-3"><dt className="text-muted">{t('donations:status.ref')}</dt><dd className="truncate font-mono">{tranId}</dd></div>}
@@ -122,10 +159,13 @@ export default function PaymentStatus() {
 
         <div className="mt-6 flex flex-col gap-2">
           {phase === 'confirmed' && user && <Button to={`/donate/receipt/${id}`}><Icon name="print" /> {t('donations:status.viewReceipt')}</Button>}
+          {phase === 'confirmed' && (
+            <Button variant={user ? 'outline' : 'primary'} loading={downloading} onClick={downloadPdf}><Icon name="download" /> {t('donations:status.downloadPdf')}</Button>
+          )}
           {phase === 'confirmed' && !user && <p className="text-xs text-muted">{t('donations:status.receiptEmailed')}</p>}
           {phase === 'pending' && <Button variant="outline" onClick={retryPoll}><Icon name="refresh" /> {t('donations:status.checkAgain')}</Button>}
-          {phase === 'failed' && <Button variant="amber" to="/donate">{t('donations:status.tryAgain')}</Button>}
-          {phase === 'verifying' && import.meta.env.DEV && (
+          {(phase === 'failed' || phase === 'cancelled') && <Button variant="amber" to="/donate">{t('donations:status.tryAgain')}</Button>}
+          {phase === 'verifying' && import.meta.env.DEV && donation?.simulated && (
             <Button variant="outline" size="sm" loading={simulating} onClick={simulate}>{t('donations:status.simulate')}</Button>
           )}
           <Button variant="ghost" to="/donate">{t('donations:status.backToCampaigns')}</Button>

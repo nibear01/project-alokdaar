@@ -25,17 +25,23 @@ import LangToggle from '../../common/components/LangToggle.jsx';
 import { appCode, displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../common/lib/districts.js';
 import { failReason } from './shared.jsx';
+import { formatGrade, gradeName, scaleForLevel } from '../../common/lib/grades.js';
 
 const MIN_WORDS = 50;
 const MAX_WORDS = 500;
 const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
 const draftInit = new Map(); // programId → in-flight wizard init promise
+const PROFILE_KEYS = ['district', 'upazila', 'education_level', 'institution'];
+const numVal = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+const numChanged = (next, prev) => numVal(next) !== numVal(prev);
 
 /* ── Step 1 · Confirm details ─────────────────────────────────────────── */
 function StepDetails({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const a = profile.academic || {};
   const h = profile.household || {};
+  const locked = Object.fromEntries(PROFILE_KEYS.map((k) => [k, Boolean(String(profile[k] ?? '').trim())]));
+  const hasLocked = Object.values(locked).some(Boolean);
   const [form, setForm] = useState({
     institution: profile.institution || a.institution || '',
     education_level: profile.education_level || '',
@@ -57,7 +63,11 @@ function StepDetails({ profile, onSaved }) {
     const errs = {};
     if (!form.district) errs.district = t('discovery:wizard.required');
     if (!form.education_level) errs.education_level = t('discovery:wizard.required');
-    if (form.cgpa === '' || Number(form.cgpa) < 0 || Number(form.cgpa) > 4) errs.cgpa = t('discovery:wizard.cgpaRange');
+    // SSC/HSC → GPA out of 5, others → CGPA out of 4 (the server enforces the same cap).
+    const maxGrade = scaleForLevel(form.education_level);
+    if (form.cgpa === '' || Number(form.cgpa) < 0 || Number(form.cgpa) > maxGrade) {
+      errs.cgpa = t('discovery:wizard.gradeRange', { name: gradeName(maxGrade), max: maxGrade });
+    }
     if (!form.term) errs.term = t('discovery:wizard.required');
     if (form.monthly_income === '' || Number(form.monthly_income) < 0) errs.monthly_income = t('discovery:wizard.required');
     if (!form.family_size || Number(form.family_size) < 1) errs.family_size = t('discovery:wizard.required');
@@ -67,19 +77,36 @@ function StepDetails({ profile, onSaved }) {
     setBusy(true);
     setFailure(null);
     try {
-      await api('/me/profile', { method: 'PUT', body: {
-        district: form.district, upazila: form.upazila || null,
-        education_level: form.education_level, institution: form.institution || null,
-      } });
-      const academicChanged = Number(form.cgpa) !== Number(a.cgpa) || Number(form.attendance_pct) !== Number(a.attendance_pct) || form.term !== a.term;
+      // Only send newly filled profile fields; already-populated fields are locked and require an admin change request.
+      const profilePatch = {};
+      for (const k of PROFILE_KEYS) {
+        if (locked[k]) continue;
+        const nextVal = String(form[k] ?? '').trim();
+        const prevVal = String(profile[k] ?? '').trim();
+        if (nextVal !== prevVal && nextVal !== '') {
+          profilePatch[k] = nextVal;
+        }
+      }
+      if (Object.keys(profilePatch).length > 0) {
+        await api('/me/profile', { method: 'PUT', body: profilePatch });
+      }
+      const instVal = String(form.institution ?? '').trim() || null;
+      const academicChanged =
+        numChanged(form.cgpa, a.cgpa) ||
+        numChanged(form.attendance_pct, a.attendance_pct) ||
+        form.term !== (a.term || '') ||
+        instVal !== (a.institution || null);
       if (academicChanged) {
         await api('/me/academic', { method: 'POST', body: {
           term: form.term, cgpa: Number(form.cgpa),
           attendance_pct: form.attendance_pct === '' ? null : Number(form.attendance_pct),
-          institution: form.institution || null,
+          institution: instVal,
         } });
       }
-      const householdChanged = Number(form.monthly_income) !== Number(h.monthly_income) || Number(form.family_size) !== Number(h.family_size) || Number(form.earners) !== Number(h.earners);
+      const householdChanged =
+        numChanged(form.monthly_income, h.monthly_income) ||
+        numChanged(form.family_size, h.family_size) ||
+        numChanged(form.earners, h.earners);
       if (householdChanged) {
         await api('/me/household', { method: 'POST', body: {
           family_size: Number(form.family_size), earners: Number(form.earners || 0),
@@ -98,20 +125,42 @@ function StepDetails({ profile, onSaved }) {
     <>
       <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s1.title')}</h1>
       <p className="mt-2 text-sm text-muted">{t('discovery:wizard.s1.sub')}</p>
-      {failure && <Banner className="mt-4" title={failure.message}>{failure.code}</Banner>}
+      {failure && (
+        <Banner
+          className="mt-4"
+          title={failure.message}
+          action={failure.code === 'NEEDS_APPROVAL' ? (
+            <Button size="sm" variant="outline" to="/student/profile">{t('discovery:wizard.s1.requestChange')}</Button>
+          ) : undefined}
+        >
+          {failure.code}
+        </Banner>
+      )}
+      {hasLocked && (
+        <Banner
+          tone="info"
+          className="mt-4"
+          action={<Button size="sm" variant="outline" to="/student/profile">{t('discovery:wizard.s1.requestChange')}</Button>}
+        >
+          {t('discovery:wizard.s1.lockedNote')}
+        </Banner>
+      )}
 
       <Card className="mt-6 p-6">
         <h2 className="text-lg font-semibold">{t('discovery:wizard.s1.academic')}</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label={t('discovery:records.institution')} htmlFor="w-inst"><Input id="w-inst" value={form.institution} onChange={set('institution')} /></Field>
+          <Field label={t('discovery:records.institution')} htmlFor="w-inst">
+            <Input id="w-inst" value={form.institution} onChange={set('institution')} disabled={locked.institution} />
+          </Field>
           <Field label={t('discovery:records.level')} htmlFor="w-level" error={errors.education_level}>
-            <Select id="w-level" value={form.education_level} onChange={set('education_level')}>
+            <Select id="w-level" value={form.education_level} onChange={set('education_level')} disabled={locked.education_level}>
               <option value="">—</option>
               {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{t(`discovery:level.${l}`)}</option>)}
             </Select>
           </Field>
-          <Field label={t('discovery:records.cgpa')} htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.cgpaHint')}>
-            <Input id="w-cgpa" type="number" step="0.01" min="0" max="4" value={form.cgpa} onChange={set('cgpa')} />
+          <Field label={t('discovery:records.gradeLabel', { name: gradeName(scaleForLevel(form.education_level)), scale: scaleForLevel(form.education_level) })}
+            htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.gradeHint')}>
+            <Input id="w-cgpa" type="number" step="0.01" min="0" max={scaleForLevel(form.education_level)} value={form.cgpa} onChange={set('cgpa')} />
           </Field>
           <Field label={t('discovery:records.term')} htmlFor="w-term" error={errors.term}><Input id="w-term" value={form.term} onChange={set('term')} placeholder="2026-spring" /></Field>
           <Field label={t('discovery:records.attendance')} htmlFor="w-att"><Input id="w-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
@@ -129,12 +178,14 @@ function StepDetails({ profile, onSaved }) {
           </Field>
           <Field label={t('discovery:records.earners')} htmlFor="w-earn"><Input id="w-earn" type="number" min="0" value={form.earners} onChange={set('earners')} /></Field>
           <Field label={t('discovery:records.district')} htmlFor="w-dist" error={errors.district}>
-            <Select id="w-dist" value={form.district} onChange={set('district')}>
+            <Select id="w-dist" value={form.district} onChange={set('district')} disabled={locked.district}>
               <option value="">—</option>
               {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
             </Select>
           </Field>
-          <Field label={t('discovery:records.upazila')} htmlFor="w-upa"><Input id="w-upa" value={form.upazila} onChange={set('upazila')} /></Field>
+          <Field label={t('discovery:records.upazila')} htmlFor="w-upa">
+            <Input id="w-upa" value={form.upazila} onChange={set('upazila')} disabled={locked.upazila} />
+          </Field>
         </div>
       </Card>
 
@@ -205,8 +256,10 @@ function StepStatement({ app, onSaved, onBack, onNext }) {
       const saved = await api(`/discovery/applications/${app.id}`, { method: 'PATCH', body: { statement: value } });
       setState({ saving: false, savedAt: saved.autosaved_at || new Date().toISOString(), error: null });
       onSaved(value);
+      return true;
     } catch (err) {
       setState({ saving: false, savedAt: null, error: err });
+      return false;
     }
   }, [app.id, onSaved]);
 
@@ -220,7 +273,10 @@ function StepStatement({ app, onSaved, onBack, onNext }) {
 
   const next = async () => {
     clearTimeout(timer.current);
-    if (text !== app.statement) await persist(text);
+    if (text !== app.statement) {
+      const ok = await persist(text);
+      if (!ok) return;
+    }
     onNext();
   };
 
@@ -247,7 +303,7 @@ function StepStatement({ app, onSaved, onBack, onNext }) {
         {tooLong && <Banner className="mt-3">{t('discovery:wizard.s3.tooLong', { max: formatNumber(MAX_WORDS) })}</Banner>}
         <div className="mt-6 flex justify-between">
           <Button variant="outline" onClick={onBack}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('actions.back')}</Button>
-          <Button onClick={next} disabled={tooShort || tooLong}>{t('actions.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+          <Button onClick={next} loading={state.saving} disabled={tooShort || tooLong}>{t('actions.next')} <Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
         </div>
       </div>
       <Card className="h-fit bg-sage-soft/60 p-5">
@@ -268,7 +324,7 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
   const [failure, setFailure] = useState(null);
   const words = countWords(app.statement);
   const missing = eligibility.missing_docs;
-  const blocked = missing.length > 0 || words < MIN_WORDS || !eligibility.eligible;
+  const blocked = missing.length > 0 || words < MIN_WORDS || words > MAX_WORDS || !eligibility.eligible;
 
   const submit = async () => {
     setBusy(true);
@@ -311,7 +367,7 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
             {[
               [t('discovery:records.institution'), profile.institution || '—'],
               [t('discovery:records.level'), profile.education_level ? t(`discovery:level.${profile.education_level}`) : '—'],
-              [t('discovery:records.cgpa'), profile.academic?.cgpa ?? '—'],
+              [t('discovery:records.gradeCol'), formatGrade(profile.academic?.cgpa, profile.academic?.grade_scale)],
               [t('discovery:records.income'), profile.household ? formatTaka(profile.household.monthly_income) : '—'],
               [t('discovery:records.district'), profile.district ? districtLabel(profile.district, i18n.language) : '—'],
               [t('discovery:records.familySize'), profile.household?.family_size ?? '—'],
@@ -335,7 +391,13 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
       </div>
       {blocked && !failure && (
         <Banner tone="warn" className="mt-4">
-          {!eligibility.eligible ? t('discovery:wizard.s4.notEligible') : missing.length ? t('discovery:wizard.s4.docsHint') : t('discovery:wizard.s3.tooShort', { n: formatNumber(MIN_WORDS - words) })}
+          {!eligibility.eligible
+            ? t('discovery:wizard.s4.notEligible')
+            : missing.length
+              ? t('discovery:wizard.s4.docsHint')
+              : words > MAX_WORDS
+                ? t('discovery:wizard.s3.tooLong', { max: formatNumber(MAX_WORDS) })
+                : t('discovery:wizard.s3.tooShort', { n: formatNumber(MIN_WORDS - words) })}
         </Banner>
       )}
       <div className="mt-6 flex justify-between">
@@ -467,13 +529,13 @@ export default function ApplyWizard() {
   return (
     <div className="min-h-screen bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:gap-4">
           <Button variant="outline" size="sm" to={`/student/scholarships/${programId}`}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('discovery:wizard.exit')}</Button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{program.title}</p>
             <p className="truncate text-xs text-muted">{displayName(program.provider_name)} · {t('discovery:wizard.draftSaved')}</p>
           </div>
-          <button type="button" onClick={() => setDiscard(true)} className="hidden text-xs text-danger hover:underline sm:block">{t('discovery:wizard.discard')}</button>
+          <button type="button" onClick={() => setDiscard(true)} className="shrink-0 whitespace-nowrap text-xs text-danger hover:underline">{t('discovery:wizard.discard')}</button>
           <LangToggle />
           <Link to="/" className="hidden md:block" aria-label="Alokdaar"><Logo /></Link>
         </div>
@@ -481,7 +543,7 @@ export default function ApplyWizard() {
           {steps.map(([label, sub], i) => (
             <li key={label} className="flex min-w-[150px] flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
               <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                i < step ? 'bg-leaf text-white' : i === step ? 'bg-forest text-white' : 'bg-line text-muted')}>
+                i < step ? 'bg-leaf text-white' : i === step ? 'step-current bg-forest text-white' : 'bg-line text-muted')}>
                 {i < step ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : formatNumber(i + 1)}
               </span>
               <span className="leading-tight">

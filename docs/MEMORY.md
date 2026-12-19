@@ -31,39 +31,57 @@ project-alokdaar/
   docs/
     PRD.md ARCHITECTURE.md RULES.md DESIGN.md TASKS.md MEMORY.md
     jira/               # FR import CSV/JSON (12 stories) + README
-  server/               # Express + pg; Neon-ready (SSL if neon.tech)
-    .env.example        # DATABASE_URL (Neon pooled), JWT, all 3rd-party keys
-    src/index.js        # helmet/cors/morgan + GET /api/health
-    src/config/db.js    # pool loads server/.env explicitly
-    src/db/migrate.js   # runs migrations/*.sql once (schema_migrations)
-    src/db/migrations/001_init.sql  # users, programs, program_weights
-  client/               # React + Vite + Tailwind (cream/forest/amber tokens)
-    .env.example        # VITE_API_URL
+  server/               # Express + pg (Neon); npm test = node --test (118 tests)
+    .env.example        # every env key, documented (never commit server/.env)
+    src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
+    src/config/db.js    # pg pool (max 10)
+    src/db/migrations/  # 001–023 (run: npm run db:migrate); seed: db:seed, db:seed:demo
+    src/modules/        # analytics applications assistant auth disbursements discovery documents donations
+                        # dropout impact integrations interviews notifications profiles programs
+                        # ranking records renewals tickets  (routes/service/repository/schemas)
+    src/lib/            # notify.js (notify / notifyAfterCommit), ledger.js, grades.js, time.js (Dhaka time)
+    src/services/       # calendar (Google), cloudinary, ocr (vision|tesseract|dev), gemini, sms, email, sslcommerz, shurjopay, knowledge (help articles)
+    src/realtime/       # WebSocket hub at /api/ws, fed by Postgres LISTEN/NOTIFY
+    src/middleware/     # auth.js (authJwt, requireRole), error.js, rateLimit.js
+    src/jobs/scheduler.js  # 15-min jobs (auto-close, reminders, monthly donation reminders) behind a job_runs lease
+    knowledge/          # en + bn help articles the AI assistant answers from (log.md = change log)
+    test/               # node:test unit tests
+  client/               # React + Vite + Tailwind; features/<feature>/ + common/
+    .env.example        # VITE_API_BASE, VITE_WS_URL (optional)
+  .github/workflows/    # CI: npm ci → server tests → client build (Node 20, no secrets)
 ```
 
 ## Canonical decisions
 
-1. **Stack:** React + Tailwind (Vercel), Express + PostgreSQL (Render), JWT. PERN.
+1. **Stack:** React + Tailwind, Express + PostgreSQL (Neon), JWT. PERN. **Deployed on Render**: API = Web Service (build `npm ci && npm run db:migrate`, start `npm start`, `NODE_ENV=production` required — the server refuses to boot on Render without it); client = Static Site (`npm ci && npm run build -w client`, publish `client/dist`, rewrites `/api/*` → API URL and `/*` → `/index.html`). The API has no `/` route; check `/api/health`.
 2. **Figma lab:** 2 unique features per member, same Figma file, no login/signup/forgot/profile screens, no duplicates across members.
 3. **Palette:** cream bg, deep green chrome, amber primary CTA — shared across all shells (see DESIGN.md).
-4. **Money:** BDT; donations gated on **SSLCommerz IPN** before fund increment; disbursement ledger is **hash-chained**, edits/voids only with reason.
+4. **Money:** BDT; donations gated on **server-to-server gateway confirmation** (SSLCommerz IPN/validator or ShurjoPay verification) before fund increment; the donor picks the gateway at checkout; disbursement ledger is **hash-chained**, edits/voids only with reason.
 5. **Ranking:** CGPA + need + attendance weights **sum to 100%**, per-program adjustable, always show breakdown.
-6. **Map:** Figma shows **tile map** (one tile per district); production may add Google Maps heatmap or Leaflet later (ARCHITECTURE §6).
+6. **Map:** Figma shows a tile map; production uses **Leaflet + OpenStreetMap + leaflet.heat** with geoBoundaries district/upazila GeoJSON (ARCHITECTURE §6).
 7. **i18n:** Bangla/English via react-i18next; toggle on landing + key screens.
 8. **FR IDs** in PRD are stable identifiers — reference them in commits and tasks.
+9. **Time:** interview slots and all shown date-times are **Bangladesh time** (`APP_TIMEZONE`, default Asia/Dhaka) on a **12-hour clock with AM/PM**. Server: `server/src/lib/time.js`; client: `formatDateTime / formatTime / formatClock` in `common/lib/format.js`. Never build a datetime by appending `Z` to a wall-clock time.
+10. **Interviews:** a weekly slot = day + start + minutes (end is computed); one live interview per application (409 `INTERVIEW_EXISTS` — move it with Reschedule); the booking sends the slot's own length.
+11. **Applications:** the owning provider opening a submitted application moves it to `under_review` (event + student notification). Discovery level filter uses `criteria.education_levels`; search also filters by `provider_id`.
+12. **Branches:** `main` + `feature/module3` (work branch; merge into main via PR, CI must be green). `module2` was deleted after merging. Old `feature/*` branches are fully merged — deleted locally, still on GitHub. Commit/push only when the user asks; commits under the user's own git name.
 
 ## External services (env keys)
 
-| Service | Use |
-|---|---|
-| Cloudinary | Document storage |
-| Google Cloud Vision | OCR field extract + mismatch |
-| SSLCommerz | Donations (cards, bKash, Nagad) |
-| Google Calendar | Interview events + Meet |
-| SendGrid | Email notifications |
-| BulkSMSBD / Twilio | SMS + STATUS shortcode |
-| Google Gemini | Assistant + statement summary/originality |
-| Google Maps / Leaflet | Impact heatmap (optional vs tile map) |
+| Service | Use | Status |
+|---|---|---|
+| Neon Postgres | Database | live. Pooled `DATABASE_URL`; realtime LISTEN needs a direct connection (derived by dropping `-pooler`, or set `DATABASE_URL_DIRECT`) |
+| Cloudinary | Document storage | keys set |
+| OCR | Vault field extraction | `OCR_PROVIDER=tesseract` (free, local, eng+ben). Google Vision key returns 403 ACCESS_DENIED (key restricted / API off / no billing) — use `vision` only after fixing it in GCP |
+| Google Calendar | Interview events + Meet | OAuth refresh token (`GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN`); Calendar API must be enabled; consent screen is now **in production** (since 2026-12-14), so the Calendar and Gmail tokens don't expire weekly; they stop on a password change, revoked access or 6 months unused (`invalid_grant` in the log) |
+| SSLCommerz | Donations (gateway 1) | code done; **sandbox + developer sign-up offline since Dec 2026** → order returns 502 `GATEWAY_UNAVAILABLE`. Shared test store `testbox`/`qwerty` |
+| ShurjoPay | Donations (gateway 2) | public sandbox merchant `sp_sandbox` / prefix `NOK`; tested end to end 2026-12-18. Return URL = `APP_URL/api/donations/shurjopay/return` |
+| Email (nodemailer) | OTP + notification emails | `EMAIL_PROVIDER=gmail` (Gmail API over HTTPS, works on Render free; `GMAIL_REFRESH_TOKEN` from `npm run google:connect -- --gmail`) or `smtp` (Gmail app password; Render free blocks SMTP ports) |
+| BulkSMSBD / Twilio | SMS + STATUS shortcode | dev fallback |
+| Google Gemini | Assistant + statement summary/originality | dev fallback without key |
+| Map | Impact map | Leaflet + OpenStreetMap tiles (no key); GeoJSON in `client/public/geo/` |
+
+Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HEAVY_MAX` (20 / min for uploads + assistant), `RATE_LIMIT_ENABLED=false` to turn off. Counted per signed-in user, per IP when anonymous.
 
 ## Lab submission status (as of 2026-11-02)
 
@@ -72,6 +90,43 @@ project-alokdaar/
 - Naved’s assignment docx (filled): links present → `https://www.figma.com/design/PKlGDIyM8jSBx5KEJGkbll/...` and matching `/proto/...`.
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
+
+## Session state (2026-12-18 · FR-M3-02 Donations completed, on `feature/module3`)
+
+- **ShurjoPay** added next to SSLCommerz (`services/shurjopay.js`); the donor picks the gateway at checkout; `PAYMENT_PROVIDER` only pre-selects. SSLCommerz browser return route added. Gateway down → donation marked failed + 502.
+- **Donor role** (migration 023): Register offers Student / Provider / Donor; `/donor` shell (My donations, My impact, Donate now). Role checks converted to **allow-lists** (a donor used to be able to read any application).
+- **Monthly gifts:** no auto-debit; `monthlyDonationReminders` sends one reminder per month → `/donate/renew/:id` creates that month's donation (`renewal_of` = first gift).
+- **Receipt PDF** (pdfkit) for signed-in donors, admins and guests (`tran_id`); guests are emailed a link.
+- **My giving** for providers/admins (`/provider/my-giving`, `/admin/my-giving`); providers can't donate to their own programme (409 `OWN_PROGRAMME`).
+- Also this week: ⋯ menu portalled above cards; account menu closes on outside click; OCR confirm fixed for zod 4 (`z.partialRecord`); notification settings apply per account only (subtitle says so).
+- Gmail sending works (`EMAIL_PROVIDER=gmail`); seeded `@alokdaar.local` / `@example.com` addresses are never emailed.
+- Not done: SSLCommerz end-to-end test (sandbox offline), automatic card charging, guest gifts aren't linked to a later account with the same email, Bangla in PDFs.
+
+## Session state (2026-12-14 · FR-M3-01 Disbursements completed, on `feature/module3`)
+
+- Rafi's FR-M3-01 is now complete: `client/src/features/disbursements/` (provider/admin Disbursements page with Scholars + Ledger tabs, scholar page, student "My scholarships" at `/student/payments`, public `/verify/award/:code`), migration `022_disbursement_edits_awards.sql` (applied to Neon).
+- Payments can be **corrected** (PATCH, reason required → `edit` ledger entry) or voided; never deleted. Unpaid installments can be changed/added.
+- **Award letters are issued by a DB trigger** on any change to `approved`; the PDF (pdfkit, 1 page) QR opens the website page via `PUBLIC_APP_URL` (fallback `CLIENT_URL`) — set `PUBLIC_APP_URL` on Render to the static site URL.
+- "Verify ledger integrity" = chain walk **plus** `crossCheck` (payment rows vs their latest ledger entry) — catches direct DB edits to `disbursements`, which the chain alone missed.
+- Test leftovers that can't be removed without rewriting the chain (ledger is append-only and a later real entry #17 sits on top): scholarship #13 (E2E test data) installment #4 with a voided test payment; Arif Hossain #29 got a 3-installment schedule, one live ৳3,800 test payment and one voided one.
+
+## Session state (2026-12-13 · Naved)
+
+On `feature/module3` (from main 8ea5491; `module2` deleted after PR #9):
+- **Analytics (FR-M3-04 / M6.8):** `server/src/modules/analytics` + `client/src/features/analytics` (provider + admin nav "Analytics"). Filters by programme, region, date range (presets stay relative), week/month buckets in Dhaka time; KPI tiles, 3 time charts, approval-rate and fund-utilisation bars, programme + region tables; CSV + PDF export (pdfkit, English-only fonts); saved report configs (`report_configs`, owner-only, unique name). Spec: `documents/api-flows/analytics.md`.
+- **Impact map:** rebuilt with Leaflet 1.9.4 + leaflet.heat on OpenStreetMap tiles (no key; CARTO tiles now need a key — don't use them). Geo files in `client/public/geo/` from `client/scripts/build-geo.mjs`. Real `funds_disbursed`; admin provider filter; district panel follows filters + provider scope (was leaking other providers' data).
+- Recharts is lazy-loaded with the Analytics page (main bundle unchanged ~266 kB gzip).
+- `services/ocr.js`: tesseract worker now has an `errorHandler`; before, a failed language download (offline, empty `.ocr-cache`) crashed the whole API at start-up.
+
+## Session state (2026-12-12 · Naved)
+
+On `module2` (fast-forwarded to `main` 93bc93e, then 397c2e9 + 908a291; PR #8 → main):
+- **Discovery (Rafi's module 2):** auto `under_review` on provider open; eligible-levels filter; provider filter + dropdown.
+- **Interviews (Naved's module 2):** Dhaka-time fix (slots were read as UTC → 4:30 PM booked at 10:30 PM); From + Minutes slot form with Hour/Minute/AM-PM pickers; booking uses the slot length; double-booking blocked, applicant page offers Reschedule; student page lists every upcoming interview (+ "Awaiting result" for past ones); `GET /api/applications/:id/interview` now checks provider ownership.
+- **Scalability:** scheduler lease (only one API copy runs jobs), app-wide rate limits.
+- **Merged from Hemel:** live notifications over WebSocket (`ws`), bottom-right toast stack, vault PDF/CGPA fixes, profile approval flow. Dependencies: zod 4, i18next 27.
+- **Data to tidy (not changed by code):** interviews booked before the time fix are 6 h late — reschedule them; application #69 had two live interviews (stale #13). Past interviews still `scheduled` need Completed / No-show from the provider's Past tab.
+- **Module ownership:** Rafi module 2 = `client/src/features/discovery/` + `server/src/modules/discovery/` (API built by Hemel). Naved module 2 = `client/src/features/review/` + `server/src/modules/{applications,ranking,interviews,integrations}` + `services/calendar.js`; programme management (`modules/programs`, `Programmes.jsx`) is Naved's module 1.
 
 ## Session state (2026-12-03 · frontend)
 
@@ -85,7 +140,7 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 
 ## Session state (2026-11-14 · Hemel)
 
-**All six backend feature branches merged into `main`** (merge commits c1c67c7..d673399, in stack order: documents → notifications → donations → impact-dropout → discovery → disbursements). `main` now has migrations 001–013, 11 modules, the seed script, and all flow docs; everything below referring to feature branches is history. Backend remaining: tickets + AI assistant (M6.12–15), third-party keys, client UI.
+**All six backend feature branches merged into `main`** (merge commits c1c67c7..d673399, in stack order: documents → notifications → donations → impact-dropout → discovery → disbursements). `main` now has migrations 001–013, 11 modules, the seed script, and all flow docs; everything below referring to feature branches is history. Backend remaining: third-party keys and client UI only — tickets + AI assistant landed 2026-11-14 (modules/tickets, modules/assistant, services/gemini.js with dev fallback, 014_tickets_ai.sql; flow doc tickets-ai.md). M6.12/15 stay in_progress until a real GEMINI_API_KEY is exercised.
 
 ## Session state (2026-11-13 · Hemel)
 
@@ -127,12 +182,29 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 
 ## Gotchas
 
+- Ledger test data can't simply be deleted: every entry stores the previous entry's hash, so removing anything but the newest entries breaks `/api/ledger/verify`. Test on a throwaway DB, or clean up before anyone else adds entries.
+- `sr-only` text inside a horizontally scrolling table escapes its container unless the container is `relative` → the whole page scrolls sideways on phones.
+
 - Two Naved docx files — use the filled `CSE471_Assignment_02_Figma_Naved.docx`, not `CSE471_Assignment 02 Figma_Naved.docx`.
 - Assignment 1 assigns FRs by bracketed ID `[22201075]` etc. — don’t reassign casually.
 - Do not invent new common auth screens in Figma submissions.
 - IPN handler must be idempotent (webhook retries).
 - `STATUS <application_id>` SMS path is in requirements — don’t drop it.
 - Public verify page for award QR must not leak full student PII.
+- **CI runs Node 20; local is Node 24.** Node 20's ICU puts a narrow no-break space (U+202F) before am/pm — normalise it (done in `time.js` / `format.js`). Tests also run without `server/.env`.
+- **Time zones:** Render runs in UTC. Convert wall-clock times with `zonedToDate()`; show times with the formatters, not raw `toLocaleTimeString()`.
+- **Student interview/application queries** must pick one interview per application (LATERAL / DISTINCT ON) — a plain join duplicates rows.
+- `express-rate-limit` counters are per process; with N API copies the effective limit is N×.
+- `.env` is never committed; treat `GOOGLE_REFRESH_TOKEN` and API keys like passwords.
+- tesseract.js re-throws failed jobs as uncaught errors unless `createWorker` gets an `errorHandler`.
+- Leaflet custom panes above the overlay pane (heat, mask) need `pointerEvents = 'none'` or they swallow hover/click on districts.
+- Analytics PDFs use pdfkit standard fonts: Latin only, Bangla text would print as `?`.
+- A stale dev server may hold port 4000 — restart it after pulling, or test on another `PORT`.
+- **zod 4:** `z.record(z.enum(...), …)` requires every enum key; use `z.partialRecord` when only some keys are sent.
+- **Run `npm install` after pulling** when `package.json` changed (a missing `nodemailer` once stopped the API from starting; the client then shows ECONNREFUSED proxy errors).
+- **PowerShell + npm workspaces:** `npm run x -w server -- --flag` fails with "Unknown cli flag"; run the script with `node` directly (e.g. `node server/src/scripts/google-connect.js --gmail`).
+- `notify()` writes one row per channel (in_app, email, sms) — count `channel = 'in_app'` in tests.
+- Payment return URLs depend on `APP_URL` (API) and `CLIENT_URL` (website); wrong values send donors to a dead page.
 
 ## Quick links (in-repo)
 
@@ -143,3 +215,4 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - Board: `docs/TASKS.md`
 - Jira import: `docs/jira/README.md`
 - Setup: `README.md` (root)
+- API flows: `documents/api-flows/*.md` (discovery, decisions, interviews, ranking, renewals, notifications, …)

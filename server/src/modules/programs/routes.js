@@ -46,6 +46,7 @@ router.post(
 router.get(
   '/',
   authJwt,
+  requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const query = validate(listProgramsQuerySchema, req.query);
     const result = await service.listPrograms(req.user, query);
@@ -57,6 +58,7 @@ router.get(
 router.get(
   '/:id',
   authJwt,
+  requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const program = await service.getOwnedProgram(Number(req.params.id), req.user);
     res.json({ program });

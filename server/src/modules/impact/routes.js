@@ -27,17 +27,87 @@ function validate(schema, data) {
   return result.data;
 }
 
-const summarySchema = z.object({
+export const summarySchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   provider_id: z.coerce.number().int().positive().optional(),
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
   format: z.enum(['json', 'csv']).default('json'),
+}).refine((f) => !f.from || !f.to || Date.parse(f.from) <= Date.parse(f.to), {
+  message: '"from" must be on or before "to"',
+  path: ['from'],
 });
 
-/** GET /api/impact/public — landing headline numbers, no auth (FR-IM-06) */
+/** Quote every cell; neutralize leading spreadsheet formula triggers (=, +, -, @, tab, CR). */
+export function csvCell(v) {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function buildImpactCsv(rows) {
+  const lines = [
+    'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',
+    ...rows.map((r) => [
+      r.district, r.students_supported, r.funds_committed, r.funds_disbursed,
+      r.funds_raised, r.unfunded_eligible, r.donations,
+    ].map(csvCell).join(',')),
+  ];
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}
+
+const PUBLIC_CACHE_TTL_MS = Math.max(0, Number(process.env.IMPACT_PUBLIC_CACHE_MS || 5 * 60 * 1000));
+let publicCache = null; // { data, expiresAt }
+let publicInFlight = null;
+
+/**
+ * In-memory TTL cache + in-flight request coalescing for GET /api/impact/public.
+ * Keeps landing page visits and interactive district browsing at <= 1 DB hit per
+ * TTL window regardless of concurrent visitors.
+ */
+export async function loadPublicImpact({
+  loader = async () => {
+    const [summary, open_programs] = await Promise.all([
+      repo.publicSummary(),
+      repo.publicOpenPrograms(),
+    ]);
+    return { summary, open_programs };
+  },
+  ttlMs = PUBLIC_CACHE_TTL_MS,
+  now = () => Date.now(),
+} = {}) {
+  const ts = now();
+  if (ttlMs > 0 && publicCache && ts < publicCache.expiresAt) {
+    return publicCache.data;
+  }
+  if (publicInFlight) return publicInFlight;
+
+  publicInFlight = Promise.resolve()
+    .then(loader)
+    .then((data) => {
+      if (ttlMs > 0) publicCache = { data, expiresAt: now() + ttlMs };
+      return data;
+    })
+    .finally(() => {
+      publicInFlight = null;
+    });
+
+  return publicInFlight;
+}
+
+export function clearPublicImpactCache() {
+  publicCache = null;
+  publicInFlight = null;
+}
+
+/** GET /api/impact/public — landing headline numbers + public open programmes, cached (FR-IM-06) */
 router.get('/impact/public', handle(async (_req, res) => {
-  res.json({ summary: await repo.publicSummary() });
+  const payload = await loadPublicImpact();
+  const maxAge = Math.floor(PUBLIC_CACHE_TTL_MS / 1000);
+  if (maxAge > 0) {
+    res.setHeader('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${maxAge * 2}`);
+  }
+  res.json(payload);
 }));
 
 /** GET /api/impact/summary — per-district tile-map data + CSV (FR-IM-01/04) */
@@ -56,28 +126,46 @@ router.get(
       to: f.to ?? null,
     });
     if (f.format === 'csv') {
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const csv = [
-        'district,students_supported,funds_committed_bdt,funds_raised_bdt,unfunded_eligible,donations',
-        ...rows.map((r) => [r.district, r.students_supported, r.funds_committed,
-          r.funds_raised, r.unfunded_eligible, r.donations].map(esc).join(',')),
-      ].join('\n');
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="impact-by-district.csv"');
-      return res.send(csv);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(buildImpactCsv(rows));
     }
     res.json({ by_district: rows });
   }),
 );
 
-/** GET /api/impact/districts/:district — panel + upazila drill-down (FR-IM-03/04) */
+/**
+ * GET /api/impact/districts/:district — panel + upazila drill-down (FR-IM-03/04).
+ * Takes the same filters as the map; providers only ever see their own programmes.
+ */
 router.get(
   '/impact/districts/:district',
   authJwt,
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
+    const f = validate(summarySchema, req.query);
     const district = String(req.params.district).slice(0, 100);
-    res.json({ district, ...(await repo.districtDetail(district)) });
+    const providerId = req.user.role === 'provider' ? req.user.id : f.provider_id ?? null;
+    res.json({
+      district,
+      ...(await repo.districtDetail(district, {
+        program_id: f.program_id ?? null,
+        provider_id: providerId,
+        from: f.from ?? null,
+        to: f.to ?? null,
+      })),
+    });
+  }),
+);
+
+/** GET /api/impact/providers — provider filter for admins */
+router.get(
+  '/impact/providers',
+  authJwt,
+  requireRole('admin'),
+  handle(async (_req, res) => {
+    res.json({ providers: await repo.providers() });
   }),
 );
 

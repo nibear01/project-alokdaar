@@ -14,24 +14,25 @@ import { api } from '../../common/api/client.js';
 import { Button, Field, Select, Textarea, cx } from '../../common/components/ui.jsx';
 import { Banner, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
-import { displayName, formatDate, localDigits } from '../../common/lib/format.js';
+import { APP_TIME_ZONE, displayName, formatDate, formatTime } from '../../common/lib/format.js';
 
 function groupByDay(slots) {
   const days = new Map();
   slots.forEach((s) => {
-    const key = new Date(s.slot_start).toDateString();
+    // Group by the Bangladesh calendar day, not the browser's.
+    const key = new Date(s.slot_start).toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE });
     if (!days.has(key)) days.set(key, []);
     days.get(key).push(s);
   });
-  return [...days.entries()].slice(0, 6);
+  return [...days.entries()];
 }
 
-/** application = { id, name } for a new interview; interview = existing row for reschedule. */
+/** application = { id, name, student_id? } for a new interview; interview = existing row for reschedule. */
 export default function ScheduleInterviewDialog({ open, onClose, programId, application, interview, onDone }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [slots, setSlots] = useState(null);
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState(null); // the chosen slot { slot_start, duration_minutes }
   const [mode, setMode] = useState('online');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,22 +40,47 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setPicked(null); setFailure(null); setNotes(interview?.notes || ''); setMode(interview?.mode || 'online'); setSlots(null);
     const from = new Date().toISOString();
     const to = new Date(Date.now() + 21 * 86400000).toISOString();
-    api(`/programs/${programId}/slots/available`, { query: { from, to } })
-      .then((r) => setSlots(r.slots || []))
-      .catch((err) => { setFailure(err); setSlots([]); });
-  }, [open, programId, interview]);
+    const query = {
+      from,
+      to,
+      ...(interview?.id ? { exclude_id: interview.id } : {}),
+      ...(interview?.student_id || application?.student_id ? { student_id: interview?.student_id || application?.student_id } : {}),
+      ...(!(interview?.student_id || application?.student_id) && (interview?.application_id || application?.id)
+        ? { application_id: interview?.application_id || application?.id }
+        : {}),
+    };
+    api(`/programs/${programId}/slots/available`, { query })
+      .then((r) => { if (!cancelled) setSlots(r.slots || []); })
+      .catch((err) => { if (!cancelled) { setFailure(err); setSlots([]); } });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on ids: callers may pass fresh objects each render
+  }, [open, programId, interview?.id, application?.id]);
 
   const submit = async () => {
     setBusy(true);
     setFailure(null);
     try {
-      const body = { slot_start: picked, mode, ...(notes.trim() ? { notes: notes.trim() } : {}) };
-      if (interview) await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body });
-      else await api(`/applications/${application.id}/interview`, { method: 'POST', body });
-      toast(interview ? t('review:interviews.rescheduled') : t('review:interviews.created'));
+      // Send the slot's own length so a 45-minute slot books a 45-minute meeting.
+      // Always include `notes` on reschedule (empty string clears existing notes).
+      const trimmedNotes = notes.trim();
+      const body = {
+        slot_start: picked.slot_start,
+        duration_minutes: picked.duration_minutes,
+        mode,
+        ...(interview ? { notes: trimmedNotes } : trimmedNotes ? { notes: trimmedNotes } : {}),
+      };
+      const res = interview
+        ? await api(`/interviews/${interview.id}/reschedule`, { method: 'POST', body })
+        : await api(`/applications/${application.id}/interview`, { method: 'POST', body });
+      // The API says whether a real Google Calendar invite + Meet link was made, or the
+      // placeholder used while Calendar isn't connected (server .env).
+      const viaGoogle = res?.calendar ? res.calendar === 'google' : Boolean(res?.interview?.calendar_event_id);
+      if (interview) toast(viaGoogle ? t('review:interviews.rescheduled') : t('review:interviews.rescheduledLocal'));
+      else toast(viaGoogle ? t('review:interviews.created') : t('review:interviews.createdLocal'));
       onClose();
       onDone?.();
     } catch (err) {
@@ -76,25 +102,25 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
       )}>
       {failure && (
         <Banner className="mb-3" title={failure.message}>
-          {(failure.details?.conflicts || []).map((c) => new Date(c.slot_start).toLocaleString()).join(', ') || failure.code}
+          {(failure.details?.conflicts || []).map((c) => formatTime(c.slot_start)).join(', ') || failure.code}
         </Banner>
       )}
-      <p className="text-muted">{t('review:interviews.pickSlot')}</p>
+      <p className="text-muted">{t('review:interviews.pickSlot')} <span className="text-xs">({t('review:interviews.timesLocal')})</span></p>
       {slots === null ? <Skeleton className="mt-3 h-40" /> : slots.length === 0 ? (
         <Banner tone="warn" className="mt-3">{t('review:interviews.noSlots')}</Banner>
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid max-h-72 grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
           {groupByDay(slots).map(([day, list]) => (
             <div key={day}>
               <div className="rounded-xl bg-sage-soft px-3 py-2 text-center">
-                <p className="text-[11px] uppercase text-muted">{formatDate(list[0].slot_start, { weekday: 'short' })}</p>
-                <p className="font-display font-semibold">{formatDate(list[0].slot_start, { day: 'numeric', month: 'short' })}</p>
+                <p className="text-[11px] uppercase text-muted">{formatDate(list[0].slot_start, { weekday: 'short', timeZone: APP_TIME_ZONE })}</p>
+                <p className="font-display font-semibold">{formatDate(list[0].slot_start, { day: 'numeric', month: 'short', timeZone: APP_TIME_ZONE })}</p>
               </div>
               <div className="mt-2 space-y-1.5">
-                {list.slice(0, 6).map((s) => (
-                  <button key={s.slot_start} type="button" onClick={() => setPicked(s.slot_start)} aria-pressed={picked === s.slot_start}
-                    className={cx('w-full rounded-full border py-1.5 text-xs', picked === s.slot_start ? 'border-info bg-info-soft font-semibold text-info' : 'border-line hover:border-forest/30')}>
-                    {localDigits(new Date(s.slot_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}
+                {list.map((s) => (
+                  <button key={s.slot_start} type="button" onClick={() => setPicked(s)} aria-pressed={picked?.slot_start === s.slot_start}
+                    className={cx('w-full rounded-full border py-1.5 text-xs', picked?.slot_start === s.slot_start ? 'border-info bg-info-soft font-semibold text-info' : 'border-line hover:border-forest/30')}>
+                    {formatTime(s.slot_start)}–{formatTime(Date.parse(s.slot_start) + s.duration_minutes * 60000)}
                   </button>
                 ))}
               </div>

@@ -1,19 +1,26 @@
 /**
  * OWNER: Hemel Uddin Chowdhury (22299367)
  * FEATURE: ⑤ Document Vault with OCR Verification (FR-DV-01..06)
- * STATUS: Placeholder routes only — reserved for the feature owner to build.
- *         The sidebar already links here (common/layouts/AppShell.jsx), so
- *         replacing the <Placeholder> elements with real screens is all that's needed.
+ * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
+ *          Also registers the feature's translations (namespace `vault`).
  */
-import { Placeholder } from '../../common/pages/Misc.jsx';
+import { registerLocales } from '../../common/i18n/index.js';
+import en from './locales/en.json';
+import bn from './locales/bn.json';
+import MyVault from './MyVault.jsx';
+import DocumentDetail from './DocumentDetail.jsx';
+import VerificationQueue from './admin/VerificationQueue.jsx';
+import DocumentReview from './admin/DocumentReview.jsx';
 
-const OWNER = 'Hemel Uddin Chowdhury (22299367)';
+registerLocales('vault', en, bn);
 
 export default {
   student: [
-    { path: 'vault', element: <Placeholder titleKey="nav.documentVault" owner={OWNER} /> },
+    { path: 'vault', element: <MyVault /> },                  // H1-1, H1-2/3/5 (dialog), H1-7
+    { path: 'vault/:id', element: <DocumentDetail /> },       // H1-4, H1-6, H1-7
   ],
   admin: [
-    { path: 'documents', element: <Placeholder titleKey="nav.documentVerification" owner={OWNER} /> },
+    { path: 'documents', element: <VerificationQueue /> },    // H1-8
+    { path: 'documents/:id', element: <DocumentReview /> },   // H1-9
   ],
 };

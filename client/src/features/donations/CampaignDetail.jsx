@@ -12,7 +12,8 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Photo, ProgressBar } from '../../common/components/ui.jsx';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { Button, Card, Photo, Pill, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials } from '../../common/lib/format.js';
@@ -31,10 +32,11 @@ export default function CampaignDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
   const [amount, setAmount] = useState(1000);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const { data, error, loading, reload } = useApi(`/campaigns/${id}`);
-  const ledger = useApi('/ledger/public', { limit: 8 });
+  const ledger = useApi('/ledger/public', { program_id: id, limit: 8 });
 
   if (error) return <div className="mx-auto max-w-3xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-6xl space-y-4 px-4 py-10"><Skeleton className="h-48" /><Skeleton className="h-96" /></div>;
@@ -46,6 +48,7 @@ export default function CampaignDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
   const closed = c.status !== 'open';
+  const own = user?.role === 'provider' && Number(c.provider_id) === Number(user.id);
 
   return (
     <>
@@ -97,7 +100,7 @@ export default function CampaignDetail() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{d.donor_label ? initials(d.donor_label) : ''}</span>
                   <div className="flex-1 text-sm">
                     <p className="font-medium">{d.donor_label || t('donations:donate.anonymous')}</p>
-                    <p className="text-xs text-muted">{timeAgo(d.confirmed_at, t)}{d.recurring ? ` · ${t('donations:donate.monthly')}` : ''}</p>
+                    <p className="text-xs text-muted">{timeAgo(d.confirmed_at, t)}{(d.recurring || d.renewal_of) ? ` · ${t('donations:donate.monthly')}` : ''}</p>
                   </div>
                   <span className="font-semibold">{formatTaka(d.amount)}</span>
                 </li>
@@ -117,9 +120,10 @@ export default function CampaignDetail() {
               <div><p className="font-display text-xl font-semibold">{c.progress.days_left != null ? formatNumber(c.progress.days_left) : '—'}</p><p className="text-xs text-muted">{t('donations:donate.daysLeft')}</p></div>
             </div>
             <div className="mt-5 flex justify-center"><AmountChips value={amount} onChange={setAmount} amounts={[1000, 5000, 10000]} /></div>
-            <Button variant="amber" className="mt-4 w-full" disabled={closed} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
+            <Button variant="amber" className="mt-4 w-full" disabled={closed || own} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
               {closed ? t('donations:donate.closed') : t('donations:donate.donateToThis')}
             </Button>
+            {own && <p className="mt-2 text-xs text-muted">{t('donations:checkout.ownProgramme')}</p>}
             <Button variant="outline" className="mt-2 w-full" onClick={share}>{t('donations:share')}</Button>
           </Card>
           <Card className="p-5">
@@ -137,14 +141,21 @@ export default function CampaignDetail() {
         <p className="text-muted">{t('donations:donate.publicLedgerBody')}</p>
         {entries.length === 0 && <p className="mt-4 text-muted">{t('donations:donate.ledgerEmpty')}</p>}
         <ul className="mt-4 divide-y divide-line">
-          {entries.map((e, i) => (
-            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-              <span>{e.program_title || e.program} · {e.district || '—'}</span>
-              <span className="text-muted">{e.month || formatDateTime(e.created_at)}</span>
-              <span className="font-semibold">{formatTaka(e.amount)}</span>
-              <span className="font-mono text-muted">{e.hash_prefix}</span>
-            </li>
-          ))}
+          {entries.map((e, i) => {
+            const tone = { disbursement: 'good', edit: 'warn', void: 'bad' }[e.entry_type] || 'neutral';
+            const isVoid = e.entry_type === 'void';
+            return (
+              <li key={e.id ?? i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                <span className="flex items-center gap-2">
+                  <Pill tone={tone}>{t(`donations:donate.entryType.${e.entry_type}`, { defaultValue: e.entry_type || 'disbursement' })}</Pill>
+                  <span>{e.program_title || e.program} · {e.district || '—'}</span>
+                </span>
+                <span className="text-muted">{e.month || formatDateTime(e.created_at)}</span>
+                <span className={cx('font-semibold', isVoid && 'text-danger line-through')}>{formatTaka(e.amount)}</span>
+                <span className="font-mono text-muted">{e.hash_prefix}</span>
+              </li>
+            );
+          })}
         </ul>
       </Dialog>
     </>

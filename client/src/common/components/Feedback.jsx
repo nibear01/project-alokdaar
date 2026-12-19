@@ -3,7 +3,6 @@
  * PURPOSE: Loading / empty / error states (RULES §4: every fetched view has all
  *          three) + toast notifications.
  */
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import { Button, cx } from './ui.jsx';
@@ -100,37 +99,5 @@ export function Banner({ tone = 'bad', icon = 'alert', title, children, classNam
   );
 }
 
-/* ── Toasts ───────────────────────────────────────────────────────────── */
-
-const ToastContext = createContext(() => {});
-
-export function ToastProvider({ children }) {
-  const [toasts, setToasts] = useState([]);
-  const push = useCallback((message, tone = 'good') => {
-    const id = Math.random().toString(36).slice(2);
-    setToasts((ts) => [...ts, { id, message, tone }]);
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000);
-  }, []);
-  const value = useMemo(() => push, [push]);
-  return (
-    <ToastContext.Provider value={value}>
-      {children}
-      <div className="no-print pointer-events-none fixed bottom-5 left-1/2 z-[60] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4" aria-live="polite">
-        {toasts.map((toast) => (
-          <div key={toast.id} className={cx(
-            'pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium shadow-lg',
-            toast.tone === 'bad' ? 'bg-danger text-white' : 'bg-forest text-white',
-          )}>
-            <Icon name={toast.tone === 'bad' ? 'alert' : 'check'} className="h-4 w-4 shrink-0" />
-            {toast.message}
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
-  );
-}
-
-/** const toast = useToast(); toast('Saved'); toast('Failed', 'bad'); */
-export function useToast() {
-  return useContext(ToastContext);
-}
+/* ── Toasts: one bottom-right stack, see Toaster.jsx ───────────────────── */
+export { ToastProvider, useToast } from './Toaster.jsx';

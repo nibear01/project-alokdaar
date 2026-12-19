@@ -17,6 +17,18 @@ import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, localDigits } from '../../common/lib/format.js';
 
+/**
+ * The picker is in Bangladesh time (UTC+6, no daylight saving) — the zone interviews are
+ * scheduled and shown in — whatever zone the student's device uses.
+ */
+const DHAKA_OFFSET_MS = 6 * 3600000;
+const fromDhakaInput = (value) => new Date(`${value}:00+06:00`);
+
+/** "YYYY-MM-DDTHH:mm" for now in Bangladesh time — the min for the datetime-local input. */
+function nowLocalInput() {
+  return new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, 16);
+}
+
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
@@ -52,17 +64,38 @@ export default function StudentInterviews() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
 
-  const list = (data?.interviews || []).sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
-  const next = list.find((i) => i.status === 'scheduled' && new Date(i.slot_start) > Date.now());
-  const others = list.filter((i) => i !== next);
+  // The server sends one interview per application. Upcoming = live and still ahead
+  // (soonest first); the soonest gets the big card, the rest their own rows with Join.
+  const list = [...(data?.interviews || [])].sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
+  const isLive = (i) => ['scheduled', 'reschedule_requested'].includes(i.status);
+  const ending = (i) => new Date(i.slot_start).getTime() + Number(i.duration_minutes || 30) * 60000;
+  const upcoming = list.filter((i) => isLive(i) && ending(i) > Date.now());
+  const next = upcoming[0];
+  const laterUpcoming = upcoming.slice(1);
+  const past = list.filter((i) => !upcoming.includes(i)).reverse();
+
+  const openRequest = (iv) => {
+    setWhen('');
+    setNote('');
+    setFailure(null);
+    setRequesting(iv);
+  };
+  const closeRequest = () => {
+    setRequesting(null);
+    setWhen('');
+    setNote('');
+    setFailure(null);
+  };
 
   const request = async () => {
-    setBusy(true);
     setFailure(null);
+    // Typed dates can bypass the picker's min — never send a time in the past.
+    if (fromDhakaInput(when) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
+    setBusy(true);
     try {
-      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: new Date(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
+      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: fromDhakaInput(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
       toast(t('review:student.requested'));
-      setRequesting(null); setWhen(''); setNote('');
+      closeRequest();
       reload();
     } catch (err) { setFailure(err); } finally { setBusy(false); }
   };
@@ -84,20 +117,42 @@ export default function StudentInterviews() {
                 <div className="mt-5"><Countdown at={next.slot_start} /></div>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {next.meet_link && <Button variant="amber" href={next.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
-                  <Button variant="ghost" className="bg-white/10 text-white hover:bg-white/20" onClick={() => setRequesting(next)}>{t('review:student.request')}</Button>
+                  {next.status === 'scheduled' && (
+                    <Button variant="ghost" className="bg-white/10 text-white hover:bg-white/20" onClick={() => openRequest(next)}>{t('review:student.request')}</Button>
+                  )}
                 </div>
                 {next.notes && <p className="mt-4 rounded-xl bg-white/10 p-3 text-sm">{next.notes}</p>}
                 {next.proposed_slot_start && <p className="mt-3 text-xs text-amber">{t('review:interviews.proposed', { when: formatDateTime(next.proposed_slot_start) })}</p>}
               </Card>
             )}
-            {others.length > 0 && (
+            {laterUpcoming.length > 0 && (
               <Card className="p-5">
-                <h2 className="text-lg font-semibold">{t('review:student.all')}</h2>
+                <h2 className="text-lg font-semibold">{t('review:student.alsoUpcoming')}</h2>
                 <ul className="mt-3 divide-y divide-line">
-                  {others.map((i) => (
+                  {laterUpcoming.map((i) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{i.program_title}</p>
+                        <p className="text-xs text-muted">{formatDateTime(i.slot_start)} · {t(`review:interviews.modes.${i.mode}`)}</p>
+                        {i.proposed_slot_start && <p className="text-xs text-amber-ink">{t('review:interviews.proposed', { when: formatDateTime(i.proposed_slot_start) })}</p>}
+                      </div>
+                      <StatusPill status={i.status} />
+                      {i.meet_link && <Button size="sm" variant="outline" href={i.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
+                      {i.status === 'scheduled' && <Button size="sm" variant="ghost" onClick={() => openRequest(i)}>{t('review:student.request')}</Button>}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            {past.length > 0 && (
+              <Card className="p-5">
+                <h2 className="text-lg font-semibold">{t('review:student.past')}</h2>
+                <ul className="mt-3 divide-y divide-line">
+                  {past.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                       <div className="min-w-0 flex-1"><p className="font-medium">{i.program_title}</p><p className="text-xs text-muted">{formatDateTime(i.slot_start)}</p></div>
-                      <StatusPill status={i.status} />
+                      {/* A past interview the provider hasn't marked yet is waiting on its result, not "Scheduled". */}
+                      {isLive(i) ? <Pill tone="neutral" dot>{t('review:student.awaitingResult')}</Pill> : <StatusPill status={i.status} />}
                     </li>
                   ))}
                 </ul>
@@ -113,16 +168,16 @@ export default function StudentInterviews() {
         </div>
       )}
 
-      <Dialog open={Boolean(requesting)} onClose={() => setRequesting(null)} title={t('review:student.requestTitle')} icon="calendar"
+      <Dialog open={Boolean(requesting)} onClose={closeRequest} title={t('review:student.requestTitle')} icon="calendar"
         footer={(
           <>
-            <Button variant="outline" onClick={() => setRequesting(null)}>{t('actions.cancel')}</Button>
+            <Button variant="outline" onClick={closeRequest}>{t('actions.cancel')}</Button>
             <Button loading={busy} disabled={!when} onClick={request}>{t('review:student.send')}</Button>
           </>
         )}>
         {failure && <p className="mb-3 text-sm text-danger">{failure.message}</p>}
         <p className="text-muted">{t('review:student.requestBody')}</p>
-        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" min={nowLocalInput()} value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         <Field label={t('review:student.note')} htmlFor="req-note" className="mt-3"><Input id="req-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </Dialog>
     </>

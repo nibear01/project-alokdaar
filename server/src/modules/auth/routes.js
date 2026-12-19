@@ -7,6 +7,8 @@ import {
   resendOtpSchema,
   loginSchema,
   validate,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from './schemas.js';
 import * as authService from './service.js';
 
@@ -29,6 +31,58 @@ const otpLimiter = rateLimit({
   message: { error: 'Too many OTP requests, try again later', code: 'RATE_LIMITED' },
 });
 
+function allowedOrigins() {
+  return new Set(
+    (process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  );
+}
+
+function extractRequestOrigin(req) {
+  const origin = req.headers?.origin;
+  if (typeof origin === 'string' && origin.trim()) {
+    return origin.trim().replace(/\/+$/, '');
+  }
+  const referer = req.headers?.referer;
+  if (typeof referer === 'string' && referer.trim()) {
+    try {
+      return new URL(referer).origin;
+    } catch {
+      return 'invalid';
+    }
+  }
+  return null;
+}
+
+/**
+ * CSRF protection for cookie-authenticated endpoints (POST /refresh, POST /logout):
+ * validates Origin (falling back to Referer) against CLIENT_URL whenever present,
+ * and requires it in production when a cross-site refresh cookie is carried (#33).
+ */
+export function requireAllowedOrigin(req, res, next) {
+  const origin = extractRequestOrigin(req);
+  const allowed = allowedOrigins();
+  const host = req.headers?.host;
+  if (host) {
+    allowed.add(`http://${host}`);
+    allowed.add(`https://${host}`);
+  }
+
+  if (origin) {
+    if (!allowed.has(origin)) {
+      return res.status(403).json({ error: 'Origin not allowed', code: 'CSRF_ORIGIN_DENIED' });
+    }
+    return next();
+  }
+
+  if (process.env.NODE_ENV === 'production' && authService.getRefreshCookie(req)) {
+    return res.status(403).json({ error: 'Missing Origin header', code: 'CSRF_ORIGIN_DENIED' });
+  }
+  return next();
+}
+
 function requestMeta(req) {
   return {
     userAgent: req.headers['user-agent'] || null,
@@ -48,7 +102,7 @@ function handle(serviceFn) {
 
 /**
  * POST /api/auth/register
- * Body: { name, email, password, role: student|provider, phone?, locale? }
+ * Body: { name, email, password, role: student|provider|donor, phone?, locale? }
  * Admin cannot self-register.
  */
 router.post(
@@ -72,7 +126,7 @@ router.post(
     const data = validate(verifyOtpSchema, req.body);
     const result = await authService.verifyOtp(data);
     res.json({
-      message: result.alreadyVerified ? 'Email already verified' : 'Email verified',
+      message: 'Email verified',
       ...result,
     });
   }),
@@ -86,6 +140,27 @@ router.post(
     const data = validate(resendOtpSchema, req.body);
     const result = await authService.resendOtp(data, requestMeta(req));
     res.json({ message: 'If an unverified account exists, a code was sent', ...result });
+  }),
+);
+
+/** POST /api/auth/forgot-password — { email } → emails a 6-digit reset code */
+router.post(
+  '/forgot-password',
+  otpLimiter,
+  handle(async (req, res) => {
+    const data = validate(forgotPasswordSchema, req.body);
+    const result = await authService.forgotPassword(data, requestMeta(req));
+    res.json({ message: 'If an account exists, a reset code was sent', ...result });
+  }),
+);
+
+/** POST /api/auth/reset-password — { email, otp, password } */
+router.post(
+  '/reset-password',
+  authLimiter,
+  handle(async (req, res) => {
+    const data = validate(resetPasswordSchema, req.body);
+    res.json({ message: 'Password updated — sign in with your new password', ...(await authService.resetPassword(data)) });
   }),
 );
 
@@ -124,13 +199,14 @@ router.get(
  */
 router.post(
   '/refresh',
+  requireAllowedOrigin,
   handle(async (req, res) => {
     const raw = authService.getRefreshCookie(req);
     const { accessToken, refreshToken, user, expiresInSeconds } = await authService.refresh(
       raw,
       requestMeta(req),
     );
-    authService.setRefreshCookie(res, refreshToken);
+    if (refreshToken) authService.setRefreshCookie(res, refreshToken);
     res.json({ accessToken, user, expiresInSeconds });
   }),
 );
@@ -138,6 +214,7 @@ router.post(
 /** POST /api/auth/logout — revokes current session, clears cookie */
 router.post(
   '/logout',
+  requireAllowedOrigin,
   handle(async (req, res) => {
     const raw = authService.getRefreshCookie(req);
     await authService.logout(raw);

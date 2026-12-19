@@ -44,14 +44,18 @@ export async function findDetail(applicationId) {
     `SELECT a.id, a.program_id, a.student_id, a.statement, a.status, a.score, a.rank,
             a.score_breakdown, a.duplicate_aid, a.decision_remarks, a.force_reason,
             a.submitted_at, a.decided_at,
+            -- FR-AI-04 (Hemel): stored as JSON {summary[], originality}; the panel reads text lines
+            (SELECT string_agg(regexp_replace(x, '^[•-]\\s*', ''), E'\\n')
+               FROM jsonb_array_elements_text(a.ai_summary->'summary') x) AS ai_summary,
+            a.ai_summary->'originality' AS ai_originality,
             u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
             u.locale AS student_locale,
-            p.title AS program_title, p.amount_per_student, p.seats, p.deadline,
+            p.title AS program_title, p.amount_per_student, p.seats, p.seats_available, p.deadline,
             p.status AS program_status, p.provider_id
      FROM applications a
      JOIN users u ON u.id = a.student_id
      JOIN programs p ON p.id = a.program_id
-     WHERE a.id = $1`,
+     WHERE a.id = $1 AND a.status <> 'draft'`,
     [applicationId],
   );
   return rows[0] || null;
@@ -60,10 +64,10 @@ export async function findDetail(applicationId) {
 /** Academic trend (all terms, oldest first) — FR-RS-03. */
 export async function academicTrend(studentId) {
   const { rows } = await query(
-    `SELECT term, cgpa, attendance_pct, institution, created_at
+    `SELECT term, cgpa, grade_scale, attendance_pct, institution, created_at
      FROM academic_records
      WHERE student_id = $1
-     ORDER BY term ASC, created_at ASC`,
+     ORDER BY academic_term_key(term) ASC, created_at ASC`,
     [studentId],
   );
   return rows;
@@ -97,9 +101,15 @@ export async function timeline(applicationId) {
 
 // --- decisions (FR-RS-04/05) ---
 
+/** Lock the student row inside a decision transaction to serialize duplicate-aid checks. */
+export async function lockStudentForAidCheck(client, studentId) {
+  await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [studentId]);
+}
+
 /** Live duplicate-aid lookup: student's approved scholarships on OTHER programs. */
-export async function findActiveScholarships(studentId, excludeApplicationId) {
-  const { rows } = await query(
+export async function findActiveScholarships(studentId, excludeApplicationId, client = null) {
+  const exec = client ? client.query.bind(client) : query;
+  const { rows } = await exec(
     `SELECT a.id AS application_id, a.program_id, a.decided_at,
             p.title AS program_title, p.amount_per_student
      FROM applications a
@@ -125,7 +135,26 @@ export async function findForDecision(applicationId) {
   return rows[0] || null;
 }
 
-export async function updateDecision(client, appId, { toStatus, remarks, forceReason }) {
+/** Lock the application row FOR UPDATE inside a transaction before validating/mutating status. */
+export async function findForDecisionForUpdate(client, applicationId) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.program_id, a.student_id, a.status,
+            p.provider_id, p.seats_available, p.amount_per_student,
+            p.deadline, p.title AS program_title
+     FROM applications a
+     JOIN programs p ON p.id = a.program_id
+     WHERE a.id = $1
+     FOR UPDATE OF a`,
+    [applicationId],
+  );
+  return rows[0] || null;
+}
+
+export async function updateDecision(client, appId, { fromStatus, toStatus, remarks, forceReason }) {
+  const whereStatus = fromStatus ? ' AND status = $5::application_status' : '';
+  const params = fromStatus
+    ? [appId, toStatus, remarks ?? null, forceReason ?? null, fromStatus]
+    : [appId, toStatus, remarks ?? null, forceReason ?? null];
   const { rows } = await client.query(
     `UPDATE applications
      SET status = $2::application_status,
@@ -133,11 +162,11 @@ export async function updateDecision(client, appId, { toStatus, remarks, forceRe
          force_reason = COALESCE($4, force_reason),
          decided_at = now(),
          updated_at = now()
-     WHERE id = $1
+     WHERE id = $1${whereStatus}
      RETURNING id, program_id, student_id, status, rank, score, decision_remarks, decided_at`,
-    [appId, toStatus, remarks ?? null, forceReason ?? null],
+    params,
   );
-  return rows[0];
+  return rows[0] || null;
 }
 
 export async function insertEvent(client, { applicationId, fromStatus, toStatus, actorId, actorRole, note }) {
@@ -171,10 +200,18 @@ export async function nextWaitlistPosition(client, programId) {
 }
 
 export async function shiftWaitlist(client, programId, fromPosition) {
+  const fromPos = Number(fromPosition);
+  // Two-pass offset (+100000 then -99999 = net +1) so non-deferrable
+  // UNIQUE (program_id, position) never fails with 23505 when shifting multiple rows.
   await client.query(
-    `UPDATE waitlist SET position = position + 1
+    `UPDATE waitlist SET position = position + 100000
      WHERE program_id = $1 AND position >= $2`,
-    [programId, fromPosition],
+    [programId, fromPos],
+  );
+  await client.query(
+    `UPDATE waitlist SET position = position - 99999
+     WHERE program_id = $1 AND position >= $2`,
+    [programId, fromPos + 100000],
   );
 }
 
@@ -207,6 +244,26 @@ export async function listWaitlist(programId) {
   return rows;
 }
 
+/**
+ * Waitlist in order with each student's active scholarships elsewhere (duplicate-aid
+ * check for auto-promotion). Locks the waitlist rows for the caller's transaction.
+ */
+export async function waitlistWithConflicts(client, programId) {
+  const { rows } = await client.query(
+    `SELECT w.application_id, w.position, a.student_id, a.rank, a.score,
+            (SELECT json_agg(json_build_object('application_id', o.id, 'program_title', op.title))
+               FROM applications o JOIN programs op ON op.id = o.program_id
+              WHERE o.student_id = a.student_id AND o.status = 'approved' AND o.id <> a.id) AS conflicts
+     FROM waitlist w
+     JOIN applications a ON a.id = w.application_id
+     WHERE w.program_id = $1
+     ORDER BY w.position ASC
+     FOR UPDATE OF w`,
+    [programId],
+  );
+  return rows;
+}
+
 export async function findNextWaitlist(client, programId) {
   const { rows } = await client.query(
     `SELECT w.application_id, w.position, a.student_id, a.rank, a.score
@@ -221,11 +278,11 @@ export async function findNextWaitlist(client, programId) {
   return rows[0] || null;
 }
 
-/** Returns new seats_available after freeing one. */
+/** Returns new seats_available after freeing one (capped at total seats). */
 export async function freeSeat(client, programId) {
   const { rows } = await client.query(
     `UPDATE programs
-     SET seats_available = seats_available + 1, updated_at = now()
+     SET seats_available = LEAST(seats, seats_available + 1), updated_at = now()
      WHERE id = $1
      RETURNING seats_available`,
     [programId],
@@ -233,12 +290,13 @@ export async function freeSeat(client, programId) {
   return rows[0]?.seats_available ?? null;
 }
 
-/** Cancel open interviews tied to a withdrawn application. */
+/** Cancel open interviews tied to a withdrawn application. Returns the cancelled rows (for their calendar events). */
 export async function cancelOpenInterviews(client, applicationId) {
-  const { rowCount } = await client.query(
+  const { rows } = await client.query(
     `UPDATE interviews SET status = 'cancelled', updated_at = now()
-     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')`,
+     WHERE application_id = $1 AND status IN ('scheduled', 'reschedule_requested')
+     RETURNING id, calendar_event_id`,
     [applicationId],
   );
-  return rowCount;
+  return rows;
 }

@@ -4,7 +4,9 @@
  * FR: FR-DN-06 (my donations: totals, recurring pause / resume / cancel, history)
  * FIGMA: R2-7 My donations
  * API: GET /api/donations/mine · POST /api/donations/:id/recurring/pause|resume|cancel
- * PURPOSE: Donor's giving history with receipts, and control of monthly gifts.
+ * PURPOSE: Donor's giving history with receipts, and control of monthly gifts:
+ *          next due date and "Pay this month" (the reminder job also emails it).
+ *          Also the donor account's home page (/donor).
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,21 +15,31 @@ import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, PageHeader, Pill, StatCard, StatusPill } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
+import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
+import { useGivingPaths } from './donationUi.jsx';
+
+const PAGE_SIZE = 20;
 
 export default function MyDonations() {
   const { t } = useTranslation();
   const toast = useToast();
-  const { data, error, loading, reload } = useApi('/donations/mine', { limit: 100 });
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useApi('/donations/mine', { page, limit: PAGE_SIZE });
   const [busy, setBusy] = useState(null);
   const [cancelling, setCancelling] = useState(null);
+  const paths = useGivingPaths();
 
   const items = data?.items || [];
   const confirmed = items.filter((d) => d.status === 'confirmed');
-  const total = confirmed.reduce((s, d) => s + Number(d.amount), 0);
-  const programmes = new Set(confirmed.map((d) => d.program_id ?? 'general')).size;
-  const recurring = data?.recurring || [];
+  const total = data?.summary ? Number(data.summary.total_given) : confirmed.reduce((s, d) => s + Number(d.amount), 0);
+  const confirmedCount = data?.summary ? Number(data.summary.confirmed_count) : confirmed.length;
+  const programmes = data?.summary ? Number(data.summary.programmes_count) : new Set(confirmed.map((d) => d.program_id ?? 'general')).size;
+  const recurring = (data?.recurring || []).filter((d) => d.status === 'confirmed' && d.recurring_state !== 'cancelled');
+  const isDue = (d) => d.recurring_state === 'active' && d.next_due_at && new Date(d.next_due_at) <= new Date();
+  const dueNow = recurring.filter(isDue);
   const monthly = recurring.filter((d) => d.recurring_state === 'active').reduce((s, d) => s + Number(d.amount), 0);
+  const pages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
 
   const act = async (d, action) => {
     setBusy(`${d.id}:${action}`);
@@ -48,14 +60,26 @@ export default function MyDonations() {
   return (
     <>
       <PageHeader title={t('nav.myDonations')} subtitle={t('donations:mine.subtitle')}
-        actions={<><Button variant="outline" to="/student/my-impact">{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
+        actions={<><Button variant="outline" to={paths.impact}>{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
       {loading ? <SkeletonRows rows={5} /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard label={t('donations:mine.totalGiven')} value={formatTaka(total)} hint={t('donations:mine.gifts', { count: confirmed.length, n: formatNumber(confirmed.length) })} />
+            <StatCard label={t('donations:mine.totalGiven')} value={formatTaka(total)} hint={t('donations:mine.gifts', { count: confirmedCount, n: formatNumber(confirmedCount) })} />
             <StatCard label={t('donations:mine.programmes')} value={formatNumber(programmes)} />
             <StatCard label={t('donations:mine.monthly')} value={formatTaka(monthly)} hint={t('donations:mine.activePlans', { count: recurring.filter((d) => d.recurring_state === 'active').length, n: formatNumber(recurring.filter((d) => d.recurring_state === 'active').length) })} hintTone="good" />
           </div>
+
+          {dueNow.length > 0 && (
+            <div className="mt-6 space-y-2">
+              {dueNow.map((d) => (
+                <div key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber/60 bg-amber-soft p-4">
+                  <Icon name="bell" className="h-5 w-5 text-amber-ink" />
+                  <p className="min-w-0 flex-1 text-sm">{t('donations:mine.dueBanner', { amount: formatTaka(Number(d.amount) + Number(d.tip_amount || 0)), program: d.program_title || t('landing.generalFund') })}</p>
+                  <Button size="sm" variant="amber" to={`/donate/renew/${d.id}`}>{t('donations:mine.payNow')}</Button>
+                </div>
+              ))}
+            </div>
+          )}
 
           {recurring.length > 0 && (
             <Card className="mt-6 p-6">
@@ -65,9 +89,12 @@ export default function MyDonations() {
                   <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{d.program_title || t('landing.generalFund')}</p>
-                      <p className="text-xs text-muted">{formatTaka(d.amount)} {t('donations:checkout.perMonth')} · {t('donations:mine.since', { date: formatDate(d.created_at) })}</p>
+                      <p className="text-xs text-muted">{formatTaka(d.amount)} {t('donations:checkout.perMonth')} · {t('donations:mine.since', { date: formatDate(d.created_at) })}
+                        {d.months_paid ? ` · ${t('donations:mine.monthsPaid', { count: Number(d.months_paid), n: formatNumber(d.months_paid) })}` : ''}
+                        {d.recurring_state === 'active' && d.next_due_at ? ` · ${t('donations:mine.nextDue', { date: formatDate(d.next_due_at) })}` : ''}</p>
                     </div>
                     <Pill tone={d.recurring_state === 'active' ? 'good' : 'warn'} dot>{t(`donations:mine.state.${d.recurring_state}`)}</Pill>
+                    {d.recurring_state === 'active' && isDue(d) && <Button size="sm" variant="amber" to={`/donate/renew/${d.id}`}>{t('donations:mine.payNow')}</Button>}
                     {d.recurring_state === 'active' && <Button size="sm" variant="outline" loading={busy === `${d.id}:pause`} onClick={() => act(d, 'pause')}>{t('donations:mine.pause')}</Button>}
                     {d.recurring_state === 'paused' && <Button size="sm" variant="outline" loading={busy === `${d.id}:resume`} onClick={() => act(d, 'resume')}>{t('donations:mine.resume')}</Button>}
                     <Button size="sm" variant="danger-outline" onClick={() => setCancelling(d)}>{t('donations:mine.cancel')}</Button>
@@ -91,13 +118,20 @@ export default function MyDonations() {
                         <td className="py-2.5">{formatDate(d.confirmed_at || d.created_at)}</td>
                         <td>{d.program_title || t('landing.generalFund')}</td>
                         <td className="font-medium">{formatTaka(d.amount)}</td>
-                        <td>{d.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td>{d.recurring || d.renewal_of ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
                         <td><StatusPill status={d.status} /></td>
                         <td className="text-right">{d.status === 'confirmed' && <Button size="sm" variant="ghost" to={`/donate/receipt/${d.id}`}>{t('donations:mine.receipt')}</Button>}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {pages > 1 && (
+              <div className="mt-4 flex items-center justify-end gap-2 text-sm">
+                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t('donations:mine.prev')}</Button>
+                <span className="text-muted">{t('donations:mine.page', { page: formatNumber(page), pages: formatNumber(pages) })}</span>
+                <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>{t('donations:mine.next')}</Button>
               </div>
             )}
           </Card>

@@ -11,8 +11,10 @@ export function notFound(req, res, _next) {
  * as a 500 carrying the raw Postgres code. Map them to a 400 in one place instead.
  *   22P02 invalid_text_representation (e.g. 'NaN' for a bigint)
  *   22003 numeric_value_out_of_range   (e.g. id larger than bigint)
+ *   22007 invalid_datetime_format      (e.g. malformed date literal)
+ *   22008 datetime_field_overflow      (e.g. calendar-invalid date like 2020-02-31)
  */
-const PG_BAD_INPUT = new Set(['22P02', '22003']);
+const PG_BAD_INPUT = new Set(['22P02', '22003', '22007', '22008']);
 
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, _req, res, _next) {

@@ -7,10 +7,13 @@ export async function studentProfile(studentId) {
   const { rows } = await query(
     `SELECT u.id, u.name, u.email, u.phone,
             la.cgpa, la.institution,
-            lh.monthly_income
+            lh.monthly_income,
+            to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+            sp.father_name, sp.mother_name
      FROM users u
      LEFT JOIN latest_academic la ON la.student_id = u.id
      LEFT JOIN latest_household lh ON lh.student_id = u.id
+     LEFT JOIN student_profiles sp ON sp.user_id = u.id
      WHERE u.id = $1`,
     [studentId],
   );
@@ -31,22 +34,23 @@ export async function listForStudent(studentId) {
   return rows;
 }
 
-export async function findById(id, client) {
+export async function findById(id, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
     `SELECT d.*, u.name AS student_name, u.email AS student_email
      FROM documents d
      JOIN users u ON u.id = d.student_id
-     WHERE d.id = $1`,
+     WHERE d.id = $1${forUpdate ? ' FOR UPDATE OF d' : ''}`,
     [id],
   );
   return rows[0] || null;
 }
 
-export async function findActive(studentId, kind) {
-  const { rows } = await query(
+export async function findActive(studentId, kind, client, { forUpdate = false } = {}) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `SELECT * FROM documents
-     WHERE student_id = $1 AND kind = $2 AND ${ACTIVE}`,
+     WHERE student_id = $1 AND kind = $2 AND ${ACTIVE}${forUpdate ? ' FOR UPDATE' : ''}`,
     [studentId, kind],
   );
   return rows[0] || null;
@@ -104,11 +108,11 @@ export async function saveMismatchResolution(client, id, mismatch) {
   const { rows } = await client.query(
     `UPDATE documents
      SET mismatch = $2, mismatch_resolved_at = now(), status = 'pending', updated_at = now()
-     WHERE id = $1
+     WHERE id = $1 AND status = 'action_required' AND ${ACTIVE}
      RETURNING *`,
     [id, JSON.stringify(mismatch)],
   );
-  return rows[0];
+  return rows[0] || null;
 }
 
 export async function decide(client, id, { status, reviewerId, rejectReason }) {
@@ -116,11 +120,11 @@ export async function decide(client, id, { status, reviewerId, rejectReason }) {
     `UPDATE documents
      SET status = $2, reviewed_by = $3, reviewed_at = now(),
          reject_reason = $4, updated_at = now()
-     WHERE id = $1
+     WHERE id = $1 AND status IN ('pending', 'action_required') AND ${ACTIVE}
      RETURNING *`,
     [id, status, reviewerId, rejectReason ?? null],
   );
-  return rows[0];
+  return rows[0] || null;
 }
 
 export async function insertEvent(client, { documentId, from, to, actorId, note }) {

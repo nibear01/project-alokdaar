@@ -1,4 +1,4 @@
-# API Reference — All Endpoints (so far)
+# API Reference — Auth endpoints + index of all flow docs
 
 Base URL: `http://localhost:4000`  
 Content type: `application/json` (except where noted)
@@ -7,11 +7,14 @@ Content type: `application/json` (except where noted)
 > [`programs.md`](programs.md) · [`ranking.md`](ranking.md) · [`review-queue.md`](review-queue.md) · [`decisions.md`](decisions.md) · [`interviews.md`](interviews.md)
 > M3 — document vault & OCR: [`documents.md`](documents.md)
 > M6.9/10 — notifications, preferences, STATUS shortcode, jobs: [`notifications.md`](notifications.md)
-> M5 — donations, IPN, receipts, provider CSV: [`donations.md`](donations.md)
-> M6.1/8/11 — impact, analytics, dropout, student profile: [`impact-dropout.md`](impact-dropout.md)
+> M5 — donations: SSLCommerz + ShurjoPay, receipts (PDF), monthly reminders, donor accounts, My giving: [`donations.md`](donations.md)
+> M6.1/7/11 — impact map (Leaflet), dropout, student profile: [`impact-dropout.md`](impact-dropout.md)
+> M6.8 — analytics dashboard, saved reports, PDF/CSV export: [`analytics.md`](analytics.md)
+> Renewals: [`renewals.md`](renewals.md)
 > M2 — discovery, eligibility, wizard, records: [`discovery.md`](discovery.md)
 > M5.9–12 — installments, ledger, award letters: [`disbursements.md`](disbursements.md)
-> Auth flows: [`login-register.md`](login-register.md)
+> M6.12–15 — assistant, tickets, reviewer: [`tickets-ai.md`](tickets-ai.md)
+> Auth flows (roles: student · provider · donor · admin): [`login-register.md`](login-register.md)
 
 **Auth summary**
 
