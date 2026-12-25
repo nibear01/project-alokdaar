@@ -3,11 +3,16 @@
  * FEATURE: ② Online Donations to Programs
  * PURPOSE: Small pieces shared by Rafi's donation screens — campaign card,
  *          funding ring, amount chips, guest tran_id memory for the
- *          "verifying payment" poll.
+ *          "verifying payment" poll, the payment-option picker, and the
+ *          donor/student base path.
  */
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Photo, ProgressBar, cx } from '../../common/components/ui.jsx';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { Skeleton } from '../../common/components/Feedback.jsx';
+import Icon from '../../common/components/Icon.jsx';
+import { useVelocityTilt } from '../../common/hooks/useVelocityTilt.js';
+import { Button, Card, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
 
 export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
@@ -45,29 +50,107 @@ export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = 
 
 export function CampaignCard({ campaign: c, primary = false }) {
   const { t } = useTranslation();
+  const tiltRef = useVelocityTilt();
+  const pctVal = c.progress?.pct ?? 0;
+  const daysLeft = c.progress?.days_left;
+  const donors = Number(c.donor_count || 0);
+  const r = 21;
+  const circ = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, Number(pctVal || 0)));
+
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <Photo className="h-32">
-        <span className="absolute left-3 top-3 rounded-lg bg-leaf px-2 py-1 text-center text-[10px] font-semibold leading-tight text-white">
-          {formatDate(c.deadline, { day: 'numeric', month: 'short' })}
-        </span>
-      </Photo>
+    <div ref={tiltRef} className="h-full will-change-transform">
+    <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
+      <div
+        className={cx(
+          'relative overflow-hidden px-5 py-5 text-white',
+          primary
+            ? 'bg-gradient-to-br from-[#2C472B] via-[#355630] to-[#3F6636]'
+            : 'bg-gradient-to-br from-[#2F4B2A] via-[#3C5F34] to-[#4C733E]',
+        )}
+      >
+        <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
+          <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
+          <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+        </svg>
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-0.5 text-xs font-semibold text-forest">
+                  <Icon name="clock" className="h-3 w-3" />
+                  {t('landing.daysLeft', { n: localDigits(daysLeft) })}
+                </span>
+              ) : c.deadline ? (
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white">
+                  {formatDate(c.deadline, { day: 'numeric', month: 'short' })}
+                </span>
+              ) : null}
+              {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 && (
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium text-white">
+                  {t('landing.closingSoon')}
+                </span>
+              )}
+            </div>
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-white">
+              {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
+            </p>
+          </div>
+          <div className="relative inline-flex h-14 w-14 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 52 52" className="h-14 w-14 -rotate-90" aria-hidden>
+              <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="4.5" />
+              <circle
+                cx="26"
+                cy="26"
+                r={r}
+                fill="none"
+                stroke="#F0B429"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={circ}
+                strokeDashoffset={circ * (1 - clamped / 100)}
+              />
+            </svg>
+            <span className="absolute font-mono text-xs font-semibold tabular-nums text-white">
+              {localDigits(clamped)}%
+            </span>
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-1 flex-col p-5">
-        <p className="eyebrow">{displayName(c.provider_name)}{c.location_district ? ` · ${c.location_district}` : ''}</p>
-        <Link to={`/donate/${c.id}`} className="mt-1 font-semibold hover:underline">{c.title}</Link>
-        <p className="mt-1 line-clamp-2 text-xs text-muted">{c.description}</p>
-        <ProgressBar value={c.progress.pct} className="mt-4" />
-        <div className="mt-2 flex justify-between text-xs">
-          <strong>{formatTaka(c.progress.raised)}</strong>
-          <span className="text-muted">{t('donations:donate.ofGoal', { goal: formatTaka(c.progress.goal) })}</span>
+        <div>
+          <Link to={`/donate/${c.id}`} className="block text-lg font-semibold leading-snug text-forest hover:underline">
+            {c.title}
+          </Link>
+          {c.description && (
+            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
+          )}
+          <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
+            {Number(c.amount_per_student) > 0 && (
+              <span>{t('landing.perStudent', { amount: formatTaka(c.amount_per_student) })}</span>
+            )}
+            {Number(c.amount_per_student) > 0 && Number(c.seats) > 0 && <span aria-hidden>·</span>}
+            {Number(c.seats) > 0 && <span>{t('landing.seats', { n: formatNumber(c.seats) })}</span>}
+            {(Number(c.amount_per_student) > 0 || Number(c.seats) > 0) && <span aria-hidden>·</span>}
+            <span>{t('donations:donate.donors', { count: donors, n: formatNumber(donors) })}</span>
+          </p>
         </div>
-        <div className="mt-1 flex justify-between text-xs text-muted">
-          <span>{t('donations:donate.donors', { count: Number(c.donor_count || 0), n: formatNumber(c.donor_count || 0) })}</span>
-          {c.progress.days_left != null && <span>{t('donations:daysLeft', { count: c.progress.days_left, n: formatNumber(c.progress.days_left) })}</span>}
+
+        <div className="mt-auto border-t border-line pt-4">
+          <ProgressBar value={clamped} />
+          <div className="mt-2 flex items-baseline justify-between text-xs tabular-nums">
+            <span><strong className="text-sm font-semibold text-forest">{formatTaka(c.progress.raised)}</strong> {t('landing.raised')}</span>
+            <span className="text-muted">{t('donations:donate.ofGoal', { goal: formatTaka(c.progress.goal) })}</span>
+          </div>
+          <Button variant={primary ? 'amber' : 'outline'} className="mt-4 w-full" to={`/donate/${c.id}`}>
+            {t('donations:donate.donate')}
+          </Button>
         </div>
-        <Button variant={primary ? 'amber' : 'outline'} className="mt-5 w-full" to={`/donate/${c.id}`}>{t('donations:donate.donate')}</Button>
       </div>
     </Card>
+    </div>
   );
 }
 
@@ -78,4 +161,68 @@ export function rememberTran(id, tranId) {
 }
 export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
+}
+
+/**
+ * Where the signed-in user's own giving pages live. Donors: /donor; students:
+ * /student; providers and admins: "My giving" (their /donations page is the
+ * list of donations their programmes RECEIVED, not ones they gave).
+ */
+export function useGivingPaths() {
+  const { user } = useAuth();
+  const role = user?.role;
+  if (role === 'provider' || role === 'admin') return { donations: `/${role}/my-giving`, impact: `/${role}/my-impact` };
+  const base = role === 'donor' ? '/donor' : '/student';
+  return { donations: `${base}/donations`, impact: `${base}/my-impact` };
+}
+
+export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
+
+/**
+ * Payment-option picker (SSLCommerz / ShurjoPay). `gateways` is the useApi result
+ * of GET /api/donations/gateways; unavailable gateways are shown but disabled.
+ */
+export function PaymentOptions({ gateways, provider, onPick, error, className }) {
+  const { t } = useTranslation();
+  const options = gateways.data?.providers ?? [];
+  const simulated = Boolean(gateways.data?.simulated);
+  return (
+    <Card className={cx('p-6', className)}>
+      <h2 className="font-semibold">{t('donations:checkout.paymentOption')}</h2>
+      <p className="mt-1 text-xs text-muted">{t('donations:checkout.paymentOptionHint')}</p>
+      {gateways.loading ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('donations:checkout.paymentOption')}>
+          {options.map((o) => {
+            const selected = provider === o.id;
+            const usable = o.available || simulated;
+            return (
+              <label key={o.id}
+                className={cx('relative flex cursor-pointer flex-col rounded-2xl border p-4 transition',
+                  selected ? 'border-leaf bg-sage-soft ring-1 ring-leaf' : 'border-line hover:border-forest/30',
+                  !usable && 'cursor-not-allowed opacity-60')}>
+                <input type="radio" name="gateway" value={o.id} className="sr-only" checked={selected} disabled={!usable}
+                  onChange={() => onPick(o.id)} />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{GATEWAY_NAMES[o.id]}</span>
+                  {selected && <Icon name="check" className="h-4 w-4 text-leaf" />}
+                </span>
+                <span className="mt-1 text-xs text-muted">{t(`donations:checkout.gateway.${o.id}`)}</span>
+                {!o.available && !simulated && <span className="mt-2 text-xs font-medium text-amber-ink">{t('donations:checkout.gatewayUnavailable')}</span>}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {simulated && <p className="mt-3 rounded-xl bg-cream p-3 text-xs text-muted">{t('donations:checkout.simulatedNote')}</p>}
+    </Card>
+  );
+}
+
+/** Which gateway is selected: the donor's pick, else the server default, else the first usable one. */
+export function chosenGateway(gateways, picked) {
+  const options = gateways.data?.providers ?? [];
+  return picked ?? gateways.data?.default ?? options.find((o) => o.available)?.id ?? null;
 }

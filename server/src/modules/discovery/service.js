@@ -1,5 +1,7 @@
 import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
+import { generateSummaryInBackground } from '../assistant/service.js';
+import { refreshRanking } from '../ranking/service.js';
 import { evaluate } from './eligibility.js';
 import * as repo from './repository.js';
 
@@ -11,28 +13,46 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
-const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
+export const MIN_STATEMENT_WORDS = 50;
+export const MAX_STATEMENT_WORDS = 500;
+export const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 
-function withEligibility(program, snapshot) {
+export function validateStatementWords(statement) {
+  const words = wordCount(statement);
+  if (words < MIN_STATEMENT_WORDS) {
+    throw err(`Personal statement must be at least ${MIN_STATEMENT_WORDS} words`, 'STATEMENT_TOO_SHORT', 400, { words });
+  }
+  if (words > MAX_STATEMENT_WORDS) {
+    throw err(`Personal statement must be at most ${MAX_STATEMENT_WORDS} words`, 'STATEMENT_TOO_LONG', 400, { words });
+  }
+  return words;
+}
+
+export function withEligibility(program, snapshot, now = Date.now()) {
   const result = evaluate(program.criteria, program.required_docs, snapshot);
+  const deadlineMs = program.deadline ? new Date(program.deadline).getTime() : null;
+  const expired = deadlineMs != null && deadlineMs <= now;
   return {
     ...program,
     eligibility: result,
-    days_left: program.deadline
-      ? Math.max(0, Math.ceil((new Date(program.deadline) - Date.now()) / 864e5))
-      : null,
+    expired,
+    days_left: deadlineMs == null || expired
+      ? null
+      : Math.ceil((deadlineMs - now) / 864e5),
   };
 }
 
 /** Find scholarships (FR-DA-01/02): filters + per-card eligibility badge. */
 export async function search(user, f) {
-  const [snapshot, programs] = await Promise.all([
+  const [snapshot, programs, providers] = await Promise.all([
     repo.studentSnapshot(user.id),
     repo.openPrograms(user.id, f),
+    repo.openProviders(),
   ]);
   let items = programs.map((p) => withEligibility(p, snapshot));
   const matching = items.filter((p) => p.eligibility.eligible).length;
   if (f.eligible === 'true') items = items.filter((p) => p.eligibility.eligible);
+  else if (f.eligible === 'false') items = items.filter((p) => !p.eligibility.eligible);
 
   const total = items.length;
   const start = (f.page - 1) * f.limit;
@@ -42,6 +62,7 @@ export async function search(user, f) {
     limit: f.limit,
     total,
     matching_profile: matching,
+    providers, // for the provider filter (FR-DA-01)
   };
 }
 
@@ -118,72 +139,87 @@ export async function createDraft(user, { program_id }) {
   }
 }
 
-function assertEditable(app) {
+export function assertEditable(app, now = Date.now()) {
   if (app.status === 'draft') return;
   const editable = ['submitted', 'under_review'].includes(app.status);
-  const beforeDeadline = !app.deadline || new Date(app.deadline) > new Date();
-  if (!editable || !beforeDeadline) {
-    throw err(
-      beforeDeadline
-        ? `Cannot edit a ${app.status} application`
-        : 'Editing is locked after the deadline',
-      beforeDeadline ? 'INVALID_STATUS' : 'DEADLINE_PASSED',
-      409,
-    );
+  if (!editable) {
+    throw err(`Cannot edit a ${app.status} application`, 'INVALID_STATUS', 409);
+  }
+  if (app.program_status && app.program_status !== 'open') {
+    throw err('Programme is no longer open', 'PROGRAM_CLOSED', 409);
+  }
+  const beforeDeadline = !app.deadline || new Date(app.deadline).getTime() > now;
+  if (!beforeDeadline) {
+    throw err('Editing is locked after the deadline', 'DEADLINE_PASSED', 409);
   }
 }
 
 /** Step 3 autosave + post-submit edits before the deadline (FR-DA-04/05). */
 export async function saveStatement(user, id, { statement }) {
-  const app = await repo.findOwn(user.id, id);
-  if (!app) throw err('Application not found', 'NOT_FOUND', 404);
-  assertEditable(app);
-  const saved = await repo.saveStatement(id, statement);
-  if (app.status !== 'draft') {
-    await repo.insertEvent(null, {
-      applicationId: id,
-      from: app.status,
-      to: app.status,
-      actorId: user.id,
-      actorRole: 'student',
-      note: 'statement_edited_before_deadline',
-    });
-  }
-  return { ...saved, words: wordCount(saved.statement), autosaved_at: new Date().toISOString() };
-}
-
-/** Step 4: review & submit (FR-DA-04) — re-checks everything server-side. */
-export async function submit(user, id) {
-  const app = await repo.findOwn(user.id, id);
-  if (!app) throw err('Application not found', 'NOT_FOUND', 404);
-  if (app.status !== 'draft') throw err(`Application is already ${app.status}`, 'INVALID_STATUS', 409);
-  if (app.program_status !== 'open') throw err('Programme is no longer open', 'PROGRAM_CLOSED', 409);
-  if (app.deadline && new Date(app.deadline) <= new Date()) {
-    throw err('The deadline has passed', 'DEADLINE_PASSED', 409);
-  }
-
-  const words = wordCount(app.statement);
-  if (words < 50) {
-    throw err('Personal statement must be at least 50 words', 'STATEMENT_TOO_SHORT', 400, { words });
-  }
-
-  const snapshot = await repo.studentSnapshot(user.id);
-  const elig = evaluate(app.criteria, app.required_docs, snapshot);
-  if (!elig.eligible) {
-    throw err('You no longer meet the eligibility criteria', 'NOT_ELIGIBLE', 409, {
-      checks: elig.checks.filter((c) => !c.pass),
-    });
-  }
-  if (elig.missing_docs.length) {
-    throw err('Required documents are missing from your vault', 'DOCUMENTS_MISSING', 409, {
-      missing: elig.missing_docs,
-    });
-  }
-
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const submitted = await repo.submit(client, id);
+    const app = await repo.findOwnForUpdate(client, user.id, id);
+    if (!app) throw err('Application not found', 'NOT_FOUND', 404);
+    assertEditable(app);
+    if (app.status !== 'draft') {
+      validateStatementWords(statement);
+    }
+    const saved = await repo.saveStatement(id, statement, client);
+    if (app.status !== 'draft') {
+      await repo.insertEvent(client, {
+        applicationId: id,
+        from: app.status,
+        to: app.status,
+        actorId: user.id,
+        actorRole: 'student',
+        note: 'statement_edited_before_deadline',
+      });
+    }
+    await client.query('COMMIT');
+    // Statement edited on a submitted application: regenerate the AI summary & originality flag.
+    if (app.status !== 'draft' && saved.summary_cleared) generateSummaryInBackground(id);
+    const { summary_cleared, ...out } = saved;
+    return { ...out, words: wordCount(out.statement), autosaved_at: new Date().toISOString() };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/** Step 4: review & submit (FR-DA-04) — re-checks everything server-side inside a locked tx. */
+export async function submit(user, id) {
+  const client = await getClient();
+  let app;
+  let submitted;
+  try {
+    await client.query('BEGIN');
+    app = await repo.findOwnForUpdate(client, user.id, id);
+    if (!app) throw err('Application not found', 'NOT_FOUND', 404);
+    if (app.status !== 'draft') throw err(`Application is already ${app.status}`, 'INVALID_STATUS', 409);
+    if (app.program_status !== 'open') throw err('Programme is no longer open', 'PROGRAM_CLOSED', 409);
+    if (app.deadline && new Date(app.deadline).getTime() <= Date.now()) {
+      throw err('The deadline has passed', 'DEADLINE_PASSED', 409);
+    }
+
+    const words = validateStatementWords(app.statement);
+
+    const snapshot = await repo.studentSnapshot(user.id, client);
+    const elig = evaluate(app.criteria, app.required_docs, snapshot);
+    if (!elig.eligible) {
+      throw err('You no longer meet the eligibility criteria', 'NOT_ELIGIBLE', 409, {
+        checks: elig.checks.filter((c) => !c.pass),
+      });
+    }
+    if (elig.missing_docs.length) {
+      throw err('Required documents are missing from your vault', 'DOCUMENTS_MISSING', 409, {
+        missing: elig.missing_docs,
+      });
+    }
+
+    submitted = await repo.submit(client, id);
     if (!submitted) throw err('Already submitted', 'INVALID_STATUS', 409);
     await repo.insertEvent(client, {
       applicationId: id,
@@ -208,13 +244,17 @@ export async function submit(user, id) {
       body: `A new application arrived and is ready for review.`,
     });
     await client.query('COMMIT');
-    return submitted;
   } catch (e) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
     client.release();
   }
+  // Score + rank the new applicant right away so the provider's queue shows it in place
+  // with its breakdown (FR-RS-02) — not only after the next weights save.
+  await refreshRanking({ programIds: [app.program_id], studentIds: [user.id] });
+  generateSummaryInBackground(id); // FR-AI-04: reviewer panel ready before the provider opens it
+  return submitted;
 }
 
 /** My Applications list with status tabs + interview block (FR-DA-06). */
@@ -233,13 +273,14 @@ export async function listMine(user, filters) {
 export async function getMine(user, id) {
   const app = await repo.findOwn(user.id, id);
   if (!app) throw err('Application not found', 'NOT_FOUND', 404);
-  const beforeDeadline = !app.deadline || new Date(app.deadline) > new Date();
+  const beforeDeadline = !app.deadline || new Date(app.deadline).getTime() > Date.now();
   const snapshot = await repo.studentSnapshot(user.id);
   return {
     application: app,
     events: await repo.eventsFor(id),
     eligibility: evaluate(app.criteria, app.required_docs, snapshot),
-    can_edit: app.status === 'draft' || (['submitted', 'under_review'].includes(app.status) && beforeDeadline),
+    can_edit: app.status === 'draft' ||
+      (['submitted', 'under_review'].includes(app.status) && app.program_status === 'open' && beforeDeadline),
     can_withdraw: !['draft', 'rejected', 'withdrawn'].includes(app.status) &&
       (beforeDeadline || app.status === 'approved' || app.status === 'waitlisted'),
     statement_words: wordCount(app.statement),

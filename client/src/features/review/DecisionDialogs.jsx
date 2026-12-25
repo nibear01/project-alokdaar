@@ -18,12 +18,17 @@ import { Banner, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { REJECT_CHIPS } from './ReviewQueue.jsx';
+import { holdDecision, isDecisionPending } from './pendingDecisions.js';
+
+/** Decisions wait this long (with an Undo button) before they are sent — the
+ *  student is notified the moment the server records one. */
+export const UNDO_MS = 6000;
 
 /**
  * @param mode 'approve' | 'reject' | 'waitlist' | null
- * @param app  { id, name, program: { amount_per_student, seats } }
+ * @param app  { id, name, program: { amount_per_student, seats, seats_available } }
  */
-export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, onDone }) {
+export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, onDone, onPendingChange }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [check, setCheck] = useState(null);
@@ -36,29 +41,60 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   const [failure, setFailure] = useState(null);
 
   useEffect(() => {
-    setFailure(null); setMessage(''); setForceReason(''); setRemarks(''); setPosition('');
+    let cancelled = false;
+    setFailure(null); setCheck(null); setMessage(''); setForceReason(''); setRemarks(''); setPosition('');
     if (mode !== 'approve') { setStep(mode); return; }
     setStep(null);
     api(`/applications/${app.id}/pre-approve-check`, { method: 'POST' })
-      .then((c) => { setCheck(c); setStep(c.conflict ? 'conflict' : 'approve'); })
-      .catch((err) => { setFailure(err); setStep('approve'); });
+      .then((c) => {
+        if (cancelled) return;
+        setCheck(c);
+        setStep(c.conflict ? 'conflict' : 'approve');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCheck(null);
+        setFailure(err);
+        setStep('approve');
+      });
+    return () => { cancelled = true; };
   }, [mode, app.id]);
 
   const close = () => { setStep(null); onClose(); };
+  const appPending = isDecisionPending(app.id);
 
-  const decide = async (body) => {
+  // Close the dialog now, send after UNDO_MS unless the provider clicks Undo.
+  const decide = (body) => {
+    const appKey = String(app.id);
+    if (isDecisionPending(appKey)) return;
+    const who = displayName(app.name);
     setBusy(true);
-    setFailure(null);
-    try {
-      const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
-      toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
-      close();
-      onDone(res);
-    } catch (err) {
-      setFailure(err);
-    } finally {
+    onPendingChange?.(true, appKey);
+    close();
+    const clearPending = () => {
       setBusy(false);
-    }
+      onPendingChange?.(false, appKey);
+    };
+    const send = async () => {
+      try {
+        const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
+        toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
+        onDone(res);
+      } catch (err) {
+        toast(err.message, 'bad', { title: t('review:decide.undo.failed', { name: who }) });
+      }
+    };
+    const cancel = holdDecision(appKey, UNDO_MS, send, clearPending);
+    toast(t('review:decide.undo.body'), body.decision === 'reject' ? 'warn' : 'good', {
+      title: t(`review:decide.undo.${body.decision}`, { name: who }),
+      duration: UNDO_MS,
+      action: {
+        label: t('review:decide.undo.action'),
+        onClick: () => {
+          if (cancel()) toast(t('review:decide.undo.cancelled', { name: who }));
+        },
+      },
+    });
   };
 
   const name = displayName(app.name);
@@ -69,7 +105,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   return (
     <>
       {/* Duplicate-aid conflict (N1-4) */}
-      <Dialog open={step === 'conflict'} onClose={close} size="lg" icon="alert" tone="warn"
+      <Dialog open={step === 'conflict'} onClose={close} dirty={forceReason.trim().length > 0} dismissible={forceReason.trim().length === 0} size="lg" icon="alert" tone="warn"
         title={t('review:decide.conflictTitle', { name })}
         footer={(
           <>
@@ -99,7 +135,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         footer={(
           <>
             <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
-            <Button loading={busy} onClick={() => decide({ decision: 'approve', ...(message.trim() ? { message: message.trim() } : {}), ...(forceReason.trim() ? { force_reason: forceReason.trim() } : {}) })}>
+            <Button loading={busy} disabled={busy || appPending} onClick={() => decide({ decision: 'approve', ...(message.trim() ? { message: message.trim() } : {}), ...(forceReason.trim() ? { force_reason: forceReason.trim() } : {}) })}>
               {t('review:decide.approve')}
             </Button>
           </>
@@ -118,11 +154,11 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
       </Dialog>
 
       {/* Reject */}
-      <Dialog open={step === 'reject'} onClose={close} title={t('review:decide.rejectTitle', { name })} tone="bad"
+      <Dialog open={step === 'reject'} onClose={close} dirty={remarks.trim().length > 0} dismissible={remarks.trim().length === 0} title={t('review:decide.rejectTitle', { name })} tone="bad"
         footer={(
           <>
             <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
-            <Button variant="danger" loading={busy} disabled={remarks.trim().length < 3} onClick={() => decide({ decision: 'reject', remarks: remarks.trim() })}>{t('review:decide.reject')}</Button>
+            <Button variant="danger" loading={busy} disabled={busy || appPending || remarks.trim().length < 3} onClick={() => decide({ decision: 'reject', remarks: remarks.trim() })}>{t('review:decide.reject')}</Button>
           </>
         )}>
         <Pill tone="bad">{t('review:decide.reject')}</Pill>
@@ -142,7 +178,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         footer={(
           <>
             <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
-            <Button loading={busy} onClick={() => decide({ decision: 'waitlist', ...(position ? { position: Number(position) } : {}) })}>{t('review:decide.addWaitlist')}</Button>
+            <Button loading={busy} disabled={busy || appPending} onClick={() => decide({ decision: 'waitlist', ...(position ? { position: Number(position) } : {}) })}>{t('review:decide.addWaitlist')}</Button>
           </>
         )}>
         <Pill>{t('status.waitlisted')}</Pill>

@@ -1,0 +1,15 @@
+/**
+ * OWNER: Common (shared by all members)
+ * PURPOSE: Set document.title consistently as "<Page> · <Brand>" (UX-27).
+ */
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+
+export function usePageTitle(title) {
+  const { t } = useTranslation();
+  const brand = t('brand');
+
+  useEffect(() => {
+    document.title = title ? `${title} · ${brand}` : brand;
+  }, [title, brand]);
+}

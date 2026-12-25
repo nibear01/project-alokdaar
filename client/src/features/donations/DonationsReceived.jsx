@@ -12,9 +12,10 @@ import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Field, Input, PageHeader, Select, StatCard } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
-import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 
 const toIso = (d, end) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`).toISOString() : undefined);
@@ -26,7 +27,7 @@ export default function DonationsReceived() {
   const [programId, setProgramId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const csv = useProgressAction();
   const query = { program_id: programId || undefined, from: toIso(from), to: toIso(to, true), limit: 200 };
   const { data, error, loading, reload } = useApi('/providers/donations', query);
   const programs = useApi('/programs', { mine: user.role === 'provider' ? 'true' : undefined, limit: 100 });
@@ -35,21 +36,15 @@ export default function DonationsReceived() {
   const items = data?.items || [];
   const recurringPct = s ? pct(s.recurring_amount, s.total_raised) : 0;
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      await downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv');
-    } catch (err) {
-      toast(err.message, 'bad');
-    } finally {
-      setExporting(false);
-    }
-  };
+  const exportCsv = () => csv.run(
+    () => downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv'),
+    (err) => toast(err.message, 'bad'),
+  );
 
   return (
     <>
-      <PageHeader title={t('donations:received.title')} subtitle={t('donations:received.subtitle')}
-        actions={<Button variant="outline" loading={exporting} onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
+      <PageHeader title={t('donations:received.title')} subtitle={t(user.role === 'admin' ? 'donations:received.subtitleAdmin' : 'donations:received.subtitle')}
+        actions={<ProgressButton variant="outline" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} />} />
 
       <Card className="mb-5 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
         <Field label={t('donations:received.programme')} htmlFor="dr-prog">
@@ -81,7 +76,7 @@ export default function DonationsReceived() {
           <Card className="mt-6 p-6">
             <h2 className="text-lg font-semibold">{t('donations:received.donors')}</h2>
             {items.length === 0 ? (
-              <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:received.empty')} />
+              <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:received.empty')} body={t('donations:received.emptyBody')} action={<Button variant="outline" to="/donate">{t('donations:received.seeCampaigns')}</Button>} />
             ) : (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
@@ -91,8 +86,8 @@ export default function DonationsReceived() {
                       <tr key={d.id}>
                         <td className="py-2.5">{formatDate(d.confirmed_at)}</td>
                         <td>{d.donor_name ? <>{d.donor_name}<span className="block text-xs text-muted">{d.donor_email}</span></> : <span className="text-muted">{t('donations:donate.anonymous')}</span>}</td>
-                        <td>{d.program_title}</td>
-                        <td>{d.recurring ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td>{d.program_title || t('landing.generalFund')}</td>
+                        <td>{d.monthly ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
                         <td className="text-right font-medium">{formatTaka(d.amount)}</td>
                       </tr>
                     ))}

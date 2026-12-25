@@ -13,7 +13,7 @@ unique index.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/discovery/programs?search&district&education_level&min_amount&deadline_within_days&eligible=true&sort=deadline\|amount\|newest&page&limit` | Open programmes with a per-card `eligibility` object and `days_left`; `matching_profile` powers "12 match your profile". `eligible=true` keeps only full matches |
+| `GET /api/discovery/programs?search&district&provider_id&education_level&min_amount&deadline_within_days&eligible=true&sort=deadline\|amount\|newest&page&limit` | Open programmes with a per-card `eligibility` object and `days_left`; `matching_profile` powers "12 match your profile". `eligible=true` keeps only full matches. `education_level` matches the programme's eligible levels (`criteria.education_levels`; no list = open to all levels), not just its headline level. `providers` (id, name, open_programs) feeds the provider dropdown |
 | `GET /api/discovery/programs/:id` | Detail + eligibility checklist ✓/✗ with **exact fail reasons** ("CGPA 3.2 < 3.5"), required docs vs vault, `can_apply` |
 | `GET /api/discovery/bookmarks` · `PUT`/`DELETE /api/discovery/bookmarks/:programId` | Saved list re-evaluates eligibility live (FR-DA-03) |
 
@@ -44,9 +44,11 @@ of that kind is `pending` or `verified`.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/me/records` | Full academic history + household snapshots |
-| `POST /api/me/academic { term, cgpa, attendance_pct, institution }` | Upsert by (student, term). **Renewal hook:** providers of this student's `approved` applications get a notification (24h dedup) so they can review before the next installment |
+| `GET /api/me/records` | Full academic history + household snapshots + change history |
+| `POST /api/me/academic { term, cgpa, attendance_pct, institution }` | Add a term (same term = edit unless locked). **Renewal:** the newest term opens a renewal per approved scholarship — see [renewals.md](renewals.md) |
+| `PUT/DELETE /api/me/academic/:id` | Edit / delete a term (`409 RECORD_LOCKED` once sent for renewal) |
 | `POST /api/me/household { family_size, earners, monthly_income, source }` | Appends a snapshot; `latest_household` view feeds need scoring |
+| `PUT/DELETE /api/me/household/:id` | Edit / delete a snapshot (history kept in `record_history`) |
 
 ## Touched shared code
 

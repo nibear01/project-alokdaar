@@ -6,12 +6,12 @@
  *          eligibility badge (exact failed criterion), programme card (grid +
  *          list variants), bookmark toggle, document-kind labels.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import Icon from '../../common/components/Icon.jsx';
-import { Button, Card, Photo, Pill, cx } from '../../common/components/ui.jsx';
+import { Button, Card, Pill, cx } from '../../common/components/ui.jsx';
 import { useToast } from '../../common/components/Feedback.jsx';
 import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
@@ -23,6 +23,12 @@ export function failReason(check, t, lang) {
   switch (check.criterion) {
     case 'min_cgpa':
       return t('discovery:elig.fail.min_cgpa', { have: check.actual, need: check.required });
+    case 'min_gpa':
+      return t('discovery:elig.fail.min_gpa', { have: check.actual, need: check.required });
+    case 'grade_scale': // result on the other scale — GPA/5 and CGPA/4 are never converted
+      return t('discovery:elig.fail.grade_scale', {
+        need: check.required.name, needScale: check.required.scale, have: check.actual.name, haveScale: check.actual.scale,
+      });
     case 'max_household_income':
       return t('discovery:elig.fail.max_household_income', { have: formatTaka(check.actual), need: formatTaka(check.required) });
     case 'districts':
@@ -52,6 +58,7 @@ export function EligibilityBadge({ eligibility, className, block = false }) {
 export function DaysLeftPill({ days }) {
   const { t } = useTranslation();
   if (days == null) return null;
+  if (days < 0) return <Pill tone="neutral">{t('discovery:card.closed')}</Pill>;
   return <Pill tone={days <= 7 ? 'warn' : 'neutral'}>{t('discovery:card.daysLeft', { count: days, n: formatNumber(days) })}</Pill>;
 }
 
@@ -61,6 +68,10 @@ export function BookmarkButton({ program, onChange, className, withLabel = false
   const toast = useToast();
   const [saved, setSaved] = useState(Boolean(program.bookmarked));
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setSaved(Boolean(program.bookmarked));
+  }, [program.id, program.bookmarked]);
 
   const toggle = async (e) => {
     e.preventDefault();
@@ -114,7 +125,6 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
   if (view === 'list') {
     return (
       <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-28" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{eyebrow}</p>
           <Link to={detail} className="mt-0.5 block font-semibold hover:underline">{p.title}</Link>
@@ -133,12 +143,14 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
   }
 
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <Photo className="h-28">
-        <BookmarkButton program={p} className="absolute right-3 top-3" />
-      </Photo>
+    <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-md">
+      {/* Slim status strip instead of a placeholder photo: green = you qualify. */}
+      <span className={cx('h-1.5', eligible ? 'bg-leaf' : 'bg-line')} aria-hidden />
       <div className="flex flex-1 flex-col p-5">
-        <p className="eyebrow">{eyebrow}</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="eyebrow min-w-0 pt-1.5">{eyebrow}</p>
+          <BookmarkButton program={p} className="-mr-1 -mt-1 shrink-0 border border-line shadow-none" />
+        </div>
         <Link to={detail} className="mt-1 text-lg font-semibold leading-snug hover:underline">{p.title}</Link>
         <div className="mt-3 flex items-end justify-between">
           {amountLine(p, t)}

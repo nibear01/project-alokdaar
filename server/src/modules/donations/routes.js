@@ -7,6 +7,8 @@ import {
   listCampaignsQuerySchema,
   mineQuerySchema,
   providerQuerySchema,
+  receiptQuerySchema,
+  renewalQuerySchema,
   validate,
 } from './schemas.js';
 import * as service from './service.js';
@@ -58,6 +60,37 @@ router.get(
 
 // ---- checkout + gateway ----
 
+/** GET /api/donations/gateways — payment options for the checkout page */
+router.get(
+  '/donations/gateways',
+  handle(async (_req, res) => {
+    res.json(service.listGateways());
+  }),
+);
+
+/**
+ * POST /api/donations/sslcommerz/return — SSLCommerz sends the donor's browser
+ * here (form POST) after paying, failing or cancelling. Same server-side
+ * validation as the IPN; then the donor goes to the verifying screen.
+ */
+router.post(
+  '/donations/sslcommerz/return',
+  async (req, res) => {
+    const client = service.primaryClientUrl();
+    const tranId = typeof req.body?.tran_id === 'string' ? req.body.tran_id.slice(0, 64) : '';
+    const donation = tranId ? await service.findForReturn(tranId).catch(() => null) : null;
+    if (!donation) return res.redirect(303, `${client}/donate`);
+    try {
+      const data = validate(ipnSchema, req.body ?? {});
+      await service.handleIpn(data);
+    } catch (e) {
+      // The verifying screen keeps polling; the IPN can still confirm it.
+      console.error('[donations] SSLCommerz return failed:', e.cause?.code || e.message);
+    }
+    return res.redirect(303, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
+  },
+);
+
 /** POST /api/donations/order — signed-in or guest (FR-DN-03) */
 router.post(
   '/donations/order',
@@ -75,6 +108,29 @@ router.post(
     const data = validate(ipnSchema, req.body ?? {});
     res.json(await service.handleIpn(data));
   }),
+);
+
+/**
+ * GET /api/donations/shurjopay/return?order_id=<sp_order_id> — ShurjoPay sends
+ * the donor's browser here after paying or cancelling. We verify with the
+ * gateway server-to-server, then send the donor to the verifying screen.
+ */
+router.get(
+  '/donations/shurjopay/return',
+  async (req, res) => {
+    const client = service.primaryClientUrl();
+    const spOrderId = typeof req.query.order_id === 'string' ? req.query.order_id.slice(0, 64) : '';
+    let donation = spOrderId ? await service.findForShurjopayReturn(spOrderId).catch(() => null) : null;
+    try {
+      const settled = await service.settleShurjopay(spOrderId);
+      if (settled?.donation) donation = settled.donation;
+    } catch (e) {
+      // The verifying screen keeps polling and retries ShurjoPay verification server-side.
+      console.error('[donations] ShurjoPay return failed:', e.cause?.code || e.message);
+    }
+    if (!donation) return res.redirect(302, `${client}/donate`);
+    return res.redirect(302, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
+  },
 );
 
 /** POST /api/donations/:id/dev-confirm — simulate validated IPN (dev only) */
@@ -117,12 +173,33 @@ for (const action of ['pause', 'resume', 'cancel']) {
   );
 }
 
-/** GET /api/donations/:id/receipt — printable JSON (FR-DN-05) */
+/**
+ * GET /api/donations/:id/receipt[?format=pdf][&tran_id=] — receipt JSON or PDF (FR-DN-05).
+ * Signed-in donor / admin, or a guest holding the donation's transaction ref.
+ */
 router.get(
   '/donations/:id/receipt',
-  authJwt,
+  authOptional,
   handle(async (req, res) => {
-    res.json(await service.receipt(req.user, Number(req.params.id)));
+    const q = validate(receiptQuerySchema, req.query);
+    if (!req.user && !q.tran_id) throw Object.assign(new Error('Sign in to see this receipt'), { status: 401, code: 'UNAUTHENTICATED' });
+    const result = await service.receipt(req.user ?? null, Number(req.params.id), { format: q.format, tranId: q.tran_id });
+    if (result.pdf) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      return res.send(result.pdf);
+    }
+    return res.json(result);
+  }),
+);
+
+/** GET /api/donations/:id/renewal[?t=] — a monthly gift's "pay this month" details (FR-DN-06) */
+router.get(
+  '/donations/:id/renewal',
+  authOptional,
+  handle(async (req, res) => {
+    const q = validate(renewalQuerySchema, req.query);
+    res.json(await service.renewalInfo(req.user ?? null, Number(req.params.id), q.t));
   }),
 );
 
@@ -148,6 +225,7 @@ router.get(
     if (result.csv !== undefined) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="donations.csv"');
+      res.setHeader('Cache-Control', 'no-store');
       return res.send(result.csv);
     }
     res.json(result);

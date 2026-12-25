@@ -12,7 +12,8 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, Photo, ProgressBar } from '../../common/components/ui.jsx';
+import { useAuth } from '../../common/auth/AuthContext.jsx';
+import { Button, Card, Photo, Pill, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials } from '../../common/lib/format.js';
@@ -31,10 +32,11 @@ export default function CampaignDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
   const [amount, setAmount] = useState(1000);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const { data, error, loading, reload } = useApi(`/campaigns/${id}`);
-  const ledger = useApi('/ledger/public', { limit: 8 });
+  const ledger = useApi('/ledger/public', { program_id: id, limit: 8 });
 
   if (error) return <div className="mx-auto max-w-3xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-6xl space-y-4 px-4 py-10"><Skeleton className="h-48" /><Skeleton className="h-96" /></div>;
@@ -46,6 +48,7 @@ export default function CampaignDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
   const closed = c.status !== 'open';
+  const own = user?.role === 'provider' && Number(c.provider_id) === Number(user.id);
 
   return (
     <>
@@ -61,7 +64,20 @@ export default function CampaignDetail() {
           <Card className="p-6">
             <h2 className="text-2xl font-semibold">{t('donations:donate.why')}</h2>
             <p className="mt-3 whitespace-pre-line leading-relaxed text-forest/80">{c.description}</p>
-            <div className="mt-5 grid grid-cols-2 gap-4"><Photo className="h-32 rounded-xl" /><Photo className="h-32 rounded-xl" /></div>
+            <dl className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.seatsOpen')}</dt>
+                <dd className="mt-0.5 font-display text-xl font-semibold text-forest tabular-nums">{formatNumber(c.seats_available ?? c.seats)}</dd>
+              </div>
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.perStudentLabel')}</dt>
+                <dd className="mt-0.5 font-display text-xl font-semibold text-forest tabular-nums">{formatTaka(c.amount_per_student)}</dd>
+              </div>
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.districtLabel')}</dt>
+                <dd className="mt-0.5 font-display text-lg font-semibold text-forest">{c.location_district || t('donations:donate.nationwide')}</dd>
+              </div>
+            </dl>
           </Card>
 
           <Card className="p-6">
@@ -97,7 +113,7 @@ export default function CampaignDetail() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{d.donor_label ? initials(d.donor_label) : ''}</span>
                   <div className="flex-1 text-sm">
                     <p className="font-medium">{d.donor_label || t('donations:donate.anonymous')}</p>
-                    <p className="text-xs text-muted">{timeAgo(d.confirmed_at, t)}{d.recurring ? ` · ${t('donations:donate.monthly')}` : ''}</p>
+                    <p className="text-xs text-muted">{timeAgo(d.confirmed_at, t)}{(d.recurring || d.renewal_of) ? ` · ${t('donations:donate.monthly')}` : ''}</p>
                   </div>
                   <span className="font-semibold">{formatTaka(d.amount)}</span>
                 </li>
@@ -117,16 +133,17 @@ export default function CampaignDetail() {
               <div><p className="font-display text-xl font-semibold">{c.progress.days_left != null ? formatNumber(c.progress.days_left) : '—'}</p><p className="text-xs text-muted">{t('donations:donate.daysLeft')}</p></div>
             </div>
             <div className="mt-5 flex justify-center"><AmountChips value={amount} onChange={setAmount} amounts={[1000, 5000, 10000]} /></div>
-            <Button variant="amber" className="mt-4 w-full" disabled={closed} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
+            <Button variant="amber" className="mt-4 w-full" disabled={closed || own} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
               {closed ? t('donations:donate.closed') : t('donations:donate.donateToThis')}
             </Button>
+            {own && <p className="mt-2 text-xs text-muted">{t('donations:checkout.ownProgramme')}</p>}
             <Button variant="outline" className="mt-2 w-full" onClick={share}>{t('donations:share')}</Button>
           </Card>
           <Card className="p-5">
             <p className="label-caps">{t('donations:donate.provider')}</p>
             <div className="mt-3 flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(c.provider_name)}</span>
-              <div><p className="font-semibold">{displayName(c.provider_name)}</p><p className="text-xs text-muted">{t('donations:donate.verifiedProvider')}</p></div>
+              <div><p className="font-semibold">{displayName(c.provider_name)}</p><p className="text-xs text-muted">{t('donations:donate.providerRole')}</p></div>
             </div>
             <p className="mt-3 text-xs text-muted">{t('donations:closes', { date: formatDate(c.deadline) })}</p>
           </Card>
@@ -137,14 +154,21 @@ export default function CampaignDetail() {
         <p className="text-muted">{t('donations:donate.publicLedgerBody')}</p>
         {entries.length === 0 && <p className="mt-4 text-muted">{t('donations:donate.ledgerEmpty')}</p>}
         <ul className="mt-4 divide-y divide-line">
-          {entries.map((e, i) => (
-            <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-              <span>{e.program_title || e.program} · {e.district || '—'}</span>
-              <span className="text-muted">{e.month || formatDateTime(e.created_at)}</span>
-              <span className="font-semibold">{formatTaka(e.amount)}</span>
-              <span className="font-mono text-muted">{e.hash_prefix}</span>
-            </li>
-          ))}
+          {entries.map((e, i) => {
+            const tone = { disbursement: 'good', edit: 'warn', void: 'bad' }[e.entry_type] || 'neutral';
+            const isVoid = e.entry_type === 'void';
+            return (
+              <li key={e.id ?? i} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                <span className="flex items-center gap-2">
+                  <Pill tone={tone}>{t(`donations:donate.entryType.${e.entry_type}`, { defaultValue: e.entry_type || 'disbursement' })}</Pill>
+                  <span>{e.program_title || e.program} · {e.district || '—'}</span>
+                </span>
+                <span className="text-muted">{e.month || formatDateTime(e.created_at)}</span>
+                <span className={cx('font-semibold', isVoid && 'text-danger line-through')}>{formatTaka(e.amount)}</span>
+                <span className="font-mono text-muted">{e.hash_prefix}</span>
+              </li>
+            );
+          })}
         </ul>
       </Dialog>
     </>

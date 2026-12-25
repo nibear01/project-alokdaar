@@ -7,26 +7,49 @@
  * PURPOSE: Public donation landing — hero with "This month on Alokdaar",
  *          filterable campaign cards, a featured campaign and the general fund.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, Chip, Photo, ProgressBar } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, Skeleton, SkeletonCards } from '../../common/components/Feedback.jsx';
+import SkeletonHandoff from '../../common/components/SkeletonHandoff.jsx';
 import { formatNumber, formatTaka, formatTakaShort } from '../../common/lib/format.js';
 import { AmountChips, CampaignCard, FundingRing } from './donationUi.jsx';
+
+const PAGE_SIZE = 12;
 
 export default function Campaigns() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [closingSoon, setClosingSoon] = useState(false);
-  const [limit, setLimit] = useState(12);
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState([]);
   const [featuredAmount, setFeaturedAmount] = useState(5000);
   const [generalAmount, setGeneralAmount] = useState(5000);
-  const { data, error, loading, reload } = useApi('/campaigns', { closing_soon: closingSoon ? 'true' : undefined, limit });
+  const { data, error, loading, reload } = useApi('/campaigns', {
+    closing_soon: closingSoon ? 'true' : undefined,
+    page,
+    limit: PAGE_SIZE,
+  });
   const impact = useApi('/impact/public');
 
-  const items = data?.items || [];
+  useEffect(() => {
+    if (!data) return;
+    setItems((prev) => {
+      if ((data.page ?? 1) === 1) return data.items || [];
+      const seen = new Set(prev.map((c) => c.id));
+      return [...prev, ...(data.items || []).filter((c) => !seen.has(c.id))];
+    });
+  }, [data]);
+
+  const setFilter = (next) => {
+    if (next === closingSoon) return;
+    setClosingSoon(next);
+    setPage(1);
+    setItems([]);
+  };
+
   // Featured = the campaign closest to its goal that still needs money.
   const featured = [...items].filter((c) => c.progress.pct < 100).sort((a, b) => b.progress.pct - a.progress.pct)[0];
   const top = items[0];
@@ -49,12 +72,15 @@ export default function Campaigns() {
             </div>
           </div>
           <Card className="p-6">
-            <p className="font-semibold">{t('donations:donate.thisMonth')}</p>
+            <p className="font-semibold">{t('donations:donate.raisedSoFar')}</p>
             {impact.loading ? <Skeleton className="mt-4 h-16" /> : (
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div><p className="font-display text-3xl font-semibold">{formatTakaShort(impact.data?.summary?.funds_raised)}</p><p className="text-xs text-muted">{t('donations:donate.raised')}</p></div>
-                <div><p className="font-display text-3xl font-semibold">{formatNumber(impact.data?.summary?.students_supported)}</p><p className="text-xs text-muted">{t('donations:donate.studentsSupported')}</p></div>
-              </div>
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <div><p className="font-display text-3xl font-semibold">{formatTakaShort(impact.data?.summary?.funds_raised)}</p><p className="text-xs text-muted">{t('donations:donate.raised')}</p></div>
+                  <div><p className="font-display text-3xl font-semibold">{formatNumber(impact.data?.summary?.students_supported)}</p><p className="text-xs text-muted">{t('donations:donate.studentsSupported')}</p></div>
+                </div>
+                <p className="mt-2 text-xs text-muted">{t('donations:donate.updatedToday')}</p>
+              </>
             )}
             {top && (
               <div className="mt-5 flex items-center gap-4 border-t border-line pt-4">
@@ -78,21 +104,22 @@ export default function Campaigns() {
             <p className="mt-1 text-sm text-muted">{t('donations:donate.publishedBy')}</p>
           </div>
           <div className="flex gap-2">
-            <Chip active={!closingSoon} onClick={() => setClosingSoon(false)}>{t('donations:donate.all')}</Chip>
-            <Chip active={closingSoon} onClick={() => setClosingSoon(true)}>{t('donations:donate.closingSoon')}</Chip>
+            <Chip active={!closingSoon} onClick={() => setFilter(false)}>{t('donations:donate.all')}</Chip>
+            <Chip active={closingSoon} onClick={() => setFilter(true)}>{t('donations:donate.closingSoon')}</Chip>
           </div>
         </div>
 
         {error && <ErrorState error={error} onRetry={reload} />}
-        {!error && loading && !data && <SkeletonCards count={3} />}
-        {!error && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} />}
-        {items.length > 0 && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
-          </div>
+        {!error && !loading && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} body={t('donations:donate.emptyBody')} action={<Button variant="amber" to="/donate/general/checkout">{t('landing.giveGeneral')}</Button>} />}
+        {!error && (items.length > 0 || loading) && (
+          <SkeletonHandoff loading={loading && items.length === 0} skeleton={<SkeletonCards count={3} variant="campaign" />}>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
+            </div>
+          </SkeletonHandoff>
         )}
         {data && data.total > items.length && (
-          <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + 12)}>{t('donations:donate.more')}</Button></div>
+          <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setPage((p) => p + 1)}>{t('donations:donate.more')}</Button></div>
         )}
 
         {featured && (
@@ -118,13 +145,15 @@ export default function Campaigns() {
           </Card>
         )}
 
-        <Card className="mt-8 flex flex-col gap-5 border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
-          <div className="flex-1">
-            <h3 className="text-3xl font-semibold">{t('landing.generalFund')}</h3>
-            <p className="mt-2 text-sm text-white/70">{t('donations:donate.generalBody')}</p>
-            {data?.general_fund && <p className="mt-2 text-xs text-white/50">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}
+        <Card className="relative mt-8 flex flex-col gap-5 overflow-hidden border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber/15 blur-2xl" aria-hidden />
+          <div className="relative flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">{t('landing.generalEyebrow')}</p>
+            <h3 className="mt-1.5 text-3xl font-semibold">{t('landing.generalFund')}</h3>
+            <p className="mt-2 text-sm text-white/75">{t('donations:donate.generalBody')}</p>
+            {data?.general_fund && <p className="mt-2 text-xs text-sage">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2">
             <AmountChips value={generalAmount} onChange={setGeneralAmount} amounts={[500, 1000, 5000]} dark />
             <Button variant="amber" onClick={() => navigate(`/donate/general/checkout?amount=${generalAmount}`)}>{t('donations:donate.give')}</Button>
           </div>

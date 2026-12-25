@@ -1,9 +1,18 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
 const router = Router();
+
+const publicVerifyLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many verification checks, please wait a moment', code: 'RATE_LIMITED' },
+});
 
 function handle(fn) {
   return async (req, res, next) => {
@@ -27,15 +36,21 @@ function validate(schema, data) {
   return result.data;
 }
 
-const bdt = z.number().positive().max(10_000_000);
+const bdt = z.number().positive().max(10_000_000).refine(
+  (v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+  { message: 'Amount may have at most 2 decimal places' },
+);
+const day = z.string().refine(service.isValidCalendarDate, {
+  message: 'Invalid calendar date (expected YYYY-MM-DD)',
+});
 const scheduleSchema = z
   .object({
     months: z.number().int().min(1).max(36).optional(),
     amount: bdt.optional(),
-    start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    start_date: day.optional(),
     custom: z.array(z.object({
       amount: bdt,
-      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      due_date: day,
     })).min(1).max(36).optional(),
   })
   .refine((d) => d.months || d.custom?.length, { message: 'months or custom[] required' });
@@ -46,6 +61,20 @@ const disburseSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
+const editPaymentSchema = z.object({
+  amount: bdt.optional(),
+  method: z.enum(['bkash', 'nagad', 'bank', 'cash']).optional(),
+  ref: z.string().trim().min(3).max(100).optional(),
+  note: z.string().trim().max(500).optional(),
+  reason: z.string().trim().min(5).max(1000),
+});
+const editInstallmentSchema = z.object({ amount: bdt.optional(), due_date: day.optional() })
+  .refine((d) => d.amount !== undefined || d.due_date, { message: 'amount or due_date required' });
+const addInstallmentSchema = z.object({ amount: bdt, due_date: day });
+const scholarsSchema = z.object({
+  program_id: z.coerce.number().int().positive().optional(),
+  q: z.string().trim().max(100).optional(),
+});
 const pageSchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -63,6 +92,29 @@ router.post('/applications/:id/installments', ...mgmt, handle(async (req, res) =
 /** GET /api/applications/:id/installments — schedule + totals (student sees own) */
 router.get('/applications/:id/installments', authJwt, handle(async (req, res) => {
   res.json(await service.schedule(req.user, Number(req.params.id)));
+}));
+
+/** POST /api/applications/:id/installments/add — one more installment on an existing schedule */
+router.post('/applications/:id/installments/add', ...mgmt, handle(async (req, res) => {
+  res.status(201).json(await service.addInstallment(req.user, Number(req.params.id),
+    validate(addInstallmentSchema, req.body)));
+}));
+
+/** PATCH /api/installments/:id — fix an UNPAID installment's amount / due date */
+router.patch('/installments/:id', ...mgmt, handle(async (req, res) => {
+  res.json(await service.editInstallment(req.user, Number(req.params.id),
+    validate(editInstallmentSchema, req.body)));
+}));
+
+/** GET /api/disbursements/scholars — approved scholars + schedule progress + programme funds */
+router.get('/disbursements/scholars', ...mgmt, handle(async (req, res) => {
+  res.json(await service.scholarList(req.user, validate(scholarsSchema, req.query)));
+}));
+
+/** PATCH /api/disbursements/:id — correct a payment with a reason (appends an 'edit' ledger entry) */
+router.patch('/disbursements/:id', ...mgmt, handle(async (req, res) => {
+  res.json(await service.editDisbursement(req.user, Number(req.params.id),
+    validate(editPaymentSchema, req.body)));
 }));
 
 /** POST /api/installments/:id/disburse — record payment + chain entry (M5.9/10) */
@@ -92,13 +144,19 @@ router.get('/me/payments', authJwt, requireRole('student'), handle(async (req, r
 router.get('/ledger', ...mgmt, handle(async (req, res) => {
   res.json(await service.ledger(req.user, validate(pageSchema, req.query)));
 }));
-router.get('/ledger/verify', ...mgmt, handle(async (_req, res) => {
-  res.json(await service.verify());
+router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
+  res.json(await service.verify(req.user));
 }));
 
 /** GET /api/ledger/public — anonymised, no auth (trust & transparency band) */
 router.get('/ledger/public', handle(async (req, res) => {
   res.json(await service.publicLedger(validate(pageSchema, req.query)));
+}));
+
+/** GET /api/ledger/public/verify — cached public integrity verdict (no PII or internal IDs) */
+router.get('/ledger/public/verify', publicVerifyLimiter, handle(async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.json(await service.publicVerify());
 }));
 
 /** POST /api/applications/:id/award-letter — issue (idempotent) (M5.11) */
@@ -107,12 +165,13 @@ router.post('/applications/:id/award-letter', ...mgmt, handle(async (req, res) =
   res.status(result.created ? 201 : 200).json(result);
 }));
 
-/** GET /api/applications/:id/award-letter?format=html — printable + QR */
+/** GET /api/applications/:id/award-letter[?format=pdf] — summary, or the PDF with its QR */
 router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) => {
   const result = await service.awardLetter(req.user, Number(req.params.id), req.query.format);
-  if (result.html) {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.send(result.html);
+  if (result.pdf) {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.send(result.pdf);
   }
   res.json(result);
 }));

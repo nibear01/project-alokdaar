@@ -52,7 +52,7 @@ export async function saveScoringConfig(programId, config) {
 export async function getApplicationsWithInputs(programId) {
   const { rows } = await query(
     `SELECT a.id, a.status,
-            la.cgpa, la.attendance_pct,
+            la.cgpa, la.grade_scale, la.attendance_pct,
             lh.family_size, lh.earners, lh.monthly_income
      FROM applications a
      LEFT JOIN latest_academic la ON la.student_id = a.student_id
@@ -91,6 +91,14 @@ export async function saveRankedScores(programId, ranked) {
   } finally {
     client.release();
   }
+}
+
+/** Re-check the duplicate-aid flag on every application of these students (after an approval / withdrawal). */
+export async function refreshDuplicateAidForStudents(studentIds) {
+  const ids = [...new Set(studentIds.filter(Boolean).map(Number))];
+  if (!ids.length) return 0;
+  const { rows } = await query('SELECT id FROM applications WHERE student_id = ANY($1::bigint[])', [ids]);
+  return refreshDuplicateAidFlags(rows.map((r) => r.id));
 }
 
 /** Duplicate-aid flag: student holds an approved scholarship on ANOTHER program. */

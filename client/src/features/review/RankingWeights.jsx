@@ -57,7 +57,7 @@ export default function RankingWeights() {
     setFailure(null);
     try {
       const res = await api(`/programs/${programId}/weights`, { method: 'PUT', body: weights });
-      toast(t('review:weights.saved', { n: formatNumber(res.reranked) }));
+      toast(t('review:weights.saved', { n: formatNumber(res.applications_ranked ?? 0) }));
       current.reload();
       apps.reload();
     } catch (err) {

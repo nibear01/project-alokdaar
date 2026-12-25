@@ -1,56 +1,146 @@
 /**
  * OWNER: Common (shared by all members)
- * PURPOSE: Email verification after sign-up — enter the 6-digit code, resend it
- *          (60s cooldown), then continue to sign in with the email pre-filled.
+ * PURPOSE: Email verification after sign-up — enter the 6-digit code in six
+ *          boxes (typing, paste and phone autofill all work; the code is sent as
+ *          soon as the sixth digit is in), resend it (60s cooldown), then continue
+ *          to sign in with the email pre-filled. A wrong or expired code turns the
+ *          boxes red, shakes them once and says how many tries are left.
  *          Also reached from Login when the server answers EMAIL_NOT_VERIFIED.
  * API: POST /api/auth/verify-otp { email, otp } · POST /api/auth/resend-otp { email }
  *      Codes expire after 10 minutes; 5 wrong attempts lock the code (OTP_LOCKED).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
-import { Button, Card, Field, Input, Logo } from '../components/ui.jsx';
+import { Button, Field, Input, cx } from '../components/ui.jsx';
+import { AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
-import LangToggle from '../components/LangToggle.jsx';
+import AuthLayout from '../layouts/AuthLayout.jsx';
 import { localDigits } from '../lib/format.js';
 
 const COOLDOWN = 60;
+const LENGTH = 6;
+const EMPTY = Array(LENGTH).fill('');
+
+/** Six single-digit boxes that behave like one field. */
+function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
+  const { t } = useTranslation();
+  const refs = useRef([]);
+  const focus = (i) => refs.current[Math.max(0, Math.min(LENGTH - 1, i))]?.focus();
+
+  useEffect(() => { focus(0); }, []);
+  // After a wrong code, put the cursor back in the first box ready for a new try.
+  useEffect(() => { if (shakeKey) focus(0); }, [shakeKey]);
+
+  // Typing one digit fills this box; a pasted or autofilled code fills from here on.
+  const fill = (i, raw) => {
+    const incoming = raw.replace(/\D/g, '');
+    if (!incoming) return;
+    const next = [...digits];
+    incoming.slice(0, LENGTH - i).split('').forEach((d, k) => { next[i + k] = d; });
+    onChange(next);
+    focus(i + incoming.length);
+  };
+
+  const onKeyDown = (i) => (e) => {
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      const next = [...digits];
+      if (next[i]) next[i] = '';
+      else if (i > 0) { next[i - 1] = ''; focus(i - 1); }
+      onChange(next);
+    } else if (e.key === 'ArrowLeft') { e.preventDefault(); focus(i - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); focus(i + 1); }
+  };
+
+  return (
+    <div key={shakeKey} className={cx('flex justify-center gap-2 sm:gap-3', invalid && 'otp-shake')}
+      role="group" aria-label={t('verify.code')}>
+      {digits.map((d, i) => (
+        <input
+          // eslint-disable-next-line react/no-array-index-key
+          key={i}
+          ref={(el) => { refs.current[i] = el; }}
+          id={i === 0 ? 'v-code' : undefined}
+          value={d}
+          disabled={disabled}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={t('verify.digit', { n: localDigits(i + 1) })}
+          aria-invalid={invalid || undefined}
+          onChange={(e) => {
+            // Typing over a filled box gives "old+new": keep only the new digit.
+            const v = e.target.value;
+            fill(i, d && v.length === 2 ? (v[0] === d ? v[1] : v[0]) : v);
+          }}
+          onPaste={(e) => { e.preventDefault(); fill(i, e.clipboardData.getData('text')); }}
+          onKeyDown={onKeyDown(i)}
+          onFocus={(e) => e.target.select()}
+          className={cx(
+            'aspect-square w-full max-w-[3.5rem] rounded-xl border-2 sm:rounded-2xl bg-surface text-center font-display text-2xl font-semibold caret-leaf outline-none transition-colors sm:text-3xl',
+            'focus:ring-4 disabled:opacity-60',
+            invalid
+              ? 'border-danger bg-danger-soft/40 text-danger focus:border-danger focus:ring-danger/15'
+              : cx(d ? 'border-forest/40' : 'border-line', 'text-forest focus:border-leaf focus:ring-leaf/15'),
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 
 export default function VerifyEmail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const [email, setEmail] = useState(params.get('email') || '');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState(location.state?.password || '');
+  const needPasswordField = !location.state?.password;
+  const [digits, setDigits] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(params.get('resent') ? COOLDOWN : 0);
   const [failure, setFailure] = useState(null);
   const [notice, setNotice] = useState(null);
-  const codeRef = useRef(null);
+  const [shakeKey, setShakeKey] = useState(0);
+  const code = digits.join('');
 
-  useEffect(() => { codeRef.current?.focus(); }, []);
   useEffect(() => {
     if (!cooldown) return undefined;
     const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const verify = async (e) => {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(code)) { setFailure({ message: t('verify.err.format') }); return; }
+  const toLogin = () => navigate('/login', { replace: true, state: { email: email.trim().toLowerCase(), verified: true } });
+
+  const verify = async (otp = code) => {
+    if (!/^\d{6}$/.test(otp)) { setFailure({ message: t('verify.err.format'), code: 'FORMAT' }); return; }
+    if (!password) { setFailure({ message: t('verify.err.password'), code: 'FORMAT' }); return; }
+    if (busy) return;
     setBusy(true);
     setFailure(null);
     try {
-      await api('/auth/verify-otp', { method: 'POST', body: { email: email.trim().toLowerCase(), otp: code } });
-      navigate('/login', { replace: true, state: { email: email.trim().toLowerCase(), verified: true } });
+      await api('/auth/verify-otp', { method: 'POST', body: { email: email.trim().toLowerCase(), otp, password } });
+      toLogin();
     } catch (err) {
-      if (err.code === 'ALREADY_VERIFIED') navigate('/login', { replace: true, state: { email: email.trim().toLowerCase(), verified: true } });
-      else setFailure(err);
+      if (err.code === 'ALREADY_VERIFIED') toLogin();
+      else {
+        setFailure(err);
+        if (err.code === 'OTP_INVALID' || err.code === 'OTP_EXPIRED') setShakeKey((k) => k + 1);
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  // Editing after a wrong code clears the red state; the sixth digit sends it when password is present.
+  const onDigits = (next) => {
+    setDigits(next);
+    if (failure) setFailure(null);
+    if (next.every(Boolean) && email && password) verify(next.join(''));
   };
 
   const resend = async () => {
@@ -60,68 +150,96 @@ export default function VerifyEmail() {
     try {
       await api('/auth/resend-otp', { method: 'POST', body: { email: email.trim().toLowerCase() } });
       setNotice(t('verify.resent'));
-      setCode('');
+      setDigits(EMPTY);
+      setShakeKey((k) => k + 1); // refocus the first box
       setCooldown(COOLDOWN);
     } catch (err) {
-      if (err.code === 'ALREADY_VERIFIED') navigate('/login', { replace: true, state: { email: email.trim().toLowerCase(), verified: true } });
+      if (err.code === 'ALREADY_VERIFIED') toLogin();
       else setFailure(err);
     } finally {
       setResending(false);
     }
   };
 
-  // Turn the server's codes into guidance the user can act on.
+  const invalid = failure?.code === 'OTP_INVALID' || failure?.code === 'OTP_EXPIRED';
+  const left = failure?.details?.attempts_left;
+  const inlineError = failure?.code === 'OTP_EXPIRED'
+    ? t('verify.err.expired')
+    : failure?.code === 'OTP_INVALID'
+      ? (typeof left === 'number'
+        ? (left > 0 ? t('verify.wrong', { count: left, n: localDigits(left) }) : t('verify.err.locked'))
+        : t('verify.err.invalid'))
+      : failure?.code === 'FORMAT' ? failure.message : null;
+  // Problems the boxes can't show (locked, no account…) stay in a banner.
   const hint = {
-    OTP_EXPIRED: t('verify.err.expired'),
-    OTP_INVALID: t('verify.err.invalid'),
     OTP_LOCKED: t('verify.err.locked'),
     OTP_NOT_FOUND: t('verify.err.notFound'),
     USER_NOT_FOUND: t('verify.err.noUser'),
   }[failure?.code];
+  const banner = failure && !invalid && failure.code !== 'FORMAT';
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-sage px-4 py-10">
-      <div className="mb-6 flex w-full max-w-md items-center justify-between">
-        <Link to="/"><Logo /></Link>
-        <LangToggle />
+    <AuthLayout>
+      <div className="text-center">
+        <h1 className={cx('font-display text-2xl font-semibold transition-colors', invalid && 'text-danger')}>
+          {invalid ? t('verify.invalidTitle') : t('verify.title')}
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          {email ? t('verify.sentTo', { email }) : t('verify.subtitleNoEmail')}
+        </p>
       </div>
-      <Card className="w-full max-w-md p-8">
-        <h1 className="text-2xl font-semibold">{t('verify.title')}</h1>
-        <p className="mt-1 text-sm text-muted">{email ? t('verify.subtitle', { email }) : t('verify.subtitleNoEmail')}</p>
 
-        <form onSubmit={verify} className="mt-6 space-y-4" noValidate>
-          {failure && <Banner title={failure.message}>{hint}</Banner>}
-          {notice && <Banner tone="good" icon="check">{notice}</Banner>}
+      <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-6 space-y-5" noValidate>
+        {banner && <Banner title={failure.message}>{hint}</Banner>}
+        {notice && <Banner tone="good" icon="check">{notice}</Banner>}
 
-          {!params.get('email') && (
-            <Field label={t('login.email')} htmlFor="v-email">
-              <Input id="v-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </Field>
-          )}
-          <Field label={t('verify.code')} htmlFor="v-code" hint={t('verify.codeHint')}>
-            <Input
-              id="v-code" ref={codeRef} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="text-center font-mono text-2xl tracking-[0.5em]" placeholder="••••••"
+        {!params.get('email') && (
+          <Field label={t('login.email')} htmlFor="v-email">
+            <Input id="v-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+        )}
+
+        {needPasswordField && (
+          <Field label={t('login.password')} htmlFor="v-password" hint={t('verify.passwordHint')} error={invalid ? ' ' : undefined}>
+            <AuthPassword
+              id="v-password"
+              autoComplete="current-password"
+              invalid={invalid}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (failure) setFailure(null);
+              }}
             />
           </Field>
-          <Button type="submit" className="w-full" loading={busy} disabled={code.length !== 6 || !email}>{t('verify.submit')}</Button>
-        </form>
-
-        <div className="mt-5 flex items-center justify-between text-sm">
-          <span className="text-muted">{t('verify.noCode')}</span>
-          <Button variant="ghost" size="sm" disabled={!email || cooldown > 0} loading={resending} onClick={resend}>
-            {cooldown > 0 ? t('verify.resendIn', { s: localDigits(cooldown) }) : t('verify.resend')}
-          </Button>
-        </div>
-
-        {import.meta.env.DEV && (
-          <p className="mt-5 rounded-xl border border-dashed border-line p-3 text-[11px] text-muted">{t('verify.devHint')}</p>
         )}
-        <p className="mt-5 text-center text-sm text-muted">
+
+        <CodeBoxes digits={digits} onChange={onDigits} invalid={invalid} disabled={busy} shakeKey={shakeKey} />
+
+        <p className={cx('min-h-[1.25rem] text-center text-sm', inlineError ? 'font-medium text-danger' : 'text-muted')} role={inlineError ? 'alert' : undefined}>
+          {inlineError || t('verify.codeHint')}
+        </p>
+
+        <Button type="submit" className="w-full" loading={busy} disabled={code.length !== LENGTH || !email || !password}>
+          {invalid ? t('verify.tryAgain') : t('verify.submit')}
+        </Button>
+      </form>
+
+      <div className="-mx-7 mt-6 border-t border-line px-7 pt-5 sm:-mx-8 sm:px-8">
+        <p className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
+          <span className="text-muted">{t('verify.noCode')}</span>
+          <button type="button" onClick={resend} disabled={!email || cooldown > 0 || resending}
+            className="font-semibold text-leaf underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline">
+            {cooldown > 0 ? t('verify.resendIn', { s: localDigits(cooldown) }) : t('verify.resend')}
+          </button>
+        </p>
+        {import.meta.env.DEV && (
+          <p className="mt-4 rounded-xl border border-dashed border-line p-3 text-xs text-muted">{t('verify.devHint')}</p>
+        )}
+        <p className="mt-4 text-center text-sm text-muted">
           <Link to="/register" className="hover:underline">{t('verify.wrongEmail')}</Link>
         </p>
-      </Card>
-    </div>
+      </div>
+    </AuthLayout>
   );
 }

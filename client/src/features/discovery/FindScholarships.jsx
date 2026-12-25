@@ -7,13 +7,16 @@
  * PURPOSE: Search open programmes with filter chips, sort, grid/list view and a
  *          per-card eligibility badge that names the exact failed criterion.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
 import { Button, Chip, PageHeader, SearchInput, Select, cx } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, SkeletonCards } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import Switch from '../../common/components/Switch.jsx';
+import SegmentedControl from '../../common/components/SegmentedControl.jsx';
+import SkeletonHandoff from '../../common/components/SkeletonHandoff.jsx';
 import { formatNumber, formatTaka } from '../../common/lib/format.js';
 import { DISTRICTS, districtLabel } from '../../common/lib/districts.js';
 import { ProgrammeCard } from './shared.jsx';
@@ -24,24 +27,49 @@ const LEVELS = ['hsc', 'diploma', 'undergraduate'];
 export default function FindScholarships() {
   const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
+  const eligibleId = useId();
   const [view, setView] = useState('grid');
-  const [limit, setLimit] = useState(PAGE);
-  const [searchText, setSearchText] = useState(params.get('search') || '');
+  const urlSearch = params.get('search') || '';
+  const [searchText, setSearchText] = useState(urlSearch);
+  const filterKey = params.toString();
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
+  const [pages, setPages] = useState({ key: filterKey, items: [] });
+
+  useEffect(() => {
+    setSearchText(urlSearch);
+  }, [urlSearch]);
 
   const filters = {
     search: params.get('search') || undefined,
     eligible: params.get('eligible') || undefined,
     district: params.get('district') || undefined,
+    provider_id: params.get('provider_id') || undefined,
     education_level: params.get('education_level') || undefined,
     min_amount: params.get('min_amount') || undefined,
     deadline_within_days: params.get('deadline_within_days') || undefined,
     sort: params.get('sort') || 'deadline',
   };
-  const { data, error, loading, reload } = useApi('/discovery/programs', { ...filters, limit });
+  const { data, error, loading, reload } = useApi('/discovery/programs', { ...filters, page, limit: PAGE });
 
-  useEffect(() => setLimit(PAGE), [params]);
+  useEffect(() => {
+    if (!data?.items || data.page !== page) return;
+    setPages((prev) => {
+      if (page === 1 || prev.key !== filterKey) {
+        return { key: filterKey, items: data.items };
+      }
+      const seen = new Set(prev.items.map((p) => p.id));
+      return { key: filterKey, items: [...prev.items, ...data.items.filter((p) => !seen.has(p.id))] };
+    });
+  }, [data, page, filterKey]);
 
-  const setFilter = (key, value) => {
+  const setParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value === undefined || value === null || value === '') next.delete(key);
+    else next.set(key, String(value));
+    setParams(next, { replace: true });
+  };
+  const toggleFilter = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === undefined || value === null || value === '' || next.get(key) === String(value)) next.delete(key);
     else next.set(key, String(value));
@@ -49,14 +77,17 @@ export default function FindScholarships() {
   };
   const clearAll = () => { setSearchText(''); setParams({}, { replace: true }); };
   const active = (key, value) => params.get(key) === String(value);
-  const hasFilters = ['search', 'eligible', 'district', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
+  const hasFilters = ['search', 'eligible', 'district', 'provider_id', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
 
   const onSearch = (e) => {
     e.preventDefault();
-    setFilter('search', searchText.trim() || undefined);
+    setParam('search', searchText.trim() || undefined);
   };
 
-  const items = data?.items || [];
+  const items = pages.key === filterKey ? pages.items : [];
+  // Keep the last provider list while a new page loads so the dropdown doesn't flicker.
+  const [providers, setProviders] = useState([]);
+  useEffect(() => { if (data?.providers) setProviders(data.providers); }, [data]);
 
   return (
     <>
@@ -65,19 +96,25 @@ export default function FindScholarships() {
         subtitle={data ? t('discovery:find.subtitle', { total: formatNumber(data.total), match: formatNumber(data.matching_profile) }) : ' '}
         actions={(
           <>
-            <Select aria-label={t('discovery:find.sort')} value={filters.sort} onChange={(e) => setFilter('sort', e.target.value === 'deadline' ? undefined : e.target.value)} className="w-auto rounded-full py-1.5 text-xs">
+            <Select aria-label={t('discovery:find.sort')} value={filters.sort} onChange={(e) => setParam('sort', e.target.value === 'deadline' ? undefined : e.target.value)} className="w-auto rounded-full py-1.5 text-xs">
               <option value="deadline">{t('discovery:find.sortDeadline')}</option>
               <option value="amount">{t('discovery:find.sortAmount')}</option>
               <option value="newest">{t('discovery:find.sortNewest')}</option>
             </Select>
-            <div className="flex rounded-full border border-line bg-surface p-0.5" role="group" aria-label={t('discovery:find.view')}>
-              {[['grid', 'grid'], ['list', 'list']].map(([v, icon]) => (
-                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-                  className={cx('flex items-center gap-1 rounded-full px-3 py-1 text-xs', view === v ? 'bg-sage-soft font-semibold' : 'text-muted')}>
-                  <Icon name={icon} className="h-3.5 w-3.5" /> {t(`discovery:find.${v}`)}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={view}
+              onChange={setView}
+              ariaLabel={t('discovery:find.view')}
+              options={[['grid', 'grid'], ['list', 'list']].map(([v, icon]) => ({
+                value: v,
+                label: (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name={icon} className="h-3.5 w-3.5" />
+                    {t(`discovery:find.${v}`)}
+                  </span>
+                ),
+              }))}
+            />
           </>
         )}
       />
@@ -86,50 +123,89 @@ export default function FindScholarships() {
         <SearchInput value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder={t('discovery:find.searchPlaceholder')} aria-label={t('discovery:find.searchPlaceholder')} />
       </form>
 
-      <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-        <Chip active={active('eligible', 'true')} onClick={() => setFilter('eligible', 'true')}>{t('discovery:find.eligibleForMe')}</Chip>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="inline-flex items-center gap-2 rounded-full border border-control/40 bg-surface px-3 py-1.5">
+          <Switch
+            checked={active('eligible', 'true')}
+            onChange={(next) => setParam('eligible', next ? 'true' : undefined)}
+            labelledBy={eligibleId}
+          />
+          <span id={eligibleId} className="cursor-pointer text-xs font-semibold text-forest" onClick={() => toggleFilter('eligible', 'true')}>
+            {t('discovery:find.eligibleForMe')}
+          </span>
+        </div>
+
         <label className="sr-only" htmlFor="district-filter">{t('discovery:find.district')}</label>
         <select
           id="district-filter"
           value={filters.district || ''}
-          onChange={(e) => setFilter('district', e.target.value || undefined)}
-          className={cx('rounded-full border px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-line bg-surface')}
+          onChange={(e) => setParam('district', e.target.value || undefined)}
+          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyDistrict')}</option>
           {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
         </select>
-        <Chip active={active('min_amount', 10000)} onClick={() => setFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
-        {LEVELS.map((lvl) => (
-          <Chip key={lvl} active={active('education_level', lvl)} onClick={() => setFilter('education_level', lvl)}>{t(`discovery:level.${lvl}`)}</Chip>
-        ))}
-        <Chip active={active('deadline_within_days', 30)} onClick={() => setFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
-        {hasFilters && (
-          <Chip onClick={clearAll}>{t('actions.clearAll')} <Icon name="x" className="h-3 w-3" /></Chip>
-        )}
+
+        <label className="sr-only" htmlFor="provider-filter">{t('discovery:find.provider')}</label>
+        <select
+          id="provider-filter"
+          value={filters.provider_id || ''}
+          onChange={(e) => setParam('provider_id', e.target.value || undefined)}
+          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.provider_id ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
+        >
+          <option value="">{t('discovery:find.anyProvider')}</option>
+          {providers.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatNumber(p.open_programs)})</option>)}
+        </select>
+
+        <label className="sr-only" htmlFor="level-filter">{t('discovery:records.level')}</label>
+        <select
+          id="level-filter"
+          value={filters.education_level || ''}
+          onChange={(e) => setParam('education_level', e.target.value || undefined)}
+          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.education_level ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
+        >
+          <option value="">{t('discovery:find.anyLevel')}</option>
+          {LEVELS.map((lvl) => <option key={lvl} value={lvl}>{t(`discovery:level.${lvl}`)}</option>)}
+        </select>
+
+        <Chip active={active('min_amount', 10000)} onClick={() => toggleFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
+        <Chip active={active('deadline_within_days', 30)} onClick={() => toggleFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
       </div>
 
+      {hasFilters && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          {filters.search && <Chip active onClick={() => { setSearchText(''); setParam('search', undefined); }}>{filters.search} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.eligible && <Chip active onClick={() => setParam('eligible', undefined)}>{t('discovery:find.eligibleForMe')} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.district && <Chip active onClick={() => setParam('district', undefined)}>{districtLabel(filters.district, i18n.language)} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.provider_id && <Chip active onClick={() => setParam('provider_id', undefined)}>{providers.find((p) => String(p.id) === String(filters.provider_id))?.name || filters.provider_id} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.education_level && <Chip active onClick={() => setParam('education_level', undefined)}>{t(`discovery:level.${filters.education_level}`)} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.min_amount && <Chip active onClick={() => setParam('min_amount', undefined)}>{t('discovery:find.minAmount', { amount: formatTaka(Number(filters.min_amount)) })} <Icon name="x" className="h-3 w-3" /></Chip>}
+          {filters.deadline_within_days && <Chip active onClick={() => setParam('deadline_within_days', undefined)}>{t('discovery:find.closing30')} <Icon name="x" className="h-3 w-3" /></Chip>}
+          <Chip onClick={clearAll}>{t('actions.clearAll')} <Icon name="x" className="h-3 w-3" /></Chip>
+        </div>
+      )}
+
       {error && <ErrorState error={error} onRetry={reload} />}
-      {!error && loading && !data && <SkeletonCards count={6} />}
-      {!error && data && items.length === 0 && (
+      {!error && !loading && data && items.length === 0 && (
         <EmptyState
           title={t('discovery:find.emptyTitle')}
           body={t('discovery:find.emptyBody')}
           action={<Button variant="outline" onClick={clearAll}>{t('discovery:find.resetFilters')}</Button>}
         />
       )}
-      {!error && items.length > 0 && (
-        <>
+      {!error && (items.length > 0 || loading) && (
+        <SkeletonHandoff loading={loading && items.length === 0} skeleton={<SkeletonCards count={6} variant="scholarship" />}>
           <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
             {items.map((p) => <ProgrammeCard key={p.id} program={p} view={view} />)}
           </div>
-          {data.total > items.length && (
+          {data && data.total > items.length && (
             <div className="mt-8 text-center">
-              <Button variant="outline" loading={loading} onClick={() => setLimit((l) => l + PAGE)}>
+              <Button variant="outline" loading={loading} onClick={() => setPaging({ key: filterKey, page: page + 1 })}>
                 {t('discovery:find.loadMore', { shown: formatNumber(items.length), total: formatNumber(data.total) })}
               </Button>
             </div>
           )}
-        </>
+        </SkeletonHandoff>
       )}
     </>
   );

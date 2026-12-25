@@ -23,9 +23,22 @@ rejected → re-upload (replace: true) → new document row, old one superseded
 | Service | With env keys | Without |
 |---|---|---|
 | Cloudinary | `upload-sign` returns presigned POST fields | returns `{ dev: true }`; register accepts `file_url` directly (blocked in production) |
-| Google Vision (`GOOGLE_VISION_API_KEY`) | REST `DOCUMENT_TEXT_DETECTION` + regex field parse | deterministic fields from the student's own profile — all values match, **unless the file name contains `mismatch`**, which perturbs one field so the confirm flow and admin mismatch queue can be demoed |
+| OCR (`OCR_PROVIDER`) | `tesseract` (default in `.env.example`, free local English + Bangla) or `vision` (`GOOGLE_VISION_API_KEY` REST `DOCUMENT_TEXT_DETECTION`) | dev only: deterministic fields from the student's own profile (`mismatch` in filename perturbs one field). In production, `dev` fallback is disabled and uploads go straight to manual review (`provider: 'none'`) |
 
 ---
+
+## Storage and reliability (updated 2026-12-25)
+
+- **Files are private.** Uploads are signed with `type=private` and `overwrite=false`, so a
+  file has no permanent public link and a verified file can't be replaced by re-using its
+  upload signature. Viewing a document returns a short-lived signed link (15 minutes) after
+  an ownership or role check. Ticket attachments store the document id, not a link.
+- **The server checks the stored file's size and type**, not only what the browser declared.
+- **No demo OCR in production.** With `NODE_ENV=production` and no OCR configured, uploads
+  skip OCR and go straight to manual review (a warning is logged at startup).
+- **Stuck documents recover.** A scheduler job retries OCR for documents left in
+  `processing` for 15 minutes, and after 60 minutes moves them to manual review
+  (`pending`, note `ocr_timeout_manual_review`).
 
 ## Student endpoints (role `student`)
 

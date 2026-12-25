@@ -50,17 +50,21 @@ export default function Waitlist() {
     }
   };
 
+  const closeConflict = () => {
+    setPromoting(null);
+    setReason('');
+  };
+
   const promote = async (row, forceReason) => {
     setBusy(true);
     try {
       await api(`/programs/${programId}/waitlist/${row.application_id}/promote`, { method: 'POST', body: forceReason ? { force_reason: forceReason } : {} });
       toast(t('review:waitlist.promoted', { name: displayName(row.student_name) }));
-      setPromoting(null);
-      setReason('');
+      closeConflict();
       reload(); program.reload();
     } catch (err) {
       if (err.code === 'DUPLICATE_AID') setPromoting({ row, conflict: err });
-      else { toast(err.message, 'bad'); setPromoting(null); }
+      else { toast(err.message, 'bad'); closeConflict(); }
     } finally {
       setBusy(false);
     }
@@ -83,7 +87,7 @@ export default function Waitlist() {
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cream font-display text-lg font-semibold">{formatNumber(r.position)}</span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{displayName(r.student_name)}</p>
-              <p className="text-xs text-muted">{t('review:waitlist.meta', { rank: formatNumber(r.rank ?? '—'), score: formatNumber(Number(r.score || 0), 1), date: formatDate(r.waitlisted_at) })}</p>
+              <p className="text-xs text-muted">{t('review:waitlist.meta', { rank: r.rank != null ? formatNumber(r.rank) : '—', score: formatNumber(Number(r.score || 0), 1), date: formatDate(r.waitlisted_at) })}</p>
             </div>
             {r.duplicate_aid && <Pill tone="warn" icon="alert">{t('review:queue.duplicate')}</Pill>}
             <div className="flex gap-1">
@@ -91,17 +95,17 @@ export default function Waitlist() {
               <Button size="sm" variant="ghost" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={t('review:waitlist.down')}><Icon name="arrowDown" /></Button>
             </div>
             <Button size="sm" variant="outline" to={`${base}/applicants/${r.application_id}`}>{t('actions.open')}</Button>
-            <Button size="sm" loading={busy && promoting?.row === r} onClick={() => { setPromoting({ row: r }); promote(r); }}>{t('review:waitlist.promote')}</Button>
+            <Button size="sm" disabled={busy} loading={busy && promoting?.row === r} onClick={() => { setReason(''); setPromoting({ row: r }); promote(r); }}>{t('review:waitlist.promote')}</Button>
           </Card>
         ))}
       </ol>
 
-      <Dialog open={Boolean(promoting?.conflict)} onClose={() => setPromoting(null)} icon="alert" tone="warn"
+      <Dialog open={Boolean(promoting?.conflict)} onClose={closeConflict} icon="alert" tone="warn"
         title={t('review:decide.conflictTitle', { name: displayName(promoting?.row?.student_name) })}
         footer={(
           <>
-            <Button variant="outline" onClick={() => setPromoting(null)}>{t('actions.cancel')}</Button>
-            <Button loading={busy} disabled={reason.trim().length < 3} onClick={() => promote(promoting.row, reason.trim())}>{t('review:waitlist.promote')}</Button>
+            <Button variant="outline" onClick={closeConflict}>{t('actions.cancel')}</Button>
+            <Button loading={busy} disabled={busy || reason.trim().length < 3} onClick={() => promote(promoting.row, reason.trim())}>{t('review:waitlist.promote')}</Button>
           </>
         )}>
         <p className="text-muted">{promoting?.conflict?.message}</p>

@@ -4,18 +4,50 @@
  *          toggle, Sign in / Apply now, and the dark footer. Used by Landing and
  *          the public donation pages.
  */
-import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
 import { Button, Logo, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
+import ErrorBoundary from '../components/ErrorBoundary.jsx';
+import { PageSpinner } from '../components/Feedback.jsx';
+
+function donorFooterLinks(role) {
+  if (role === 'donor') return { impact: '/donor/my-impact', receipts: '/donor/donations' };
+  if (role === 'provider') return { impact: '/provider/my-impact', receipts: '/provider/my-giving' };
+  if (role === 'admin') return { impact: '/admin/my-impact', receipts: '/admin/my-giving' };
+  if (role === 'student') return { impact: '/student/my-impact', receipts: '/student/donations' };
+  return { impact: '/login', receipts: '/login' };
+}
 
 export default function PublicLayout() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
+
+  // Scroll to hash anchors (e.g. /#impact) even when navigating from another route (#107).
+  useEffect(() => {
+    if (!location.hash) return undefined;
+    const id = location.hash.slice(1);
+    const tryScroll = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      }
+      return false;
+    };
+    if (tryScroll()) return undefined;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tryScroll() || tries >= 15) clearInterval(timer);
+    }, 60);
+    return () => clearInterval(timer);
+  }, [location.pathname, location.hash]);
 
   const links = [
     { to: '/student/scholarships', label: t('nav.scholarships') },
@@ -24,48 +56,100 @@ export default function PublicLayout() {
     { to: '/provider', label: t('nav.forProviders') },
   ];
 
+  const donorLinks = donorFooterLinks(user?.role);
+
+  const handleNavClick = (to) => () => {
+    setOpen(false);
+    if (to === '/#impact' && location.pathname === '/' && location.hash === '#impact') {
+      document.getElementById('impact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-cream/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3 md:px-8">
-          <Link to="/" aria-label="Alokdaar home"><Logo /></Link>
-          <nav className="hidden flex-1 justify-center gap-6 text-sm md:flex">
-            {links.map((l) => (
-              <NavLink key={l.to} to={l.to} className={({ isActive }) => cx('hover:text-leaf', isActive && l.to !== '/#impact' ? 'font-semibold' : 'text-forest/80')}>
-                {l.label}
-              </NavLink>
-            ))}
+      <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#141E17]/95 text-white backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:gap-6 md:px-8">
+          <Link to="/" aria-label={t('nav.homeAria')} className="shrink-0"><Logo dark /></Link>
+          <nav
+            className="hidden flex-1 justify-center md:flex"
+            aria-label={t('nav.primaryAria')}
+          >
+            <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1 text-sm">
+              {links.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  onClick={handleNavClick(l.to)}
+                  className={({ isActive }) => cx(
+                    'rounded-full px-3.5 py-1.5 text-[13px] transition-colors',
+                    isActive && l.to !== '/#impact'
+                      ? 'bg-white/15 font-semibold text-white'
+                      : 'text-white/75 hover:bg-white/[0.08] hover:text-amber-soft',
+                  )}
+                >
+                  {l.label}
+                </NavLink>
+              ))}
+            </div>
           </nav>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <LangToggle className="hidden sm:inline-flex" />
+            <LangToggle dark className="hidden sm:inline-flex" />
             {user ? (
-              <Button size="sm" to={homeFor(user.role)}>{t('nav.dashboard')}</Button>
+              <Button size="sm" variant="amber" to={homeFor(user.role)}>{t('nav.dashboard')}</Button>
             ) : (
               <>
-                <Button size="sm" variant="outline" to="/login" className="hidden sm:inline-flex">{t('nav.signIn')}</Button>
-                <Button size="sm" to="/register">{t('nav.applyNow')}</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  to="/login"
+                  className="hidden border border-white/20 text-white hover:border-white/40 hover:bg-white/10 sm:inline-flex"
+                >
+                  {t('nav.signIn')}
+                </Button>
+                <Button size="sm" variant="amber" to="/register">{t('nav.applyNow')}</Button>
               </>
             )}
-            <button type="button" className="rounded-full p-2 md:hidden" onClick={() => setOpen((o) => !o)} aria-label={t('nav.menu')} aria-expanded={open}>
+            <button
+              type="button"
+              className="rounded-full p-2 text-white/85 hover:bg-white/10 md:hidden"
+              onClick={() => setOpen((o) => !o)}
+              aria-label={t('nav.menu')}
+              aria-expanded={open}
+            >
               <Icon name={open ? 'x' : 'menu'} className="h-5 w-5" />
             </button>
           </div>
         </div>
         {open && (
-          <nav className="border-t border-line bg-cream px-4 py-3 md:hidden">
+          <nav className="border-t border-white/10 bg-forest-2 px-4 py-3 text-white/90 md:hidden">
             {links.map((l) => (
-              <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="block py-2 text-sm">{l.label}</Link>
+              <Link key={l.to} to={l.to} onClick={handleNavClick(l.to)} className="block rounded-lg px-2 py-2.5 text-sm hover:bg-white/10">
+                {l.label}
+              </Link>
             ))}
-            <div className="flex items-center gap-2 pt-2">
-              <LangToggle />
-              {!user && <Button size="sm" variant="outline" to="/login">{t('nav.signIn')}</Button>}
+            <div className="mt-2 flex items-center gap-2 border-t border-white/10 pt-3">
+              <LangToggle dark />
+              {!user && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  to="/login"
+                  className="border border-white/20 text-white hover:bg-white/10"
+                >
+                  {t('nav.signIn')}
+                </Button>
+              )}
             </div>
           </nav>
         )}
       </header>
 
-      <main className="flex-1">
-        <Outlet />
+      <main id="main-content" className="flex-1" tabIndex={-1}>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageSpinner />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <footer className="no-print bg-forest-2 text-white/80">
@@ -83,16 +167,22 @@ export default function PublicLayout() {
           <div className="text-xs">
             <p className="mb-2 font-semibold text-white">{t('footer.donors')}</p>
             <Link className="block py-1 hover:text-white" to="/donate">{t('footer.campaigns')}</Link>
-            <Link className="block py-1 hover:text-white" to="/student/my-impact">{t('nav.myImpact')}</Link>
-            <Link className="block py-1 hover:text-white" to="/student/donations">{t('footer.receipts')}</Link>
+            <Link className="block py-1 hover:text-white" to={donorLinks.impact}>{t('nav.myImpact')}</Link>
+            <Link className="block py-1 hover:text-white" to={donorLinks.receipts}>{t('footer.receipts')}</Link>
           </div>
-          <form className="text-xs" onSubmit={(e) => e.preventDefault()}>
-            <p className="mb-2 font-semibold text-white">{t('footer.stayInLight')}</p>
-            <div className="flex items-center rounded-full bg-white p-1">
-              <input type="email" aria-label={t('footer.emailPlaceholder')} placeholder={t('footer.emailPlaceholder')} className="min-w-0 flex-1 bg-transparent px-3 text-forest outline-none" />
-              <button type="submit" className="h-7 w-7 rounded-full bg-forest" aria-label={t('footer.subscribe')} />
-            </div>
-          </form>
+          <div className="text-xs">
+            <p className="mb-2 font-semibold text-white">{t('footer.helpTitle')}</p>
+            <p className="leading-relaxed text-white/75">{t('footer.helpBody')}</p>
+            {(!user || user.role === 'student') && (
+              <Link className="mt-2 inline-flex items-center gap-1.5 py-1 font-medium text-amber hover:underline" to="/student/assistant">
+                <Icon name="chat" className="h-3.5 w-3.5" />
+                {t('footer.helpLink')}
+              </Link>
+            )}
+            <a className="block py-1 text-white/80 hover:text-white" href="mailto:support@alokdaar.org">
+              support@alokdaar.org
+            </a>
+          </div>
         </div>
       </footer>
     </div>

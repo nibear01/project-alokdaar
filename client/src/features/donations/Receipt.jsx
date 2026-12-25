@@ -4,21 +4,33 @@
  * FR: FR-DN-05 (printable receipt + Download PDF)
  * FIGMA: R2-6 Printable receipt
  * API: GET /api/donations/:id/receipt (confirmed donations only)
- * PURPOSE: Print-ready receipt. "Download PDF" uses the browser's print dialog
- *          (Save as PDF); the print stylesheet hides the site chrome.
+ * PURPOSE: Receipt page. "Download PDF" fetches a real PDF from the server
+ *          (GET /api/donations/:id/receipt?format=pdf); "Print" still works.
  */
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Logo } from '../../common/components/ui.jsx';
-import { ErrorState, Skeleton } from '../../common/components/Feedback.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
+import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
+import sealImg from '../../assets/seal.png';
+import { useGivingPaths } from './donationUi.jsx';
 
 export default function Receipt() {
   const { id } = useParams();
   const { t } = useTranslation();
   const { data, error, loading, reload } = useApi(`/donations/${id}/receipt`);
+  const paths = useGivingPaths();
+  const toast = useToast();
+  const pdf = useProgressAction();
+  const download = () => pdf.run(
+    () => downloadFile(`/donations/${id}/receipt`, { format: 'pdf' }, `alokdaar-receipt-${data.receipt.receipt_no}.pdf`),
+    (err) => toast(err.message, 'bad'),
+  );
 
   if (error) return <div className="mx-auto max-w-xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-xl px-4 py-14"><Skeleton className="h-[480px]" /></div>;
@@ -36,8 +48,11 @@ export default function Receipt() {
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
       <div className="no-print mb-4 flex justify-between">
-        <Button variant="outline" size="sm" to="/student/donations"><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myDonations')}</Button>
-        <Button size="sm" onClick={() => window.print()}><Icon name="download" /> {t('donations:receipt.download')}</Button>
+        <Button variant="outline" size="sm" to={paths.donations}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myDonations')}</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => window.print()}><Icon name="print" /> {t('donations:receipt.print')}</Button>
+          <ProgressButton size="sm" icon="download" label={t('donations:receipt.download')} state={pdf.state} onClick={download} />
+        </div>
       </div>
       <Card className="p-8 print:border-0 print:shadow-none">
         <div className="flex items-start justify-between">
@@ -58,7 +73,14 @@ export default function Receipt() {
           <div className="flex justify-between"><span>{t('donations:checkout.tipLine')}</span><span>{formatTaka(r.tip_amount)}</span></div>
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>{t('donations:checkout.total')}</span><span>{formatTaka(r.total)}</span></div>
         </div>
-        <p className="mt-6 text-[11px] leading-relaxed text-muted">{t('donations:receipt.footer')}</p>
+        <div className="mt-6 flex items-center justify-between gap-6">
+          <p className="text-[11px] leading-relaxed text-muted">{t('donations:receipt.footer')}</p>
+          {/* Decorative: the band in the seal image is blank, so the name is set along it */}
+          <div className="relative h-28 w-28 shrink-0" aria-hidden>
+            <img src={sealImg} alt="" className="h-full w-full" />
+            <span className="absolute inset-0 grid -rotate-[10.8deg] place-items-center text-[11px] font-bold leading-none text-[#3B2A7E]">ALOKDAAR</span>
+          </div>
+        </div>
       </Card>
     </div>
   );

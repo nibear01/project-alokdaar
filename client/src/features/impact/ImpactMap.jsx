@@ -1,90 +1,154 @@
 /**
  * OWNER: Naved Abrar Nibir (22201025)
  * FEATURE: ④ Regional Impact Map
- * FR: FR-IM-01 (summary cards, metric tabs, programme/date filters, tile map,
+ * FR: FR-IM-01 (summary cards, metric tabs, programme/provider/date filters, Leaflet map,
  *     top districts, "where the need is unmet" → create campaign),
  *     FR-IM-02 (Bangla via the shared language toggle — district names + digits),
  *     FR-IM-03/04 (district panel, see DistrictPanel.jsx), FR-IM-05 (mobile layout),
  *     FR-IM-07 (loading / no data / error with table fallback + retry + CSV)
  * FIGMA: N2-1 Regional impact map (EN + Bangla) · N2-4 mobile · N2-5 states
- * API: GET /api/impact/summary (+ format=csv) · GET /api/programs
- * NOTE: the API reports funds *committed* (approved × amount) until disbursements
- *       flow through the ledger — the UI labels it that way so it never claims
- *       money moved that didn't.
+ *     FR-IM-08 (Leaflet map + heatmap layer, see LeafletMap.jsx)
+ * API: GET /api/impact/summary (+ format=csv) · GET /api/impact/districts/:d · GET /api/impact/providers
+ *      GET /api/programs
+ * NOTE: "Funds disbursed" is money actually paid out (disbursement ledger);
+ *       "Funds committed" is approved awards (approved × amount per student).
  */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Chip, Input, PageHeader, Select, StatCard, Tabs, cx } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import SegmentedControl from '../../common/components/SegmentedControl.jsx';
 import { formatNumber, formatTaka, formatTakaShort, localDigits } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
-import DistrictMap, { DISTRICT_SHAPES, Legend, MapAttribution } from './DistrictMap.jsx';
+import { DISTRICT_SHAPES } from './DistrictMap.jsx';
 import DistrictPanel from './DistrictPanel.jsx';
+import LeafletMap, { normName, upazilaKey } from './LeafletMap.jsx';
 
-const METRICS = ['funds_committed', 'students_supported', 'unfunded_eligible', 'funds_raised'];
-const MONEY = new Set(['funds_committed', 'funds_raised']);
-const toIso = (d, end) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`).toISOString() : undefined);
-const norm = (s) => String(s || '').trim().toLowerCase();
+const METRICS = ['funds_disbursed', 'funds_committed', 'students_supported', 'unfunded_eligible', 'funds_raised'];
+const MONEY = new Set(['funds_disbursed', 'funds_committed', 'funds_raised']);
+// Date boxes are Bangladesh calendar days.
+const toIso = (d, end) => (d ? `${d}T${end ? '23:59:59' : '00:00:00'}+06:00` : undefined);
+const HOTSPOTS = 3;
 
 export default function ImpactMap() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const { user } = useAuth();
   const base = user.role === 'admin' ? '/admin' : '/provider';
-  const [metric, setMetric] = useState('funds_committed');
+  const isAdmin = user.role === 'admin';
+  const [metric, setMetric] = useState('students_supported');
+  const [mode, setMode] = useState('both');
   const [programId, setProgramId] = useState('');
+  const [providerId, setProviderId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [view, setView] = useState('map');
   const [selected, setSelected] = useState(null);
-  const query = { program_id: programId || undefined, from: toIso(from), to: toIso(to, true) };
-  const { data, error, loading, reload } = useApi('/impact/summary', query);
+  const badRange = Boolean(from && to && from > to);
+  const query = {
+    program_id: programId || undefined,
+    provider_id: isAdmin && providerId ? providerId : undefined,
+    from: toIso(from),
+    to: toIso(to, true),
+  };
+  const { data, error, loading, reload } = useApi(badRange ? null : '/impact/summary', query);
   const programs = useApi('/programs', { mine: user.role === 'provider' ? 'true' : undefined, limit: 100 });
+  const providers = useApi(isAdmin ? '/impact/providers' : null);
+  const detail = useApi(!badRange && selected ? `/impact/districts/${encodeURIComponent(selected)}` : null, query);
+  const programOptions = (programs.data?.programs || []).filter((p) => !providerId || String(p.provider_id) === String(providerId));
+  const select = useCallback((d) => setSelected(d || null), []);
 
   const rows = data?.by_district || [];
-  const known = rows.filter((r) => r.district && r.district !== 'Unknown');
+  const known = rows.filter((r) => r.district && normName(r.district) !== 'unknown');
   const fmt = (v) => (MONEY.has(metric) ? formatTaka(v) : formatNumber(v));
-  const values = useMemo(() => new Map(known.map((r) => [norm(r.district), Number(r[metric] || 0)])), [known, metric]);
+  const values = useMemo(() => {
+    const m = new Map();
+    for (const r of known) {
+      const k = normName(r.district);
+      m.set(k, (m.get(k) || 0) + Number(r[metric] || 0));
+    }
+    return m;
+  }, [known, metric]);
   const total = (k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
-  const reached = known.filter((r) => Number(r.students_supported) > 0 || Number(r.donations) > 0).length;
+  const reached = known.filter((r) => Number(r.students_supported) > 0 || Number(r.donations) > 0 || Number(r.funds_disbursed) > 0).length;
   const top = [...known].sort((a, b) => Number(b[metric]) - Number(a[metric])).filter((r) => Number(r[metric]) > 0).slice(0, 5);
-  const neediest = [...known].sort((a, b) => Number(b.unfunded_eligible) - Number(a.unfunded_eligible))[0];
-  const empty = !loading && !error && rows.every((r) => !Number(r.students_supported) && !Number(r.unfunded_eligible) && !Number(r.funds_raised));
-  const selectedRow = known.find((r) => norm(r.district) === norm(selected));
-  const unmapped = rows.filter((r) => !DISTRICT_SHAPES.some(([name]) => norm(name) === norm(r.district)));
+  const byNeed = [...known].sort((a, b) => Number(b.unfunded_eligible) - Number(a.unfunded_eligible));
+  const neediest = byNeed[0];
+  const hotspots = useMemo(() => byNeed.filter((r) => Number(r.unfunded_eligible) > 0).slice(0, HOTSPOTS).map((r) => r.district), [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const matchedDetailData = detail.data && normName(detail.data.district) === normName(selected) ? detail.data : null;
+  const panelDetail = useMemo(
+    () => ({
+      ...detail,
+      data: matchedDetailData,
+      loading: !badRange && (detail.loading || (Boolean(selected) && !matchedDetailData && !detail.error)),
+    }),
+    [badRange, detail, matchedDetailData, selected],
+  );
+  const upazilaValues = useMemo(() => {
+    const m = new Map();
+    for (const u of matchedDetailData?.upazilas || []) {
+      if (u[metric] === undefined) continue;
+      const k = upazilaKey(u.upazila, selected);
+      m.set(k, (m.get(k) || 0) + Number(u[metric] || 0));
+    }
+    return m;
+  }, [matchedDetailData, metric, selected]);
+  const empty = !loading && !error && !badRange && rows.every((r) => (
+    !Number(r.students_supported)
+    && !Number(r.unfunded_eligible)
+    && !Number(r.funds_raised)
+    && !Number(r.funds_disbursed)
+    && !Number(r.funds_committed)
+  ));
+  const selectedRow = rows.find((r) => normName(r.district) === normName(selected));
+  const unmapped = rows.filter((r) => !DISTRICT_SHAPES.some(([name]) => normName(name) === normName(r.district)));
 
-  const exportCsv = async () => {
-    try { await downloadFile('/impact/summary', { ...query, format: 'csv' }, 'impact-by-district.csv'); } catch (err) { toast(err.message, 'bad'); }
+  const csv = useProgressAction();
+  const exportCsv = () => {
+    if (badRange) return;
+    csv.run(
+      () => downloadFile('/impact/summary', { ...query, format: 'csv' }, 'impact-by-district.csv'),
+      (err) => toast(err.message, 'bad'),
+    );
   };
-  const resetFilters = () => { setProgramId(''); setFrom(''); setTo(''); };
+  const resetFilters = () => { setProgramId(''); setProviderId(''); setFrom(''); setTo(''); };
 
   return (
     <>
       <PageHeader title={t('impact:title')} subtitle={t('impact:subtitle')}
-        actions={<Button variant="outline" size="sm" onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
+        actions={<ProgressButton variant="outline" size="sm" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} disabled={badRange} />} />
 
       {/* Filters */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
+        {isAdmin && (
+          <Select aria-label={t('impact:filters.provider')} value={providerId} onChange={(e) => { setProviderId(e.target.value); setProgramId(''); }} className="w-auto max-w-xs rounded-full py-2 text-xs">
+            <option value="">{t('impact:filters.allProviders')}</option>
+            {(providers.data?.providers || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        )}
         <Select aria-label={t('impact:filters.programme')} value={programId} onChange={(e) => setProgramId(e.target.value)} className="w-auto max-w-xs rounded-full py-2 text-xs">
           <option value="">{t('impact:filters.allProgrammes')}</option>
-          {(programs.data?.programs || []).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          {programOptions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
         </Select>
         <label className="flex items-center gap-1 text-xs text-muted">{t('impact:filters.from')}
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-auto rounded-full py-1.5 text-xs" /></label>
         <label className="flex items-center gap-1 text-xs text-muted">{t('impact:filters.to')}
           <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-auto rounded-full py-1.5 text-xs" /></label>
-        {(programId || from || to) && <Chip onClick={resetFilters}>{t('actions.reset')} <Icon name="x" className="h-3 w-3" /></Chip>}
+        {badRange && <span className="text-xs text-danger">{t('impact:filters.badRange')}</span>}
+        {(programId || providerId || from || to) && <Chip onClick={resetFilters}>{t('actions.reset')} <Icon name="x" className="h-3 w-3" /></Chip>}
       </div>
 
       {/* Summary cards */}
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {loading && !data ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />) : (
           <>
-            <StatCard label={t('impact:metric.funds_committed')} value={formatTakaShort(total('funds_committed'))} hint={t('impact:cards.committedHint')} />
+            <StatCard label={t('impact:metric.funds_disbursed')} value={formatTakaShort(total('funds_disbursed'))} hint={t('impact:cards.disbursedHint', { amount: formatTakaShort(total('funds_committed')) })} />
             <StatCard label={t('impact:metric.students_supported')} value={formatNumber(total('students_supported'))} hint={t('impact:cards.raisedHint', { amount: formatTakaShort(total('funds_raised')) })} />
             <StatCard label={t('impact:cards.reached')} value={t('impact:cards.ofDistricts', { n: localDigits(reached) })} />
             <StatCard label={t('impact:metric.unfunded_eligible')} value={formatNumber(total('unfunded_eligible'))} hintTone="warn"
@@ -97,24 +161,30 @@ export default function ImpactMap() {
         <Card className="p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Tabs value={metric} onChange={setMetric} tabs={METRICS.map((m) => ({ value: m, label: t(`impact:metric.${m}`) }))} className="min-w-0 max-w-full border-0" />
-            <div className="flex rounded-full border border-line p-0.5" role="group" aria-label={t('impact:view.label')}>
-              {['map', 'table'].map((v) => (
-                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-                  className={cx('flex items-center gap-1 rounded-full px-3 py-1 text-xs', view === v ? 'bg-sage-soft font-semibold' : 'text-muted')}>
-                  <Icon name={v === 'map' ? 'map' : 'list'} className="h-3.5 w-3.5" /> {t(`impact:view.${v}`)}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={view}
+              onChange={setView}
+              ariaLabel={t('impact:view.label')}
+              options={['map', 'table'].map((v) => ({
+                value: v,
+                label: (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name={v === 'map' ? 'map' : 'list'} className="h-3.5 w-3.5" />
+                    {t(`impact:view.${v}`)}
+                  </span>
+                ),
+              }))}
+            />
           </div>
           <h2 className="mb-4 font-semibold">{t('impact:mapTitle', { metric: t(`impact:metric.${metric}`) })}</h2>
 
           {error && (
             <ErrorState error={error} onRetry={reload}>
-              <Button variant="outline" onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>
+              <ProgressButton variant="outline" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} disabled={badRange} />
             </ErrorState>
           )}
           {!error && loading && !data && (
-            <div aria-busy="true"><DistrictMap loading /></div>
+            <Skeleton className="h-[460px] md:h-[560px]" aria-busy="true" />
           )}
           {!error && empty && (
             <EmptyState icon="map" title={t('impact:empty.title')} body={t('impact:empty.body')}
@@ -122,13 +192,19 @@ export default function ImpactMap() {
           )}
           {!error && data && !empty && view === 'map' && (
             <>
-              <DistrictMap values={values} selected={selected} onSelect={(d) => setSelected((s) => (norm(s) === norm(d) ? null : d))} formatValue={fmt} />
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                <Legend />
-                <p className="text-[11px] text-muted">{t('impact:legend.note')}</p>
-              </div>
-              <MapAttribution className="mt-1 text-right" />
-              {unmapped.length > 0 && <p className="mt-2 text-[11px] text-muted">{t('impact:legend.unmapped', { n: localDigits(unmapped.length), list: unmapped.map((r) => r.district).join(', ') })}</p>}
+              <LeafletMap
+                values={values}
+                upazilaValues={upazilaValues}
+                mode={mode}
+                onModeChange={setMode}
+                need={metric === 'unfunded_eligible'}
+                selected={selected}
+                onSelect={select}
+                formatValue={fmt}
+                hotspots={hotspots}
+              />
+              <p className="mt-2 text-xs text-muted">{t('impact:map.hint')}</p>
+              {unmapped.length > 0 && <p className="mt-2 text-xs text-muted">{t('impact:legend.unmapped', { n: localDigits(unmapped.length), list: unmapped.map((r) => (normName(r.district) === 'unknown' ? t('impact:panel.unknown') : r.district)).join(', ') })}</p>}
             </>
           )}
           {!error && data && !empty && view === 'table' && (
@@ -136,12 +212,25 @@ export default function ImpactMap() {
               <table className="w-full min-w-[560px] text-sm">
                 <thead><tr className="label-caps text-left"><th className="py-2">{t('impact:table.district')}</th>{METRICS.map((m) => <th key={m} className="text-right">{t(`impact:metric.${m}`)}</th>)}</tr></thead>
                 <tbody className="divide-y divide-line">
-                  {[...rows].sort((a, b) => Number(b[metric]) - Number(a[metric])).map((r) => (
-                    <tr key={r.district} className={cx('cursor-pointer hover:bg-cream', norm(selected) === norm(r.district) && 'bg-sage-soft/50')} onClick={() => setSelected(r.district)}>
-                      <td className="py-2 font-medium">{districtLabel(r.district, i18n.language)}</td>
-                      {METRICS.map((m) => <td key={m} className="text-right">{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
-                    </tr>
-                  ))}
+                  {[...rows].sort((a, b) => Number(b[metric]) - Number(a[metric])).map((r) => {
+                    const activeRow = normName(selected) === normName(r.district);
+                    const dName = normName(r.district) === 'unknown' ? t('impact:panel.unknown') : districtLabel(r.district, i18n.language);
+                    return (
+                      <tr key={r.district} className={cx('hover:bg-cream', activeRow && 'bg-sage-soft/50')}>
+                        <td className="py-2 font-medium">
+                          <button
+                            type="button"
+                            aria-pressed={activeRow}
+                            onClick={() => setSelected(r.district)}
+                            className="text-left hover:underline"
+                          >
+                            {dName}
+                          </button>
+                        </td>
+                        {METRICS.map((m) => <td key={m} className="text-right tabular-nums">{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -150,7 +239,7 @@ export default function ImpactMap() {
 
         <div className="space-y-5">
           {selected ? (
-            <DistrictPanel key={selected} district={selected} row={selectedRow} base={base} canCreate={user.role === 'provider'} onClose={() => setSelected(null)} />
+            <DistrictPanel key={selected} district={selected} row={selectedRow} detail={panelDetail} base={base} canCreate={user.role === 'provider'} onClose={() => setSelected(null)} />
           ) : (
             <Card className="p-5">
               <h2 className="text-lg font-semibold">{t('impact:top')}</h2>

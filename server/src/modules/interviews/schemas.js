@@ -1,19 +1,28 @@
 import { z } from 'zod';
 
-/** Weekly slot template — FR-RS-06 weekly slot picker */
+/**
+ * Weekly slot template — FR-RS-06 weekly slot picker. One slot = one interview:
+ * day + start (Dhaka wall-clock time) + length. The end is computed by the service;
+ * an end_time sent by older clients is ignored.
+ */
+/** Interview lengths a provider can pick for a slot (the form offers exactly these). */
+export const SLOT_LENGTHS = [15, 20, 30, 45, 60];
+
 export const slotCreateSchema = z.object({
   weekday: z.number().int().min(0).max(6),
-  start_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'HH:MM or HH:MM:SS'),
-  end_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'HH:MM or HH:MM:SS'),
-  duration_minutes: z.number().int().min(5).max(480).default(30),
-}).refine((v) => v.end_time > v.start_time, {
-  message: 'end_time must be after start_time',
-  path: ['end_time'],
+  start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'HH:MM'),
+  duration_minutes: z.number().int().default(30)
+    .refine((n) => SLOT_LENGTHS.includes(n), `Pick one of ${SLOT_LENGTHS.join(', ')} minutes`),
 });
 
 export const slotQuerySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
+  exclude_id: z.coerce.number().int().positive().optional(),
+  excludeId: z.coerce.number().int().positive().optional(),
+  student_id: z.coerce.number().int().positive().optional(),
+  studentId: z.coerce.number().int().positive().optional(),
+  application_id: z.coerce.number().int().positive().optional(),
 });
 
 /** New interview form — direct datetime (picked from expanded weekly slots) */
@@ -21,14 +30,14 @@ export const interviewCreateSchema = z.object({
   slot_start: z.string().datetime({ offset: true }),
   duration_minutes: z.number().int().min(5).max(480).optional(),
   mode: z.enum(['online', 'in_person', 'phone']).default('online'),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
 });
 
 export const rescheduleSchema = z.object({
   slot_start: z.string().datetime({ offset: true }),
   duration_minutes: z.number().int().min(5).max(480).optional(),
   mode: z.enum(['online', 'in_person', 'phone']).optional(),
-  notes: z.string().trim().max(2000).optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
 });
 
 /** FR-RS-09 student asks for another slot */

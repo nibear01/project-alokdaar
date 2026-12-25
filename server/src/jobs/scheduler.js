@@ -1,10 +1,13 @@
 import { getClient, query } from '../config/db.js';
 import { notify } from '../lib/notify.js';
+import { sendRecurringReminders, reconcilePendingShurjopay } from '../modules/donations/service.js';
+import { sweepStuckProcessing } from '../modules/documents/service.js';
 
 /**
  * In-process scheduler (ARCHITECTURE §9: "Render worker or in-process scheduler").
  * Runs every 15 minutes; each job is independent and failure-isolated. Reminder
- * jobs dedupe through notify({ dedupHours }), so a restart never double-sends.
+ * jobs dedupe through notify({ dedupHours }), so a restart never double-sends;
+ * a lease in job_runs makes only one server copy run each round (claimSchedulerLease).
  * Disable with JOBS_ENABLED=false (tests, one-off scripts).
  */
 
@@ -102,9 +105,57 @@ export async function rejectedDocumentReminders() {
   return sent;
 }
 
-const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders];
+/** Monthly gifts that fell due get a "pay this month" reminder (FR-DN-06). */
+async function monthlyDonationReminders() {
+  const { sent } = await sendRecurringReminders();
+  return sent;
+}
+
+/** Reconcile pending ShurjoPay donations whose donor closed the tab before redirect (FR-DN-09). */
+async function reconcileShurjopayDonations() {
+  const { confirmed } = await reconcilePendingShurjopay();
+  return confirmed;
+}
+
+/** Recover documents stuck in 'processing' after an OCR crash or server restart (FR-DV-02). */
+async function sweepStuckDocuments() {
+  const { recovered } = await sweepStuckProcessing();
+  return recovered;
+}
+
+const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders, reconcileShurjopayDonations, sweepStuckDocuments];
+
+/**
+ * Only one server copy runs the jobs per round. Every copy has its own timer, so with
+ * 2+ copies on Render they'd all run the same jobs. The first copy to tick claims a
+ * lease row in job_runs; the others see it was claimed less than LEASE_MIN minutes ago
+ * and skip. If that copy dies, another one claims the lease on its next tick.
+ *
+ * A lease row (not pg_advisory_lock) on purpose: advisory locks belong to one DB
+ * session, and Neon's pooled URL doesn't keep a session between queries.
+ * LEASE_MIN < the 15-min interval so the claiming copy always gets the next round.
+ */
+const LEASE_NAME = '__scheduler_lease';
+const LEASE_MIN = 10;
+
+export async function claimSchedulerLease(name = LEASE_NAME) {
+  const { rows } = await query(
+    `INSERT INTO job_runs (name, last_run_at) VALUES ($1, now())
+     ON CONFLICT (name) DO UPDATE SET last_run_at = now()
+       WHERE job_runs.last_run_at < now() - make_interval(mins => $2)
+     RETURNING name`,
+    [name, LEASE_MIN],
+  );
+  return rows.length === 1;
+}
 
 async function tick() {
+  try {
+    if (!(await claimSchedulerLease())) return; // another copy ran this round
+  } catch (err) {
+    console.error('[jobs] could not claim the scheduler lease:', err.message);
+    return;
+  }
   for (const job of JOBS) {
     try {
       const result = await job();
@@ -129,6 +180,6 @@ export function startJobs() {
   setTimeout(tick, STARTUP_DELAY_MS);
   const handle = setInterval(tick, INTERVAL_MS);
   handle.unref?.(); // never keep the process alive on its own
-  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders');
+  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders, monthly gift reminders, ShurjoPay reconcile');
   return handle;
 }

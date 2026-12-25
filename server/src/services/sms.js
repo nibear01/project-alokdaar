@@ -22,27 +22,34 @@ export function isConfigured() {
 /** Normalize Bangladeshi numbers to 8801XXXXXXXXX; leaves other formats as digits. */
 export function normalizePhone(raw) {
   const digits = String(raw || '').replace(/[^\d]/g, '');
+  if (digits.startsWith('008801') && digits.length === 15) return digits.slice(2);
   if (digits.startsWith('8801') && digits.length === 13) return digits;
   if (digits.startsWith('01') && digits.length === 11) return `88${digits}`;
   if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
   return digits;
 }
 
-/** True when two raw numbers refer to the same subscriber (compare last 10 digits). */
+/** True when two raw numbers refer to the same subscriber (full normalized match). */
 export function samePhone(a, b) {
-  const ta = normalizePhone(a).slice(-10);
-  const tb = normalizePhone(b).slice(-10);
-  return ta.length === 10 && ta === tb;
+  const na = normalizePhone(a);
+  const nb = normalizePhone(b);
+  return na.length >= 10 && na === nb;
 }
 
 async function sendBulkSmsBd(to, body) {
-  const url = new URL('http://bulksmsbd.net/api/smsapi');
-  url.searchParams.set('api_key', process.env.BULKSMSBD_API_KEY);
-  url.searchParams.set('type', 'text');
-  url.searchParams.set('senderid', process.env.BULKSMSBD_SENDER_ID);
-  url.searchParams.set('number', to);
-  url.searchParams.set('message', body);
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const params = new URLSearchParams({
+    api_key: process.env.BULKSMSBD_API_KEY,
+    type: 'text',
+    senderid: process.env.BULKSMSBD_SENDER_ID,
+    number: to,
+    message: body,
+  });
+  const res = await fetch('https://bulksmsbd.net/api/smsapi', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params,
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!res.ok) throw new Error(`BulkSMSBD HTTP ${res.status}`);
   return { provider: 'bulksmsbd', response: await res.text() };
 }

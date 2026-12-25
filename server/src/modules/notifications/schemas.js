@@ -3,6 +3,7 @@ import { z } from 'zod';
 /** GET /api/notifications */
 export const listQuerySchema = z.object({
   unread: z.enum(['true', 'false']).optional(),
+  category: z.enum(['applications', 'interviews', 'documents', 'money', 'support', 'other']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -46,3 +47,8 @@ export function validate(schema, data) {
   }
   return result.data;
 }
+
+/** GET /api/notifications/poll?after=<id> */
+export const pollQuerySchema = z.object({
+  after: z.coerce.number().int().min(0).optional(),
+});

@@ -4,16 +4,18 @@
  * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
  *          Also registers the feature's translations (namespace `discovery`).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import FindScholarships from './FindScholarships.jsx';
-import Bookmarks from './Bookmarks.jsx';
-import ProgrammeDetail from './ProgrammeDetail.jsx';
-import ApplyWizard from './ApplyWizard.jsx';
-import MyApplications from './MyApplications.jsx';
-import ApplicationDetail from './ApplicationDetail.jsx';
-import MyRecords from './records/MyRecords.jsx';
+
+const FindScholarships = lazy(() => import('./FindScholarships.jsx'));
+const Bookmarks = lazy(() => import('./Bookmarks.jsx'));
+const ProgrammeDetail = lazy(() => import('./ProgrammeDetail.jsx'));
+const ApplyWizard = lazy(() => import('./ApplyWizard.jsx'));
+const MyApplications = lazy(() => import('./MyApplications.jsx'));
+const ApplicationDetail = lazy(() => import('./ApplicationDetail.jsx'));
+const MyRecords = lazy(() => import('./records/MyRecords.jsx'));
 
 registerLocales('discovery', en, bn);
 

@@ -24,9 +24,10 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
     total_amount: String(total),
     currency: 'BDT',
     tran_id: tranId,
-    success_url: process.env.SSLCOMMERZ_SUCCESS_URL || `${app}/donate/result?state=success`,
-    fail_url: process.env.SSLCOMMERZ_FAIL_URL || `${app}/donate/result?state=failed`,
-    cancel_url: process.env.SSLCOMMERZ_CANCEL_URL || `${app}/donate/result?state=cancelled`,
+    // The donor's browser comes back here (form POST); the server validates and redirects to the status page.
+    success_url: process.env.SSLCOMMERZ_SUCCESS_URL || `${app}/api/donations/sslcommerz/return`,
+    fail_url: process.env.SSLCOMMERZ_FAIL_URL || `${app}/api/donations/sslcommerz/return`,
+    cancel_url: process.env.SSLCOMMERZ_CANCEL_URL || `${app}/api/donations/sslcommerz/return`,
     ipn_url: `${app}/api/donations/ipn`,
     product_name: purpose,
     product_category: 'donation',
@@ -66,4 +67,21 @@ export async function validateIpn(valId) {
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`SSLCommerz validator HTTP ${res.status}`);
   return res.json();
+}
+
+/**
+ * Server-to-server lookup of a transaction by our tran_id (SSLCommerz "Transaction
+ * Query" API). Used to check a FAILED/CANCELLED IPN before believing it.
+ * @returns the gateway's records for this tran_id: [{ status, val_id, amount, ... }]
+ */
+export async function queryByTranId(tranId) {
+  const url = new URL(`${baseUrl()}/validator/api/merchantTransIDvalidationAPI.php`);
+  url.searchParams.set('tran_id', tranId);
+  url.searchParams.set('store_id', process.env.SSLCOMMERZ_STORE_ID);
+  url.searchParams.set('store_passwd', process.env.SSLCOMMERZ_STORE_PASSWORD);
+  url.searchParams.set('format', 'json');
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`SSLCommerz transaction query HTTP ${res.status}`);
+  const body = await res.json();
+  return Array.isArray(body.element) ? body.element : [];
 }

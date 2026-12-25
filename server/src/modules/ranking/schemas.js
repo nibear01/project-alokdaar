@@ -19,6 +19,8 @@ export const scoringSchema = z
     max_cgpa: z.number().positive().max(10).optional(),
     need_reference_income: z.number().positive().max(10000000).optional(),
     attendance_max: z.number().positive().max(1000).optional(),
+    dependency_max: z.number().min(2).max(30).optional(),
+    need_income_share: z.number().min(0).max(1).optional(),
   })
   .strict();
 

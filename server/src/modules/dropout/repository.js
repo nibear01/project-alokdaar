@@ -1,18 +1,29 @@
 import { query } from '../../config/db.js';
 
-/** Scoring inputs for every student with at least one academic record. */
-export async function scoringInputs(studentId) {
+/** A provider only follows up their own scholars: students approved on one of their programmes. */
+const OWN_SCHOLAR = (studentCol, providerParam) => `EXISTS (
+  SELECT 1 FROM applications a JOIN programs p ON p.id = a.program_id
+  WHERE a.student_id = ${studentCol} AND p.provider_id = ${providerParam} AND a.status = 'approved')`;
+
+/** Scoring inputs for every student with at least one academic record (optionally scoped). */
+export async function scoringInputs(arg = {}) {
+  const { studentId, providerId } = typeof arg === 'object' && arg !== null ? arg : { studentId: arg };
+  const where = [];
   const params = [];
-  let filter = '';
   if (studentId) {
     params.push(studentId);
-    filter = `WHERE ar.student_id = $1`;
+    where.push(`ar.student_id = $${params.length}`);
   }
+  if (providerId) {
+    params.push(providerId);
+    where.push(OWN_SCHOLAR('ar.student_id', `$${params.length}`));
+  }
+  const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const { rows } = await query(
     `SELECT ar.student_id,
-            jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa,
+            jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
                                          'attendance_pct', ar.attendance_pct)
-                      ORDER BY ar.term) AS academic,
+                      ORDER BY academic_term_key(ar.term), ar.created_at) AS academic,
             (SELECT to_jsonb(lh) FROM latest_household lh
               WHERE lh.student_id = ar.student_id) AS household
      FROM academic_records ar
@@ -35,9 +46,36 @@ export async function upsertCase(studentId, { score, level, factors }) {
   return rows[0];
 }
 
-export async function listCases({ level, status, page, limit }) {
+export async function isProviderScholar(providerId, studentId) {
+  const { rows } = await query(`SELECT ${OWN_SCHOLAR('$2', '$1')} AS ok`, [providerId, studentId]);
+  return rows[0].ok;
+}
+
+/** Unfiltered risk counts by level, scoped to a provider's scholars when providerId is set. */
+export async function levelCounts(providerId) {
+  const params = [];
+  const where = [];
+  if (providerId) {
+    params.push(providerId);
+    where.push(OWN_SCHOLAR('c.student_id', `$${params.length}`));
+  }
+  const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const { rows } = await query(
+    `SELECT
+       count(*) FILTER (WHERE c.level = 'high')::int AS high,
+       count(*) FILTER (WHERE c.level = 'medium')::int AS medium,
+       count(*) FILTER (WHERE c.level = 'low')::int AS low
+     FROM dropout_cases c
+     ${filter}`,
+    params,
+  );
+  return rows[0] || { high: 0, medium: 0, low: 0 };
+}
+
+export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
   const params = [];
+  if (providerId) { params.push(providerId); where.push(OWN_SCHOLAR('c.student_id', `$${params.length}`)); }
   if (level) { params.push(level); where.push(`c.level = $${params.length}::dropout_level`); }
   if (status) { params.push(status); where.push(`c.status = $${params.length}::dropout_case_status`); }
   params.push(limit, (page - 1) * limit);
@@ -60,8 +98,8 @@ export async function caseDetail(id) {
   const { rows } = await query(
     `SELECT c.*, u.name AS student_name, u.email AS student_email,
             sp.district, sp.upazila, sp.education_level,
-            (SELECT jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa,
-                    'attendance_pct', ar.attendance_pct) ORDER BY ar.term)
+            (SELECT jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
+                    'attendance_pct', ar.attendance_pct) ORDER BY academic_term_key(ar.term), ar.created_at)
              FROM academic_records ar WHERE ar.student_id = c.student_id) AS academic_trend,
             (SELECT to_jsonb(lh) FROM latest_household lh WHERE lh.student_id = c.student_id) AS household
      FROM dropout_cases c
