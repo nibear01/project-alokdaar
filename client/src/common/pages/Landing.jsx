@@ -867,20 +867,30 @@ export default function Landing({ extraSections = [] }) {
           <div>
             <h1 className="text-4xl font-bold leading-[1.06] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[3.5rem]">
               {t('landing.headline1')}
-              <span className="relative mt-1 inline-block text-amber-soft">
+              <span className="relative isolate mt-1 inline-block text-amber-soft">
                 {t('landing.headline2')}
-                {/* Subtle animated hand-drawn amber brush accent */}
+                {/* Hand-drawn curve that glows like the sun on the horizon */}
+                <span className="sun-halo" aria-hidden />
                 <svg
-                  className="pointer-events-none absolute -bottom-2 left-0 h-3 w-48 max-w-full text-amber"
+                  className="sun-curve pointer-events-none absolute -bottom-2 left-0 h-3 w-48 max-w-full overflow-visible"
                   viewBox="0 0 220 14"
                   fill="none"
                   preserveAspectRatio="none"
                   aria-hidden
                 >
+                  <defs>
+                    <linearGradient id="sun-curve-fill" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                      <stop offset="0" stopColor="#F0A020" />
+                      <stop offset="0.3" stopColor="#FFCB45" />
+                      <stop offset="0.5" stopColor="#FFF6D0" />
+                      <stop offset="0.7" stopColor="#FFCB45" />
+                      <stop offset="1" stopColor="#F0A020" />
+                    </linearGradient>
+                  </defs>
                   <path
                     d="M3 10.5C58 3.5 148 2.5 217 8.5"
                     pathLength="1"
-                    stroke="currentColor"
+                    stroke="url(#sun-curve-fill)"
                     strokeWidth="4.5"
                     strokeLinecap="round"
                     className="draw-stroke"
