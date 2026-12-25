@@ -24,12 +24,15 @@ const FIELD_LABELS = {
  */
 export function provider() {
   const p = (process.env.OCR_PROVIDER || '').trim().toLowerCase();
-  if (['vision', 'tesseract', 'dev'].includes(p)) return p;
-  return process.env.GOOGLE_VISION_API_KEY ? 'vision' : 'dev';
+  if (p === 'vision' || p === 'tesseract') return p;
+  if (p === 'dev') return process.env.NODE_ENV === 'production' ? 'none' : 'dev';
+  if (process.env.GOOGLE_VISION_API_KEY) return 'vision';
+  return process.env.NODE_ENV === 'production' ? 'none' : 'dev';
 }
 
 export function isConfigured() {
-  return provider() !== 'dev';
+  const p = provider();
+  return p !== 'dev' && p !== 'none';
 }
 
 /* ── Tesseract (local) ─────────────────────────────────────────────── */
@@ -151,7 +154,12 @@ async function readPages(urls, readOne) {
 
 /** Warm the local engine at startup so the first upload isn't slow (no-op otherwise). */
 export function warmUp() {
-  if (provider() !== 'tesseract') return;
+  const p = provider();
+  if (p === 'none') {
+    console.warn('[ocr] OCR is not configured in production (dev fallback is disabled) — uploads will go straight to manual review.');
+    return;
+  }
+  if (p !== 'tesseract') return;
   tesseractWorker()
     .then(() => console.log('[ocr] tesseract ready (eng+ben)'))
     .catch((e) => console.warn('[ocr] tesseract failed to load:', e.message));
@@ -402,6 +410,9 @@ export async function extract({ kind, fileUrl, fileUrls, fileName, profile }) {
   if (engine === 'tesseract' && realFile) {
     const text = await readPages(urls, tesseractText);
     return { provider: 'tesseract', fields: parseFields(kind, text), text };
+  }
+  if (engine === 'none') {
+    return { provider: 'none', fields: {} };
   }
   return { provider: 'dev', fields: devExtract(kind, fileName, profile) };
 }

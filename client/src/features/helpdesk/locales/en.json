@@ -102,6 +102,7 @@
     "send": "Send reply",
     "saveNote": "Save note",
     "sent": "Reply sent",
+    "fileGone": "replaced or deleted",
     "noteSaved": "Internal note saved",
     "reopenNote": "Replying will reopen this ticket.",
     "closedNote": "This ticket is closed. Create a new ticket if you still need help.",

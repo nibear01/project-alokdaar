@@ -27,7 +27,10 @@ function validate(schema, data) {
   return result.data;
 }
 
-const bdt = z.number().positive().max(10_000_000);
+const bdt = z.number().positive().max(10_000_000).refine(
+  (v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+  { message: 'Amount may have at most 2 decimal places' },
+);
 const day = z.string().refine(service.isValidCalendarDate, {
   message: 'Invalid calendar date (expected YYYY-MM-DD)',
 });

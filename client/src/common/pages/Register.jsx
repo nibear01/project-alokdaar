@@ -58,7 +58,10 @@ export default function Register() {
           ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         },
       });
-      navigate(`/verify-email?email=${encodeURIComponent(email)}`, { replace: true });
+      navigate(`/verify-email?email=${encodeURIComponent(email)}`, {
+        replace: true,
+        state: { password: form.password },
+      });
     } catch (err) {
       // Map server field errors (VALIDATION_ERROR details) onto the form.
       if (err.details) setErrors(Object.fromEntries(Object.entries(err.details).map(([k, v]) => [k, v?.[0]])));

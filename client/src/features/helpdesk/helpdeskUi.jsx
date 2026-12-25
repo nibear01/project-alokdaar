@@ -61,7 +61,7 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
           category, priority, subject: subject.trim(), body: body.trim(),
           ...(transcript?.length ? { chat_transcript: transcript.slice(-40) } : {}),
           ...(attached.length ? {
-            attachments: attached.filter((d) => d.file_url).map((d) => ({ name: d.file_name, url: d.file_url })),
+            attachments: attached.map((d) => ({ document_id: Number(d.id) })),
           } : {}),
         },
       });

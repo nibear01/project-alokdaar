@@ -9,6 +9,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { registerLocales } from "../../common/i18n/index.js";
 import { useAuth } from "../../common/auth/AuthContext.jsx";
+import { SessionUnavailable } from "../../common/auth/RequireRole.jsx";
 import { FullPageSpinner } from "../../common/components/Feedback.jsx";
 import en from "./locales/en.json";
 import bn from "./locales/bn.json";
@@ -26,9 +27,10 @@ registerLocales("donations", en, bn);
 
 /** Any signed-in role may open a receipt (the API checks it is theirs). */
 function SignedIn({ children }) {
-  const { user, booting } = useAuth();
+  const { user, booting, sessionUnavailable } = useAuth();
   const location = useLocation();
   if (booting) return <FullPageSpinner />;
+  if (!user && sessionUnavailable) return <SessionUnavailable />;
   if (!user)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;

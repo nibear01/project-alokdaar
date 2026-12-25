@@ -71,6 +71,7 @@ export default function ReviewQueue() {
   const p = program.data?.program ?? program.data;
 
   useEffect(() => { setSelected([]); setPage(1); }, [tab, query, programId]);
+  useEffect(() => { setSelected([]); }, [page]);
 
   const rows = data?.applications || [];
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1;
@@ -97,16 +98,37 @@ export default function ReviewQueue() {
     }
   };
 
+  const escapeCsvCell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+
   const exportShortlist = async () => {
     try {
-      const res = await api(`/programs/${programId}/applications`, { query: { status: 'shortlisted', limit: 100, sort: 'rank' } });
+      const all = [];
+      let pNum = 1;
+      let total = Infinity;
+      while (all.length < total && pNum <= 50) {
+        // eslint-disable-next-line no-await-in-loop
+        const res = await api(`/programs/${programId}/applications`, {
+          query: { status: 'shortlisted', page: pNum, limit: 100, sort: 'rank' },
+        });
+        const batch = res.applications || [];
+        all.push(...batch);
+        total = Number(res.total ?? all.length);
+        if (batch.length < 100) break;
+        pNum += 1;
+      }
       const lines = [['rank', 'name', 'email', 'score', 'merit', 'need', 'attendance'].join(',')].concat(
-        res.applications.map((a) => {
+        all.map((a) => {
           const [m, n, at] = scoreParts(a.breakdown);
-          return [a.rank, `"${displayName(a.student.name)}"`, a.student.email, Number(a.score).toFixed(1), m.points, n.points, at.points].join(',');
+          return [a.rank, displayName(a.student.name), a.student.email, Number(a.score).toFixed(1), m.points, n.points, at.points]
+            .map(escapeCsvCell)
+            .join(',');
         }),
       );
-      const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = `shortlist-programme-${programId}.csv`;

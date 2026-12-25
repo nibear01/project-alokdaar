@@ -31,13 +31,20 @@ export function shouldSkipAuthRefresh(path) {
 }
 
 let accessToken = null;
+let currentUserId = null;
 let lastRefreshed = null; // { data, at }
 let refreshing = null; // shared promise so parallel 401s trigger one refresh
 let onSessionExpired = () => {};
+let onUserChanged = () => {};
 
 const AUTH_CHANNEL_NAME = 'alokdaar:auth';
 const REFRESH_LOCK_NAME = 'alokdaar:auth:refresh';
 const CROSS_TAB_FRESH_MS = 10_000;
+
+/** Auth failures that mean the refresh session itself is dead (never network/429/5xx). */
+export function isAuthFailure(err) {
+  return Boolean(err && (err.status === 401 || err.status === 403));
+}
 
 let authChannel = null;
 if (typeof BroadcastChannel !== 'undefined') {
@@ -45,9 +52,22 @@ if (typeof BroadcastChannel !== 'undefined') {
     authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
     authChannel.onmessage = (ev) => {
       const msg = ev?.data;
+      if (msg?.type === 'logout') {
+        accessToken = null;
+        currentUserId = null;
+        lastRefreshed = null;
+        onSessionExpired();
+        return;
+      }
       if (msg?.type === 'refreshed' && msg.data?.accessToken) {
+        const nextUserId = msg.data.user?.id ?? null;
+        const switched = currentUserId !== null && nextUserId !== null && Number(nextUserId) !== Number(currentUserId);
         accessToken = msg.data.accessToken;
+        if (nextUserId !== null) currentUserId = nextUserId;
         lastRefreshed = { data: msg.data, at: Date.now() };
+        // Another tab signed into a different account: update React user state so
+        // this tab never shows one identity while sending requests as another.
+        if (switched && msg.data.user) onUserChanged(msg.data.user);
       }
     };
   } catch {
@@ -55,13 +75,30 @@ if (typeof BroadcastChannel !== 'undefined') {
   }
 }
 
-export function setAccessToken(token) {
+export function setAccessToken(token, userId = undefined) {
   accessToken = token;
-  if (!token) lastRefreshed = null;
+  if (!token) {
+    lastRefreshed = null;
+    currentUserId = null;
+  } else if (userId !== undefined) {
+    currentUserId = userId;
+  }
+}
+
+export function broadcastLogout() {
+  try {
+    authChannel?.postMessage({ type: 'logout' });
+  } catch {
+    /* channel closed or unsupported */
+  }
 }
 
 export function setSessionExpiredHandler(fn) {
   onSessionExpired = fn;
+}
+
+export function setUserChangedHandler(fn) {
+  onUserChanged = fn;
 }
 
 export class ApiError extends Error {
@@ -117,8 +154,12 @@ async function performRefreshFetch() {
   const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
   if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
   const data = await r.json();
+  const nextUserId = data.user?.id ?? null;
+  const switched = currentUserId !== null && nextUserId !== null && Number(nextUserId) !== Number(currentUserId);
   accessToken = data.accessToken;
+  if (nextUserId !== null) currentUserId = nextUserId;
   lastRefreshed = { data, at: Date.now() };
+  if (switched && data.user) onUserChanged(data.user);
   try {
     authChannel?.postMessage({ type: 'refreshed', data });
   } catch {
@@ -183,10 +224,17 @@ export async function api(path, opts = {}, retried = false) {
     try {
       await refreshAccessToken();
       return api(path, opts, true);
-    } catch {
-      accessToken = null;
-      lastRefreshed = null;
-      onSessionExpired();
+    } catch (refreshErr) {
+      // Only treat real auth failures (401/403) as an expired session; keep the
+      // session intact on network errors, 429 or 5xx so the user can retry.
+      if (isAuthFailure(refreshErr)) {
+        accessToken = null;
+        currentUserId = null;
+        lastRefreshed = null;
+        onSessionExpired();
+      } else {
+        throw refreshErr;
+      }
     }
   }
 

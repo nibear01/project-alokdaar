@@ -134,7 +134,7 @@
     "applications": "Applications",
     "shortlisted": "{{count}} shortlisted",
     "aidReceived": "Aid received",
-    "thisYear": "this year",
+    "thisYear": "all time",
     "nextDeadline": "Next deadline",
     "days": "{{count}} days",
     "bookmarks": "Bookmarked",
@@ -411,6 +411,7 @@
     "devHint": "Development: no email is configured, so the code is printed in the API server terminal as \"[email] not sent … OTP for …\".",
     "err": {
       "format": "Enter the 6 digits of the code.",
+      "password": "Enter the password you chose at sign-up.",
       "expired": "This code has expired — press Resend code for a new one.",
       "invalid": "That code is not correct. Check it and try again.",
       "locked": "Too many wrong attempts. Press Resend code to get a new one.",
@@ -422,7 +423,8 @@
     "digit": "Digit {{n}} of 6",
     "wrong_one": "Incorrect or expired code. {{n}} attempt remaining.",
     "wrong_other": "Incorrect or expired code. {{n}} attempts remaining.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "passwordHint": "Enter the password you used when signing up."
   },
   "live": {
     "open": "Open",

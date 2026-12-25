@@ -328,6 +328,8 @@ async function applyDecision(client, row, input, actor) {
 export async function decide(applicationId, actor, input) {
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
+  let released = false;
+  const releaseOnce = () => { if (!released) { released = true; client.release(); } };
   try {
     await client.query('BEGIN');
     const row = await repo.findForDecisionForUpdate(client, applicationId);
@@ -336,6 +338,8 @@ export async function decide(applicationId, actor, input) {
 
     const { result, cancelledRows } = await applyDecision(client, row, input, actor);
     await client.query('COMMIT');
+    // Release the checked-out client BEFORE refreshRanking queries the pool (prevents deadlock).
+    releaseOnce();
     // an approval makes this student's applications elsewhere a duplicate-aid conflict
     if (input.decision === 'approve') await refreshRanking({ studentIds: [row.student_id] });
     notifyAfterCommit(decisionNotice(row, input.decision, {
@@ -344,10 +348,10 @@ export async function decide(applicationId, actor, input) {
     cancelCalendarEventsAfterCommit(cancelledRows, input.decision);
     return result;
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (!released) await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
-    client.release();
+    releaseOnce();
   }
 }
 
@@ -367,6 +371,8 @@ export async function bulkDecide(programId, actor, input) {
   const skipped = [];
   const notices = [];
   const cancelledInterviews = [];
+  let bulkReleased = false;
+  const releaseBulkOnce = () => { if (!bulkReleased) { bulkReleased = true; client.release(); } };
 
   try {
     await client.query('BEGIN');
@@ -401,15 +407,17 @@ export async function bulkDecide(programId, actor, input) {
     }
 
     await client.query('COMMIT');
+    // Release client before refreshRanking hits the pool to prevent pool exhaustion deadlocks.
+    releaseBulkOnce();
     if (input.decision === 'approve') await refreshRanking({ studentIds: updated.map((a) => a.student_id) });
     notifyAfterCommit(notices);
     cancelCalendarEventsAfterCommit(cancelledInterviews, `bulk_${input.decision}`);
     return { decision: input.decision, updated, skipped, counts: { updated: updated.length, skipped: skipped.length } };
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (!bulkReleased) await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
-    client.release();
+    releaseBulkOnce();
   }
 }
 
@@ -427,6 +435,8 @@ export async function withdraw(applicationId, actor, input) {
 
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
+  let withdrawReleased = false;
+  const releaseWithdrawOnce = () => { if (!withdrawReleased) { withdrawReleased = true; client.release(); } };
   try {
     await client.query('BEGIN');
 
@@ -535,6 +545,12 @@ export async function withdraw(applicationId, actor, input) {
     }
 
     await client.query('COMMIT');
+    const { rows: finalRow } = await client.query(
+      `SELECT id, program_id, student_id, status, rank, score FROM applications WHERE id = $1`,
+      [row.id],
+    );
+    // Release client before refreshRanking hits the pool to prevent pool exhaustion deadlocks.
+    releaseWithdrawOnce();
     // ranks shift once the applicant leaves; flags change for the withdrawn + promoted students
     await refreshRanking({ programIds: [row.program_id], studentIds: [row.student_id, promoted?.student_id] });
     notifyAfterCommit({
@@ -550,10 +566,6 @@ export async function withdraw(applicationId, actor, input) {
     // The withdrawal cancelled the interviews in our DB — also cancel their Google Calendar
     // events (guests get a cancellation email). Best effort: never undo a committed withdrawal.
     cancelCalendarEventsAfterCommit(cancelledRows, 'withdraw');
-    const { rows: finalRow } = await client.query(
-      `SELECT id, program_id, student_id, status, rank, score FROM applications WHERE id = $1`,
-      [row.id],
-    );
     return {
       application: finalRow[0] || updatedRows[0],
       promoted,
@@ -562,10 +574,10 @@ export async function withdraw(applicationId, actor, input) {
       cancelled_interviews: cancelledInterviews,
     };
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (!withdrawReleased) await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally {
-    client.release();
+    releaseWithdrawOnce();
   }
 }
 
