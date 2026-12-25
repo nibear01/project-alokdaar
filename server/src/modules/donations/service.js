@@ -376,6 +376,32 @@ export async function settleShurjopay(spOrderId) {
   return { donation, status: 'pending' };
 }
 
+/**
+ * Background reconciliation for ShurjoPay orders stuck in 'pending' (e.g. donor closed
+ * the tab before the redirect). Reuses the idempotent settleShurjopay flow and NEVER
+ * marks an order failed just because verification is temporarily unavailable.
+ */
+export async function reconcilePendingShurjopay({ limit = 50 } = {}) {
+  if (!shurjopay.isConfigured()) return { checked: 0, confirmed: 0, failed: 0, errors: 0 };
+  const pending = await repo.pendingShurjopayOrders(limit);
+  let confirmed = 0;
+  let failed = 0;
+  let errors = 0;
+  for (const row of pending) {
+    try {
+      // Before the gateway call, so an order that keeps failing can't block the queue.
+      await repo.markReconcileChecked(row.id);
+      const r = await settleShurjopay(row.sp_order_id);
+      if (r.status === 'confirmed') confirmed += 1;
+      else if (r.status === 'failed') failed += 1;
+    } catch (e) {
+      errors += 1;
+      console.error(`[donations] reconcile ShurjoPay order ${row.id} failed:`, e.cause?.code || e.message);
+    }
+  }
+  return { checked: pending.length, confirmed, failed, errors };
+}
+
 /** Look up an order by our tran_id for a gateway's browser return. */
 export async function findForReturn(tranId) {
   const d = await repo.findByTranId(tranId);
@@ -469,7 +495,8 @@ export async function receipt(user, id, { format = 'json', tranId } = {}) {
       receipt_no: d.receipt_no,
       issued_at: d.receipt_issued_at,
       donor: d.anonymous ? 'Anonymous donor' : (d.account_name || d.donor_name),
-      email: d.account_email || d.donor_email,
+      // Never expose an anonymous donor's email to a caller holding only tran_id.
+      email: (!isOwnerOrAdmin && d.anonymous) ? null : (d.account_email || d.donor_email),
       program: d.program_title || 'General fund',
       type: d.recurring || d.renewal_of ? 'Monthly recurring' : 'One-time',
       amount: d.amount,
@@ -602,7 +629,7 @@ export async function sendRecurringReminders() {
         try {
           await notify(client, {
             userId: s.donor_id,
-            kind: `donation_recurring_due:${s.id}:${new Date(s.due_at).toISOString().slice(0, 7)}`,
+            kind: `donation_recurring_due:${s.id}:${new Date().toISOString().slice(0, 7)}`,
             title: 'Your monthly gift is due',
             body,
           });
@@ -645,7 +672,7 @@ export async function providerReceived(user, filters) {
       'date,program,donor,email,type,amount_bdt,reference',
       ...items.map((d) =>
         [d.confirmed_at, d.program_title ?? 'General fund', d.donor_name ?? 'Anonymous', d.donor_email ?? '',
-          d.monthly ? 'monthly' : 'one-time', d.amount, d.tran_id].map(escapeCsvCell).join(','),
+          d.monthly ? 'monthly' : 'one-time', d.amount, d.receipt_no ?? ''].map(escapeCsvCell).join(','),
       ),
     ].join('\n')}`;
     return { csv };

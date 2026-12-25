@@ -447,12 +447,15 @@ test('#91: listByProgram past bucket excludes no_show and reschedule_requested',
 
 test('#31: reschedule and requestSlot reject terminal/non-active application statuses', async () => {
   for (const appStatus of ['rejected', 'withdrawn', 'approved']) {
-    pool.query = async () => ({
-      rows: [{
-        id: 12, application_id: 50, program_id: 7, student_id: 22, provider_id: 3,
-        status: 'scheduled', application_status: appStatus,
-        slot_start: '2028-01-01T05:00:00Z', duration_minutes: 30, mode: 'online',
-      }],
+    const row = {
+      id: 12, application_id: 50, program_id: 7, student_id: 22, provider_id: 3,
+      status: 'scheduled', application_status: appStatus,
+      slot_start: '2028-01-01T05:00:00Z', duration_minutes: 30, mode: 'online',
+    };
+    pool.query = async () => ({ rows: [row] });
+    pool.connect = async () => ({
+      query: async (sql) => (/FROM interviews/i.test(String(sql)) ? { rows: [row] } : { rows: [] }),
+      release() {},
     });
     await assert.rejects(
       interviewService.reschedule(12, { id: 3, role: 'provider' }, { slot_start: '2028-01-02T05:00:00Z' }),

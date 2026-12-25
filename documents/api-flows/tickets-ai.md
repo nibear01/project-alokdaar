@@ -35,9 +35,9 @@ other-language copy) and `generated`/`stale_after`. Add a line to that folder's 
 
 | Endpoint | Role | Notes |
 |---|---|---|
-| `POST /api/tickets` | any | category/subject/body (+ priority, application_id, `chat_transcript` from the assistant, attachments) → 201, notify |
+| `POST /api/tickets` | any | category/subject/body (+ priority, application_id, `chat_transcript` from the assistant, attachments) → 201, notify. Vault files are attached as `{ document_id }` (own, current documents only → else 400 `INVALID_ATTACHMENT`) because file links expire |
 | `GET /api/tickets/mine?status` | any | H2-3 tabs |
-| `GET /api/tickets/:id` | owner/admin | Thread; **internal notes hidden from the owner** |
+| `GET /api/tickets/:id` | owner/admin | Thread; **internal notes hidden from the owner**. Vault attachments return `{ document_id, name, available }`; the client opens the document page for a fresh link |
 | `POST /api/tickets/:id/messages` | owner/admin | `internal: true` admin-only; admin reply notifies; owner reply on `resolved` **reopens**; `closed` → 409 `TICKET_CLOSED` |
 | `GET /api/tickets?status&category&priority&assignee=unassigned\|me` | admin | Inbox + `counts { open, in_progress, overdue(48h), avg_rating }` |
 | `POST /api/tickets/:id/assign` | admin | Empty body = assign to me; open → in_progress |

@@ -13,6 +13,37 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+/**
+ * Vault attachments are stored as { document_id, name }, never as a link: file links
+ * expire after 15 minutes. Only the owner's current documents can be attached.
+ */
+async function storableAttachments(user, attachments = []) {
+  const ids = attachments.filter((a) => a.document_id).map((a) => a.document_id);
+  if (!ids.length) return attachments;
+  const docs = new Map((await repo.documentsByIds(ids)).map((d) => [Number(d.id), d]));
+  return attachments.map((a) => {
+    if (!a.document_id) return a;
+    const doc = docs.get(a.document_id);
+    if (!doc || !doc.available || Number(doc.student_id) !== Number(user.id)) {
+      throw err('That document is not in your vault', 'INVALID_ATTACHMENT', 400);
+    }
+    return { document_id: a.document_id, name: doc.file_name || doc.kind };
+  });
+}
+
+/** Mark vault attachments whose file was since replaced or deleted. */
+async function withAvailability(messages) {
+  const ids = messages.flatMap((m) => (m.attachments || []).filter((a) => a.document_id).map((a) => a.document_id));
+  if (!ids.length) return messages;
+  const available = new Set((await repo.documentsByIds(ids)).filter((d) => d.available).map((d) => Number(d.id)));
+  return messages.map((m) => ({
+    ...m,
+    attachments: (m.attachments || []).map((a) => (
+      a.document_id ? { ...a, available: available.has(Number(a.document_id)) } : a
+    )),
+  }));
+}
+
 /** Create a ticket (H2-2) — optionally carrying the assistant chat transcript. */
 export async function create(user, data) {
   if (data.application_id != null) {
@@ -28,6 +59,7 @@ export async function create(user, data) {
       throw err('Cannot link an application to this ticket', 'FORBIDDEN', 403);
     }
   }
+  const attachments = await storableAttachments(user, data.attachments);
 
   const client = await getClient();
   try {
@@ -41,7 +73,7 @@ export async function create(user, data) {
       chat_transcript: data.chat_transcript,
     });
     await repo.insertMessage(client, {
-      ticketId: ticket.id, authorId: user.id, body: data.body, attachments: data.attachments ?? [],
+      ticketId: ticket.id, authorId: user.id, body: data.body, attachments,
     });
     await notify(client, {
       userId: user.id,
@@ -75,7 +107,7 @@ export async function getTicket(user, id) {
   if (!t) throw err('Ticket not found', 'NOT_FOUND', 404);
   const isAdmin = user.role === 'admin';
   if (!isAdmin && Number(t.user_id) !== user.id) throw err('Not your ticket', 'FORBIDDEN', 403);
-  const messages = await repo.messagesFor(id, { includeInternal: isAdmin });
+  const messages = await withAvailability(await repo.messagesFor(id, { includeInternal: isAdmin }));
   if (!isAdmin) delete t.user_email;
   return { ticket: t, messages };
 }
@@ -88,12 +120,13 @@ export async function reply(user, id, { body, internal = false, attachments = []
   if (!isAdmin && Number(t.user_id) !== user.id) throw err('Not your ticket', 'FORBIDDEN', 403);
   if (internal && !isAdmin) throw err('Internal notes are admin-only', 'FORBIDDEN', 403);
   if (t.status === 'closed') throw err('Ticket is closed', 'TICKET_CLOSED', 409);
+  const stored = await storableAttachments(user, attachments);
 
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const message = await repo.insertMessage(client, {
-      ticketId: id, authorId: user.id, body, internal, attachments,
+      ticketId: id, authorId: user.id, body, internal, attachments: stored,
     });
     let status = t.status;
     if (!internal) {

@@ -70,13 +70,6 @@ export async function createSchedule(actor, applicationId, data) {
   if (ctx.renewal_terminated) {
     throw err('This scholarship was ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
   }
-  const existing = await repo.installmentsFor(applicationId);
-  if (existing.length) {
-    throw err('A schedule already exists for this application', 'INSTALLMENTS_EXIST', 409, {
-      count: existing.length,
-    });
-  }
-
   let items;
   if (data.custom?.length) {
     for (const c of data.custom) {
@@ -104,6 +97,14 @@ export async function createSchedule(actor, applicationId, data) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    // Lock the application row so concurrent double-submits return 409 instead of a unique-constraint 500.
+    await client.query('SELECT id FROM applications WHERE id = $1 FOR UPDATE', [applicationId]);
+    const existing = await client.query('SELECT count(*)::int AS cnt FROM installments WHERE application_id = $1', [applicationId]);
+    if (existing.rows[0]?.cnt > 0) {
+      throw err('A schedule already exists for this application', 'INSTALLMENTS_EXIST', 409, {
+        count: existing.rows[0].cnt,
+      });
+    }
     const rows = await repo.insertInstallments(client, applicationId, items);
     await notify(client, {
       userId: ctx.student_id,

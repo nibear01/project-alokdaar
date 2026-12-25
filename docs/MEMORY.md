@@ -31,11 +31,11 @@ project-alokdaar/
   docs/
     PRD.md ARCHITECTURE.md RULES.md DESIGN.md TASKS.md MEMORY.md
     jira/               # FR import CSV/JSON (12 stories) + README
-  server/               # Express + pg (Neon); npm test = node --test (118 tests)
+  server/               # Express + pg (Neon); npm test = node --test (256+ tests)
     .env.example        # every env key, documented (never commit server/.env)
     src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
     src/config/db.js    # pg pool (max 10)
-    src/db/migrations/  # 001–023 (run: npm run db:migrate); seed: db:seed, db:seed:demo
+    src/db/migrations/  # 001–025 (run: npm run db:migrate); seed: db:seed, db:seed:demo
     src/modules/        # analytics applications assistant auth disbursements discovery documents donations
                         # dropout impact integrations interviews notifications profiles programs
                         # ranking records renewals tickets  (routes/service/repository/schemas)

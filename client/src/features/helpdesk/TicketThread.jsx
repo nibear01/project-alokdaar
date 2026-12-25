@@ -11,7 +11,7 @@
  *          reply, add internal notes, assign to themselves and change status.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
@@ -33,6 +33,28 @@ function Stars({ value, onChange }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Vault files open through the document page, which asks for a fresh link each time.
+ * Older tickets saved a plain link instead.
+ */
+function Attachment({ file, admin }) {
+  const { t } = useTranslation();
+  const pill = 'inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs';
+  const label = <><Icon name="file" className="h-3.5 w-3.5" /> {file.name}</>;
+  if (!file.document_id) {
+    return <a href={file.url} target="_blank" rel="noreferrer" className={cx(pill, 'hover:border-forest/30')}>{label}</a>;
+  }
+  if (!file.available) {
+    return <span className={cx(pill, 'text-muted')}>{label} · {t('helpdesk:thread.fileGone')}</span>;
+  }
+  return (
+    <Link to={`${admin ? '/admin/documents' : '/student/vault'}/${file.document_id}`} target="_blank" rel="noreferrer"
+      className={cx(pill, 'hover:border-forest/30')}>
+      {label}
+    </Link>
   );
 }
 
@@ -140,11 +162,7 @@ export default function TicketThread({ admin = false }) {
                   <p className="mt-1.5 whitespace-pre-line text-sm">{m.body}</p>
                   {m.attachments?.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {m.attachments.map((a, i) => (
-                        <a key={i} href={a.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs hover:border-forest/30">
-                          <Icon name="file" className="h-3.5 w-3.5" /> {a.name}
-                        </a>
-                      ))}
+                      {m.attachments.map((a, i) => <Attachment key={i} file={a} admin={admin} />)}
                     </div>
                   )}
                 </Card>

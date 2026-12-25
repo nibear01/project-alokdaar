@@ -23,7 +23,7 @@ rejected → re-upload (replace: true) → new document row, old one superseded
 | Service | With env keys | Without |
 |---|---|---|
 | Cloudinary | `upload-sign` returns presigned POST fields | returns `{ dev: true }`; register accepts `file_url` directly (blocked in production) |
-| Google Vision (`GOOGLE_VISION_API_KEY`) | REST `DOCUMENT_TEXT_DETECTION` + regex field parse | deterministic fields from the student's own profile — all values match, **unless the file name contains `mismatch`**, which perturbs one field so the confirm flow and admin mismatch queue can be demoed |
+| OCR (`OCR_PROVIDER`) | `tesseract` (default in `.env.example`, free local English + Bangla) or `vision` (`GOOGLE_VISION_API_KEY` REST `DOCUMENT_TEXT_DETECTION`) | dev only: deterministic fields from the student's own profile (`mismatch` in filename perturbs one field). In production, `dev` fallback is disabled and uploads go straight to manual review (`provider: 'none'`) |
 
 ---
 

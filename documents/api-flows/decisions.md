@@ -133,6 +133,7 @@ Content-Type: application/json
 | Already rejected/withdrawn | 409 | `INVALID_TRANSITION` |
 
 **Rules**
+- Auto-promotion skips waitlisted applicants who already hold an active scholarship (they stay on the waitlist flagged for manual provider review) and promotes the first conflict-free applicant.
 - **Deadline lock** applies to pre-decision states (`submitted|under_review|shortlisted`); `waitlisted`/`approved` may withdraw anytime so seat release stays available post-deadline.
 - **Approved withdrawal** (in one tx): free seat → promote lowest-position waitlisted applicant (status→approved, event `actor_role: system`, notification `waitlist_promoted`) → consume the seat (net seat change = 0). Open interviews of the withdrawn app are cancelled.
 - No waitlist → seat simply returns (`promoted: null`).

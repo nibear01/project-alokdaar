@@ -64,10 +64,10 @@ Run `npm install` again after every pull that changes a `package.json`.
 |---|---|
 | `npm run dev` | API + website together |
 | `npm run dev:server` / `npm run dev:client` | API only (http://localhost:4000) / website only (http://localhost:5173) |
-| `npm run db:migrate` | apply `server/src/db/migrations/*.sql` (001–023), each once |
+| `npm run db:migrate` | apply `server/src/db/migrations/*.sql` (001–025), each once |
 | `npm run db:seed` | demo logins (admin / provider / student) |
 | `npm run db:seed:demo` | demo programmes, applicants, interviews and donations through the API |
-| `npm test` | server unit tests (118, no database needed) |
+| `npm test` | server unit tests (256+, no database needed) |
 | `npm run build` | build the website (the server runs from source) |
 | `node server/src/scripts/google-connect.js [--gmail]` | get a Google refresh token for Calendar, or with `--gmail` for sending email |
 

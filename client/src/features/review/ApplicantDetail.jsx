@@ -193,6 +193,27 @@ export default function ApplicantDetail() {
             {a.ai_summary ? (
               <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm">{String(a.ai_summary).split('\n').filter(Boolean).map((l, i) => <li key={i}>{l.replace(/^[•-]\s*/, '')}</li>)}</ul>
             ) : <p className="mt-3 text-sm text-muted">{t('review:detail.aiPending')}</p>}
+            {a.ai_originality && (
+              <div className={cx(
+                'mt-3 rounded-xl border p-3 text-xs',
+                a.ai_originality.flagged
+                  ? 'border-amber/50 bg-amber-soft/50 text-amber-ink'
+                  : 'border-line bg-surface text-muted',
+              )}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {a.ai_originality.flagged
+                      ? t('review:detail.aiOriginalityFlagged', { n: localDigits(a.ai_originality.confidence ?? 0) })
+                      : t('review:detail.aiOriginalityClear', { n: localDigits(a.ai_originality.confidence ?? 0) })}
+                  </span>
+                  <Pill tone={a.ai_originality.flagged ? 'warn' : 'good'}>
+                    {t('review:detail.aiAdvisory')}
+                  </Pill>
+                </div>
+                {a.ai_originality.note && <p className="mt-1">{a.ai_originality.note}</p>}
+                <p className="mt-1 text-[11px] opacity-80">{t('review:detail.aiAdvisoryNote')}</p>
+              </div>
+            )}
           </Card>
 
           <Card className="p-5">

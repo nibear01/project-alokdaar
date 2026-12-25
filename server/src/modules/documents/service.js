@@ -86,8 +86,12 @@ export async function registerUpload(user, data) {
     throw err('That file was not uploaded to your vault', 'FOREIGN_FILE', 403);
   }
 
+  if (data.cloudinary_public_id && cloudinary.isConfigured()) {
+    await cloudinary.verifyUploadedAsset(data.cloudinary_public_id, { type: 'private' });
+  }
+
   const fileUrl = data.cloudinary_public_id
-    ? cloudinary.urlFor(data.cloudinary_public_id)
+    ? cloudinary.urlFor(data.cloudinary_public_id, { type: 'private' })
     : data.file_url;
 
   const client = await getClient();
@@ -150,10 +154,12 @@ export async function registerUpload(user, data) {
   runOcr(doc.id).catch((e) => console.error(`[documents] OCR for #${doc.id} failed:`, e));
 
   if (existing?.cloudinary_public_id && existing.cloudinary_public_id !== data.cloudinary_public_id) {
-    cloudinary.destroy(existing.cloudinary_public_id);
+    cloudinary.destroy(existing.cloudinary_public_id, {
+      type: cloudinary.isPrivateUrl(existing.file_url) ? 'private' : 'upload',
+    });
   }
 
-  return doc;
+  return withSignedUrl(doc);
 }
 
 /** OCR + compare job: processing → action_required (mismatch) | pending. */
@@ -172,6 +178,7 @@ export async function runOcr(documentId) {
       fileUrls: doc.cloudinary_public_id && cloudinary.isConfigured()
         ? cloudinary.ocrUrlsFor(doc.cloudinary_public_id, {
           pdf: doc.mime_type === 'application/pdf' || /\.pdf$/i.test(doc.file_name || ''),
+          privateAsset: cloudinary.isPrivateUrl(doc.file_url),
         })
         : [doc.file_url],
       fileName: doc.file_name,
@@ -220,9 +227,61 @@ export async function runOcr(documentId) {
   return updated;
 }
 
+/**
+ * Replace permanent Cloudinary URLs on private assets with short-lived (15-min)
+ * signed download URLs AFTER ownership/role checks have passed. Legacy `upload`
+ * assets keep working unchanged until migrated.
+ */
+function withSignedUrl(doc) {
+  if (!doc || !doc.cloudinary_public_id || !cloudinary.isConfigured()) return doc;
+  if (!cloudinary.isPrivateUrl(doc.file_url)) return doc;
+  const format = cloudinary.formatFromMimeOrName(doc.mime_type, doc.file_name);
+  return {
+    ...doc,
+    file_url: cloudinary.signedDownloadUrl(doc.cloudinary_public_id, {
+      format,
+      type: 'private',
+      expiresInSeconds: 900,
+      attachment: false,
+    }),
+  };
+}
+
+/**
+ * Recover documents stuck in 'processing' after an API restart or crashed OCR job.
+ * Retries OCR once; if the doc has been stuck longer than `forceManualMinutes`,
+ * moves it directly to 'pending' so it appears in the admin verification queue.
+ */
+export async function sweepStuckProcessing({ minutes = 15, forceManualMinutes = 60, limit = 50 } = {}) {
+  const stuck = await repo.findStuckProcessing(minutes, limit);
+  let recovered = 0;
+  for (const row of stuck) {
+    const ageMin = (Date.now() - new Date(row.updated_at).getTime()) / 60_000;
+    try {
+      if (ageMin >= forceManualMinutes) {
+        const updated = await repo.saveOcrResult(row.id, {
+          provider: 'none', fields: {}, mismatch: [], status: 'pending',
+        });
+        if (updated) {
+          await repo.insertEvent(null, {
+            documentId: row.id, from: 'processing', to: 'pending', actorId: null, note: 'ocr_timeout_manual_review',
+          });
+          recovered += 1;
+        }
+      } else {
+        const updated = await runOcr(row.id);
+        if (updated) recovered += 1;
+      }
+    } catch (e) {
+      console.error(`[documents] stuck sweep for #${row.id} failed:`, e.message);
+    }
+  }
+  return { checked: stuck.length, recovered };
+}
+
 /** Vault list + "3 of 4 verified" progress (Figma H1-1). */
 export async function listMine(user) {
-  const documents = await repo.listForStudent(user.id);
+  const documents = (await repo.listForStudent(user.id)).map(withSignedUrl);
   const byKind = Object.fromEntries(documents.map((d) => [d.kind, d]));
   return {
     documents,
@@ -238,13 +297,14 @@ export async function listMine(user) {
 export async function getDocument(user, id) {
   const doc = await repo.findById(id);
   assertOwnDocument(doc, user);
+  const signed = withSignedUrl(doc);
   const events = await repo.eventsFor(id);
   if (user.role === 'student') {
-    const { student_name, student_email, ...own } = doc;
+    const { student_name, student_email, ...own } = signed;
     return { document: own, events };
   }
   const profile = await repo.studentProfile(doc.student_id);
-  return { document: doc, events, profile };
+  return { document: signed, events, profile };
 }
 
 /** Student resolves OCR mismatches (H1-4) → pending. Profile is never silently
@@ -341,7 +401,11 @@ export async function removeDocument(user, id) {
     actorId: user.id,
     note: 'deleted_by_student',
   });
-  if (doc.cloudinary_public_id) cloudinary.destroy(doc.cloudinary_public_id);
+  if (doc.cloudinary_public_id) {
+    cloudinary.destroy(doc.cloudinary_public_id, {
+      type: cloudinary.isPrivateUrl(doc.file_url) ? 'private' : 'upload',
+    });
+  }
   return { deleted: true, id: doc.id };
 }
 

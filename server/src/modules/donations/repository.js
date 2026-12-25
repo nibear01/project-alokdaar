@@ -30,7 +30,7 @@ export async function campaignDetail(programId) {
             p.total_fund, p.fund_raised, p.amount_per_student, p.seats, p.seats_available,
             u.name AS provider_name, p.provider_id
      FROM programs p JOIN users u ON u.id = p.provider_id
-     WHERE p.id = $1`,
+     WHERE p.id = $1 AND p.status <> 'draft'`,
     [programId],
   );
   return rows[0] || null;
@@ -292,7 +292,7 @@ export async function providerDonations(providerId, f) {
   }
 
   const { rows } = await query(
-    `SELECT d.id, d.confirmed_at, d.amount, d.recurring, d.tran_id,
+    `SELECT d.id, d.confirmed_at, d.amount, d.recurring, r.receipt_no,
             p.id AS program_id, p.title AS program_title,
             CASE WHEN d.anonymous THEN NULL
                  ELSE COALESCE((SELECT name FROM users WHERE id = d.donor_id), d.donor_name) END AS donor_name,
@@ -305,12 +305,37 @@ export async function providerDonations(providerId, f) {
             (d.recurring OR d.renewal_of IS NOT NULL) AS monthly
      FROM donations d
      LEFT JOIN programs p ON p.id = d.program_id
+     LEFT JOIN receipts r ON r.donation_id = d.id
      WHERE ${where.join(' AND ')}
      ORDER BY d.confirmed_at DESC
      ${pagination}`,
     params,
   );
   return rows;
+}
+
+/**
+ * Pending ShurjoPay orders older than 2 minutes for background reconciliation.
+ * Abandoned checkouts stay pending forever, so orders take turns: the last day's
+ * first, then whichever was checked longest ago (markReconcileChecked).
+ */
+export async function pendingShurjopayOrders(limit = 50) {
+  const { rows } = await query(
+    `SELECT id, tran_id, gateway_payload->>'sp_order_id' AS sp_order_id
+     FROM donations
+     WHERE status = 'pending'
+       AND gateway_payload->>'sp_order_id' IS NOT NULL
+       AND created_at <= now() - interval '2 minutes'
+     ORDER BY (created_at > now() - interval '1 day') DESC, updated_at ASC, id ASC
+     LIMIT $1`,
+    [limit],
+  );
+  return rows;
+}
+
+/** Send an order to the back of the reconciliation queue. */
+export async function markReconcileChecked(id) {
+  await query(`UPDATE donations SET updated_at = now() WHERE id = $1 AND status = 'pending'`, [id]);
 }
 
 /**
@@ -337,7 +362,7 @@ export async function dueRecurringSeries(limit = 200) {
      LEFT JOIN users u ON u.id = s.donor_id
      LEFT JOIN programs p ON p.id = s.program_id
      WHERE s.last_paid_at + interval '1 month' <= now()
-       AND (s.last_reminded_at IS NULL OR s.last_reminded_at < s.last_paid_at + interval '1 month')
+       AND (s.last_reminded_at IS NULL OR GREATEST(s.last_paid_at, s.last_reminded_at) + interval '1 month' <= now())
      ORDER BY s.last_paid_at
      LIMIT $1`,
     [limit],

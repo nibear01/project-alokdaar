@@ -19,7 +19,8 @@ POST /donations/order { provider: sslcommerz | shurjopay }
                · receipt row · notifications (donor, provider)
       failed → status=failed, fund unchanged
 Client "verifying" page polls GET /donations/:id/status (which also re-checks a pending
-ShurjoPay order, so closing the tab early still confirms).
+ShurjoPay order), and the 15-minute scheduler runs reconcileShurjopayDonations so a
+paid order is still confirmed even if the donor closes the tab before redirecting.
 ```
 
 ## Gateways

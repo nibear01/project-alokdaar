@@ -57,7 +57,8 @@ export function pickFlashModel(models) {
 }
 
 async function listModels() {
-  const res = await fetch(`${API}/models?pageSize=200&key=${process.env.GEMINI_API_KEY}`, {
+  const res = await fetch(`${API}/models?pageSize=200`, {
+    headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY },
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw await httpError(res, 'list models');
@@ -72,9 +73,12 @@ async function callModel(model, prompt, system, history = []) {
       .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 2000) }] }))
     : [];
   const contents = [...turns, { role: 'user', parts: [{ text: prompt }] }];
-  return fetch(`${API}/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`, {
+  return fetch(`${API}/models/${model}:generateContent`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': process.env.GEMINI_API_KEY,
+    },
     body: JSON.stringify({
       ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       contents,

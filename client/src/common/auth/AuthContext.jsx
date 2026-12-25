@@ -5,44 +5,84 @@
  *   - login() / logout() wrap /auth/login and /auth/logout.
  *   - Access token lives in memory (common/api/client.js), never localStorage.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, refreshAccessToken, setAccessToken, setSessionExpiredHandler } from '../api/client.js';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  api,
+  broadcastLogout,
+  isAuthFailure,
+  refreshAccessToken,
+  setAccessToken,
+  setSessionExpiredHandler,
+  setUserChangedHandler,
+} from '../api/client.js';
+import { restoreSession } from './restoreSession.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
+  // The server couldn't be reached, so we don't know yet whether they are signed in.
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const restoreId = useRef(0); // login / logout / a newer restore cancels an older one
+
+  const retrySession = useCallback(async () => {
+    restoreId.current += 1;
+    const id = restoreId.current;
+    setBooting(true);
+    const result = await restoreSession(refreshAccessToken, isAuthFailure);
+    if (id !== restoreId.current) return;
+    setUser(result.user ?? null);
+    setSessionUnavailable(result.status === 'unavailable');
+    setBooting(false);
+  }, []);
+
+  const endRestore = useCallback(() => {
+    restoreId.current += 1;
+    setSessionUnavailable(false);
+    setBooting(false);
+  }, []);
 
   useEffect(() => {
     setSessionExpiredHandler(() => setUser(null));
-    refreshAccessToken()
-      .then((data) => setUser(data.user))
-      .catch(() => setUser(null))
-      .finally(() => setBooting(false));
-  }, []);
+    setUserChangedHandler((nextUser) => setUser(nextUser));
+    retrySession();
+  }, [retrySession]);
+
+  // Back online: try again without waiting for a click.
+  useEffect(() => {
+    if (!sessionUnavailable) return undefined;
+    window.addEventListener('online', retrySession);
+    return () => window.removeEventListener('online', retrySession);
+  }, [sessionUnavailable, retrySession]);
 
   const login = useCallback(async (email, password) => {
     const data = await api('/auth/login', { method: 'POST', body: { email, password } });
-    setAccessToken(data.accessToken);
+    endRestore();
+    setAccessToken(data.accessToken, data.user?.id ?? null);
     setUser(data.user);
     return data.user;
-  }, []);
+  }, [endRestore]);
 
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
     } finally {
+      endRestore();
       setAccessToken(null);
+      broadcastLogout();
       setUser(null);
     }
-  }, []);
+  }, [endRestore]);
 
   const refreshUser = useCallback(async () => {
     try { const data = await api('/auth/me'); if (data?.user) setUser(data.user); } catch { /* keep current */ }
   }, []);
 
-  const value = useMemo(() => ({ user, booting, login, logout, refreshUser }), [user, booting, login, logout, refreshUser]);
+  const value = useMemo(
+    () => ({ user, booting, sessionUnavailable, retrySession, login, logout, refreshUser }),
+    [user, booting, sessionUnavailable, retrySession, login, logout, refreshUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
