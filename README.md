@@ -29,7 +29,7 @@ Every external service has a development fallback, so the app runs with only a d
 | Student | Register → Student | `/student` — find scholarships, applications, document vault, payments |
 | Provider | Register → Provider | `/provider` — programmes, review queue, interviews, disbursements, donations received, analytics, impact map |
 | Donor | Register → Donor | `/donor/donations` — donation history, monthly gifts, receipts, impact |
-| Admin | seeded only | `/admin` — document verification, help desk, ledger, analytics, all donations |
+| Admin | seeded only | `/admin` — document verification, help desk, help articles, ledger, analytics, all donations |
 
 Anyone can also donate as a guest. Providers and admins see their own gifts under **My giving**.
 
@@ -67,7 +67,7 @@ Run `npm install` again after every pull that changes a `package.json`.
 | `npm run db:migrate` | apply `server/src/db/migrations/*.sql` (001–025), each once |
 | `npm run db:seed` | demo logins (admin / provider / student) |
 | `npm run db:seed:demo` | demo programmes, applicants, interviews and donations through the API |
-| `npm test` | server unit tests (256+, no database needed) |
+| `npm test` | server unit tests (269, no database needed) |
 | `npm run build` | build the website (the server runs from source) |
 | `node server/src/scripts/google-connect.js [--gmail]` | get a Google refresh token for Calendar, or with `--gmail` for sending email |
 
@@ -138,7 +138,8 @@ and update the token.
 
 `npm test` runs the server unit tests with Node's built-in runner, no database needed:
 eligibility, ranking weights and scoring, ledger tamper detection, dropout scoring, time
-zones, payment-gateway outcomes, validation schemas and error mapping. GitHub Actions
+zones, payment-gateway outcomes, PDFs, the assistant's knowledge search, validation schemas,
+error mapping, and regression tests for every fixed audit finding. GitHub Actions
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the tests and the client build on
 Node 20 for every pull request.
 

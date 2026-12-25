@@ -76,7 +76,7 @@ checkout's "Simulate payment" button only appears in that mode.
 | `POST /api/donations/sslcommerz/return` | SSLCommerz browser return: validates, then 303 → client status page |
 | `GET /api/donations/shurjopay/return?order_id=` | ShurjoPay browser return: verifies, then 302 → client status page |
 | `GET /api/donations/:id/status?tran_id=` | Verifying-page poll. Owner by token, guest by `tran_id` |
-| `GET /api/donations/:id/receipt[?format=pdf&tran_id=]` | Receipt JSON, or a one-page PDF. Owner or admin; guest with `tran_id`. 409 `NOT_CONFIRMED` before confirmation |
+| `GET /api/donations/:id/receipt[?format=pdf&tran_id=]` | Receipt JSON, or a one-page PDF with the Alokdaar seal. Owner or admin; guest with `tran_id`. An anonymous donor's email is never returned to a caller who only has `tran_id`. 409 `NOT_CONFIRMED` before confirmation |
 | `GET /api/donations/:id/renewal[?t=]` | A monthly series: amount, tip, months paid, next due, due now, programme open. Owner, or guest with `t` = first gift's `tran_id` |
 | `POST /api/donations/:id/dev-confirm` | Dev only (see above) |
 
@@ -92,7 +92,9 @@ checkout's "Simulate payment" button only appears in that mode.
 
 `GET /api/providers/donations?program_id&from&to&format=json|csv` — donations **received**:
 summary (`total_raised`, monthly vs one-time) + rows (name and email hidden when the donor
-ticked anonymous). Providers see their own programmes; admins see all, including
+ticked anonymous). Rows carry `receipt_no`, never `tran_id`: `tran_id` doubles as a guest's
+receipt and renewal token, so exposing it let a provider read anonymous donors' emails
+(fixed 2026-12-25). Providers see their own programmes; admins see all, including
 general-fund gifts. `format=csv` downloads `donations.csv` (FR-DN-08).
 
 ## Monthly gifts
@@ -114,6 +116,15 @@ No sandbox offers card-on-file subscriptions, so monthly giving works by reminde
 Services used to say "students are blocked, everyone else is staff". Since donors exist,
 they allow only the right roles: a donor gets 403 on applications, programmes,
 installments, award letters, analytics and the received-donations list.
+
+## Reliability
+
+- A scheduler job, `reconcileShurjopayDonations`, re-verifies pending ShurjoPay orders
+  every 15 minutes, so a donor who pays and closes the tab before the redirect is still
+  confirmed (idempotent: running it twice adds the money once). A temporary verification
+  error leaves the order pending rather than failing it.
+- Monthly reminders keep coming after a missed month: the next one is due a month after
+  the later of the last payment and the last reminder.
 
 ## Known limits (deliberate)
 

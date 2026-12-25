@@ -51,9 +51,27 @@ other-language copy) and `generated`/`stale_after`. Add a line to that folder's 
 `applications.ai_summary`. Dev heuristic: coaching-template phrase match + word
 repetition. The advisory string repeats the RULES line: never reject on this alone.
 
-## Migration
+## Admin help articles (added 2026-12-19, Rafi; editor upgraded 2026-12-25, Hemel)
 
-`014_tickets_ai.sql` — `tickets`, `ticket_messages` (internal flag), `applications.ai_summary`.
+Admins manage the assistant's help articles from **Admin → Help articles**
+(`/admin/knowledge`) without a code change. Articles from the database are merged with
+the built-in bundle in `server/knowledge/` and searched the same way.
+
+| Endpoint (admin only) | Notes |
+|---|---|
+| `GET /api/admin/knowledge` | List articles (en + bn) |
+| `GET /api/admin/knowledge/test?q=` | Try a question and see which article the assistant would answer from |
+| `POST /api/admin/knowledge` | Create: `lang`, `title`, `description`, `tags`, `audience`, `body`, `published` |
+| `PUT /api/admin/knowledge/:id` | Edit |
+| `DELETE /api/admin/knowledge/:id` | Delete |
+
+The statement summary and originality flag are cleared when a student edits their
+statement, and regenerated; the originality flag is shown to reviewers only, marked advisory.
+
+## Migrations
+
+- `014_tickets_ai.sql` — `tickets`, `ticket_messages` (internal flag), `applications.ai_summary`.
+- `025_knowledge_articles.sql` — `knowledge_articles` (admin-managed help articles).
 
 ## Verified on Neon (2026-11-14, 7-stage E2E)
 

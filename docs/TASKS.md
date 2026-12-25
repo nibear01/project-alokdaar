@@ -148,6 +148,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M6.14 | Admin help desk queue + resolve/close | FR-AI-03 | Hemel | done |
 | M6.15 | AI reviewer: 3-line summary + originality flag | FR-AI-04 | Hemel | in_progress |
 | M6.16 | Mobile assistant/tickets screens | FR-AI-05 | Hemel | review |
+| M6.17 | Admin-managed help articles (create/edit/delete, test a question) | FR-AI-01 | Rafi (editor upgrade: Hemel) | done (2026-12-19, migration 025) |
 
 ---
 
@@ -159,7 +160,7 @@ Owners: **Rafi** = 22201075 · **Naved** = 22201025 · **Hemel** = 22299367
 | M7.2 | E2E happy paths: apply → review → approve; donate → IPN → receipt | All | todo |
 | M7.3 | Ledger integrity audit demo + OCR mismatch demo | Rafi, Hemel | review |
 | M7.4 | Performance pass (indexes on filters, map aggregates) | Naved | todo |
-| M7.5 | Security pass (roles, webhook sig, PII in logs) | All | todo |
+| M7.5 | Security pass (roles, webhook sig, PII in logs) | All | review — code audit fixed 2026-12-25 (Hemel, `21764ae`); open: reviewer-only fields sent to students, per-IP sign-in limits behind the proxy, `npm audit` (react-router high) |
 | M7.6 | Deploy on Render (API web service + static site); production env vars | Rafi | in_progress — services exist; add OCR/email/ShurjoPay/PUBLIC_APP_URL settings (README "Deploy") |
 | M7.7 | Final screenshots vs Figma parity check | All | todo |
 

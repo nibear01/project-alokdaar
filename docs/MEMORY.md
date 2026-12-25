@@ -31,7 +31,7 @@ project-alokdaar/
   docs/
     PRD.md ARCHITECTURE.md RULES.md DESIGN.md TASKS.md MEMORY.md
     jira/               # FR import CSV/JSON (12 stories) + README
-  server/               # Express + pg (Neon); npm test = node --test (256+ tests)
+  server/               # Express + pg (Neon); npm test = node --test (269 tests)
     .env.example        # every env key, documented (never commit server/.env)
     src/index.js        # middleware, rate limits, routers, /api/health, jobs + realtime start
     src/config/db.js    # pg pool (max 10)
@@ -90,6 +90,21 @@ Rate limits (optional env): `RATE_LIMIT_API_MAX` (1500 / 15 min), `RATE_LIMIT_HE
 - Naved’s assignment docx (filled): links present → `https://www.figma.com/design/PKlGDIyM8jSBx5KEJGkbll/...` and matching `/proto/...`.
 - Naved second docx is an **unfilled template** (ignore or delete before submit).
 - Hemel: boards exist; check whether a filled assignment docx is required.
+
+## Session state (2026-12-25 · audit fixes on `main`)
+
+- **Hemel ran a code audit** (list was in `PROBLEMS.md`, since removed) and fixed most findings in `21764ae` with regression tests (`server/test/fix-audit-2ea3f83.test.js`):
+  - providers no longer receive `tran_id`; anonymous donors' emails are never returned to a `tran_id`-only caller;
+  - `reconcileShurjopayDonations` job confirms paid ShurjoPay orders when the donor closed the tab;
+  - vault files are **private** Cloudinary uploads (`overwrite=false`), viewed through 15-minute signed links; stored size/type checked server-side;
+  - `verify-otp` now needs the registration password (stops sign-up takeover);
+  - no demo OCR in production; stuck `processing` documents are retried, then sent to manual review;
+  - monthly reminders continue after a missed month; drafts hidden from public/student detail; stale AI summary cleared on statement edit; originality flag shown to reviewers;
+  - client: only real auth failures sign out; tabs share tokens with the user id; pool `connectionTimeoutMillis`; Gemini key sent in a header.
+- **Migration 024** (session grace window + `expires_at`, re-apply after withdrawal, seat trigger fix) and **025** (`knowledge_articles`).
+- **Rafi:** admin-managed help articles (`/admin/knowledge`, `/api/admin/knowledge`), merged into the assistant's search; disbursement rules (no past due dates, confirmed payments can't be edited or voided).
+- **Hemel UI pass:** design tokens, error boundary, page titles, hold-to-confirm and progress buttons, segmented controls, upgraded help-articles editor, branded seal on award-letter and receipt PDFs, landing hero redesign (lantern mode back on by default), CSE471 business proposal report in `documents/`.
+- **Still open from the audit:** students still receive reviewer-only fields (`ai_summary`, `force_reason`, score breakdown) via `a.*` in discovery — marked "ask first"; sign-in rate limits are per IP behind `trust proxy = 1` (ask first); `client/vercel.json` still has a placeholder; `npm audit`: 4 issues (1 high: react-router, 3 moderate); main bundle ≈ 848 kB (251 kB gzipped).
 
 ## Session state (2026-12-18 · FR-M3-02 Donations completed, on `feature/module3`)
 
@@ -204,6 +219,8 @@ Client built per `docs/FRONTEND_PLAN.md` (uncommitted at time of writing). Key d
 - **Run `npm install` after pulling** when `package.json` changed (a missing `nodemailer` once stopped the API from starting; the client then shows ECONNREFUSED proxy errors).
 - **PowerShell + npm workspaces:** `npm run x -w server -- --flag` fails with "Unknown cli flag"; run the script with `node` directly (e.g. `node server/src/scripts/google-connect.js --gmail`).
 - `notify()` writes one row per channel (in_app, email, sms) — count `channel = 'in_app'` in tests.
+- **verify-otp needs the password** too (since 2026-12-25) — scripts and Postman calls must send it.
+- Vault file links expire after 15 minutes; never store them — store the document id.
 - Payment return URLs depend on `APP_URL` (API) and `CLIENT_URL` (website); wrong values send donors to a dead page.
 
 ## Quick links (in-repo)
