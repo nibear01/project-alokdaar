@@ -89,7 +89,7 @@ export default function Dialog({
   }, [open]);
 
   if (!open) return null;
-  const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-xl' };
+  const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-4xl' };
   const iconTones = { neutral: 'bg-sage-soft text-leaf', good: 'bg-sage-soft text-leaf', warn: 'bg-amber-soft text-amber-ink', bad: 'bg-danger-soft text-danger' };
 
   return createPortal(

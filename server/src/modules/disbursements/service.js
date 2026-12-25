@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
 import { GENESIS, crossCheck, entryHash, verifyChain } from '../../lib/ledger.js';
 import { notify } from '../../lib/notify.js';
+import { drawBrandMark, drawSeal } from '../../lib/pdfBrand.js';
 import * as repo from './repository.js';
 import { assertPayable } from '../renewals/service.js';
 
@@ -681,7 +682,7 @@ export function verifyUrl(code) {
 const latin = (v) => String(v ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 const bdt = (n) => `BDT ${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
-async function awardPdf({ ctx, award, url, installments }) {
+export async function awardPdf({ ctx, award, url, installments }) {
   const [{ default: PDFDocument }, { default: QRCode }] = await Promise.all([import('pdfkit'), import('qrcode')]);
   const qr = await QRCode.toBuffer(url, { margin: 1, width: 360, color: { dark: '#1E2A14', light: '#FFFFFF' } });
   const issued = new Date(award.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' });
@@ -701,8 +702,9 @@ async function awardPdf({ ctx, award, url, installments }) {
 
     // header band
     doc.rect(0, 0, W, 96).fill(ink);
-    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(22).text('Alokdaar', X, 30);
-    doc.font('Helvetica').fontSize(10).fillColor('#D9E4CF').text('Education aid, made transparent', X, 58);
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(22).text('Alokdaar', X + 56, 30);
+    doc.font('Helvetica').fontSize(10).fillColor('#D9E4CF').text('Education aid, made transparent', X + 56, 58);
+    drawBrandMark(doc, X, 27, 44);
     doc.roundedRect(W - X - 92, 34, 92, 28, 8).fill('#F2B705');
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(11).text('AWARDED', W - X - 92, 43, { width: 92, align: 'center' });
 
@@ -762,12 +764,15 @@ async function awardPdf({ ctx, award, url, installments }) {
 
     // QR block
     const qrSize = 130;
+    const sealSize = 130;
+    const textW = inner - qrSize - sealSize - 36;
     doc.image(qr, X, y, { width: qrSize, height: qrSize });
-    doc.fillColor(ink).font('Helvetica-Bold').fontSize(12).text('Check this letter is genuine', X + qrSize + 20, y + 14);
+    doc.fillColor(ink).font('Helvetica-Bold').fontSize(12).text('Check this letter is genuine', X + qrSize + 18, y + 4, { width: textW });
     doc.font('Helvetica').fontSize(10).fillColor(muted)
       .text('Scan the code, or open the link below. The page confirms the award, the programme and how much has been paid so far.',
-        X + qrSize + 20, y + 34, { width: inner - qrSize - 20, lineGap: 2 });
-    doc.fillColor('#2F6B3A').fontSize(9).text(url, X + qrSize + 20, doc.y + 8, { width: inner - qrSize - 20, link: url, underline: true });
+        X + qrSize + 18, doc.y + 4, { width: textW, lineGap: 1 });
+    doc.fillColor('#2F6B3A').fontSize(9).text(url, X + qrSize + 18, doc.y + 6, { width: textW, link: url, underline: true });
+    drawSeal(doc, W - X - sealSize, y, sealSize);
 
     // footer — sits inside the bottom margin, so lift it or PDFKit starts a 2nd page
     doc.page.margins.bottom = 0;

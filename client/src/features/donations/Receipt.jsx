@@ -17,6 +17,7 @@ import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
+import sealImg from '../../assets/seal.png';
 import { useGivingPaths } from './donationUi.jsx';
 
 export default function Receipt() {
@@ -72,7 +73,14 @@ export default function Receipt() {
           <div className="flex justify-between"><span>{t('donations:checkout.tipLine')}</span><span>{formatTaka(r.tip_amount)}</span></div>
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>{t('donations:checkout.total')}</span><span>{formatTaka(r.total)}</span></div>
         </div>
-        <p className="mt-6 text-[11px] leading-relaxed text-muted">{t('donations:receipt.footer')}</p>
+        <div className="mt-6 flex items-center justify-between gap-6">
+          <p className="text-[11px] leading-relaxed text-muted">{t('donations:receipt.footer')}</p>
+          {/* Decorative: the band in the seal image is blank, so the name is set along it */}
+          <div className="relative h-28 w-28 shrink-0" aria-hidden>
+            <img src={sealImg} alt="" className="h-full w-full" />
+            <span className="absolute inset-0 grid -rotate-[10.8deg] place-items-center text-[11px] font-bold leading-none text-[#3B2A7E]">ALOKDAAR</span>
+          </div>
+        </div>
       </Card>
     </div>
   );
