@@ -6,16 +6,21 @@
  *          the student interview view (FR-RS-09) is mounted in the student shell.
  *          Also registers the feature's translations (namespace `review`).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import { ProgrammeForm, ProgrammeList } from './Programmes.jsx';
-import ReviewQueue, { ReviewQueueIndex } from './ReviewQueue.jsx';
-import RankingWeights from './RankingWeights.jsx';
-import ApplicantDetail from './ApplicantDetail.jsx';
-import Interviews, { InterviewsIndex } from './Interviews.jsx';
-import Waitlist from './Waitlist.jsx';
-import StudentInterviews from './StudentInterviews.jsx';
+
+const ProgrammeList = lazy(() => import('./Programmes.jsx').then((m) => ({ default: m.ProgrammeList })));
+const ProgrammeForm = lazy(() => import('./Programmes.jsx').then((m) => ({ default: m.ProgrammeForm })));
+const ReviewQueue = lazy(() => import('./ReviewQueue.jsx'));
+const ReviewQueueIndex = lazy(() => import('./ReviewQueue.jsx').then((m) => ({ default: m.ReviewQueueIndex })));
+const RankingWeights = lazy(() => import('./RankingWeights.jsx'));
+const ApplicantDetail = lazy(() => import('./ApplicantDetail.jsx'));
+const Interviews = lazy(() => import('./Interviews.jsx'));
+const InterviewsIndex = lazy(() => import('./Interviews.jsx').then((m) => ({ default: m.InterviewsIndex })));
+const Waitlist = lazy(() => import('./Waitlist.jsx'));
+const StudentInterviews = lazy(() => import('./StudentInterviews.jsx'));
 
 registerLocales('review', en, bn);
 

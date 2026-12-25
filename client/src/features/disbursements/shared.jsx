@@ -14,9 +14,12 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, downloadFile } from '../../common/api/client.js';
 import Dialog from '../../common/components/Dialog.jsx';
+import HoldButton from '../../common/components/HoldButton.jsx';
 import { useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Field, Input, Pill, Select, Textarea, cx } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { formatDate, formatTaka } from '../../common/lib/format.js';
 
 export const METHODS = ['bkash', 'nagad', 'bank', 'cash'];
@@ -65,23 +68,18 @@ export function MethodLabel({ method }) {
 export function AwardCard({ applicationId, award, className }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const download = async () => {
-    setBusy(true);
-    try {
-      await downloadFile(`/applications/${applicationId}/award-letter`, { format: 'pdf' }, `alokdaar-award-${applicationId}.pdf`);
-    } catch (err) {
-      toast(t('disbursements:award.failed', { msg: err.message }), 'bad');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const letter = useProgressAction();
+  const [copyOpen, setCopyOpen] = useState(false);
+  const download = () => letter.run(
+    () => downloadFile(`/applications/${applicationId}/award-letter`, { format: 'pdf' }, `alokdaar-award-${applicationId}.pdf`),
+    (err) => toast(t('disbursements:award.failed', { msg: err.message }), 'bad'),
+  );
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(award.verify_url);
       toast(t('disbursements:award.copied'));
     } catch {
-      window.prompt(t('disbursements:award.copyLink'), award.verify_url);
+      setCopyOpen(true);
     }
   };
   return (
@@ -97,12 +95,17 @@ export function AwardCard({ applicationId, award, className }) {
         <>
           <p className="mt-3 text-xs text-muted">{t('disbursements:award.body')}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" onClick={download} loading={busy}><Icon name="download" className="h-3.5 w-3.5" />{t('disbursements:award.download')}</Button>
+            <ProgressButton size="sm" icon="download" label={t('disbursements:award.download')} state={letter.state} onClick={download} />
             <Button size="sm" variant="outline" onClick={copy}><Icon name="copy" className="h-3.5 w-3.5" />{t('disbursements:award.copyLink')}</Button>
             <Button size="sm" variant="ghost" href={award.verify_url} target="_blank" rel="noreferrer"><Icon name="shield" className="h-3.5 w-3.5" />{t('disbursements:award.openPage')}</Button>
           </div>
         </>
       )}
+      <Dialog open={copyOpen} onClose={() => setCopyOpen(false)} title={t('actions.copyLinkTitle')} size="sm"
+        footer={<Button variant="outline" onClick={() => setCopyOpen(false)}>{t('actions.close')}</Button>}>
+        <p className="mb-3 text-sm text-muted">{t('actions.copyLinkHint')}</p>
+        {award && <Input readOnly value={award.verify_url} onFocus={(e) => e.target.select()} aria-label={t('actions.copyLinkTitle')} />}
+      </Dialog>
     </Card>
   );
 }
@@ -387,7 +390,7 @@ export function VoidDialog({ payment, onClose, onDone }) {
     <Dialog open onClose={onClose} icon="alert" tone="bad" title={t('disbursements:voidPay.title', { seq: payment.seq })}
       footer={<>
         <Button variant="outline" onClick={onClose}>{t('actions.cancel')}</Button>
-        <Button variant="danger" onClick={submit} loading={busy} disabled={reason.trim().length < 5}>{t('disbursements:voidPay.submit')}</Button>
+        <HoldButton onConfirm={submit} loading={busy} disabled={reason.trim().length < 5} label={t('disbursements:voidPay.submit')} />
       </>}>
       <p className="text-sm">{t('disbursements:voidPay.body')}</p>
       <div className="mt-3 rounded-xl bg-cream p-3 text-sm">

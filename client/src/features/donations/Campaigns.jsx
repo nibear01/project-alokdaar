@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, Chip, Photo, ProgressBar } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, Skeleton, SkeletonCards } from '../../common/components/Feedback.jsx';
+import SkeletonHandoff from '../../common/components/SkeletonHandoff.jsx';
 import { formatNumber, formatTaka, formatTakaShort } from '../../common/lib/format.js';
 import { AmountChips, CampaignCard, FundingRing } from './donationUi.jsx';
 
@@ -71,12 +72,15 @@ export default function Campaigns() {
             </div>
           </div>
           <Card className="p-6">
-            <p className="font-semibold">{t('donations:donate.thisMonth')}</p>
+            <p className="font-semibold">{t('donations:donate.raisedSoFar')}</p>
             {impact.loading ? <Skeleton className="mt-4 h-16" /> : (
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div><p className="font-display text-3xl font-semibold">{formatTakaShort(impact.data?.summary?.funds_raised)}</p><p className="text-xs text-muted">{t('donations:donate.raised')}</p></div>
-                <div><p className="font-display text-3xl font-semibold">{formatNumber(impact.data?.summary?.students_supported)}</p><p className="text-xs text-muted">{t('donations:donate.studentsSupported')}</p></div>
-              </div>
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <div><p className="font-display text-3xl font-semibold">{formatTakaShort(impact.data?.summary?.funds_raised)}</p><p className="text-xs text-muted">{t('donations:donate.raised')}</p></div>
+                  <div><p className="font-display text-3xl font-semibold">{formatNumber(impact.data?.summary?.students_supported)}</p><p className="text-xs text-muted">{t('donations:donate.studentsSupported')}</p></div>
+                </div>
+                <p className="mt-2 text-xs text-muted">{t('donations:donate.updatedToday')}</p>
+              </>
             )}
             {top && (
               <div className="mt-5 flex items-center gap-4 border-t border-line pt-4">
@@ -106,12 +110,13 @@ export default function Campaigns() {
         </div>
 
         {error && <ErrorState error={error} onRetry={reload} />}
-        {!error && loading && items.length === 0 && <SkeletonCards count={3} />}
         {!error && !loading && data && items.length === 0 && <EmptyState icon="heart" title={t('landing.noCampaigns')} body={t('donations:donate.emptyBody')} action={<Button variant="amber" to="/donate/general/checkout">{t('landing.giveGeneral')}</Button>} />}
-        {items.length > 0 && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
-          </div>
+        {!error && (items.length > 0 || loading) && (
+          <SkeletonHandoff loading={loading && items.length === 0} skeleton={<SkeletonCards count={3} variant="campaign" />}>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((c, i) => <CampaignCard key={c.id} campaign={c} primary={i === 0} />)}
+            </div>
+          </SkeletonHandoff>
         )}
         {data && data.total > items.length && (
           <div className="mt-8 text-center"><Button variant="outline" loading={loading} onClick={() => setPage((p) => p + 1)}>{t('donations:donate.more')}</Button></div>
@@ -143,7 +148,7 @@ export default function Campaigns() {
         <Card className="relative mt-8 flex flex-col gap-5 overflow-hidden border-forest bg-forest p-6 text-white md:flex-row md:items-center md:p-8">
           <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber/15 blur-2xl" aria-hidden />
           <div className="relative flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber">{t('landing.generalEyebrow')}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">{t('landing.generalEyebrow')}</p>
             <h3 className="mt-1.5 text-3xl font-semibold">{t('landing.generalFund')}</h3>
             <p className="mt-2 text-sm text-white/75">{t('donations:donate.generalBody')}</p>
             {data?.general_fund && <p className="mt-2 text-xs text-sage">{t('donations:donate.generalSoFar', { amount: formatTaka(data.general_fund.raised) })}</p>}

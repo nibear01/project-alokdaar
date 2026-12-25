@@ -513,6 +513,43 @@ export async function publicLedger(filters) {
   return { items: rows.map(({ total_count, ...r }) => r), page: filters.page, limit: filters.limit, total };
 }
 
+const PUBLIC_VERIFY_TTL_MS = 60 * 1000;
+let publicVerifyCache = { value: null, expiresAt: 0 };
+let publicVerifyInFlight = null;
+
+/**
+ * Public ledger integrity check (UX-01): runs the real chain walk + crossCheck
+ * but exposes only `{ ok, checked_at, records_checked }` — no internal IDs or
+ * payment rows. Cached for 60s with in-flight coalescing.
+ */
+export async function publicVerify({ force = false } = {}) {
+  const now = Date.now();
+  if (!force && publicVerifyCache.value && now < publicVerifyCache.expiresAt) {
+    return publicVerifyCache.value;
+  }
+  if (!force && publicVerifyInFlight) return publicVerifyInFlight;
+
+  publicVerifyInFlight = (async () => {
+    const res = await verify({ role: 'admin' });
+    const value = {
+      ok: Boolean(res.ok),
+      checked_at: res.checked_at || new Date().toISOString(),
+      records_checked: Number(res.records_checked ?? res.checked ?? 0),
+    };
+    publicVerifyCache = { value, expiresAt: Date.now() + PUBLIC_VERIFY_TTL_MS };
+    return value;
+  })().finally(() => {
+    publicVerifyInFlight = null;
+  });
+
+  return publicVerifyInFlight;
+}
+
+export function __resetPublicVerifyCache() {
+  publicVerifyCache = { value: null, expiresAt: 0 };
+  publicVerifyInFlight = null;
+}
+
 /**
  * "Verify ledger integrity" (FR-M3-01): (1) walk the whole chain recomputing every hash —
  * catches a rewritten or removed ledger entry; (2) compare every payment record with its

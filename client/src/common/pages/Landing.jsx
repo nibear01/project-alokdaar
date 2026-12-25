@@ -17,7 +17,10 @@ import { Button, Card, IconBadge, ProgressBar, cx } from '../components/ui.jsx';
 import heroPhoto from '../../assets/student-hero.webp';
 import heroBg from '../../assets/hero-bg.webp';
 import Icon from '../components/Icon.jsx';
+import SegmentedControl from '../components/SegmentedControl.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
+import { useMagnetic } from '../hooks/useMagnetic.js';
+import { useVelocityTilt } from '../hooks/useVelocityTilt.js';
 import {
   displayName, formatDate, formatNumber, formatTaka, formatTakaShort, localDigits,
 } from '../lib/format.js';
@@ -111,7 +114,7 @@ function Ring({ pct = 0, active = true }) {
           style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </svg>
-      <span className="absolute font-mono text-[11px] font-semibold tabular-nums text-white">
+      <span className="absolute font-mono text-xs font-semibold tabular-nums text-white">
         {localDigits(clamped)}%
       </span>
     </div>
@@ -128,17 +131,20 @@ function HeroStats() {
     [s ? <CountUp value={s.districts_reached} format={formatNumber} /> : '—', t('landing.districts')],
   ];
   return (
-    <dl className="mt-10 grid max-w-md grid-cols-3 gap-5 border-t border-white/20 pt-6 sm:gap-8">
-      {stats.map(([value, label]) => (
-        <div key={label}>
-          <dt className="sr-only">{label}</dt>
-          <dd className="font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
-            {loading ? <Skeleton className="h-8 w-20 bg-white/25" /> : value}
-          </dd>
-          <dd className="mt-0.5 text-xs text-white/75">{label}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="mt-10 border-t border-white/20 pt-6">
+      <dl className="grid max-w-md grid-cols-3 gap-5 sm:gap-8">
+        {stats.map(([value, label]) => (
+          <div key={label}>
+            <dt className="sr-only">{label}</dt>
+            <dd className="font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              {loading ? <Skeleton className="h-8 w-20 bg-white/25" /> : value}
+            </dd>
+            <dd className="mt-0.5 text-xs text-white/75">{label}</dd>
+          </div>
+        ))}
+      </dl>
+      {s && <p className="mt-3 text-xs text-white/60">{t('landing.updatedToday')}</p>}
+    </div>
   );
 }
 
@@ -147,12 +153,96 @@ const GENERAL_AMOUNTS = [500, 1000, 5000];
 function impactCopy(t, amount, monthly) {
   const effective = monthly ? amount * 6 : amount;
   if (effective >= 10000) {
-    return t('landing.impactSemester', { n: localDigits(Math.max(1, Math.floor(effective / 10000))) });
+    const count = Math.max(1, Math.floor(effective / 10000));
+    return t('landing.impactSemester', { count, n: localDigits(count) });
   }
   if (effective >= 2500) {
-    return t('landing.impactStipend', { n: localDigits(Math.max(1, Math.floor(effective / 2500))) });
+    const count = Math.max(1, Math.floor(effective / 2500));
+    return t('landing.impactStipend', { count, n: localDigits(count) });
   }
-  return t('landing.impactBooks', { n: localDigits(Math.max(1, Math.floor(effective / 500))) });
+  const count = Math.max(1, Math.floor(effective / 500));
+  return t('landing.impactBooks', { count, n: localDigits(count) });
+}
+
+function LandingCampaignCard({ c, featured, visible, fadeDelay }) {
+  const { t } = useTranslation();
+  const tiltRef = useVelocityTilt();
+  const pctVal = c.progress?.pct ?? 0;
+  const daysLeft = c.progress?.days_left;
+  const donors = Number(c.donor_count || 0);
+  return (
+    <div ref={tiltRef} style={fadeDelay == null ? undefined : { animationDelay: `${fadeDelay}ms`, animationFillMode: 'backwards' }}
+      className={cx('h-full will-change-transform', fadeDelay != null && 'handoff-in', featured ? 'lg:col-span-5' : 'lg:col-span-4')}>
+      <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
+        <div className={cx(
+          'relative overflow-hidden px-5 py-5 text-white',
+          featured
+            ? 'bg-gradient-to-br from-[#2C472B] via-[#355630] to-[#3F6636]'
+            : 'bg-gradient-to-br from-[#2F4B2A] via-[#3C5F34] to-[#4C733E]',
+        )}>
+          <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
+            <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
+            <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+          </svg>
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-0.5 text-xs font-semibold text-forest">
+                    <Icon name="clock" className="h-3 w-3" />
+                    {t('landing.daysLeft', { n: localDigits(daysLeft) })}
+                  </span>
+                ) : c.deadline ? (
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white">
+                    {formatDate(c.deadline, { day: 'numeric', month: 'short' })}
+                  </span>
+                ) : null}
+                {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium text-white">
+                    {t('landing.closingSoon')}
+                  </span>
+                )}
+              </div>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-white">
+                {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
+              </p>
+            </div>
+            <Ring pct={pctVal} active={visible} />
+          </div>
+        </div>
+
+        <div className="flex flex-1 flex-col p-5">
+          <div>
+            <Link to={`/donate/${c.id}`} className="block text-lg font-semibold leading-snug text-forest hover:underline">{c.title}</Link>
+            {c.description && (
+              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
+            )}
+            <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
+              {Number(c.amount_per_student) > 0 && (
+                <span>{t('landing.perStudent', { amount: formatTaka(c.amount_per_student) })}</span>
+              )}
+              {Number(c.amount_per_student) > 0 && Number(c.seats) > 0 && <span aria-hidden>·</span>}
+              {Number(c.seats) > 0 && <span>{t('landing.seats', { n: formatNumber(c.seats) })}</span>}
+              {(Number(c.amount_per_student) > 0 || Number(c.seats) > 0) && <span aria-hidden>·</span>}
+              <span>{t('landing.donors', { count: donors, n: formatNumber(donors) })}</span>
+            </p>
+          </div>
+
+          <div className="mt-auto border-t border-line pt-4">
+            <ProgressBar value={visible ? pctVal : 0} label={t('landing.funded', { pct: localDigits(Math.round(pctVal)) })} />
+            <div className="mt-2 flex items-baseline justify-between text-xs tabular-nums">
+              <span><strong className="text-sm font-semibold text-forest">{formatTaka(c.progress.raised)}</strong> {t('landing.raised')}</span>
+              <span className="text-muted">{t('landing.of', { goal: formatTaka(c.progress.goal) })}</span>
+            </div>
+            <Button variant={featured ? 'amber' : 'outline'} className="mt-4 w-full" to={`/donate/${c.id}`}>
+              {t('landing.donate')}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
 }
 
 function CampaignStrip({ campaignsData, loading }) {
@@ -162,6 +252,7 @@ function CampaignStrip({ campaignsData, loading }) {
   const [monthly, setMonthly] = useState(false);
   const [spot, setSpot] = useState({ x: 80, y: 20 });
   const items = campaignsData?.items || [];
+  const sawSkeleton = useRef(loading); // cached campaigns appear at once, without a fade
   const generalRaised = Number(campaignsData?.general_fund?.raised || 0);
 
   const onSpotMove = (e) => {
@@ -182,89 +273,9 @@ function CampaignStrip({ campaignsData, loading }) {
           {t('landing.noCampaigns')}
         </Card>
       )}
-      {items.map((c, i) => {
-        const pctVal = c.progress?.pct ?? 0;
-        const daysLeft = c.progress?.days_left;
-        const donors = Number(c.donor_count || 0);
-        const featured = i === 0;
-        return (
-          <Card
-            key={c.id}
-            className={cx(
-              'group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md',
-              featured ? 'lg:col-span-5' : 'lg:col-span-4',
-            )}
-          >
-            {/* Patterned header + scroll-swept circular funding ring */}
-            <div className={cx(
-              'relative overflow-hidden px-5 py-5 text-white',
-              featured
-                ? 'bg-gradient-to-br from-[#2C472B] via-[#3A6034] to-[#4A7A35]'
-                : 'bg-gradient-to-br from-[#3B5934] via-[#4C733E] to-[#689355]',
-            )}>
-              <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
-                <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
-                <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-              </svg>
-              <div className="relative flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {daysLeft !== null && daysLeft !== undefined && daysLeft <= 14 ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-0.5 text-[11px] font-semibold text-forest">
-                        <Icon name="clock" className="h-3 w-3" />
-                        {t('landing.daysLeft', { n: localDigits(daysLeft) })}
-                      </span>
-                    ) : c.deadline ? (
-                      <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                        {formatDate(c.deadline, { day: 'numeric', month: 'short' })}
-                      </span>
-                    ) : null}
-                    {featured && (
-                      <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white/90">
-                        {t('landing.closingSoon')}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-sage-soft/90">
-                    {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
-                  </p>
-                </div>
-                <Ring pct={pctVal} active={visible} />
-              </div>
-            </div>
-
-            <div className="flex flex-1 flex-col p-5">
-              <div>
-                <Link to={`/donate/${c.id}`} className="block text-lg font-semibold leading-snug text-forest hover:underline">{c.title}</Link>
-                {c.description && (
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
-                )}
-                <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
-                  {Number(c.amount_per_student) > 0 && (
-                    <span>{t('landing.perStudent', { amount: formatTaka(c.amount_per_student) })}</span>
-                  )}
-                  {Number(c.amount_per_student) > 0 && Number(c.seats) > 0 && <span aria-hidden>·</span>}
-                  {Number(c.seats) > 0 && <span>{t('landing.seats', { n: formatNumber(c.seats) })}</span>}
-                  {(Number(c.amount_per_student) > 0 || Number(c.seats) > 0) && <span aria-hidden>·</span>}
-                  <span>{t('landing.donors', { count: donors, n: formatNumber(donors) })}</span>
-                </p>
-              </div>
-
-              <div className="mt-auto border-t border-line pt-4">
-                <ProgressBar value={visible ? pctVal : 0} />
-                <div className="mt-2 flex items-baseline justify-between text-xs tabular-nums">
-                  <span><strong className="text-sm font-semibold text-forest">{formatTaka(c.progress.raised)}</strong> {t('landing.raised')}</span>
-                  <span className="text-muted">{t('landing.of', { goal: formatTaka(c.progress.goal) })}</span>
-                </div>
-                <Button variant={featured ? 'amber' : 'outline'} className="mt-4 w-full" to={`/donate/${c.id}`}>
-                  {t('landing.donate')}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        );
-      })}
+      {items.map((c, i) => (
+        <LandingCampaignCard key={c.id} c={c} featured={i === 0} visible={visible} fadeDelay={sawSkeleton.current ? i * 30 : null} />
+      ))}
 
       {/* Interactive General Fund card with impact slider + one-time/monthly toggle + cursor spotlight */}
       <Card
@@ -275,28 +286,21 @@ function CampaignStrip({ campaignsData, loading }) {
         }}
       >
         <div className="relative">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">
               {t('landing.generalEyebrow')}
             </p>
-            <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setMonthly(false)}
-                aria-pressed={!monthly}
-                className={cx('rounded-full px-2 py-0.5 font-medium transition-colors', !monthly ? 'bg-amber text-forest' : 'text-white/75 hover:text-white')}
-              >
-                {t('landing.freqOneTime')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonthly(true)}
-                aria-pressed={monthly}
-                className={cx('rounded-full px-2 py-0.5 font-medium transition-colors', monthly ? 'bg-amber text-forest' : 'text-white/75 hover:text-white')}
-              >
-                {t('landing.freqMonthly')}
-              </button>
-            </div>
+            <SegmentedControl
+              dark
+              mode="radio"
+              value={monthly ? 'monthly' : 'once'}
+              onChange={(v) => setMonthly(v === 'monthly')}
+              ariaLabel={t('landing.generalFund')}
+              options={[
+                { value: 'once', label: t('landing.freqOneTime') },
+                { value: 'monthly', label: t('landing.freqMonthly') },
+              ]}
+            />
           </div>
 
           <h3 className="mt-2.5 text-2xl font-semibold text-white">{t('landing.generalFund')}</h3>
@@ -309,7 +313,7 @@ function CampaignStrip({ campaignsData, loading }) {
                 {formatTaka(generalAmount)}
               </span>
               {generalRaised > 0 && (
-                <span className="text-[11px] tabular-nums text-sage">
+                <span className="text-xs tabular-nums text-sage">
                   {t('landing.generalRaised', { amount: formatTaka(generalRaised) })}
                 </span>
               )}
@@ -355,35 +359,53 @@ function CampaignStrip({ campaignsData, loading }) {
           <Button
             variant="amber"
             className="mt-3 w-full"
-            to={`/donate/general/checkout?amount=${generalAmount}`}
+            to={`/donate/general/checkout?amount=${generalAmount}${monthly ? '&frequency=monthly' : ''}`}
           >
             {monthly
               ? t('landing.giveGeneralMonthly', { amount: formatTaka(generalAmount) })
               : t('landing.giveGeneralAmount', { amount: formatTaka(generalAmount) })}
           </Button>
+          {monthly && (
+            <p className="mt-1.5 text-center text-xs text-white/75">{t('landing.monthlyReminderHint')}</p>
+          )}
         </div>
       </Card>
     </div>
   );
 }
 
-/** Tabbed interactive Trust Hub: live Public Ledger ("Verify chain" cascade) + inline Award Letter Verifier. */
+/** Tabbed interactive Trust Hub: live Public Ledger (real /api/ledger/public/verify) + inline Award Letter Verifier. */
 function TrustHub() {
   const { t } = useTranslation();
   const [tab, setTab] = useState('ledger');
   const { data, loading } = useApi('/ledger/public', { limit: 4 }, { cache: true });
   const rows = data?.items || [];
 
-  // Interactive "Verify chain" top-to-bottom check cascade
-  const [verifyStep, setVerifyStep] = useState(-1); // -1 idle, 0..rows.length-1 checking, rows.length done
-  useEffect(() => {
-    if (verifyStep < 0 || verifyStep >= rows.length) return undefined;
-    const timer = setTimeout(() => setVerifyStep((s) => s + 1), 170);
-    return () => clearTimeout(timer);
-  }, [verifyStep, rows.length]);
+  // Real server-backed integrity verification (UX-01: never fake green ticks!)
+  const [verifyState, setVerifyState] = useState({ status: 'idle', checkedAt: null, records: 0 });
+  const runRealVerify = async () => {
+    setVerifyState({ status: 'checking', checkedAt: null, records: 0 });
+    try {
+      const res = await api('/ledger/public/verify');
+      if (res && typeof res.ok === 'boolean') {
+        setVerifyState({
+          status: res.ok ? 'passed' : 'failed',
+          checkedAt: res.checked_at || new Date().toISOString(),
+          records: Number(res.records_checked || 0),
+        });
+      } else {
+        setVerifyState({ status: 'unavailable', checkedAt: null, records: 0 });
+      }
+    } catch {
+      setVerifyState({ status: 'unavailable', checkedAt: null, records: 0 });
+    }
+  };
 
-  const verifying = verifyStep >= 0 && verifyStep < rows.length;
-  const verifiedDone = rows.length > 0 && verifyStep >= rows.length;
+  const verifying = verifyState.status === 'checking';
+  const verifiedDone = verifyState.status === 'passed';
+  const verifyFailed = verifyState.status === 'failed';
+  const verifyUnavailable = verifyState.status === 'unavailable';
+  const verifyStep = verifiedDone ? rows.length : verifying ? 0 : -1;
 
   // Inline Award Letter code verifier (calls public GET /api/verify/award/:code)
   const [awardCode, setAwardCode] = useState('');
@@ -418,41 +440,44 @@ function TrustHub() {
     <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-5 backdrop-blur-sm sm:p-6">
       {/* Header tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
-        <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-0.5 text-xs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'ledger'}
-            onClick={() => setTab('ledger')}
-            className={cx('rounded-full px-3 py-1 font-medium transition-colors', tab === 'ledger' ? 'bg-amber text-forest' : 'text-white/75 hover:text-white')}
-          >
-            {t('landing.tabLedger')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'award'}
-            onClick={() => setTab('award')}
-            className={cx('rounded-full px-3 py-1 font-medium transition-colors', tab === 'award' ? 'bg-amber text-forest' : 'text-white/75 hover:text-white')}
-          >
-            {t('landing.tabAward')}
-          </button>
-        </div>
+        <SegmentedControl
+          dark
+          mode="tabs"
+          value={tab}
+          onChange={setTab}
+          ariaLabel={t('landing.trustTitle')}
+          options={[
+            { value: 'ledger', label: t('landing.tabLedger') },
+            { value: 'award', label: t('landing.tabAward') },
+          ]}
+        />
 
         {tab === 'ledger' && rows.length > 0 && (
           <button
             type="button"
             disabled={verifying}
-            onClick={() => setVerifyStep(0)}
+            onClick={runRealVerify}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
               verifiedDone
-                ? 'border-sage/50 bg-sage/20 text-sage-soft'
-                : 'border-white/20 bg-white/5 text-white/85 hover:border-amber/60 hover:text-amber',
+                ? 'border-sage/60 bg-sage/20 text-sage-soft'
+                : verifyFailed
+                  ? 'border-danger/60 bg-danger/20 text-white'
+                  : verifyUnavailable
+                    ? 'border-amber/60 bg-amber/15 text-amber'
+                    : 'border-white/25 bg-white/5 text-white hover:border-amber/70 hover:text-amber',
             )}
           >
-            <Icon name={verifiedDone ? 'check' : 'shield'} className="h-3.5 w-3.5" />
-            {verifying ? t('landing.verifyingChain') : verifiedDone ? t('landing.chainVerified') : t('landing.verifyChain')}
+            <Icon name={verifiedDone ? 'check' : verifyFailed ? 'alert' : 'shield'} className="h-3.5 w-3.5" />
+            {verifying
+              ? t('landing.verifyingChain')
+              : verifiedDone
+                ? t('landing.chainVerified', { count: verifyState.records, n: formatNumber(verifyState.records) })
+                : verifyFailed
+                  ? t('landing.chainFailed')
+                  : verifyUnavailable
+                    ? t('landing.chainUnavailable')
+                    : t('landing.verifyChain')}
           </button>
         )}
       </div>
@@ -576,23 +601,14 @@ const STORIES = [
   { id: 's5', quote: 'landing.story5Quote', author: 'landing.story5Author', meta: 'landing.story5Meta', initials: 'SR', roleKey: 'landing.storyRoleProvider', tone: 'bg-info text-white' },
 ];
 
-/** Auto-advancing horizontal sliding testimonial carousel (pauses on hover/focus, supports swipe & arrows). */
+/** Illustrative example stories carousel (manual controls only — UX-09 & UX-38). */
 function ScholarsVoiceSlider() {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const touchStartX = useRef(null);
   const total = STORIES.length;
 
   const go = (next) => setIndex(((next % total) + total) % total);
-
-  useEffect(() => {
-    if (paused) return undefined;
-    const timer = setInterval(() => {
-      setIndex((i) => (i + 1) % total);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, [paused, total]);
 
   const onTouchStart = (e) => { touchStartX.current = e.touches[0].clientX; };
   const onTouchEnd = (e) => {
@@ -607,10 +623,6 @@ function ScholarsVoiceSlider() {
       className="mx-auto max-w-6xl px-4 pb-16 md:px-8"
       aria-roledescription="carousel"
       aria-label={t('landing.storyEyebrow')}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft') go(index - 1);
         if (e.key === 'ArrowRight') go(index + 1);
@@ -619,10 +631,15 @@ function ScholarsVoiceSlider() {
       <div className="relative overflow-hidden rounded-3xl border border-sage/45 bg-sage-soft/55 p-6 sm:p-10">
         <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-amber/20 blur-3xl" aria-hidden />
 
-        {/* Header row: eyebrow + title + prev/next controls */}
+        {/* Header row: eyebrow + title + example badge + prev/next controls */}
         <div className="relative mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">{t('landing.storyEyebrow')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="eyebrow">{t('landing.storyEyebrow')}</p>
+              <span className="rounded-full border border-forest/20 bg-surface/80 px-2.5 py-0.5 text-xs font-medium text-forest">
+                {t('landing.storyExampleBadge')}
+              </span>
+            </div>
             <h2 className="mt-1 text-2xl font-semibold text-forest sm:text-3xl">{t('landing.storyTitle')}</h2>
           </div>
           <div className="flex items-center gap-2">
@@ -655,8 +672,13 @@ function ScholarsVoiceSlider() {
             className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ transform: `translateX(-${index * 100}%)` }}
           >
-            {STORIES.map((story) => (
-              <figure key={story.id} className="w-full shrink-0 pr-1">
+            {STORIES.map((story, i) => (
+              <figure
+                key={story.id}
+                aria-hidden={i !== index || undefined}
+                inert={i !== index ? '' : undefined}
+                className="w-full shrink-0 pr-1"
+              >
                 <div className="rounded-2xl border border-line/80 bg-surface/95 p-6 shadow-card sm:p-8">
                   <blockquote className="max-w-3xl font-display text-lg font-medium leading-relaxed text-forest sm:text-2xl">
                     {t(story.quote)}
@@ -681,7 +703,7 @@ function ScholarsVoiceSlider() {
           </div>
         </div>
 
-        {/* Pill indicators with animated progress fill on active slide */}
+        {/* Pill indicators; slides only change when the visitor asks */}
         <div className="relative mt-6 flex items-center justify-center gap-2">
           {STORIES.map((story, i) => {
             const active = i === index;
@@ -697,12 +719,7 @@ function ScholarsVoiceSlider() {
                   active ? 'w-10 bg-forest/20' : 'w-2 bg-forest/25 hover:bg-forest/45',
                 )}
               >
-                {active && (
-                  <span
-                    key={`${index}-${paused}`}
-                    className={cx('block h-full w-full rounded-full bg-forest', !paused && 'slide-progress')}
-                  />
-                )}
+                {active && <span className="block h-full w-full rounded-full bg-forest" />}
               </button>
             );
           })}
@@ -750,8 +767,18 @@ const STRIP_ITEMS = [
  */
 function LanternOverlay() {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = useState(true);
+  // UX-11: off by default so text stays at WCAG AA contrast; preference persists in localStorage.
+  const [enabled, setEnabled] = useState(() => {
+    try { return localStorage.getItem('alokdaar:lantern') === 'on'; } catch { return false; }
+  });
   const rootRef = useRef(null);
+  const toggleLantern = () => {
+    setEnabled((v) => {
+      const next = !v;
+      try { localStorage.setItem('alokdaar:lantern', next ? 'on' : 'off'); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -793,7 +820,7 @@ function LanternOverlay() {
       {/* Subtle corner toggle so visitors can switch full room-light on/off anytime */}
       <button
         type="button"
-        onClick={() => setEnabled((v) => !v)}
+        onClick={toggleLantern}
         aria-pressed={enabled}
         className="fixed bottom-5 right-5 z-40 hidden items-center gap-2 rounded-full border border-amber/40 bg-forest/95 px-3.5 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur transition-all hover:border-amber hover:bg-forest md:inline-flex"
       >
@@ -811,6 +838,8 @@ export default function Landing({ extraSections = [] }) {
   const topCampaign = campaigns.data?.items?.[0];
   const trust = [1, 2, 3, 4];
   const activeSteps = ROLE_STEPS[howRole];
+  const magFind = useMagnetic();
+  const magDonate = useMagnetic();
 
   return (
     <>
@@ -863,10 +892,18 @@ export default function Landing({ extraSections = [] }) {
               {t('landing.sub')}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button size="lg" variant="outline" className="border-white/80 bg-white text-forest hover:border-white hover:bg-cream" to="/student/scholarships">
-                {t('landing.findScholarship')}
-              </Button>
-              <Button size="lg" variant="amber" to="/donate">{t('landing.donateNow')}</Button>
+              <span ref={magFind.outerRef} className="inline-flex">
+                <span ref={magFind.innerRef} className="inline-flex will-change-transform">
+                  <Button size="lg" variant="outline" className="border-white/80 bg-white text-forest hover:border-white hover:bg-cream" to="/student/scholarships">
+                    {t('landing.findScholarship')}
+                  </Button>
+                </span>
+              </span>
+              <span ref={magDonate.outerRef} className="inline-flex">
+                <span ref={magDonate.innerRef} className="inline-flex will-change-transform">
+                  <Button size="lg" variant="amber" to="/donate">{t('landing.donateNow')}</Button>
+                </span>
+              </span>
             </div>
             <HeroStats />
           </div>
@@ -894,7 +931,7 @@ export default function Landing({ extraSections = [] }) {
                   <Icon name="flame" className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-leaf">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-leaf">
                     {t('landing.funded', { pct: localDigits(topCampaign.progress?.pct ?? 0) })} · {t('landing.liveCampaign')}
                   </p>
                   <p className="truncate text-sm font-semibold text-forest group-hover:text-leaf">
@@ -932,27 +969,17 @@ export default function Landing({ extraSections = [] }) {
         <section className="mx-auto max-w-6xl px-4 pt-16 md:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-3xl font-semibold text-forest sm:text-4xl">{t('landing.howTitle')}</h2>
-            <div className="inline-flex rounded-full border border-line bg-surface p-1 text-xs shadow-card" role="tablist">
-              {[
-                ['student', 'landing.roleTabStudent'],
-                ['donor', 'landing.roleTabDonor'],
-                ['provider', 'landing.roleTabProvider'],
-              ].map(([key, labelKey]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={howRole === key}
-                  onClick={() => setHowRole(key)}
-                  className={cx(
-                    'rounded-full px-3.5 py-1.5 font-semibold transition-colors',
-                    howRole === key ? 'bg-forest text-white' : 'text-muted hover:text-forest',
-                  )}
-                >
-                  {t(labelKey)}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              mode="tabs"
+              value={howRole}
+              onChange={setHowRole}
+              ariaLabel={t('landing.howTitle')}
+              options={[
+                { value: 'student', label: t('landing.roleTabStudent') },
+                { value: 'donor', label: t('landing.roleTabDonor') },
+                { value: 'provider', label: t('landing.roleTabProvider') },
+              ]}
+            />
           </div>
 
           <ol key={howRole} className="relative mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1028,7 +1055,7 @@ export default function Landing({ extraSections = [] }) {
         />
         <div className="relative mx-auto grid max-w-6xl items-start gap-12 px-4 py-16 md:px-8 lg:grid-cols-[1.05fr_1fr] lg:py-20">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">
               {t('landing.trustEyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-semibold text-white sm:text-4xl">

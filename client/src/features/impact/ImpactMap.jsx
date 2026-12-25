@@ -18,9 +18,12 @@ import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Chip, Input, PageHeader, Select, StatCard, Tabs, cx } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import SegmentedControl from '../../common/components/SegmentedControl.jsx';
 import { formatNumber, formatTaka, formatTakaShort, localDigits } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
 import { DISTRICT_SHAPES } from './DistrictMap.jsx';
@@ -106,16 +109,20 @@ export default function ImpactMap() {
   const selectedRow = rows.find((r) => normName(r.district) === normName(selected));
   const unmapped = rows.filter((r) => !DISTRICT_SHAPES.some(([name]) => normName(name) === normName(r.district)));
 
-  const exportCsv = async () => {
+  const csv = useProgressAction();
+  const exportCsv = () => {
     if (badRange) return;
-    try { await downloadFile('/impact/summary', { ...query, format: 'csv' }, 'impact-by-district.csv'); } catch (err) { toast(err.message, 'bad'); }
+    csv.run(
+      () => downloadFile('/impact/summary', { ...query, format: 'csv' }, 'impact-by-district.csv'),
+      (err) => toast(err.message, 'bad'),
+    );
   };
   const resetFilters = () => { setProgramId(''); setProviderId(''); setFrom(''); setTo(''); };
 
   return (
     <>
       <PageHeader title={t('impact:title')} subtitle={t('impact:subtitle')}
-        actions={<Button variant="outline" size="sm" onClick={exportCsv} disabled={badRange}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
+        actions={<ProgressButton variant="outline" size="sm" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} disabled={badRange} />} />
 
       {/* Filters */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -154,20 +161,26 @@ export default function ImpactMap() {
         <Card className="p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <Tabs value={metric} onChange={setMetric} tabs={METRICS.map((m) => ({ value: m, label: t(`impact:metric.${m}`) }))} className="min-w-0 max-w-full border-0" />
-            <div className="flex rounded-full border border-line p-0.5" role="group" aria-label={t('impact:view.label')}>
-              {['map', 'table'].map((v) => (
-                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-                  className={cx('flex items-center gap-1 rounded-full px-3 py-1 text-xs', view === v ? 'bg-sage-soft font-semibold' : 'text-muted')}>
-                  <Icon name={v === 'map' ? 'map' : 'list'} className="h-3.5 w-3.5" /> {t(`impact:view.${v}`)}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={view}
+              onChange={setView}
+              ariaLabel={t('impact:view.label')}
+              options={['map', 'table'].map((v) => ({
+                value: v,
+                label: (
+                  <span className="inline-flex items-center gap-1">
+                    <Icon name={v === 'map' ? 'map' : 'list'} className="h-3.5 w-3.5" />
+                    {t(`impact:view.${v}`)}
+                  </span>
+                ),
+              }))}
+            />
           </div>
           <h2 className="mb-4 font-semibold">{t('impact:mapTitle', { metric: t(`impact:metric.${metric}`) })}</h2>
 
           {error && (
             <ErrorState error={error} onRetry={reload}>
-              <Button variant="outline" onClick={exportCsv} disabled={badRange}><Icon name="download" /> {t('actions.exportCsv')}</Button>
+              <ProgressButton variant="outline" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} disabled={badRange} />
             </ErrorState>
           )}
           {!error && loading && !data && (
@@ -190,8 +203,8 @@ export default function ImpactMap() {
                 formatValue={fmt}
                 hotspots={hotspots}
               />
-              <p className="mt-2 text-[11px] text-muted">{t('impact:map.hint')}</p>
-              {unmapped.length > 0 && <p className="mt-2 text-[11px] text-muted">{t('impact:legend.unmapped', { n: localDigits(unmapped.length), list: unmapped.map((r) => (normName(r.district) === 'unknown' ? t('impact:panel.unknown') : r.district)).join(', ') })}</p>}
+              <p className="mt-2 text-xs text-muted">{t('impact:map.hint')}</p>
+              {unmapped.length > 0 && <p className="mt-2 text-xs text-muted">{t('impact:legend.unmapped', { n: localDigits(unmapped.length), list: unmapped.map((r) => (normName(r.district) === 'unknown' ? t('impact:panel.unknown') : r.district)).join(', ') })}</p>}
             </>
           )}
           {!error && data && !empty && view === 'table' && (
@@ -199,12 +212,25 @@ export default function ImpactMap() {
               <table className="w-full min-w-[560px] text-sm">
                 <thead><tr className="label-caps text-left"><th className="py-2">{t('impact:table.district')}</th>{METRICS.map((m) => <th key={m} className="text-right">{t(`impact:metric.${m}`)}</th>)}</tr></thead>
                 <tbody className="divide-y divide-line">
-                  {[...rows].sort((a, b) => Number(b[metric]) - Number(a[metric])).map((r) => (
-                    <tr key={r.district} className={cx('cursor-pointer hover:bg-cream', normName(selected) === normName(r.district) && 'bg-sage-soft/50')} onClick={() => setSelected(r.district)}>
-                      <td className="py-2 font-medium">{normName(r.district) === 'unknown' ? t('impact:panel.unknown') : districtLabel(r.district, i18n.language)}</td>
-                      {METRICS.map((m) => <td key={m} className="text-right">{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
-                    </tr>
-                  ))}
+                  {[...rows].sort((a, b) => Number(b[metric]) - Number(a[metric])).map((r) => {
+                    const activeRow = normName(selected) === normName(r.district);
+                    const dName = normName(r.district) === 'unknown' ? t('impact:panel.unknown') : districtLabel(r.district, i18n.language);
+                    return (
+                      <tr key={r.district} className={cx('hover:bg-cream', activeRow && 'bg-sage-soft/50')}>
+                        <td className="py-2 font-medium">
+                          <button
+                            type="button"
+                            aria-pressed={activeRow}
+                            onClick={() => setSelected(r.district)}
+                            className="text-left hover:underline"
+                          >
+                            {dName}
+                          </button>
+                        </td>
+                        {METRICS.map((m) => <td key={m} className="text-right tabular-nums">{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

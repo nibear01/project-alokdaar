@@ -18,18 +18,11 @@ import { Banner, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { REJECT_CHIPS } from './ReviewQueue.jsx';
+import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 
 /** Decisions wait this long (with an Undo button) before they are sent — the
  *  student is notified the moment the server records one. */
 export const UNDO_MS = 6000;
-const pending = new Set();
-const pendingAppIds = new Set();
-const guardUnload = (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } };
-if (typeof window !== 'undefined') window.addEventListener('beforeunload', guardUnload);
-
-export function isDecisionPending(appId) {
-  return appId != null && pendingAppIds.has(String(appId));
-}
 
 /**
  * @param mode 'approve' | 'reject' | 'waitlist' | null
@@ -73,41 +66,32 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   // Close the dialog now, send after UNDO_MS unless the provider clicks Undo.
   const decide = (body) => {
     const appKey = String(app.id);
-    if (pendingAppIds.has(appKey)) return;
+    if (isDecisionPending(appKey)) return;
     const who = displayName(app.name);
-    pendingAppIds.add(appKey);
     setBusy(true);
     onPendingChange?.(true, appKey);
     close();
     const clearPending = () => {
-      pendingAppIds.delete(appKey);
       setBusy(false);
       onPendingChange?.(false, appKey);
     };
     const send = async () => {
-      pending.delete(timer);
       try {
         const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
         toast(t(`review:decide.done.${body.decision}`, { name: app.name }));
         onDone(res);
       } catch (err) {
         toast(err.message, 'bad', { title: t('review:decide.undo.failed', { name: who }) });
-      } finally {
-        clearPending();
       }
     };
-    const timer = setTimeout(send, UNDO_MS);
-    pending.add(timer);
+    const cancel = holdDecision(appKey, UNDO_MS, send, clearPending);
     toast(t('review:decide.undo.body'), body.decision === 'reject' ? 'warn' : 'good', {
       title: t(`review:decide.undo.${body.decision}`, { name: who }),
       duration: UNDO_MS,
       action: {
         label: t('review:decide.undo.action'),
         onClick: () => {
-          clearTimeout(timer);
-          pending.delete(timer);
-          clearPending();
-          toast(t('review:decide.undo.cancelled', { name: who }));
+          if (cancel()) toast(t('review:decide.undo.cancelled', { name: who }));
         },
       },
     });
@@ -121,7 +105,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   return (
     <>
       {/* Duplicate-aid conflict (N1-4) */}
-      <Dialog open={step === 'conflict'} onClose={close} size="lg" icon="alert" tone="warn"
+      <Dialog open={step === 'conflict'} onClose={close} dirty={forceReason.trim().length > 0} dismissible={forceReason.trim().length === 0} size="lg" icon="alert" tone="warn"
         title={t('review:decide.conflictTitle', { name })}
         footer={(
           <>
@@ -170,7 +154,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
       </Dialog>
 
       {/* Reject */}
-      <Dialog open={step === 'reject'} onClose={close} title={t('review:decide.rejectTitle', { name })} tone="bad"
+      <Dialog open={step === 'reject'} onClose={close} dirty={remarks.trim().length > 0} dismissible={remarks.trim().length === 0} title={t('review:decide.rejectTitle', { name })} tone="bad"
         footer={(
           <>
             <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>

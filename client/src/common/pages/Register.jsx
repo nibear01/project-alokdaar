@@ -12,6 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { Button, cx } from '../components/ui.jsx';
+import Icon from '../components/Icon.jsx';
 import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
@@ -21,7 +22,7 @@ const ROLES = ['student', 'provider', 'donor'];
 export default function Register() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ role: 'student', name: '', email: '', phone: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ role: 'student', name: '', email: '', phone: '', password: '' });
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,6 @@ export default function Register() {
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = t('register.err.email');
     if (form.phone && !/^[\d+\-() ]{7,20}$/.test(form.phone.trim())) e.phone = t('register.err.phone');
     if (form.password.length < 8) e.password = t('register.err.password');
-    if (form.confirm !== form.password) e.confirm = t('register.err.confirm');
     return e;
   };
 
@@ -120,12 +120,15 @@ export default function Register() {
           <AuthField label={t('register.phone')} htmlFor="r-phone" error={errors.phone} hint={t('register.phoneHint')}>
             <AuthInput id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" invalid={Boolean(errors.phone)} value={form.phone} onChange={edit('phone')} />
           </AuthField>
-          <AuthField label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={t('register.passwordHint')}>
+          <AuthField label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={form.password.length >= 8 ? undefined : t('register.passwordHint')}>
             <AuthPassword id="r-pass" autoComplete="new-password" invalid={Boolean(errors.password)} value={form.password} onChange={edit('password')} />
           </AuthField>
-          <AuthField label={t('register.confirm')} htmlFor="r-confirm" error={errors.confirm}>
-            <AuthPassword id="r-confirm" autoComplete="new-password" invalid={Boolean(errors.confirm)} value={form.confirm} onChange={edit('confirm')} />
-          </AuthField>
+          {form.password.length >= 8 && (
+            <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-leaf" role="status">
+              <Icon name="check" className="h-3.5 w-3.5" />
+              {t('register.passwordRuleMet')}
+            </p>
+          )}
         </div>
 
         <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>

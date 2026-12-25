@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import Dialog from '../../common/components/Dialog.jsx';
+import HoldButton from '../../common/components/HoldButton.jsx';
 import { Banner, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Pill, cx } from '../../common/components/ui.jsx';
@@ -253,7 +254,7 @@ export default function DocumentDetail() {
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t('vault:detail.deleteTitle')} icon="alert" tone="bad"
         footer={<>
           <Button variant="outline" onClick={() => setConfirmDelete(false)}>{t('actions.cancel')}</Button>
-          <Button variant="danger" loading={saving} onClick={remove}>{t('vault:detail.delete')}</Button>
+          <HoldButton loading={saving} onConfirm={remove} label={t('vault:detail.delete')} />
         </>}>
         <p className="text-muted">{t('vault:detail.deleteBody', { kind: t(`vault:kind.${d.kind}`) })}</p>
       </Dialog>

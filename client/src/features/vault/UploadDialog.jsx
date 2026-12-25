@@ -11,8 +11,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Dialog from '../../common/components/Dialog.jsx';
-import { Banner } from '../../common/components/Feedback.jsx';
+import { Banner, errorText } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Field, Select, cx } from '../../common/components/ui.jsx';
 import { KINDS, checkFile, formatBytes, uploadDocument, waitForOcr } from './vaultUi.jsx';
 
@@ -56,6 +57,8 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
   }, [open, initialKind]);
 
   const busy = stage !== 'idle';
+  const stageIdx = Math.max(0, STAGES.indexOf(stage));
+  const uploadProgress = busy ? (stageIdx + 0.5) / STAGES.length : null;
 
   const pick = (f) => {
     setFile(f || null);
@@ -93,9 +96,26 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>{t('actions.cancel')}</Button>
           {needsReplace ? (
-            <Button variant="amber" loading={busy} onClick={() => submit(true)}>{t('vault:upload.replaceConfirm')}</Button>
+            <ProgressButton
+              variant="amber"
+              state={busy ? 'working' : 'idle'}
+              progress={uploadProgress}
+              showPct={false}
+              label={t('vault:upload.replaceConfirm')}
+              workingLabel={t(`vault:upload.progress.${STAGES[stageIdx]}`)}
+              onClick={() => submit(true)}
+            />
           ) : (
-            <Button loading={busy} onClick={() => submit()} disabled={!file}>{t('vault:upload.submit')}</Button>
+            <ProgressButton
+              variant="primary"
+              state={busy ? 'working' : 'idle'}
+              progress={uploadProgress}
+              showPct={false}
+              label={t('vault:upload.submit')}
+              workingLabel={t(`vault:upload.progress.${STAGES[stageIdx]}`)}
+              onClick={() => submit()}
+              disabled={!file}
+            />
           )}
         </>
       )}
@@ -151,14 +171,22 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
             </div>
           )}
 
-          {busy && <UploadProgress stage={stage} />}
-
           {needsReplace && (
             <Banner tone="warn" title={t('vault:upload.existsTitle', { kind: t(`vault:kind.${kind}`) })}>
               {t('vault:upload.existsBody')}
             </Banner>
           )}
-          {error && <Banner title={t('vault:upload.failed')}>{error.message}{error.code && error.code !== 'UNKNOWN' ? ` (${error.code})` : ''}</Banner>}
+          {error && (
+            <Banner title={t('vault:upload.failed')}>
+              {errorText(error, t)}
+              {error.code && error.code !== 'UNKNOWN' && (
+                <details className="mt-1 text-xs">
+                  <summary className="cursor-pointer opacity-80">{t('states.supportDetails')}</summary>
+                  <code className="font-mono text-xs">{error.code}</code>
+                </details>
+              )}
+            </Banner>
+          )}
           <p className="text-xs text-muted">{t('vault:upload.privacy')}</p>
         </div>
       )}

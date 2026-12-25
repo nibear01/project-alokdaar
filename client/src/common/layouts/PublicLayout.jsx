@@ -4,13 +4,15 @@
  *          toggle, Sign in / Apply now, and the dark footer. Used by Landing and
  *          the public donation pages.
  */
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
 import { Button, Logo, cx } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
+import ErrorBoundary from '../components/ErrorBoundary.jsx';
+import { PageSpinner } from '../components/Feedback.jsx';
 
 function donorFooterLinks(role) {
   if (role === 'donor') return { impact: '/donor/my-impact', receipts: '/donor/donations' };
@@ -25,8 +27,6 @@ export default function PublicLayout() {
   const { user } = useAuth();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
 
   // Scroll to hash anchors (e.g. /#impact) even when navigating from another route (#107).
   useEffect(() => {
@@ -69,10 +69,10 @@ export default function PublicLayout() {
     <div className="flex min-h-screen flex-col">
       <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#141E17]/95 text-white backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:gap-6 md:px-8">
-          <Link to="/" aria-label="Alokdaar home" className="shrink-0"><Logo dark /></Link>
+          <Link to="/" aria-label={t('nav.homeAria')} className="shrink-0"><Logo dark /></Link>
           <nav
             className="hidden flex-1 justify-center md:flex"
-            aria-label="Primary"
+            aria-label={t('nav.primaryAria')}
           >
             <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1 text-sm">
               {links.map((l) => (
@@ -144,8 +144,12 @@ export default function PublicLayout() {
         )}
       </header>
 
-      <main className="flex-1">
-        <Outlet />
+      <main id="main-content" className="flex-1" tabIndex={-1}>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageSpinner />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <footer className="no-print bg-forest-2 text-white/80">
@@ -166,41 +170,19 @@ export default function PublicLayout() {
             <Link className="block py-1 hover:text-white" to={donorLinks.impact}>{t('nav.myImpact')}</Link>
             <Link className="block py-1 hover:text-white" to={donorLinks.receipts}>{t('footer.receipts')}</Link>
           </div>
-          <form
-            className="text-xs"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!email.trim()) return;
-              setSubscribed(true);
-              setEmail('');
-            }}
-          >
-            <p className="mb-2 font-semibold text-white">{t('footer.stayInLight')}</p>
-            {subscribed ? (
-              <p className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-sage">
-                {t('footer.subscribed')}
-              </p>
-            ) : (
-              <div className="flex items-center rounded-full border border-white/15 bg-white/10 p-1 focus-within:border-amber">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  aria-label={t('footer.emailPlaceholder')}
-                  placeholder={t('footer.emailPlaceholder')}
-                  className="min-w-0 flex-1 bg-transparent px-3 text-white placeholder:text-white/55 outline-none"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber text-forest transition-colors hover:bg-amber-dark"
-                  aria-label={t('footer.subscribe')}
-                >
-                  <Icon name="chevronRight" className="h-4 w-4" />
-                </button>
-              </div>
+          <div className="text-xs">
+            <p className="mb-2 font-semibold text-white">{t('footer.helpTitle')}</p>
+            <p className="leading-relaxed text-white/75">{t('footer.helpBody')}</p>
+            {(!user || user.role === 'student') && (
+              <Link className="mt-2 inline-flex items-center gap-1.5 py-1 font-medium text-amber hover:underline" to="/student/assistant">
+                <Icon name="chat" className="h-3.5 w-3.5" />
+                {t('footer.helpLink')}
+              </Link>
             )}
-          </form>
+            <a className="block py-1 text-white/80 hover:text-white" href="mailto:support@alokdaar.org">
+              support@alokdaar.org
+            </a>
+          </div>
         </div>
       </footer>
     </div>

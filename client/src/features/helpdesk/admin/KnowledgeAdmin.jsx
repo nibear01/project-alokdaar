@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../../common/api/client.js';
 import { useApi } from '../../../common/api/useApi.js';
 import Dialog from '../../../common/components/Dialog.jsx';
+import HoldButton from '../../../common/components/HoldButton.jsx';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../../common/components/Feedback.jsx';
 import { Button, Card, Chip, Field, Input, PageHeader, Pill, Select, Textarea } from '../../../common/components/ui.jsx';
 import { formatDateTime } from '../../../common/lib/format.js';
@@ -154,7 +155,7 @@ export default function KnowledgeAdmin() {
         title={t('helpdesk:kb.deleteTitle')}
         footer={<>
           <Button variant="outline" onClick={() => setDeleting(null)}>{t('actions.cancel')}</Button>
-          <Button variant="danger" onClick={remove} loading={busy}>{t('helpdesk:kb.delete')}</Button>
+          <HoldButton onConfirm={remove} loading={busy} label={t('helpdesk:kb.delete')} />
         </>}>
         <p>{t('helpdesk:kb.deleteBody', { title: deleting?.title })}</p>
       </Dialog>

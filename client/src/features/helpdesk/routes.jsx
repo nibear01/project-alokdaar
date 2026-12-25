@@ -5,13 +5,15 @@
  *          Registers the feature's translations (namespace `helpdesk`).
  *          The notification centre moved to features/notifications/ (handoff §3).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import Assistant from './Assistant.jsx';
-import TicketThread from './TicketThread.jsx';
-import HelpdeskInbox from './admin/HelpdeskInbox.jsx';
-import KnowledgeAdmin from './admin/KnowledgeAdmin.jsx';
+
+const Assistant = lazy(() => import('./Assistant.jsx'));
+const TicketThread = lazy(() => import('./TicketThread.jsx'));
+const HelpdeskInbox = lazy(() => import('./admin/HelpdeskInbox.jsx'));
+const KnowledgeAdmin = lazy(() => import('./admin/KnowledgeAdmin.jsx'));
 
 registerLocales('helpdesk', en, bn);
 

@@ -16,6 +16,7 @@ import { HeatLayer } from 'leaflet.heat';
 import 'leaflet/dist/leaflet.css';
 import './leafletMap.css';
 import Icon from '../../common/components/Icon.jsx';
+import SegmentedControl from '../../common/components/SegmentedControl.jsx';
 import { cx } from '../../common/components/ui.jsx';
 import { districtLabel } from '../../common/lib/districts.js';
 import { localDigits } from '../../common/lib/format.js';
@@ -339,14 +340,13 @@ export default function LeafletMap({
 
       {/* Layer switch + controls */}
       <div className="pointer-events-none absolute left-3 top-3 z-[500] flex flex-col gap-2">
-        <div className="pointer-events-auto flex rounded-full bg-white/95 p-0.5 text-xs shadow-md ring-1 ring-line" role="group" aria-label={t('impact:map.layers')}>
-          {['areas', 'heat', 'both'].map((m) => (
-            <button key={m} type="button" onClick={() => onModeChange(m)} aria-pressed={mode === m}
-              className={cx('rounded-full px-3 py-1.5 transition-colors', mode === m ? 'bg-forest font-semibold text-white' : 'text-forest hover:bg-cream')}>
-              {t(`impact:map.mode.${m}`)}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="pointer-events-auto w-fit shadow-md"
+          value={mode}
+          onChange={onModeChange}
+          ariaLabel={t('impact:map.layers')}
+          options={['areas', 'heat', 'both'].map((m) => ({ value: m, label: t(`impact:map.mode.${m}`) }))}
+        />
         {selected && (
           <button type="button" onClick={() => onSelect(null)}
             className="pointer-events-auto inline-flex w-fit items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-forest shadow-md ring-1 ring-line hover:bg-cream">

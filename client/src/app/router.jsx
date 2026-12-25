@@ -19,7 +19,9 @@
 import Profile from '../common/pages/Profile.jsx';
 import Onboarding from '../common/pages/Onboarding.jsx';
 import ProfileRequests from '../common/pages/ProfileRequests.jsx';
+import { Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { FullPageSpinner } from '../common/components/Feedback.jsx';
 import RequireRole from '../common/auth/RequireRole.jsx';
 import AppShell from '../common/layouts/AppShell.jsx';
 import PublicLayout from '../common/layouts/PublicLayout.jsx';
@@ -50,6 +52,7 @@ const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} el
 
 export default function AppRoutes() {
   return (
+    <Suspense fallback={<FullPageSpinner />}>
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing extraSections={collect('landingSections')} />} />
@@ -98,5 +101,6 @@ export default function AppRoutes() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   );
 }

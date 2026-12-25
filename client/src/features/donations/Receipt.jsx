@@ -7,12 +7,13 @@
  * PURPOSE: Receipt page. "Download PDF" fetches a real PDF from the server
  *          (GET /api/donations/:id/receipt?format=pdf); "Print" still works.
  */
-import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Logo } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
@@ -24,17 +25,11 @@ export default function Receipt() {
   const { data, error, loading, reload } = useApi(`/donations/${id}/receipt`);
   const paths = useGivingPaths();
   const toast = useToast();
-  const [downloading, setDownloading] = useState(false);
-  const download = async () => {
-    setDownloading(true);
-    try {
-      await downloadFile(`/donations/${id}/receipt`, { format: 'pdf' }, `alokdaar-receipt-${data.receipt.receipt_no}.pdf`);
-    } catch (err) {
-      toast(err.message, 'bad');
-    } finally {
-      setDownloading(false);
-    }
-  };
+  const pdf = useProgressAction();
+  const download = () => pdf.run(
+    () => downloadFile(`/donations/${id}/receipt`, { format: 'pdf' }, `alokdaar-receipt-${data.receipt.receipt_no}.pdf`),
+    (err) => toast(err.message, 'bad'),
+  );
 
   if (error) return <div className="mx-auto max-w-xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-xl px-4 py-14"><Skeleton className="h-[480px]" /></div>;
@@ -55,7 +50,7 @@ export default function Receipt() {
         <Button variant="outline" size="sm" to={paths.donations}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.myDonations')}</Button>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={() => window.print()}><Icon name="print" /> {t('donations:receipt.print')}</Button>
-          <Button size="sm" loading={downloading} onClick={download}><Icon name="download" /> {t('donations:receipt.download')}</Button>
+          <ProgressButton size="sm" icon="download" label={t('donations:receipt.download')} state={pdf.state} onClick={download} />
         </div>
       </div>
       <Card className="p-8 print:border-0 print:shadow-none">

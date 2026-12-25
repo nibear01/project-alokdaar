@@ -14,6 +14,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { Button, Field, Input, cx } from '../components/ui.jsx';
+import { AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 import { localDigits } from '../lib/format.js';
@@ -199,8 +200,17 @@ export default function VerifyEmail() {
         )}
 
         {needPasswordField && (
-          <Field label={t('login.password')} htmlFor="v-password" hint={t('verify.passwordHint')}>
-            <Input id="v-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t('login.password')} htmlFor="v-password" hint={t('verify.passwordHint')} error={invalid ? ' ' : undefined}>
+            <AuthPassword
+              id="v-password"
+              autoComplete="current-password"
+              invalid={invalid}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (failure) setFailure(null);
+              }}
+            />
           </Field>
         )}
 
@@ -224,7 +234,7 @@ export default function VerifyEmail() {
           </button>
         </p>
         {import.meta.env.DEV && (
-          <p className="mt-4 rounded-xl border border-dashed border-line p-3 text-[11px] text-muted">{t('verify.devHint')}</p>
+          <p className="mt-4 rounded-xl border border-dashed border-line p-3 text-xs text-muted">{t('verify.devHint')}</p>
         )}
         <p className="mt-4 text-center text-sm text-muted">
           <Link to="/register" className="hover:underline">{t('verify.wrongEmail')}</Link>
