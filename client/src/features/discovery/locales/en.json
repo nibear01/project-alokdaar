@@ -298,7 +298,7 @@
     "gradeCol": "GPA / CGPA",
     "gradeLabel": "{{name}} (out of {{scale}})",
     "academicHintRenewal": "Adding your newest semester’s result sends it to your scholarship providers for renewal. Below their renewal minimum, your next installment is put on hold.",
-    "actions": "",
+    "actions": "Actions",
     "edit": "Edit",
     "delete": "Delete",
     "editTerm": "Edit {{term}}",
