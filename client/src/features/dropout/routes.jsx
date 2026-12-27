@@ -4,11 +4,13 @@
  * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
  *          Same screens for providers and admins; registers namespace `dropout`.
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import RiskCases from './RiskCases.jsx';
-import CaseDetail from './CaseDetail.jsx';
+
+const RiskCases = lazy(() => import('./RiskCases.jsx'));
+const CaseDetail = lazy(() => import('./CaseDetail.jsx'));
 
 registerLocales('dropout', en, bn);
 

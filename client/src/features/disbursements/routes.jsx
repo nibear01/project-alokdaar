@@ -5,13 +5,15 @@
  *          Disbursements page (scholars + ledger) and one page per scholar; students get
  *          "My scholarships"; anyone can open the award verification page (the QR target).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import Disbursements from './Disbursements.jsx';
-import MyScholarships from './MyScholarships.jsx';
-import ScholarPayments from './ScholarPayments.jsx';
-import VerifyAward from './VerifyAward.jsx';
+
+const Disbursements = lazy(() => import('./Disbursements.jsx'));
+const MyScholarships = lazy(() => import('./MyScholarships.jsx'));
+const ScholarPayments = lazy(() => import('./ScholarPayments.jsx'));
+const VerifyAward = lazy(() => import('./VerifyAward.jsx'));
 
 registerLocales('disbursements', en, bn);
 

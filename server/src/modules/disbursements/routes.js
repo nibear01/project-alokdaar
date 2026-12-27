@@ -1,9 +1,18 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
 const router = Router();
+
+const publicVerifyLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many verification checks, please wait a moment', code: 'RATE_LIMITED' },
+});
 
 function handle(fn) {
   return async (req, res, next) => {
@@ -27,7 +36,10 @@ function validate(schema, data) {
   return result.data;
 }
 
-const bdt = z.number().positive().max(10_000_000);
+const bdt = z.number().positive().max(10_000_000).refine(
+  (v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+  { message: 'Amount may have at most 2 decimal places' },
+);
 const day = z.string().refine(service.isValidCalendarDate, {
   message: 'Invalid calendar date (expected YYYY-MM-DD)',
 });
@@ -139,6 +151,12 @@ router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
 /** GET /api/ledger/public — anonymised, no auth (trust & transparency band) */
 router.get('/ledger/public', handle(async (req, res) => {
   res.json(await service.publicLedger(validate(pageSchema, req.query)));
+}));
+
+/** GET /api/ledger/public/verify — cached public integrity verdict (no PII or internal IDs) */
+router.get('/ledger/public/verify', publicVerifyLimiter, handle(async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.json(await service.publicVerify());
 }));
 
 /** POST /api/applications/:id/award-letter — issue (idempotent) (M5.11) */

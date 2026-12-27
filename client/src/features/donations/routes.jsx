@@ -6,29 +6,33 @@
  *          need sign-in; "Donations received" is the provider/admin view.
  *          Also registers the feature's translations (namespace `donations`).
  */
+import { lazy } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { registerLocales } from "../../common/i18n/index.js";
 import { useAuth } from "../../common/auth/AuthContext.jsx";
+import { SessionUnavailable } from "../../common/auth/RequireRole.jsx";
 import { FullPageSpinner } from "../../common/components/Feedback.jsx";
 import en from "./locales/en.json";
 import bn from "./locales/bn.json";
-import Campaigns from "./Campaigns.jsx";
-import CampaignDetail from "./CampaignDetail.jsx";
-import Checkout from "./Checkout.jsx";
-import PaymentStatus from "./PaymentStatus.jsx";
-import Receipt from "./Receipt.jsx";
-import MyDonations from "./MyDonations.jsx";
-import MyImpact from "./MyImpact.jsx";
-import DonationsReceived from "./DonationsReceived.jsx";
-import RenewDonation from "./RenewDonation.jsx";
+
+const Campaigns = lazy(() => import("./Campaigns.jsx"));
+const CampaignDetail = lazy(() => import("./CampaignDetail.jsx"));
+const Checkout = lazy(() => import("./Checkout.jsx"));
+const PaymentStatus = lazy(() => import("./PaymentStatus.jsx"));
+const Receipt = lazy(() => import("./Receipt.jsx"));
+const MyDonations = lazy(() => import("./MyDonations.jsx"));
+const MyImpact = lazy(() => import("./MyImpact.jsx"));
+const DonationsReceived = lazy(() => import("./DonationsReceived.jsx"));
+const RenewDonation = lazy(() => import("./RenewDonation.jsx"));
 
 registerLocales("donations", en, bn);
 
 /** Any signed-in role may open a receipt (the API checks it is theirs). */
 function SignedIn({ children }) {
-  const { user, booting } = useAuth();
+  const { user, booting, sessionUnavailable } = useAuth();
   const location = useLocation();
   if (booting) return <FullPageSpinner />;
+  if (!user && sessionUnavailable) return <SessionUnavailable />;
   if (!user)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;

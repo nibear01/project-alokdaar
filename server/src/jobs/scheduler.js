@@ -1,6 +1,7 @@
 import { getClient, query } from '../config/db.js';
 import { notify } from '../lib/notify.js';
-import { sendRecurringReminders } from '../modules/donations/service.js';
+import { sendRecurringReminders, reconcilePendingShurjopay } from '../modules/donations/service.js';
+import { sweepStuckProcessing } from '../modules/documents/service.js';
 
 /**
  * In-process scheduler (ARCHITECTURE §9: "Render worker or in-process scheduler").
@@ -110,7 +111,19 @@ async function monthlyDonationReminders() {
   return sent;
 }
 
-const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders];
+/** Reconcile pending ShurjoPay donations whose donor closed the tab before redirect (FR-DN-09). */
+async function reconcileShurjopayDonations() {
+  const { confirmed } = await reconcilePendingShurjopay();
+  return confirmed;
+}
+
+/** Recover documents stuck in 'processing' after an OCR crash or server restart (FR-DV-02). */
+async function sweepStuckDocuments() {
+  const { recovered } = await sweepStuckProcessing();
+  return recovered;
+}
+
+const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders, reconcileShurjopayDonations, sweepStuckDocuments];
 
 /**
  * Only one server copy runs the jobs per round. Every copy has its own timer, so with
@@ -167,6 +180,6 @@ export function startJobs() {
   setTimeout(tick, STARTUP_DELAY_MS);
   const handle = setInterval(tick, INTERVAL_MS);
   handle.unref?.(); // never keep the process alive on its own
-  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders, monthly gift reminders');
+  console.log('[jobs] scheduler on — every 15 min: auto-close, deadline + re-upload reminders, monthly gift reminders, ShurjoPay reconcile');
   return handle;
 }

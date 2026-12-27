@@ -38,7 +38,7 @@ GET /api/programs/:id/weights
 ```json
 {
   "weights": { "merit": 50, "need": 30, "attendance": 20 },
-  "scoring": { "max_cgpa": 4.0, "need_reference_income": 30000, "attendance_max": 100 }
+  "scoring": { "max_cgpa": 4.0, "need_reference_income": 10000, "attendance_max": 100 }
 }
 ```
 
@@ -106,11 +106,11 @@ Content-Type: application/json
 
 ## Example: hand-check one score
 
-merit=50, need=30, attendance=20; student cgpa 3.8 / max 4.0, income 12000 / ref 30000, attendance 92:
+merit=50, need=30, attendance=20; student cgpa 3.8 / max 4.0, income 4000 / default ref 10000, attendance 92:
 
 ```
 merit     = 3.8/4.0 × 100 = 95  → 95 × 0.50 = 47.5
-need      = (1 − 12000/30000) = 0.6 → 60 × 0.30 = 18.0
+need      = (1 − 4000/10000) = 0.6 → 60 × 0.30 = 18.0
 attendance= 92/100 × 100 = 92    → 92 × 0.20 = 18.4
 total     = 83.9
 ```

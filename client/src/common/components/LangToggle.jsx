@@ -1,27 +1,36 @@
 /**
  * OWNER: Common (shared by all members)
- * PURPOSE: বাংলা / EN switch shown in every top bar (FR-DA-07, FR-IM-02).
+ * PURPOSE: Clear two-button বাংলা / English toggle (UX-32): active state is
+ *          filled, both buttons carry aria-pressed and lang attributes.
  */
 import { useTranslation } from 'react-i18next';
 import { cx } from './ui.jsx';
 
 export default function LangToggle({ className, dark = false }) {
   const { i18n, t } = useTranslation();
-  const next = i18n.language === 'bn' ? 'en' : 'bn';
+  const isBn = i18n.language === 'bn';
+  const btnCls = (active) => cx(
+    'min-h-[32px] rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+    active
+      ? (dark ? 'bg-amber text-forest font-semibold' : 'bg-forest text-white font-semibold')
+      : (dark ? 'text-white/80 hover:text-white' : 'text-muted hover:text-forest'),
+  );
   return (
-    <button
-      type="button"
-      onClick={() => i18n.changeLanguage(next)}
+    <div
+      role="group"
       aria-label={t('lang.switchTo')}
       className={cx(
-        'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-        dark ? 'border-white/20 text-white hover:bg-white/10' : 'border-line bg-surface text-forest hover:border-forest/30',
+        'inline-flex items-center rounded-full border p-0.5',
+        dark ? 'border-white/20 bg-white/5' : 'border-control bg-surface',
         className,
       )}
     >
-      <span className={i18n.language === 'bn' ? 'font-semibold' : 'opacity-60'}>বাংলা</span>
-      <span className="mx-1 opacity-40">/</span>
-      <span className={i18n.language === 'en' ? 'font-semibold' : 'opacity-60'}>EN</span>
-    </button>
+      <button type="button" lang="bn" aria-pressed={isBn} onClick={() => i18n.changeLanguage('bn')} className={btnCls(isBn)}>
+        বাংলা
+      </button>
+      <button type="button" lang="en" aria-pressed={!isBn} onClick={() => i18n.changeLanguage('en')} className={btnCls(!isBn)}>
+        English
+      </button>
+    </div>
   );
 }

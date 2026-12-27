@@ -13,73 +13,86 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import { cx } from './ui.jsx';
+import { useMenuKeys } from '../hooks/useMenuKeys.js';
+import { usePresence } from '../hooks/usePresence.js';
 
 export default function MoreMenu({ items, label, className }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const box = useRef(null);
+  const trigger = useRef(null);
   const menu = useRef(null);
   const visible = items.filter(Boolean);
+  const { mounted, closing } = usePresence(open);
+
+  const closeMenu = (restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) trigger.current?.focus();
+  };
+
+  useMenuKeys(open, menu, closeMenu);
 
   useEffect(() => {
     if (!open) return undefined;
     const inside = (e) => box.current?.contains(e.target) || menu.current?.contains(e.target);
-    const onDoc = (e) => { if (!inside(e)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onDoc = (e) => { if (!inside(e)) closeMenu(false); };
     const onScroll = (e) => {
-      if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) setOpen(false);
+      if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) closeMenu(false);
     };
-    const onResize = () => setOpen(false);
+    const onResize = () => closeMenu(false);
     document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
   }, [open]);
 
-  // Place the menu under the button, right-aligned; flip above when there's no room below.
+  // Place the menu under the button, right-aligned; flip above when there's no room below (MI-07 origin-aware).
   useLayoutEffect(() => {
-    if (!open) { setPos(null); return; }
+    if (!open) return; // keep the last position while the menu animates out
     const b = box.current?.getBoundingClientRect();
     if (!b) return;
     const width = 192; // w-48
     const height = menu.current?.offsetHeight || 0;
     const gap = 6;
     const below = b.bottom + gap;
-    const top = height && below + height > window.innerHeight - 8 && b.top - gap - height > 8 ? b.top - gap - height : below;
+    const above = Boolean(height && below + height > window.innerHeight - 8 && b.top - gap - height > 8);
+    const top = above ? b.top - gap - height : below;
     const left = Math.min(Math.max(8, b.right - width), window.innerWidth - width - 8);
-    setPos({ top, left });
+    setPos({ top, left, above });
   }, [open, visible.length]);
 
   // Keep row layouts aligned when a row has nothing extra to offer.
-  if (!visible.length) return <span className={cx('inline-block h-8 w-8', className)} aria-hidden />;
-  const cls = (danger) => cx('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm',
-    danger ? 'text-danger hover:bg-danger-soft' : 'text-forest hover:bg-cream');
+  if (!visible.length) return <span className={cx('inline-block h-9 w-9', className)} aria-hidden />;
+  const cls = (danger) => cx('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors focus:bg-cream focus:outline-none',
+    danger ? 'text-danger hover:bg-danger-soft focus:bg-danger-soft' : 'text-forest hover:bg-cream');
 
   return (
     <div className={cx('relative', className)} ref={box}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+      <button ref={trigger} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
         aria-label={label || t('actions.more')} title={label || t('actions.more')}
-        className={cx('flex h-8 w-8 items-center justify-center rounded-full border border-line text-forest hover:bg-cream', open && 'bg-cream')}>
+        className={cx('flex h-9 w-9 items-center justify-center rounded-full border border-control text-forest hover:bg-cream', open && 'bg-cream')}>
         <Icon name="moreH" className="h-4 w-4" strokeWidth={3} />
       </button>
-      {open && createPortal(
-        <div role="menu" ref={menu} style={pos ?? { top: 0, left: 0, visibility: 'hidden' }}
-          className="card fixed z-[60] w-48 origin-top-right animate-[pop-in_140ms_ease-out] p-1 shadow-lg">
+      {mounted && createPortal(
+        <div role="menu" ref={menu}
+          style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
+          className={cx(
+            'card fixed z-[60] w-48 p-1 shadow-lg', closing ? 'menu-out' : 'menu-in',
+            pos?.above ? 'origin-bottom-right' : 'origin-top-right',
+          )}>
           {visible.map((it, i) => (
             <div key={it.label} className={cx(it.danger && i > 0 && 'mt-1 border-t border-line pt-1')}>
               {it.to ? (
-                <Link role="menuitem" to={it.to} className={cls(it.danger)} onClick={() => setOpen(false)}>
+                <Link role="menuitem" to={it.to} className={cls(it.danger)} onClick={() => closeMenu(false)}>
                   {it.icon && <Icon name={it.icon} className="h-4 w-4" />} {it.label}
                 </Link>
               ) : (
-                <button role="menuitem" type="button" className={cls(it.danger)} onClick={() => { setOpen(false); it.onClick(); }}>
+                <button role="menuitem" type="button" className={cls(it.danger)} onClick={() => { closeMenu(true); it.onClick(); }}>
                   {it.icon && <Icon name={it.icon} className="h-4 w-4" />} {it.label}
                 </button>
               )}

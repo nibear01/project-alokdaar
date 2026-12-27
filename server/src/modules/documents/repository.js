@@ -188,6 +188,19 @@ export async function queue(filters) {
   return rows;
 }
 
+export async function findStuckProcessing(minutes = 15, limit = 50) {
+  const { rows } = await query(
+    `SELECT id, student_id, kind, updated_at
+     FROM documents
+     WHERE status = 'processing' AND ${ACTIVE}
+       AND updated_at < now() - make_interval(mins => $1)
+     ORDER BY updated_at ASC
+     LIMIT $2`,
+    [minutes, limit],
+  );
+  return rows;
+}
+
 /** Queue header counts (Figma H1-8 stat cards). */
 export async function queueCounts() {
   const { rows } = await query(

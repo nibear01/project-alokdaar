@@ -62,8 +62,12 @@ Content-Type: application/json
 POST /api/auth/verify-otp
 Content-Type: application/json
 
-{ "email": "naved@example.com", "otp": "633410" }
+{ "email": "naved@example.com", "otp": "633410", "password": "Secret123!" }
 ```
+
+The password is required since 2026-12-25: it ties the code to the registration that
+requested it. Before, anyone could re-register an unverified email with their own
+password, and the real owner's code would then verify the attacker's account.
 
 **200**
 ```json
@@ -280,7 +284,8 @@ Client                         API                         DB / Email
 
 - **Passwords:** bcrypt (12 rounds) — never SHA256/MD5 in production.
 - **OTP:** SHA-256 + server pepper (`JWT_SECRET`); single-use; 10 min; 5 attempts.
-- **Refresh tokens:** JWT with `sid`; only the SHA-256 hash is stored in `auth_sessions`.
+- **Refresh tokens:** JWT with `sid`; only the SHA-256 hash is stored in `auth_sessions`. Rotation keeps the previous hash for a 15-second grace window, so two tabs refreshing at once don't trip reuse detection; sessions carry an explicit `expires_at` (migration 024).
+- **Client:** only an authentication failure signs the user out; network errors, 429 and 5xx keep the session and retry. Tabs share tokens with the user id attached, so a tab never runs requests as a different user.
 - **Cookie flags:** `HttpOnly` (no JS access), `Path=/api/auth` (not sent to other routes), `SameSite=Lax` (dev) / `None` + `Secure` (prod, when the client and API are on different sites).
 - **Enumeration:** login and resend-otp return the same shape whether or not the account exists.
 - **Rate limits:** register/login/verify 30 per 15 min/IP; resend 10 per 15 min/IP.

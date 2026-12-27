@@ -64,7 +64,20 @@ export default function CampaignDetail() {
           <Card className="p-6">
             <h2 className="text-2xl font-semibold">{t('donations:donate.why')}</h2>
             <p className="mt-3 whitespace-pre-line leading-relaxed text-forest/80">{c.description}</p>
-            <div className="mt-5 grid grid-cols-2 gap-4"><Photo className="h-32 rounded-xl" /><Photo className="h-32 rounded-xl" /></div>
+            <dl className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.seatsOpen')}</dt>
+                <dd className="mt-0.5 font-display text-xl font-semibold text-forest tabular-nums">{formatNumber(c.seats_available ?? c.seats)}</dd>
+              </div>
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.perStudentLabel')}</dt>
+                <dd className="mt-0.5 font-display text-xl font-semibold text-forest tabular-nums">{formatTaka(c.amount_per_student)}</dd>
+              </div>
+              <div className="rounded-xl bg-cream px-4 py-3">
+                <dt className="text-xs font-medium text-muted">{t('donations:donate.districtLabel')}</dt>
+                <dd className="mt-0.5 font-display text-lg font-semibold text-forest">{c.location_district || t('donations:donate.nationwide')}</dd>
+              </div>
+            </dl>
           </Card>
 
           <Card className="p-6">
@@ -130,7 +143,7 @@ export default function CampaignDetail() {
             <p className="label-caps">{t('donations:donate.provider')}</p>
             <div className="mt-3 flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(c.provider_name)}</span>
-              <div><p className="font-semibold">{displayName(c.provider_name)}</p><p className="text-xs text-muted">{t('donations:donate.verifiedProvider')}</p></div>
+              <div><p className="font-semibold">{displayName(c.provider_name)}</p><p className="text-xs text-muted">{t('donations:donate.providerRole')}</p></div>
             </div>
             <p className="mt-3 text-xs text-muted">{t('donations:closes', { date: formatDate(c.deadline) })}</p>
           </Card>

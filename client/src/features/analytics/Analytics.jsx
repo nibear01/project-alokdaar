@@ -16,7 +16,9 @@ import { useTranslation } from 'react-i18next';
 import { api, downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Field, Input, PageHeader, Select, StatCard, cx } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
@@ -183,18 +185,12 @@ export default function Analytics() {
   const activeReport = reports.data?.reports.find((r) => String(r.id) === filters.report) || null;
   const reportChanged = activeReport ? !sameFilters(fromStored(activeReport.filters, activeReport.id), filters) : false;
 
-  const [downloading, setDownloading] = useState('');
-  async function download(format) {
-    setDownloading(format);
-    try {
-      await downloadFile('/analytics/export', { ...query, format }, `alokdaar-analytics-${range.from}-to-${range.to}.${format}`);
-      toast(t('export.started', { format: format.toUpperCase() }), 'good');
-    } catch (err) {
-      toast(t('export.failed', { msg: err.message }), 'bad');
-    } finally {
-      setDownloading('');
-    }
-  }
+  const csv = useProgressAction();
+  const pdf = useProgressAction();
+  const download = (format) => (format === 'csv' ? csv : pdf).run(
+    () => downloadFile('/analytics/export', { ...query, format }, `alokdaar-analytics-${range.from}-to-${range.to}.${format}`),
+    (err) => toast(t('export.failed', { msg: err.message }), 'bad'),
+  );
 
   const hasData = d && (d.kpis.applications > 0 || d.kpis.approved + d.kpis.rejected > 0 || d.kpis.disbursed > 0);
   const decidedPrograms = d ? d.by_program.filter((p) => p.approved + p.rejected > 0)
@@ -210,12 +206,8 @@ export default function Analytics() {
         subtitle={user.role === 'admin' ? t('subtitleAdmin') : t('subtitleProvider')}
         actions={(
           <>
-            <Button variant="outline" size="sm" onClick={() => download('csv')} loading={downloading === 'csv'} disabled={!d}>
-              <Icon name="download" className="h-4 w-4" /> {t('export.csv')}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => download('pdf')} loading={downloading === 'pdf'} disabled={!d}>
-              <Icon name="file" className="h-4 w-4" /> {t('export.pdf')}
-            </Button>
+            <ProgressButton variant="outline" size="sm" icon="download" label={t('export.csv')} state={csv.state} onClick={() => download('csv')} disabled={!d} />
+            <ProgressButton variant="outline" size="sm" icon="file" label={t('export.pdf')} state={pdf.state} onClick={() => download('pdf')} disabled={!d} />
           </>
         )}
       />

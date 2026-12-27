@@ -108,7 +108,11 @@ export async function openPrograms(studentId, f) {
 
 export async function programForStudent(studentId, programId) {
   const { rows } = await query(
-    `SELECT p.*, u.name AS provider_name,
+    `SELECT p.id, p.provider_id, p.title, p.description, p.criteria,
+            p.total_fund, p.fund_raised, p.fund_disbursed, p.amount_per_student,
+            p.seats, p.seats_available, p.required_docs, p.deadline, p.status,
+            p.location_district, p.education_level, p.created_at, p.updated_at,
+            u.name AS provider_name,
             (b.student_id IS NOT NULL) AS bookmarked,
             a.id AS application_id, a.status AS application_status
      FROM programs p
@@ -116,7 +120,7 @@ export async function programForStudent(studentId, programId) {
      LEFT JOIN bookmarks b ON b.program_id = p.id AND b.student_id = $1
      LEFT JOIN applications a ON a.program_id = p.id AND a.student_id = $1
             AND a.status <> 'withdrawn'
-     WHERE p.id = $2`,
+     WHERE p.id = $2 AND (p.status <> 'draft' OR a.id IS NOT NULL)`,
     [studentId, programId],
   );
   return rows[0] || null;
@@ -213,7 +217,12 @@ export async function findOwnForUpdate(client, studentId, applicationId) {
 export async function saveStatement(applicationId, statement, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
-    `UPDATE applications SET statement = $2 WHERE id = $1 RETURNING id, statement, status`,
+    `UPDATE applications
+     SET statement = $2,
+         ai_summary = CASE WHEN statement IS DISTINCT FROM $2 THEN NULL ELSE ai_summary END,
+         updated_at = now()
+     WHERE id = $1
+     RETURNING id, statement, status, (ai_summary IS NULL) AS summary_cleared`,
     [applicationId, statement],
   );
   return rows[0];

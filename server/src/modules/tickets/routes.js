@@ -38,10 +38,14 @@ const chatSchema = z.object({
 });
 // z.string().url() also accepts javascript: and data: links, which would become
 // clickable links in the help-desk thread — only real web links are allowed.
-export const attachmentSchema = z.object({
-  name: z.string().max(255),
-  url: z.string().trim().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'Attachments must be http(s) links'),
-});
+// Vault files are sent as { document_id }: their file links expire, so a saved link would die.
+export const attachmentSchema = z.union([
+  z.object({ document_id: z.coerce.number().int().positive() }),
+  z.object({
+    name: z.string().max(255),
+    url: z.string().trim().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'Attachments must be http(s) links'),
+  }),
+]);
 
 const createSchema = z.object({
   category: z.enum(['documents', 'payments', 'applications', 'account', 'other']),

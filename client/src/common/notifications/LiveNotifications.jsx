@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { api, getFreshAccessToken, socketUrl } from '../api/client.js';
 import Icon from '../components/Icon.jsx';
 import { cx } from '../components/ui.jsx';
+import { usePresence } from '../hooks/usePresence.js';
 import { useToast } from '../components/Toaster.jsx';
 import { localDigits } from '../lib/format.js';
 import { notificationLook, notificationTarget } from './targets.js';
@@ -281,6 +282,7 @@ export function NotificationBell({ role }) {
   const [tab, setTab] = useState('all');
   const [items, setItems] = useState(null);
   const [ring, setRing] = useState(false);
+  const presence = usePresence(open);
   const prevUnread = useRef(unread);
   const box = useRef(null);
 
@@ -304,7 +306,7 @@ export function NotificationBell({ role }) {
       .then((r) => { if (alive) setItems(r.items); })
       .catch(() => { if (alive) setItems([]); });
     const onDoc = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus(); } };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => { alive = false; document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
@@ -352,8 +354,8 @@ export function NotificationBell({ role }) {
           </span>
         )}
       </button>
-      {open && (
-        <div className="card fixed inset-x-3 top-[4.25rem] z-40 origin-top animate-[pop-in_160ms_ease-out] overflow-hidden p-0 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem] sm:origin-top-right">
+      {presence.mounted && (
+        <div className={cx('card fixed inset-x-3 top-[4.25rem] z-40 origin-top overflow-hidden p-0 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem] sm:origin-top-right', presence.closing ? 'menu-out' : 'menu-in')}>
           <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-3.5">
             <p className="flex items-center gap-2 text-base font-semibold">
               {t('nav.notifications')}

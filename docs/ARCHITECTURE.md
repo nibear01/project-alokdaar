@@ -5,7 +5,7 @@
 | Project | Alokdaar — Education Aid Disbursement System |
 | Stack | PERN (PostgreSQL, Express, React, Node) + TailwindCSS |
 | Version | 1.1 |
-| Date | 2026-11-02 (updated 2026-12-18 to match what was built) |
+| Date | 2026-11-02 (updated 2026-12-25 to match what was built) |
 
 ## 1. High-level diagram
 
@@ -113,6 +113,8 @@ ticket_messages (ticket_id, author, body, attachments)
 notifications (user_id, channel, body, read_at, ...)
 report_configs (owner, name, filters jsonb)   -- "saved reports" (analytics)
 job_runs (name, last_run_at)                  -- last run per job + scheduler lease row
+knowledge_articles (lang, title, tags, audience, body, published) -- admin-managed help articles
+auth_sessions (refresh_token_hash, prev_refresh_token_hash, rotated_at, expires_at, revoked_at)
 dropout_cases (student_id, level, notes...)
 ```
 
@@ -156,13 +158,15 @@ Details: `documents/api-flows/donations.md`.
 ### 5.4 Document OCR
 
 ```text
-upload (presigned Cloudinary) → status=processing
+upload (signed Cloudinary, type=private, overwrite=false) → server checks stored size/type → status=processing
   → OCR extract fields: Tesseract (eng+ben, free, default) | Google Vision (OCR_PROVIDER=vision) | dev
   → compare to student profile (users + latest_academic + latest_household)
       clean    → pending (admin queue)
       mismatch → action_required (student confirms per field, H1-4) → pending
   → admin: verified | rejected(reason) → notify student
 Re-upload/replace supersedes the old row (history kept); one active doc per (student, kind).
+Viewing = 15-minute signed link after an ownership/role check. In production, no OCR
+configured → manual review (never demo values). Stuck in processing → retried, then manual.
 Implemented: 008_documents.sql + modules/documents — see documents/api-flows/documents.md.
 ```
 
@@ -193,7 +197,9 @@ Channels: in-app (live over WebSocket) | email (Gmail API via nodemailer, or SMT
 Each user switches channels on or off for **their own account** only.  
 Events: status change, doc verification, deadlines, disbursements, donations.  
 Scheduled jobs (every 15 min, one server copy via a lease row): auto-close programmes,
-deadline reminders, re-upload reminders, monthly donation reminders.  
+deadline reminders, re-upload reminders, monthly donation reminders, ShurjoPay
+reconciliation (confirms paid orders whose donor closed the tab), and a sweep that retries
+or hands to manual review any document stuck in OCR.  
 Shortcode: `STATUS <application_id>` → SMS reply with current status.
 
 ### 5.8 AI surfaces
@@ -220,12 +226,14 @@ Shortcode: `STATUS <application_id>` → SMS reply with current status.
 
 ## 8. Security & compliance notes
 
-- JWT access + refresh; httpOnly refresh cookie recommended.
+- JWT access + refresh in an httpOnly cookie; refresh rotation with reuse detection and a
+  15 s grace window for parallel tabs; email verification bound to the registration's password.
 - Role guards are **allow-lists** (student / provider / admin / donor), never "not a student".
 - Payments: confirm only after server-to-server verification; idempotent on `tran_id`.
 - Rate limits on all `/api` routes, tighter on uploads and the AI assistant.
-- Files: presigned Cloudinary uploads; scan before public URL exposure.
-- PII: donor impact views anonymized; ledger public page shows confirmation only, not full PII.
+- Files: private Cloudinary uploads, short-lived signed links only.
+- PII: donor impact views anonymized; anonymous donors' emails never reach providers;
+  ledger public page shows confirmation only, not full PII.
 - Secrets only in env (Render); never committed.
 
 ## 9. Deployment

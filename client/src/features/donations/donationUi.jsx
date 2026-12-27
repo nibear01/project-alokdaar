@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Skeleton } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import { useVelocityTilt } from '../../common/hooks/useVelocityTilt.js';
 import { Button, Card, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
 
@@ -49,6 +50,7 @@ export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = 
 
 export function CampaignCard({ campaign: c, primary = false }) {
   const { t } = useTranslation();
+  const tiltRef = useVelocityTilt();
   const pctVal = c.progress?.pct ?? 0;
   const daysLeft = c.progress?.days_left;
   const donors = Number(c.donor_count || 0);
@@ -57,13 +59,14 @@ export function CampaignCard({ campaign: c, primary = false }) {
   const clamped = Math.max(0, Math.min(100, Number(pctVal || 0)));
 
   return (
-    <Card className="group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+    <div ref={tiltRef} className="h-full will-change-transform">
+    <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
       <div
         className={cx(
           'relative overflow-hidden px-5 py-5 text-white',
           primary
-            ? 'bg-gradient-to-br from-[#2C472B] via-[#3A6034] to-[#4A7A35]'
-            : 'bg-gradient-to-br from-[#3B5934] via-[#4C733E] to-[#689355]',
+            ? 'bg-gradient-to-br from-[#2C472B] via-[#355630] to-[#3F6636]'
+            : 'bg-gradient-to-br from-[#2F4B2A] via-[#3C5F34] to-[#4C733E]',
         )}
       >
         <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
@@ -74,23 +77,23 @@ export function CampaignCard({ campaign: c, primary = false }) {
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              {daysLeft !== null && daysLeft !== undefined && daysLeft <= 14 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-0.5 text-[11px] font-semibold text-forest">
+              {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber px-2.5 py-0.5 text-xs font-semibold text-forest">
                   <Icon name="clock" className="h-3 w-3" />
                   {t('landing.daysLeft', { n: localDigits(daysLeft) })}
                 </span>
               ) : c.deadline ? (
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white">
                   {formatDate(c.deadline, { day: 'numeric', month: 'short' })}
                 </span>
               ) : null}
-              {primary && (
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium text-white/90">
+              {daysLeft !== null && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 14 && (
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium text-white">
                   {t('landing.closingSoon')}
                 </span>
               )}
             </div>
-            <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-sage-soft/90">
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-white">
               {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
             </p>
           </div>
@@ -109,7 +112,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
                 strokeDashoffset={circ * (1 - clamped / 100)}
               />
             </svg>
-            <span className="absolute font-mono text-[11px] font-semibold tabular-nums text-white">
+            <span className="absolute font-mono text-xs font-semibold tabular-nums text-white">
               {localDigits(clamped)}%
             </span>
           </div>
@@ -147,6 +150,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
         </div>
       </div>
     </Card>
+    </div>
   );
 }
 
@@ -205,14 +209,14 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
                   {selected && <Icon name="check" className="h-4 w-4 text-leaf" />}
                 </span>
                 <span className="mt-1 text-xs text-muted">{t(`donations:checkout.gateway.${o.id}`)}</span>
-                {!o.available && !simulated && <span className="mt-2 text-[11px] font-medium text-amber-ink">{t('donations:checkout.gatewayUnavailable')}</span>}
+                {!o.available && !simulated && <span className="mt-2 text-xs font-medium text-amber-ink">{t('donations:checkout.gatewayUnavailable')}</span>}
               </label>
             );
           })}
         </div>
       )}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
-      {simulated && <p className="mt-3 rounded-xl bg-cream p-3 text-[11px] text-muted">{t('donations:checkout.simulatedNote')}</p>}
+      {simulated && <p className="mt-3 rounded-xl bg-cream p-3 text-xs text-muted">{t('donations:checkout.simulatedNote')}</p>}
     </Card>
   );
 }

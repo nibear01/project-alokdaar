@@ -13,7 +13,7 @@ import { Select, cx } from '../../common/components/ui.jsx';
 import { localDigits } from '../../common/lib/format.js';
 
 export const PART_KEYS = ['merit', 'need', 'attendance'];
-export const PART_COLORS = { merit: 'bg-leaf', need: 'bg-amber', attendance: 'bg-sage' };
+export const PART_COLORS = { merit: 'bg-leaf', need: 'bg-amber', attendance: 'bg-[#2F5A9E]' };
 
 /** '/provider' or '/admin' — all links inside these screens go through this. */
 export function useAreaBase() {
@@ -37,19 +37,26 @@ export function rescore(breakdown, weights) {
   return scoreParts(breakdown).reduce((sum, p) => sum + (p.normalized * Number(weights[p.key] || 0)) / 100, 0);
 }
 
-/** Colour-coded breakdown bar + "CGPA 32% · Need 45% · Att. 23%" legend. */
+/** Colour-coded breakdown bar with 2px white gaps + earned points legend (UX-35). */
 export function ScoreBar({ breakdown, showLegend = true, className }) {
   const { t } = useTranslation();
   const parts = scoreParts(breakdown);
   const total = parts.reduce((s, p) => s + p.points, 0) || 1;
+  const byKey = Object.fromEntries(parts.map((p) => [p.key, localDigits(Math.round(p.points))]));
   return (
     <div className={className}>
-      <div className="flex h-2 w-full min-w-[120px] overflow-hidden rounded-full bg-line" aria-hidden>
-        {parts.map((p) => <div key={p.key} className={PART_COLORS[p.key]} style={{ width: `${(p.points / total) * 100}%` }} />)}
+      <div className="flex h-2.5 w-full min-w-[120px] gap-0.5 overflow-hidden rounded-full bg-white" aria-hidden>
+        {parts.map((p) => (
+          <div
+            key={p.key}
+            className={cx(PART_COLORS[p.key], 'first:rounded-l-full last:rounded-r-full')}
+            style={{ width: `${(p.points / total) * 100}%` }}
+          />
+        ))}
       </div>
       {showLegend && (
-        <p className="mt-1 whitespace-nowrap text-[11px] text-muted">
-          {parts.map((p) => `${t(`review:part.short.${p.key}`)} ${localDigits(p.weight)}%`).join(' · ')}
+        <p className="mt-1 whitespace-nowrap text-xs text-muted tabular-nums">
+          {t('review:detail.scorePoints', { merit: byKey.merit ?? localDigits(0), need: byKey.need ?? localDigits(0), attendance: byKey.attendance ?? localDigits(0) })}
         </p>
       )}
     </div>

@@ -4,10 +4,12 @@
  * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
  *          Moved out of features/helpdesk/ into its own folder (handoff §3).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import NotificationCenter from './NotificationCenter.jsx';
+
+const NotificationCenter = lazy(() => import('./NotificationCenter.jsx'));
 
 registerLocales('notifications', en, bn);
 

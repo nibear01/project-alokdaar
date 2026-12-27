@@ -12,9 +12,10 @@ import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card, Field, Input, PageHeader, Select, StatCard } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
-import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 
 const toIso = (d, end) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`).toISOString() : undefined);
@@ -26,7 +27,7 @@ export default function DonationsReceived() {
   const [programId, setProgramId] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const csv = useProgressAction();
   const query = { program_id: programId || undefined, from: toIso(from), to: toIso(to, true), limit: 200 };
   const { data, error, loading, reload } = useApi('/providers/donations', query);
   const programs = useApi('/programs', { mine: user.role === 'provider' ? 'true' : undefined, limit: 100 });
@@ -35,21 +36,15 @@ export default function DonationsReceived() {
   const items = data?.items || [];
   const recurringPct = s ? pct(s.recurring_amount, s.total_raised) : 0;
 
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      await downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv');
-    } catch (err) {
-      toast(err.message, 'bad');
-    } finally {
-      setExporting(false);
-    }
-  };
+  const exportCsv = () => csv.run(
+    () => downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv'),
+    (err) => toast(err.message, 'bad'),
+  );
 
   return (
     <>
       <PageHeader title={t('donations:received.title')} subtitle={t(user.role === 'admin' ? 'donations:received.subtitleAdmin' : 'donations:received.subtitle')}
-        actions={<Button variant="outline" loading={exporting} onClick={exportCsv}><Icon name="download" /> {t('actions.exportCsv')}</Button>} />
+        actions={<ProgressButton variant="outline" icon="download" label={t('actions.exportCsv')} state={csv.state} onClick={exportCsv} />} />
 
       <Card className="mb-5 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
         <Field label={t('donations:received.programme')} htmlFor="dr-prog">

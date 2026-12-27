@@ -5,7 +5,7 @@
  *          (services/knowledge.js) next to the markdown bundle in server/knowledge.
  */
 import { query } from '../../config/db.js';
-import { conceptFromArticle, sections, setExtraConcepts } from '../../services/knowledge.js';
+import { conceptFromArticle, extractAnswer, knowledge, search, sections, setExtraConcepts } from '../../services/knowledge.js';
 
 const COLS = 'id, lang, title, description, tags, audience, body, published, created_at, updated_at';
 const SYNC_MS = 60_000;
@@ -82,4 +82,32 @@ export async function remove(id) {
   if (!rowCount) throw err('Article not found', 'NOT_FOUND', 404);
   await syncArticles();
   return { ok: true };
+}
+
+/**
+ * Admin diagnostic: run the live hybrid OKF search against a sample question
+ * so admins can confirm how well their articles match before students ask.
+ */
+export async function testSearch({ q, lang = 'en', role }) {
+  await ensureFresh();
+  const index = knowledge();
+  const hits = search(index, q, { lang, role: role || undefined, k: 5 });
+  const results = hits.map((hit) => {
+    const id = hit.id;
+    const concept = index.concepts.find((c) => c.id === id);
+    const extracted = extractAnswer(index, q, id, { maxSummary: 2, maxSupport: 2 });
+    const isAdmin = String(id).startsWith('admin/');
+    return {
+      id,
+      article_id: isAdmin ? Number(String(id).split('/').pop()) || null : null,
+      source: isAdmin ? 'admin' : 'builtin',
+      title: concept?.title || hit.title,
+      description: concept?.description || '',
+      score: Number((hit.score ?? 0).toFixed(2)),
+      audience: concept?.audience || [],
+      matched_sections: extracted?.sections || [],
+      excerpt: extracted?.text || concept?.description || '',
+    };
+  });
+  return { q, lang, role: role || null, total: results.length, results };
 }

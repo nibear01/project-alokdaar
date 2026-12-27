@@ -49,7 +49,7 @@ export default function VerificationQueue() {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput className="lg:w-80 lg:shrink-0" placeholder={t('vault:queue.search')} value={search}
+        <SearchInput className="lg:w-80 lg:shrink-0" placeholder={t('vault:queue.search')} aria-label={t('vault:queue.search')} value={search}
           onChange={(e) => set(setSearch)(e.target.value)} />
         <Chip active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
         <div className="flex flex-wrap gap-2 lg:ml-auto">

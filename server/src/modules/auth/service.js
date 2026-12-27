@@ -131,7 +131,7 @@ async function issueOtp(user, _meta, repo = defaultRepo) {
   return result;
 }
 
-export async function verifyOtp({ email, otp }, repo = defaultRepo) {
+export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
   const outcome = await repo.withTransaction(async (tx) => {
     const user = await repo.findUserByEmailForUpdate(email, tx);
 
@@ -160,7 +160,11 @@ export async function verifyOtp({ email, otp }, repo = defaultRepo) {
       return { error: err };
     }
 
-    if (!hashesEqual(hashOtp(otp), user.otp_hash)) {
+    // Bind verification to the registration that requested it: prevents an attacker
+    // from re-registering an unverified email with their own password/role and
+    // having the victim verify the attacker's account.
+    const passwordOk = Boolean(password && user.password_hash && (await verifyPassword(password, user.password_hash)));
+    if (!passwordOk || !hashesEqual(hashOtp(otp), user.otp_hash)) {
       const attempts = await repo.incrementOtpAttempts(user.id, MAX_OTP_ATTEMPTS, tx);
       if (attempts == null || attempts >= MAX_OTP_ATTEMPTS) {
         await repo.clearOtp(user.id, tx);

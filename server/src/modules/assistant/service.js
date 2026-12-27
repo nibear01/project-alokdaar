@@ -95,7 +95,7 @@ async function retrieve(user, question) {
            JOIN programs p ON p.id = a.program_id
            LEFT JOIN disbursements d ON d.installment_id = i.id AND NOT d.voided
            WHERE a.student_id = $1 ORDER BY i.due_date`, [user.id]),
-    query(`SELECT iv.slot_start, iv.mode, iv.status, iv.meet_link, p.title
+    query(`SELECT iv.slot_start, iv.mode, iv.status, p.title
            FROM interviews iv JOIN applications a ON a.id = iv.application_id JOIN programs p ON p.id = iv.program_id
            WHERE a.student_id = $1 AND iv.slot_start > now()
            ORDER BY iv.slot_start LIMIT 3`, [user.id]),

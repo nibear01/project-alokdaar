@@ -12,13 +12,14 @@
  *       common/notifications/targets.js so the header bell, the top-of-screen
  *       pop-ups and this page agree. (Extended by Naved Abrar Nibir, 22201025.)
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
 import { Banner, EmptyState, ErrorState, Skeleton, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
+import Switch from '../../common/components/Switch.jsx';
 import { Button, Card, PageHeader, cx } from '../../common/components/ui.jsx';
 import { formatNumber } from '../../common/lib/format.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
@@ -38,18 +39,15 @@ export async function setRead(n, read) {
 }
 
 function Toggle({ checked, onChange, label, hint, disabled }) {
+  const labelId = useId();
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 py-3">
-      <span>
+    <div className="flex items-start justify-between gap-4 py-3">
+      <span id={labelId} className="cursor-pointer" onClick={() => !disabled && onChange(!checked)}>
         <span className="block text-sm font-medium">{label}</span>
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
-      <button type="button" role="switch" aria-checked={checked} disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cx('relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-leaf' : 'bg-line')}>
-        <span className={cx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
-      </button>
-    </label>
+      <Switch checked={checked} onChange={onChange} disabled={disabled} labelledBy={labelId} className="mt-0.5" />
+    </div>
   );
 }
 
@@ -113,6 +111,7 @@ export default function NotificationCenter() {
   const toast = useToast();
   const { user } = useAuth();
   const role = user?.role || 'student';
+  const unreadLabelId = useId();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState('');
   const [limit, setLimit] = useState(PAGE);
@@ -184,7 +183,7 @@ export default function NotificationCenter() {
       {icon && <Icon name={icon} className="h-3.5 w-3.5" />}
       {label}
       {count > 0 && (
-        <span className={cx('min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold',
+        <span className={cx('min-w-[18px] rounded-full px-1 text-center text-xs font-bold',
           category === key ? 'bg-amber text-forest' : 'bg-amber/25 text-amber-ink')}>{formatNumber(count)}</span>
       )}
     </button>
@@ -202,13 +201,16 @@ export default function NotificationCenter() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {chip('', t('notifications:all'), null, unread)}
             {CATEGORIES.map(([key, icon]) => chip(key, t(`notifications:cat.${key}`), icon, byCat[key] || 0))}
-            <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
-              <button type="button" role="switch" aria-checked={unreadOnly} onClick={() => { setUnreadOnly((v) => !v); setLimit(PAGE); }}
-                className={cx('relative h-5 w-9 rounded-full transition-colors', unreadOnly ? 'bg-leaf' : 'bg-line')}>
-                <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', unreadOnly ? 'left-[18px]' : 'left-0.5')} />
-              </button>
-              {t('notifications:unreadOnly')}
-            </label>
+            <div className="ml-auto flex items-center gap-2 text-xs font-medium text-muted">
+              <Switch
+                checked={unreadOnly}
+                onChange={(next) => { setUnreadOnly(next); setLimit(PAGE); }}
+                labelledBy={unreadLabelId}
+              />
+              <span id={unreadLabelId} className="cursor-pointer" onClick={() => { setUnreadOnly((v) => !v); setLimit(PAGE); }}>
+                {t('notifications:unreadOnly')}
+              </span>
+            </div>
           </div>
 
           {error && <ErrorState error={error} onRetry={reload} />}
@@ -223,7 +225,7 @@ export default function NotificationCenter() {
           <div className={cx('space-y-5 transition-opacity', loading && data && 'opacity-60')}>
             {groups.map(([bucket, rows]) => (
               <section key={bucket}>
-                <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{t(`notifications:day.${bucket}`)}</h2>
+                <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted">{t(`notifications:day.${bucket}`)}</h2>
                 <Card className="overflow-hidden p-0">
                   <ul className="divide-y divide-line">
                     {rows.map((n) => <NotificationItem key={n.id} n={n} onOpen={open} onToggleRead={toggleRead} />)}

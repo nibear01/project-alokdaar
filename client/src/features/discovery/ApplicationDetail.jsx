@@ -18,6 +18,7 @@ import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, Field, Pill, StatusPill, Textarea, cx } from '../../common/components/ui.jsx';
 import { Banner, ErrorState, Skeleton, useToast } from '../../common/components/Feedback.jsx';
 import Dialog from '../../common/components/Dialog.jsx';
+import HoldButton from '../../common/components/HoldButton.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { appCode, daysUntil, displayName, formatDate, formatDateTime, formatNumber, formatTaka } from '../../common/lib/format.js';
 
@@ -245,7 +246,7 @@ export default function ApplicationDetail() {
         footer={(
           <>
             <Button variant="outline" onClick={() => setWithdrawOpen(false)}>{t('discovery:detailApp.keep')}</Button>
-            <Button variant="danger" loading={withdrawing} onClick={withdraw}>{t('discovery:detailApp.withdraw')}</Button>
+            <HoldButton loading={withdrawing} onConfirm={withdraw} label={t('discovery:detailApp.withdraw')} />
           </>
         )}>
         <p className="text-muted">{t('discovery:detailApp.withdrawBody')}</p>

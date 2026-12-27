@@ -14,7 +14,9 @@ import { useTranslation } from 'react-i18next';
 import { api, downloadFile } from '../../common/api/client.js';
 import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { useToast } from '../../common/components/Feedback.jsx';
+import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Card } from '../../common/components/ui.jsx';
+import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
 import { recallTran } from './donationUi.jsx';
@@ -79,22 +81,17 @@ export default function PaymentStatus() {
     }
   };
 
-  const [downloading, setDownloading] = useState(false);
-  const downloadPdf = async () => {
-    setDownloading(true);
+  const pdf = useProgressAction();
+  const downloadPdf = () => {
     setActionError(null);
-    try {
-      await downloadFile(
+    return pdf.run(
+      () => downloadFile(
         `/donations/${id}/receipt`,
         { format: 'pdf', ...(tranId ? { tran_id: tranId } : {}) },
         `alokdaar-receipt-${donation?.receipt_no || id}.pdf`,
-      );
-    } catch (err) {
-      setActionError(err.message);
-      toast(err.message, 'bad');
-    } finally {
-      setDownloading(false);
-    }
+      ),
+      (err) => { setActionError(err.message); toast(err.message, 'bad'); },
+    );
   };
 
   const retryPoll = () => {
@@ -160,7 +157,7 @@ export default function PaymentStatus() {
         <div className="mt-6 flex flex-col gap-2">
           {phase === 'confirmed' && user && <Button to={`/donate/receipt/${id}`}><Icon name="print" /> {t('donations:status.viewReceipt')}</Button>}
           {phase === 'confirmed' && (
-            <Button variant={user ? 'outline' : 'primary'} loading={downloading} onClick={downloadPdf}><Icon name="download" /> {t('donations:status.downloadPdf')}</Button>
+            <ProgressButton variant={user ? 'outline' : 'primary'} icon="download" label={t('donations:status.downloadPdf')} state={pdf.state} onClick={downloadPdf} />
           )}
           {phase === 'confirmed' && !user && <p className="text-xs text-muted">{t('donations:status.receiptEmailed')}</p>}
           {phase === 'pending' && <Button variant="outline" onClick={retryPoll}><Icon name="refresh" /> {t('donations:status.checkAgain')}</Button>}

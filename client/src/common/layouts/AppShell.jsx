@@ -7,7 +7,7 @@
  *          The nav lists every member's screens; the screens themselves live in
  *          features/<feature>/.
  */
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -15,6 +15,10 @@ import { Logo, cx } from '../components/ui.jsx';
 import GlobalSearch from '../components/GlobalSearch.jsx';
 import Icon from '../components/Icon.jsx';
 import LangToggle from '../components/LangToggle.jsx';
+import { useMenuKeys } from '../hooks/useMenuKeys.js';
+import { usePresence } from '../hooks/usePresence.js';
+import ErrorBoundary from '../components/ErrorBoundary.jsx';
+import { PageSpinner } from '../components/Feedback.jsx';
 import { LiveNotificationsProvider, NotificationBell, useLiveNotifications } from '../notifications/LiveNotifications.jsx';
 import { displayName, initials } from '../lib/format.js';
 import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // ⑥ floating assistant (students)
@@ -137,11 +141,11 @@ function Sidebar({ role, onNavigate, onClose }) {
           </button>
         )}
       </div>
-      <nav className="sidebar-scroll -mr-2 mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-2 [@media(min-height:860px)]:mt-7" aria-label="Main">
+      <nav className="sidebar-scroll -mr-2 mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-2 [@media(min-height:860px)]:mt-7" aria-label={t('nav.mainAria')}>
         {NAV[role].map((item) => (
           <Fragment key={item.to}>
             {item.section && (
-              <p className="mb-1 mt-3 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40 [@media(min-height:860px)]:mt-5">
+              <p className="mb-1 mt-3 px-3 text-xs font-semibold uppercase tracking-[0.1em] text-white/60 [@media(min-height:860px)]:mt-5">
                 {t(`nav.section.${item.section}`)}
               </p>
             )}
@@ -234,11 +238,15 @@ export default function AppShell({ role }) {
   useEffect(() => {
     if (!menu) return undefined;
     const onDoc = (e) => { if (menuBox.current && !menuBox.current.contains(e.target)) setMenu(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setMenu(false); };
     document.addEventListener('pointerdown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onDoc); document.removeEventListener('keydown', onKey); };
+    return () => document.removeEventListener('pointerdown', onDoc);
   }, [menu]);
+  const menuPanel = useRef(null);
+  const menuPresence = usePresence(menu);
+  useMenuKeys(menu, menuPanel, (restoreFocus) => {
+    setMenu(false);
+    if (restoreFocus) menuBox.current?.querySelector('button')?.focus();
+  });
 
   return (
     <LiveNotificationsProvider role={role}>
@@ -294,20 +302,22 @@ export default function AppShell({ role }) {
             onClick={toggleNav}
             aria-expanded={navOpen}
             aria-controls={isDesktop ? 'app-sidebar' : 'app-sidebar-drawer'}
-            aria-label={navOpen ? t('nav.close') : t('nav.menu')}
-            title={navOpen ? t('nav.close') : t('nav.menu')}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-forest transition-colors hover:bg-cream"
+            aria-label={navOpen ? (isDesktop ? t('nav.hideMenu') : t('nav.close')) : t('nav.menu')}
+            title={navOpen ? (isDesktop ? t('nav.hideMenu') : t('nav.close')) : t('nav.menu')}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-control bg-surface text-forest transition-colors hover:bg-cream"
           >
-            <Icon name={navOpen ? 'x' : 'menu'} className="h-5 w-5" />
+            <Icon name="menu" className="h-5 w-5" />
           </button>
           <Link
             to="/"
-            aria-label="Alokdaar"
+            aria-label={t('nav.homeAria')}
             className={cx('shrink-0', sidebarOpen && 'lg:hidden')}
           >
             <Logo suffix={suffix} size={28} />
           </Link>
-          <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
+          {location.pathname !== '/student/scholarships' && (
+            <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
+          )}
           <div className="ml-auto flex items-center gap-3">
             <LangToggle />
             <NotificationBell role={role} />
@@ -319,8 +329,8 @@ export default function AppShell({ role }) {
                   <span className="text-muted">{t(`shell.role_${user?.role}`, { defaultValue: '' })}</span>
                 </span>
               </button>
-              {menu && (
-                <div role="menu" className="card absolute right-0 mt-2 w-56 p-1">
+              {menuPresence.mounted && (
+                <div role="menu" ref={menuPanel} className={cx('card absolute right-0 mt-2 w-56 origin-top-right p-1 shadow-lg', menuPresence.closing ? 'menu-out' : 'menu-in')}>
                   <p className="truncate border-b border-line px-3 pb-2 pt-1.5 text-xs text-muted">{user?.email}</p>
                   <Link role="menuitem" to={`/${role}/profile`} onClick={() => setMenu(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
                     <Icon name="user" /> {t('nav.myProfile')}
@@ -333,8 +343,12 @@ export default function AppShell({ role }) {
             </div>
           </div>
         </header>
-        <main className={cx('flex-1 px-4 py-6 md:px-8 md:py-8', role === 'student' && 'pb-24 md:pb-24')}>
-          <Outlet />
+        <main id="main-content" tabIndex={-1} className={cx('flex-1 px-4 py-6 md:px-8 md:py-8', role === 'student' && 'pb-24 md:pb-24')}>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<PageSpinner />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
         {role === 'student' && <ChatbotLauncher />}
       </div>

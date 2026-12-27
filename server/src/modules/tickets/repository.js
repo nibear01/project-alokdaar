@@ -16,6 +16,17 @@ export async function findUserRole(userId) {
   return rows[0] || null;
 }
 
+/** Vault documents referenced by ticket attachments; available = the file still exists. */
+export async function documentsByIds(ids) {
+  const { rows } = await query(
+    `SELECT id, student_id, kind, file_name,
+            (superseded_at IS NULL AND deleted_at IS NULL) AS available
+     FROM documents WHERE id = ANY($1::bigint[])`,
+    [ids],
+  );
+  return rows;
+}
+
 export async function insertTicket(client, data) {
   const { rows } = await client.query(
     `INSERT INTO tickets (user_id, category, subject, priority, application_id, chat_transcript)
@@ -130,8 +141,10 @@ export async function setStatus(client, id, status) {
   const { rows } = await client.query(
     `UPDATE tickets
      SET status = $2::ticket_status,
-         resolved_at = CASE WHEN $2::ticket_status IN ('resolved', 'closed')
-                            THEN COALESCE(resolved_at, now()) ELSE resolved_at END,
+         resolved_at = CASE
+                         WHEN $2::ticket_status IN ('resolved', 'closed') THEN COALESCE(resolved_at, now())
+                         ELSE NULL
+                       END,
          updated_at = now()
      WHERE id = $1 RETURNING *`,
     [id, status],

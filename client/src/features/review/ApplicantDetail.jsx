@@ -11,7 +11,7 @@
  *          explainable score. The AI summary/originality panel belongs to the
  *          AI feature (FR-AI-04) and renders here when `ai_summary` exists.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
@@ -22,7 +22,8 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials, localDigits } from '../../common/lib/format.js';
 import { formatGrade } from '../../common/lib/grades.js';
 import { formatTerm } from '../../common/lib/terms.js';
-import DecisionDialogs, { isDecisionPending } from './DecisionDialogs.jsx';
+import DecisionDialogs, { UNDO_MS } from './DecisionDialogs.jsx';
+import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
 
@@ -42,8 +43,9 @@ export default function ApplicantDetail() {
   const interviews = useApi(data?.application?.status === 'shortlisted' ? `/applications/${id}/interview` : null);
   const [mode, setMode] = useState(null);
   const [scheduling, setScheduling] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [decisionPending, setDecisionPending] = useState(() => isDecisionPending(id));
+  const idRef = useRef(id);
+  idRef.current = id;
 
   useEffect(() => {
     setMode(null);
@@ -61,7 +63,7 @@ export default function ApplicantDetail() {
   const prev = idx > 0 ? ids[idx - 1] : null;
   const next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
   const decidable = DECIDABLE.includes(a.status);
-  const actionsDisabled = busy || decisionPending;
+  const actionsDisabled = decisionPending;
   const strongest = [...parts].sort((x, y) => y.points - x.points)[0];
   const perHead = household ? Number(household.monthly_income) / Math.max(1, Number(household.family_size)) : null;
   const needInfo = a.score_breakdown?.need; // stored need sub-parts (income / dependency)
@@ -70,17 +72,31 @@ export default function ApplicantDetail() {
   const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); interviews.reload(); };
   const activeInterview = (interviews.data?.interviews || []).find((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
 
-  const shortlist = async () => {
-    setBusy(true);
-    try {
-      await api(`/applications/${a.id}/decide`, { method: 'POST', body: { decision: 'shortlist' } });
-      toast(t('review:decide.done.shortlist', { name: displayName(student.name) }));
-      reloadAll();
-    } catch (err) {
-      toast(err.message, 'bad');
-    } finally {
-      setBusy(false);
-    }
+  // UX-20: Same 6s Undo window as approve/reject/waitlist.
+  const shortlist = () => {
+    const appId = a.id;
+    if (isDecisionPending(appId)) return;
+    const nm = displayName(student.name);
+    // The provider may have moved on to another applicant by the time this settles.
+    const isCurrent = () => String(idRef.current) === String(appId);
+    setDecisionPending(true);
+    const cancel = holdDecision(appId, UNDO_MS, async () => {
+      try {
+        await api(`/applications/${appId}/decide`, { method: 'POST', body: { decision: 'shortlist' } });
+        toast(t('review:decide.done.shortlist', { name: nm }));
+        if (isCurrent()) reloadAll();
+      } catch (err) {
+        toast(err.message, 'bad', { title: t('review:decide.undo.failed', { name: nm }) });
+      }
+    }, () => { if (isCurrent()) setDecisionPending(false); });
+    toast(t('review:decide.undo.body'), 'good', {
+      title: t('review:decide.undo.shortlist', { name: nm }),
+      duration: UNDO_MS,
+      action: {
+        label: t('review:decide.undo.action'),
+        onClick: () => { if (cancel()) toast(t('review:decide.undo.cancelled', { name: nm })); },
+      },
+    });
   };
 
   return (
@@ -193,6 +209,27 @@ export default function ApplicantDetail() {
             {a.ai_summary ? (
               <ul className="mt-3 list-disc space-y-1.5 pl-4 text-sm">{String(a.ai_summary).split('\n').filter(Boolean).map((l, i) => <li key={i}>{l.replace(/^[•-]\s*/, '')}</li>)}</ul>
             ) : <p className="mt-3 text-sm text-muted">{t('review:detail.aiPending')}</p>}
+            {a.ai_originality && (
+              <div className={cx(
+                'mt-3 rounded-xl border p-3 text-xs',
+                a.ai_originality.flagged
+                  ? 'border-amber/50 bg-amber-soft/50 text-amber-ink'
+                  : 'border-line bg-surface text-muted',
+              )}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {a.ai_originality.flagged
+                      ? t('review:detail.aiOriginalityFlagged', { n: localDigits(a.ai_originality.confidence ?? 0) })
+                      : t('review:detail.aiOriginalityClear', { n: localDigits(a.ai_originality.confidence ?? 0) })}
+                  </span>
+                  <Pill tone={a.ai_originality.flagged ? 'warn' : 'good'}>
+                    {t('review:detail.aiAdvisory')}
+                  </Pill>
+                </div>
+                {a.ai_originality.note && <p className="mt-1">{a.ai_originality.note}</p>}
+                <p className="mt-1 text-[11px] opacity-80">{t('review:detail.aiAdvisoryNote')}</p>
+              </div>
+            )}
           </Card>
 
           <Card className="p-5">
@@ -226,7 +263,7 @@ export default function ApplicantDetail() {
             <h2 className="text-lg font-semibold">{t('review:detail.actions')}</h2>
             <div className="mt-3 space-y-2">
               {decidable && <Button className="w-full" disabled={actionsDisabled} onClick={() => setMode('approve')}>{program.seats_available != null ? t('review:detail.approveSeats', { left: formatNumber(program.seats_available), seats: formatNumber(program.seats) }) : t('review:decide.approve')}</Button>}
-              {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" loading={busy} disabled={actionsDisabled} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
+              {['submitted', 'under_review'].includes(a.status) && <Button variant="outline" className="w-full" disabled={actionsDisabled} onClick={shortlist}>{t('review:detail.shortlist')}</Button>}
               {a.status === 'shortlisted' && activeInterview && (
                 <p className="rounded-xl bg-info-soft p-3 text-xs text-info">{t('review:detail.interviewOn', { when: formatDateTime(activeInterview.slot_start) })}</p>
               )}

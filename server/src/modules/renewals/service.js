@@ -258,6 +258,7 @@ export async function decide(actor, id, { decision, note }) {
       affected = res.rowCount;
     }
     await client.query('COMMIT');
+    const { rows: fresh } = await client.query(`${BASE_SELECT} WHERE r.id = $1`, [id]);
 
     const title = {
       renew: `Scholarship renewed — ${r.program_title}`,
@@ -271,7 +272,6 @@ export async function decide(actor, id, { decision, note }) {
     }[decision];
     notifyAfterCommit({ userId: r.student_id, applicationId: r.application_id, kind: `renewal_${to}:${id}`, title, body });
 
-    const { rows: fresh } = await query(`${BASE_SELECT} WHERE r.id = $1`, [id]);
     return { renewal: normalizeRenewalInstallments(fresh[0]), installments_affected: affected };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});

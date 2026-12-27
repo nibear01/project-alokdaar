@@ -4,13 +4,15 @@
  * PURPOSE: Route module for this feature — mounted by src/app/router.jsx.
  *          Also registers the feature's translations (namespace `vault`).
  */
+import { lazy } from 'react';
 import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
-import MyVault from './MyVault.jsx';
-import DocumentDetail from './DocumentDetail.jsx';
-import VerificationQueue from './admin/VerificationQueue.jsx';
-import DocumentReview from './admin/DocumentReview.jsx';
+
+const MyVault = lazy(() => import('./MyVault.jsx'));
+const DocumentDetail = lazy(() => import('./DocumentDetail.jsx'));
+const VerificationQueue = lazy(() => import('./admin/VerificationQueue.jsx'));
+const DocumentReview = lazy(() => import('./admin/DocumentReview.jsx'));
 
 registerLocales('vault', en, bn);
 

@@ -48,7 +48,9 @@ export default function Login() {
         // Send a fresh code and continue on the verify page.
         const addr = email.trim().toLowerCase();
         await api('/auth/resend-otp', { method: 'POST', body: { email: addr } }).catch(() => {});
-        navigate(`/verify-email?email=${encodeURIComponent(addr)}&resent=1`);
+        navigate(`/verify-email?email=${encodeURIComponent(addr)}&resent=1`, {
+          state: { password },
+        });
         return;
       }
       setError(err);

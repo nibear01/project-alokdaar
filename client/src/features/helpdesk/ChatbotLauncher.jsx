@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from '../../common/components/Icon.jsx';
+import LiquidChatIcon from './LiquidChatIcon.jsx';
 import { useToast } from '../../common/components/Feedback.jsx';
 import { cx } from '../../common/components/ui.jsx';
 import { Chat } from './Assistant.jsx';
@@ -22,7 +23,9 @@ export default function ChatbotLauncher() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false); // mount the chat on first open, then keep it
+  const [engaged, setEngaged] = useState(false);
   const [escalate, setEscalate] = useState(null);
+  const [filled, setFilled] = useState(false); // liquid reached the top: show the close icon
   const button = useRef(null);
   const onAssistantPage = pathname.startsWith('/student/assistant');
 
@@ -32,6 +35,13 @@ export default function ChatbotLauncher() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, escalate]);
+
+  useEffect(() => {
+    if (!open) { setFilled(false); return undefined; }
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => setFilled(true), still ? 0 : 600);
+    return () => clearTimeout(timer);
+  }, [open]);
 
   useEffect(() => { if (onAssistantPage) setOpen(false); }, [onAssistantPage]);
   // On phones the panel is full screen: after following a link from it (a programme
@@ -81,15 +91,19 @@ export default function ChatbotLauncher() {
         ref={button}
         type="button"
         onClick={toggle}
+        onPointerEnter={() => setEngaged(true)}
+        onPointerLeave={() => setEngaged(false)}
+        onFocus={() => setEngaged(true)}
+        onBlur={() => setEngaged(false)}
         aria-expanded={open}
         aria-label={open ? t('helpdesk:bot.close') : t('helpdesk:bot.open')}
         title={open ? t('helpdesk:bot.close') : t('helpdesk:bot.open')}
         className={cx(
-          'fixed bottom-5 right-5 z-40 h-14 w-14 items-center justify-center rounded-full bg-forest text-white shadow-lg ring-4 ring-sage/40 transition hover:scale-105 focus:outline-none focus-visible:ring-amber sm:bottom-6 sm:right-6',
+          'fixed bottom-5 right-5 z-40 h-14 w-14 items-center justify-center rounded-full bg-forest text-white shadow-lg ring-4 ring-sage/40 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-amber sm:bottom-6 sm:right-6',
           open ? 'hidden sm:flex' : 'flex',
         )}
       >
-        <Icon name={open ? 'x' : 'chat'} className="h-6 w-6" />
+        {open && filled ? <Icon name="x" className="h-6 w-6" /> : <LiquidChatIcon open={open} engaged={engaged} className="h-6 w-6" />}
         {!open && !opened && <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-forest bg-amber" aria-hidden />}
       </button>
 

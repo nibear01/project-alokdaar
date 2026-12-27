@@ -563,39 +563,59 @@ export async function reschedule(interviewId, actor, input) {
 // --- student requests another slot (FR-RS-09) ---
 
 export async function requestSlot(interviewId, actor, input) {
-  const iv = await repo.findById(interviewId);
-  if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
-  if (actor.role !== "student" || Number(iv.student_id) !== actor.id) {
-    throw err("Not your interview", "FORBIDDEN", 403);
-  }
-  if (BLOCKED_APP_STATUSES.includes(iv.application_status)) {
-    throw err(
-      `Cannot request another slot for an application in status "${iv.application_status}"`,
-      "INVALID_APPLICATION_STATUS",
-      409,
+  const { getClient } = await import("../../config/db.js");
+  const client = await getClient();
+  let iv;
+  let updated;
+  try {
+    await client.query("BEGIN");
+    const locked = await client.query(
+      `SELECT iv.id, iv.status, iv.application_id, p.provider_id, a.student_id, a.status AS application_status,
+              u.name AS student_name
+       FROM interviews iv
+       JOIN applications a ON a.id = iv.application_id
+       JOIN programs p ON p.id = iv.program_id
+       JOIN users u ON u.id = a.student_id
+       WHERE iv.id = $1
+       FOR UPDATE OF iv`,
+      [interviewId],
     );
-  }
-  if (iv.status !== "scheduled") {
-    throw err(
-      `Cannot request a slot in status "${iv.status}"`,
-      "INVALID_TRANSITION",
-      409,
-    );
-  }
-  // Same rule as provider scheduling: a proposed time must be in the future.
-  if (Date.parse(input.proposed_slot_start) <= Date.now()) {
-    throw err("The proposed time must be in the future", "PAST_SLOT");
-  }
+    iv = locked.rows[0];
+    if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
+    if (actor.role !== "student" || Number(iv.student_id) !== actor.id) {
+      throw err("Not your interview", "FORBIDDEN", 403);
+    }
+    if (BLOCKED_APP_STATUSES.includes(iv.application_status)) {
+      throw err(
+        `Cannot request another slot for an application in status "${iv.application_status}"`,
+        "INVALID_APPLICATION_STATUS",
+        409,
+      );
+    }
+    if (iv.status !== "scheduled") {
+      throw err(
+        `Cannot request a slot in status "${iv.status}"`,
+        "INVALID_TRANSITION",
+        409,
+      );
+    }
+    // Same rule as provider scheduling: a proposed time must be in the future.
+    if (Date.parse(input.proposed_slot_start) <= Date.now()) {
+      throw err("The proposed time must be in the future", "PAST_SLOT");
+    }
 
-  const updated = await repo.updateInterview(
-    (await import("../../config/db.js")).pool,
-    iv.id,
-    {
+    updated = await repo.updateInterview(client, iv.id, {
       status: "reschedule_requested",
       proposed_slot_start: input.proposed_slot_start,
       reschedule_note: input.note ?? null,
-    },
-  );
+    });
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
   notifyAfterCommit({
     userId: iv.provider_id,
     applicationId: iv.application_id,

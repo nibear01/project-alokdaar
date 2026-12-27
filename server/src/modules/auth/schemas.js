@@ -22,6 +22,7 @@ export const registerSchema = z.object({
 export const verifyOtpSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  password: z.string().min(1, 'Password is required').max(128),
 });
 
 export const resendOtpSchema = z.object({

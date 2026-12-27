@@ -1,6 +1,7 @@
 /**
  * Admin help-article routes (mounted at /api/admin/knowledge):
  *   GET    /            ?lang=en|bn
+ *   GET    /test        ?q=...&lang=en|bn&role=student|provider|donor
  *   POST   /
  *   PUT    /:id
  *   DELETE /:id
@@ -47,6 +48,14 @@ const idOf = (req) => validate(z.coerce.number().int().positive(), req.params.id
 router.get('/', handle(async (req, res) => {
   const { lang } = validate(z.object({ lang: z.enum(['en', 'bn']).optional() }), req.query);
   res.json(await service.list({ lang }));
+}));
+router.get('/test', handle(async (req, res) => {
+  const params = validate(z.object({
+    q: z.string().trim().min(2).max(300),
+    lang: z.enum(['en', 'bn']).optional().default('en'),
+    role: z.enum(['student', 'provider', 'donor']).optional(),
+  }), req.query);
+  res.json(await service.testSearch(params));
 }));
 router.post('/', handle(async (req, res) => {
   res.status(201).json(await service.create(req.user, validate(articleSchema, req.body)));

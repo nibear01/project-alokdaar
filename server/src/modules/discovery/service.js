@@ -177,7 +177,10 @@ export async function saveStatement(user, id, { statement }) {
       });
     }
     await client.query('COMMIT');
-    return { ...saved, words: wordCount(saved.statement), autosaved_at: new Date().toISOString() };
+    // Statement edited on a submitted application: regenerate the AI summary & originality flag.
+    if (app.status !== 'draft' && saved.summary_cleared) generateSummaryInBackground(id);
+    const { summary_cleared, ...out } = saved;
+    return { ...out, words: wordCount(out.statement), autosaved_at: new Date().toISOString() };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;

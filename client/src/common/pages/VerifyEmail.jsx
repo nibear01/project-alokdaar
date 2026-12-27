@@ -10,10 +10,11 @@
  *      Codes expire after 10 minutes; 5 wrong attempts lock the code (OTP_LOCKED).
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { Button, Field, Input, cx } from '../components/ui.jsx';
+import { AuthPassword } from '../components/AuthForm.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 import { localDigits } from '../lib/format.js';
@@ -93,8 +94,11 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
 export default function VerifyEmail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const [email, setEmail] = useState(params.get('email') || '');
+  const [password, setPassword] = useState(location.state?.password || '');
+  const needPasswordField = !location.state?.password;
   const [digits, setDigits] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
@@ -114,11 +118,12 @@ export default function VerifyEmail() {
 
   const verify = async (otp = code) => {
     if (!/^\d{6}$/.test(otp)) { setFailure({ message: t('verify.err.format'), code: 'FORMAT' }); return; }
+    if (!password) { setFailure({ message: t('verify.err.password'), code: 'FORMAT' }); return; }
     if (busy) return;
     setBusy(true);
     setFailure(null);
     try {
-      await api('/auth/verify-otp', { method: 'POST', body: { email: email.trim().toLowerCase(), otp } });
+      await api('/auth/verify-otp', { method: 'POST', body: { email: email.trim().toLowerCase(), otp, password } });
       toLogin();
     } catch (err) {
       if (err.code === 'ALREADY_VERIFIED') toLogin();
@@ -131,11 +136,11 @@ export default function VerifyEmail() {
     }
   };
 
-  // Editing after a wrong code clears the red state; the sixth digit sends it.
+  // Editing after a wrong code clears the red state; the sixth digit sends it when password is present.
   const onDigits = (next) => {
     setDigits(next);
     if (failure) setFailure(null);
-    if (next.every(Boolean) && email) verify(next.join(''));
+    if (next.every(Boolean) && email && password) verify(next.join(''));
   };
 
   const resend = async () => {
@@ -194,13 +199,28 @@ export default function VerifyEmail() {
           </Field>
         )}
 
+        {needPasswordField && (
+          <Field label={t('login.password')} htmlFor="v-password" hint={t('verify.passwordHint')} error={invalid ? ' ' : undefined}>
+            <AuthPassword
+              id="v-password"
+              autoComplete="current-password"
+              invalid={invalid}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (failure) setFailure(null);
+              }}
+            />
+          </Field>
+        )}
+
         <CodeBoxes digits={digits} onChange={onDigits} invalid={invalid} disabled={busy} shakeKey={shakeKey} />
 
         <p className={cx('min-h-[1.25rem] text-center text-sm', inlineError ? 'font-medium text-danger' : 'text-muted')} role={inlineError ? 'alert' : undefined}>
           {inlineError || t('verify.codeHint')}
         </p>
 
-        <Button type="submit" className="w-full" loading={busy} disabled={code.length !== LENGTH || !email}>
+        <Button type="submit" className="w-full" loading={busy} disabled={code.length !== LENGTH || !email || !password}>
           {invalid ? t('verify.tryAgain') : t('verify.submit')}
         </Button>
       </form>
@@ -214,7 +234,7 @@ export default function VerifyEmail() {
           </button>
         </p>
         {import.meta.env.DEV && (
-          <p className="mt-4 rounded-xl border border-dashed border-line p-3 text-[11px] text-muted">{t('verify.devHint')}</p>
+          <p className="mt-4 rounded-xl border border-dashed border-line p-3 text-xs text-muted">{t('verify.devHint')}</p>
         )}
         <p className="mt-4 text-center text-sm text-muted">
           <Link to="/register" className="hover:underline">{t('verify.wrongEmail')}</Link>

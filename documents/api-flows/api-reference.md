@@ -13,7 +13,7 @@ Content type: `application/json` (except where noted)
 > Renewals: [`renewals.md`](renewals.md)
 > M2 — discovery, eligibility, wizard, records: [`discovery.md`](discovery.md)
 > M5.9–12 — installments, ledger, award letters: [`disbursements.md`](disbursements.md)
-> M6.12–15 — assistant, tickets, reviewer: [`tickets-ai.md`](tickets-ai.md)
+> M6.12–15 — assistant, tickets, reviewer, admin help articles: [`tickets-ai.md`](tickets-ai.md)
 > Auth flows (roles: student · provider · donor · admin): [`login-register.md`](login-register.md)
 
 **Auth summary**
@@ -127,10 +127,11 @@ Content-Type: application/json
 |---|---|---|---|---|
 | `email` | string | **yes** | the registered email | `"naved@example.com"` |
 | `otp` | string | **yes** | exactly 6 digits | `"633410"` |
+| `password` | string | **yes** | the password used at registration (binds the code to that sign-up, so a re-registration by someone else can't be verified by the victim's code) | `"Secret123!"` |
 
 ### Example body
 ```json
-{ "email": "naved@example.com", "otp": "633410" }
+{ "email": "naved@example.com", "otp": "633410", "password": "Secret123!" }
 ```
 
 ### Responses
