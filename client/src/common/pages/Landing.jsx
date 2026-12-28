@@ -1,8 +1,8 @@
 /**
  * OWNER: Common (shared by all members)
- * PURPOSE: Public landing page (Figma C1 / DESIGN §2.1): warm sage hero with
- *          count-up live stats, animated hand-drawn underline & framed full-color
- *          portrait + live campaign badge, slim trust strip, role-switched
+ * PURPOSE: Public landing page (Figma C1 / DESIGN §2.1): hero with count-up live
+ *          stats and a switchable viewer of real school photos, slim trust strip,
+ *          a draggable photo strip, role-switched
  *          "How it works" journey with flowing connector path, campaign cards
  *          with scroll-swept funding rings + interactive General Fund impact
  *          slider, scholar voice quote, and Trust Hub (live public ledger with
@@ -14,8 +14,11 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api/client.js';
 import { useApi } from '../api/useApi.js';
 import { Button, Card, IconBadge, ProgressBar, cx } from '../components/ui.jsx';
-import heroPhoto from '../../assets/student-hero.webp';
-import heroBg from '../../assets/hero-bg.webp';
+import ClosingCall from './landing/ClosingCall.jsx';
+import HeroPhotos from './landing/HeroPhotos.jsx';
+import KanthaLotus from './landing/KanthaLotus.jsx';
+import PhotoWall from './landing/PhotoWall.jsx';
+import { CARD_PHOTOS } from './landing/photos.js';
 import Icon from '../components/Icon.jsx';
 import SegmentedControl from '../components/SegmentedControl.jsx';
 import { Skeleton } from '../components/Feedback.jsx';
@@ -131,19 +134,19 @@ function HeroStats() {
     [s ? <CountUp value={s.districts_reached} format={formatNumber} /> : '—', t('landing.districts')],
   ];
   return (
-    <div className="mt-10 border-t border-white/20 pt-6">
+    <div className="mt-8 border-t border-line pt-5">
       <dl className="grid max-w-md grid-cols-3 gap-5 sm:gap-8">
         {stats.map(([value, label]) => (
           <div key={label}>
             <dt className="sr-only">{label}</dt>
-            <dd className="font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
-              {loading ? <Skeleton className="h-8 w-20 bg-white/25" /> : value}
+            <dd className="whitespace-nowrap font-display text-2xl font-extrabold tabular-nums text-leaf sm:text-3xl">
+              {loading ? <Skeleton className="h-8 w-20" /> : value}
             </dd>
-            <dd className="mt-0.5 text-xs text-white/75">{label}</dd>
+            <dd className="mt-0.5 text-xs text-muted">{label}</dd>
           </div>
         ))}
       </dl>
-      {s && <p className="mt-3 text-xs text-white/60">{t('landing.updatedToday')}</p>}
+      {s && <p className="mt-3 text-xs text-muted">{t('landing.updatedToday')}</p>}
     </div>
   );
 }
@@ -164,7 +167,7 @@ function impactCopy(t, amount, monthly) {
   return t('landing.impactBooks', { count, n: localDigits(count) });
 }
 
-function LandingCampaignCard({ c, featured, visible, fadeDelay }) {
+function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
   const { t } = useTranslation();
   const tiltRef = useVelocityTilt();
   const pctVal = c.progress?.pct ?? 0;
@@ -174,17 +177,9 @@ function LandingCampaignCard({ c, featured, visible, fadeDelay }) {
     <div ref={tiltRef} style={fadeDelay == null ? undefined : { animationDelay: `${fadeDelay}ms`, animationFillMode: 'backwards' }}
       className={cx('h-full will-change-transform', fadeDelay != null && 'handoff-in', featured ? 'lg:col-span-5' : 'lg:col-span-4')}>
       <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
-        <div className={cx(
-          'relative overflow-hidden px-5 py-5 text-white',
-          featured
-            ? 'bg-gradient-to-br from-[#2C472B] via-[#355630] to-[#3F6636]'
-            : 'bg-gradient-to-br from-[#2F4B2A] via-[#3C5F34] to-[#4C733E]',
-        )}>
-          <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
-            <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
-            <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-          </svg>
+        <div className="relative overflow-hidden bg-forest px-5 pb-5 pt-24 text-white">
+          <img src={photo.src} alt="" width={photo.w} height={photo.h} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#111913]/90 via-[#111913]/45 to-transparent" />
           <div className="relative flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -274,7 +269,7 @@ function CampaignStrip({ campaignsData, loading }) {
         </Card>
       )}
       {items.map((c, i) => (
-        <LandingCampaignCard key={c.id} c={c} featured={i === 0} visible={visible} fadeDelay={sawSkeleton.current ? i * 30 : null} />
+        <LandingCampaignCard key={c.id} c={c} photo={CARD_PHOTOS[i % CARD_PHOTOS.length]} featured={i === 0} visible={visible} fadeDelay={sawSkeleton.current ? i * 30 : null} />
       ))}
 
       {/* Interactive General Fund card with impact slider + one-time/monthly toggle + cursor spotlight */}
@@ -629,8 +624,6 @@ function ScholarsVoiceSlider() {
       }}
     >
       <div className="relative overflow-hidden rounded-3xl border border-sage/45 bg-sage-soft/55 p-6 sm:p-10">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-amber/20 blur-3xl" aria-hidden />
-
         {/* Header row: eyebrow + title + example badge + prev/next controls */}
         <div className="relative mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -750,6 +743,7 @@ const ROLE_STEPS = {
   ],
 };
 
+const STEP_COLOURS = ['bg-[#D5E7C9]', 'bg-[#FBDF97]', 'bg-[#F6CDBF]', 'bg-[#CBDCF3]'];
 const TRUST_ICONS = ['link', 'scan', 'users', 'eyeOff'];
 const STRIP_ITEMS = [
   ['map', 'landing.stripDistricts'],
@@ -835,7 +829,6 @@ export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
   const [howRole, setHowRole] = useState('student');
   const campaigns = useApi('/campaigns', { limit: 2 }, { cache: true });
-  const topCampaign = campaigns.data?.items?.[0];
   const trust = [1, 2, 3, 4];
   const activeSteps = ROLE_STEPS[howRole];
   const magFind = useMagnetic();
@@ -845,66 +838,41 @@ export default function Landing({ extraSections = [] }) {
     <>
       <LanternOverlay />
 
-      {/* Hero — golden-hour Bangladeshi campus backdrop with atmospheric forest scrim */}
-      <section className="relative overflow-hidden bg-forest text-white">
-        <img
-          src={heroBg}
-          alt=""
-          aria-hidden
-          loading="eager"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-[1.01] object-cover object-center"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111913]/92 via-[#162219]/80 to-[#162219]/45"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#111913]/65 via-transparent to-[#111913]/30"
-        />
-
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-24 pt-12 sm:pt-16 md:px-8 lg:grid-cols-[1.2fr_1fr] lg:pb-28">
+      {/* Hero — calm cream page, whole classroom photo beside the text */}
+      <section className="hero-wash relative overflow-hidden text-forest">
+        <KanthaLotus className="-right-32 bottom-[-9rem] h-[38rem] w-[38rem] text-leaf/25 lg:-top-28 lg:bottom-auto lg:left-[calc(50%-3rem)] lg:right-auto lg:h-[50rem] lg:w-[50rem]" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-12 md:px-8 lg:grid-cols-2 lg:gap-14 lg:pb-14 lg:pt-14">
           <div>
-            <h1 className="text-4xl font-bold leading-[1.06] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[3.5rem]">
+            <h1 className="text-[2.125rem] font-extrabold leading-[1.15] tracking-tight sm:text-[2.75rem] lg:text-[2.25rem] xl:text-[2.75rem]">
               {t('landing.headline1')}
-              <span className="relative isolate mt-1 inline-block text-amber-soft">
+              <span className="relative mt-1 block w-fit text-leaf">
                 {t('landing.headline2')}
-                {/* Hand-drawn curve that glows like the sun on the horizon */}
-                <span className="sun-halo" aria-hidden />
+                {/* Hand-drawn underline */}
                 <svg
-                  className="sun-curve pointer-events-none absolute -bottom-2 left-0 h-3 w-48 max-w-full overflow-visible"
+                  className="pointer-events-none absolute -bottom-3 left-0 h-2.5 w-full text-amber"
                   viewBox="0 0 220 14"
                   fill="none"
                   preserveAspectRatio="none"
                   aria-hidden
                 >
-                  <defs>
-                    <linearGradient id="sun-curve-fill" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
-                      <stop offset="0" stopColor="#F0A020" />
-                      <stop offset="0.3" stopColor="#FFCB45" />
-                      <stop offset="0.5" stopColor="#FFF6D0" />
-                      <stop offset="0.7" stopColor="#FFCB45" />
-                      <stop offset="1" stopColor="#F0A020" />
-                    </linearGradient>
-                  </defs>
                   <path
                     d="M3 10.5C58 3.5 148 2.5 217 8.5"
                     pathLength="1"
-                    stroke="url(#sun-curve-fill)"
-                    strokeWidth="4.5"
+                    stroke="currentColor"
+                    strokeWidth="4"
                     strokeLinecap="round"
                     className="draw-stroke"
                   />
                 </svg>
               </span>
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-white/85 sm:text-[17px]">
+            <p className="mt-7 max-w-lg text-base leading-relaxed text-muted sm:text-[17px]">
               {t('landing.sub')}
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-wrap gap-3">
               <span ref={magFind.outerRef} className="inline-flex">
                 <span ref={magFind.innerRef} className="inline-flex will-change-transform">
-                  <Button size="lg" variant="outline" className="border-white/80 bg-white text-forest hover:border-white hover:bg-cream" to="/student/scholarships">
+                  <Button size="lg" variant="outline" to="/student/scholarships">
                     {t('landing.findScholarship')}
                   </Button>
                 </span>
@@ -917,51 +885,12 @@ export default function Landing({ extraSections = [] }) {
             </div>
             <HeroStats />
           </div>
-
-          <div className="relative flex min-h-[300px] items-center justify-center md:min-h-[400px]">
-            {/* Soft warm halo behind the circular mirror portrait */}
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber/25 blur-3xl" aria-hidden />
-            <div className="hero-photo relative aspect-square w-full max-w-[320px] border-2 border-white/75 md:max-w-[390px]">
-              <img
-                src={heroPhoto}
-                alt={t('landing.heroPhotoAlt')}
-                width="720"
-                height="720"
-                loading="eager"
-              />
-            </div>
-
-            {/* Single grounded live campaign badge anchored at bottom-left */}
-            {topCampaign && (
-              <Link
-                to={`/donate/${topCampaign.id}`}
-                className="group absolute -bottom-5 left-3 right-3 z-10 flex items-center gap-3 rounded-2xl border border-line bg-surface/95 p-3 text-forest shadow-xl backdrop-blur transition-transform hover:-translate-y-0.5 sm:left-4 sm:right-auto sm:min-w-[270px]"
-              >
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-soft text-amber-ink">
-                  <Icon name="flame" className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-leaf">
-                    {t('landing.funded', { pct: localDigits(topCampaign.progress?.pct ?? 0) })} · {t('landing.liveCampaign')}
-                  </p>
-                  <p className="truncate text-sm font-semibold text-forest group-hover:text-leaf">
-                    {topCampaign.title}
-                  </p>
-                </div>
-                <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            )}
-          </div>
+          <HeroPhotos />
         </div>
-
-        {/* Smooth organic curve into trust strip */}
-        <svg className="absolute bottom-0 left-0 h-9 w-full text-[#EFEADF] sm:h-11" viewBox="0 0 1200 44" preserveAspectRatio="none" aria-hidden>
-          <path fill="currentColor" d="M0,44 C320,6 880,6 1200,44 L1200,44 L0,44 Z" />
-        </svg>
       </section>
 
       {/* Slim trust & partner cue strip */}
-      <div className="border-b border-line bg-[#EFEADF]">
+      <div className="border-y border-line bg-[#EFEADF]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-2.5 px-4 py-4 text-xs font-medium text-forest/80 md:justify-between md:px-8">
           {STRIP_ITEMS.map(([icon, key]) => (
             <span key={key} className="inline-flex items-center gap-2">
@@ -974,6 +903,8 @@ export default function Landing({ extraSections = [] }) {
 
       {/* Textured body wrapper (landing page only) */}
       <div className="landing-surface">
+        <Reveal><PhotoWall /></Reveal>
+
         {/* How Alokdaar works — role-switched 4-step journey with flowing dashed SVG path */}
         <Reveal>
         <section className="mx-auto max-w-6xl px-4 pt-16 md:px-8">
@@ -1016,16 +947,16 @@ export default function Landing({ extraSections = [] }) {
               <li
                 key={titleKey}
                 style={{ animationDelay: `${i * 65}ms` }}
-                className="card panel-in group relative p-5 transition-all duration-300 hover:-translate-y-1 hover:border-sage hover:shadow-md"
+                className={cx('panel-in group relative rounded-2xl p-5 transition-transform duration-300 hover:-translate-y-1.5', STEP_COLOURS[i])}
               >
                 <div className="flex items-center justify-between">
-                  <IconBadge name={icon} tone={tone} size="lg" className="relative z-10 ring-4 ring-surface" />
-                  <span className="font-mono text-xs font-semibold text-muted/80 transition-colors group-hover:text-leaf">
-                    {localDigits(String(i + 1).padStart(2, '0'))}
+                  <IconBadge name={icon} tone={tone} size="lg" className="step-icon relative z-10" />
+                  <span className="font-display text-3xl font-extrabold tabular-nums text-forest/75">
+                    {localDigits(i + 1)}
                   </span>
                 </div>
-                <h3 className="mt-4 font-semibold text-forest">{t(titleKey)}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{t(bodyKey)}</p>
+                <h3 className="mt-4 text-lg font-bold leading-snug text-forest">{t(titleKey)}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-forest/80">{t(bodyKey)}</p>
               </li>
             ))}
           </ol>
@@ -1059,10 +990,6 @@ export default function Landing({ extraSections = [] }) {
 
       {/* Atmospheric dark Trust & transparency + tabbed live ledger / award verifier */}
       <section className="relative overflow-hidden bg-forest text-white">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-amber/12 blur-3xl"
-        />
         <div className="relative mx-auto grid max-w-6xl items-start gap-12 px-4 py-16 md:px-8 lg:grid-cols-[1.05fr_1fr] lg:py-20">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">
@@ -1093,6 +1020,8 @@ export default function Landing({ extraSections = [] }) {
           <TrustHub />
         </div>
       </section>
+
+      <ClosingCall />
     </>
   );
 }
