@@ -64,3 +64,5 @@ docs_extract.txt
 
 # Tesseract language models (downloaded on first OCR run)
 .ocr-cache/
+
+documents/reports/
