@@ -37,7 +37,7 @@ function Row({ label, children }) {
 function SectionCard({ icon, title, action, children }) {
   return (
     <Card className="p-6">
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="flex items-center gap-2 text-base font-semibold"><Icon name={icon} className="h-4 w-4 text-leaf" />{title}</h2>
         {action}
       </div>

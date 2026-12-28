@@ -42,13 +42,13 @@ function Stars({ value, onChange }) {
  */
 function Attachment({ file, admin }) {
   const { t } = useTranslation();
-  const pill = 'inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-xs';
-  const label = <><Icon name="file" className="h-3.5 w-3.5" /> {file.name}</>;
+  const pill = 'inline-flex max-w-full items-center gap-1 rounded-full border border-line px-3 py-1 text-xs';
+  const label = <><Icon name="file" className="h-3.5 w-3.5 shrink-0" /> <span className="min-w-0 truncate" title={file.name}>{file.name}</span></>;
   if (!file.document_id) {
     return <a href={file.url} target="_blank" rel="noreferrer" className={cx(pill, 'hover:border-forest/30')}>{label}</a>;
   }
   if (!file.available) {
-    return <span className={cx(pill, 'text-muted')}>{label} · {t('helpdesk:thread.fileGone')}</span>;
+    return <span className={cx(pill, 'text-muted')}>{label} <span className="shrink-0">· {t('helpdesk:thread.fileGone')}</span></span>;
   }
   return (
     <Link to={`${admin ? '/admin/documents' : '/student/vault'}/${file.document_id}`} target="_blank" rel="noreferrer"
@@ -108,7 +108,7 @@ export default function TicketThread({ admin = false }) {
 
   return (
     <>
-      <button type="button" onClick={() => navigate(back)} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+      <button type="button" onClick={() => navigate(back)} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
         <Icon name="chevronLeft" /> {admin ? t('helpdesk:inbox.title') : t('helpdesk:tabs.tickets')}
       </button>
 

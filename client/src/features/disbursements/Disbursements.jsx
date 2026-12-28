@@ -93,7 +93,7 @@ function ScholarsTab() {
       )}
 
       <div className="mb-3 flex flex-wrap gap-2">
-        <Select aria-label={t('disbursements:filters.allProgrammes')} className="w-auto min-w-[220px]" value={programId} onChange={(e) => setProgramId(e.target.value)}>
+        <Select aria-label={t('disbursements:filters.allProgrammes')} className="w-full sm:w-auto sm:min-w-[220px]" value={programId} onChange={(e) => setProgramId(e.target.value)}>
           <option value="">{t('disbursements:filters.allProgrammes')}</option>
           {funds.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
         </Select>
@@ -105,7 +105,7 @@ function ScholarsTab() {
       {data && (data.scholars || []).length > 0 && rows.length === 0 && <EmptyState icon="search" title={t('disbursements:noMatch')} />}
       {rows.length > 0 && (
         <Card className="relative overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="stack-table w-full min-w-[820px] text-sm">
             <thead><tr className="label-caps border-b border-line text-left">
               <th className="px-4 py-3">{t('disbursements:col.scholar')}</th>
               <th className="px-4 py-3">{t('disbursements:col.progress')}</th>
@@ -122,16 +122,16 @@ function ScholarsTab() {
                       <Link to={`${base}/disbursements/${s.application_id}`} className="font-semibold hover:underline">{s.student_name}</Link>
                       <p className="text-xs text-muted">{s.program_title}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3" data-label={t('disbursements:col.progress')}>
                       {s.installments ? (
-                        <div className="w-40">
+                        <div className="ml-auto w-40 md:ml-0">
                           <div className="flex justify-between text-xs"><span className="font-semibold">{formatTaka(s.amount_paid)}</span><span className="text-muted">{t('disbursements:paidOf', { paid: s.paid, total: s.installments })}</span></div>
                           <ProgressBar className="mt-1" value={pct(s.paid, s.installments)} />
                         </div>
                       ) : <span className="text-xs text-muted">—</span>}
                     </td>
-                    <td className={cx('px-4 py-3', late && 'font-semibold text-danger')}>{s.next_due ? formatDate(s.next_due) : '—'}</td>
-                    <td className="px-4 py-3"><ScholarBadges s={s} /></td>
+                    <td className={cx('px-4 py-3', late && 'font-semibold text-danger')} data-label={t('disbursements:col.nextDue')}>{s.next_due ? formatDate(s.next_due) : '—'}</td>
+                    <td className="px-4 py-3" data-label={t('disbursements:col.status')}><ScholarBadges s={s} /></td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant={s.installments ? 'outline' : 'primary'} to={`${base}/disbursements/${s.application_id}`}>
                         {s.installments ? t('disbursements:open') : t('disbursements:detail.createSchedule')}
@@ -227,7 +227,7 @@ function LedgerTab() {
         {!error && data && items.length === 0 && <EmptyState icon="link" title={t('disbursements:ledger.empty')} />}
         {items.length > 0 && (
           <Card className="relative overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
+            <table className="stack-table w-full min-w-[860px] text-sm">
               <thead><tr className="label-caps border-b border-line text-left">
                 <th className="px-4 py-3">#</th>
                 <th className="px-4 py-3">{t('disbursements:col.entry')}</th>
@@ -240,16 +240,16 @@ function LedgerTab() {
               <tbody>
                 {items.map((e) => (
                   <tr key={e.id} className="border-b border-line last:border-0 align-top">
-                    <td className="px-4 py-3 font-mono text-xs text-muted">{e.id}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 font-mono text-xs text-muted" data-label="#">{e.id}</td>
+                    <td className="px-4 py-3" data-label={t('disbursements:col.entry')}>
                       <Pill tone={ENTRY_TONE[e.entry_type] || 'neutral'}>{t(`disbursements:entryType.${e.entry_type}`, { defaultValue: e.entry_type })}</Pill>
-                      {e.payload?.reason && <p className="mt-1 max-w-[220px] text-xs text-muted [overflow-wrap:anywhere]">“{e.payload.reason}”</p>}
+                      {e.payload?.reason && <p title={e.payload.reason} className="mt-1 line-clamp-3 text-left text-xs text-muted [clear:both] [overflow-wrap:anywhere] md:max-w-[220px]">“{e.payload.reason}”</p>}
                     </td>
-                    <td className="px-4 py-3"><p className="font-medium">{e.student_name}</p><p className="text-xs text-muted">{e.program_title}</p></td>
-                    <td className="px-4 py-3 font-semibold">{formatTaka(e.payload?.amount)}</td>
-                    <td className="px-4 py-3"><MethodLabel method={e.payload?.method} /><p className="font-mono text-[11px] text-muted">{e.payload?.ref}</p></td>
-                    <td className="px-4 py-3 text-xs">{formatDateTime(e.created_at)}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-muted" title={`${e.hash}\n← ${e.prev_hash}`}>{e.hash.slice(0, 10)}…<br />← {e.prev_hash === 'GENESIS' ? 'GENESIS' : `${e.prev_hash.slice(0, 10)}…`}</td>
+                    <td className="px-4 py-3" data-label={t('disbursements:col.scholar')}><p className="font-medium">{e.student_name}</p><p className="text-xs text-muted">{e.program_title}</p></td>
+                    <td className="px-4 py-3 font-semibold" data-label={t('disbursements:col.amount')}>{formatTaka(e.payload?.amount)}</td>
+                    <td className="px-4 py-3" data-label={t('disbursements:col.method')}><MethodLabel method={e.payload?.method} /><p className="font-mono text-[11px] text-muted">{e.payload?.ref}</p></td>
+                    <td className="px-4 py-3 text-xs" data-label={t('disbursements:col.when')}>{formatDateTime(e.created_at)}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-muted" data-label={t('disbursements:col.fingerprint')} title={`${e.hash}\n← ${e.prev_hash}`}>{e.hash.slice(0, 10)}…<br />← {e.prev_hash === 'GENESIS' ? 'GENESIS' : `${e.prev_hash.slice(0, 10)}…`}</td>
                   </tr>
                 ))}
               </tbody>

@@ -57,7 +57,7 @@ export default function CaseDetail() {
 
   return (
     <>
-      <button type="button" onClick={() => navigate(`${base}/dropout`)} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+      <button type="button" onClick={() => navigate(`${base}/dropout`)} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
         <Icon name="chevronLeft" /> {t('dropout:list.title')}
       </button>
 
@@ -71,7 +71,7 @@ export default function CaseDetail() {
           <p className="text-xs text-muted">{[c.district, c.upazila, c.education_level].filter(Boolean).join(' · ') || c.student_email}</p>
           <p className="mt-0.5 text-xs text-muted">{t('dropout:list.scored', { date: formatDateTime(c.computed_at) })}</p>
         </div>
-        <LevelPill level={c.level} />
+        <span><LevelPill level={c.level} /></span>
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

@@ -99,7 +99,7 @@ export default function ChatbotLauncher() {
         aria-label={open ? t('helpdesk:bot.close') : t('helpdesk:bot.open')}
         title={open ? t('helpdesk:bot.close') : t('helpdesk:bot.open')}
         className={cx(
-          'fixed bottom-5 right-5 z-40 h-14 w-14 items-center justify-center rounded-full bg-forest text-white shadow-lg ring-4 ring-sage/40 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-amber sm:bottom-6 sm:right-6',
+          'fixed bottom-5 right-5 z-20 h-14 w-14 items-center justify-center rounded-full bg-forest text-white shadow-lg ring-4 ring-sage/40 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-amber sm:bottom-6 sm:right-6',
           open ? 'hidden sm:flex' : 'flex',
         )}
       >

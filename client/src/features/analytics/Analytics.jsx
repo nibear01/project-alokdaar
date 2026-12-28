@@ -534,14 +534,14 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
             const isActive = active?.id === r.id;
             return (
               <li key={r.id} className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5', isActive && 'bg-sage-soft/50')}>
-                <button type="button" onClick={() => onOpen(r)} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf rounded-md">
+                <button type="button" onClick={() => onOpen(r)} className="min-w-0 basis-full text-left sm:flex-1 sm:basis-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf rounded-md">
                   <p className="truncate text-sm font-semibold text-forest">
                     {r.name}
                     {isActive && <span className="ml-2 rounded-full bg-leaf/10 px-2 py-0.5 text-[11px] font-medium text-leaf">{t('reports.active')}</span>}
                   </p>
                   <p className="truncate text-xs text-muted">{describe(r.filters)}</p>
                 </button>
-                <div className="flex shrink-0 gap-1">
+                <div className="-ml-3 flex shrink-0 gap-1 sm:ml-0">
                   {!isActive && <Button size="sm" variant="ghost" onClick={() => onOpen(r)}>{t('reports.load')}</Button>}
                   <Button size="sm" variant="ghost" onClick={() => open('rename', r)}>{t('reports.rename')}</Button>
                   <Button size="sm" variant="ghost" className="text-danger" onClick={() => open('delete', r)}>{t('reports.delete')}</Button>
@@ -605,7 +605,7 @@ function ProgrammeTable({ rows, showProvider }) {
     <Card className="overflow-hidden">
       <h2 className="px-5 pt-5 font-display text-base font-semibold text-forest">{t('tables.byProgramme')}</h2>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="stack-table stack-table-grid w-full min-w-[760px] text-sm">
           <thead className="bg-cream/70 text-left text-xs text-muted">
             <tr>
               <th className="px-5 py-2 font-medium">{t('tables.programme')}</th>
@@ -625,18 +625,18 @@ function ProgrammeTable({ rows, showProvider }) {
             )}
             {rows.map((p) => (
               <tr key={p.id} className="border-t border-line">
-                <td className="max-w-[280px] px-5 py-2.5">
-                  <p className="truncate font-medium text-forest" title={p.title}>{p.title}</p>
+                <td className="max-w-[280px] px-3 py-2.5 md:px-5">
+                  <p className="md:truncate font-medium text-forest" title={p.title}>{p.title}</p>
                   {showProvider && <p className="truncate text-xs text-muted">{p.provider_name}</p>}
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(p.applications)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(p.approved)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(p.rejected)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{rateText(p.approval_rate)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatTaka(p.total_fund)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatTaka(p.fund_raised)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatTaka(p.disbursed_to_date)}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{rateText(p.utilization)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.applications')}>{formatNumber(p.applications)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.approved')}>{formatNumber(p.approved)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.rejected')}>{formatNumber(p.rejected)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.rate')}>{rateText(p.approval_rate)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.budget')}>{formatTaka(p.total_fund)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.raised')}>{formatTaka(p.fund_raised)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.disbursed')}>{formatTaka(p.disbursed_to_date)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums md:px-5" data-label={t('tables.used')}>{rateText(p.utilization)}</td>
               </tr>
             ))}
           </tbody>
@@ -655,7 +655,7 @@ function RegionTable({ rows, lang }) {
         <p className="text-xs text-muted">{t('tables.byRegionSub')}</p>
       </div>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="stack-table stack-table-grid w-full min-w-[560px] text-sm">
           <thead className="bg-cream/70 text-left text-xs text-muted">
             <tr>
               <th className="px-5 py-2 font-medium">{t('tables.district')}</th>
@@ -672,12 +672,12 @@ function RegionTable({ rows, lang }) {
             )}
             {rows.map((r) => (
               <tr key={r.district} className="border-t border-line">
-                <td className="px-5 py-2.5 font-medium text-forest">{r.district === 'Unknown' ? t('tables.unknown') : districtLabel(r.district, lang)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(r.applications)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(r.approved)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(r.rejected)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{rateText(r.approval_rate)}</td>
-                <td className="px-5 py-2.5 text-right tabular-nums">{formatTaka(r.disbursed)}</td>
+                <td className="px-3 py-2.5 font-medium text-forest md:px-5">{r.district === 'Unknown' ? t('tables.unknown') : districtLabel(r.district, lang)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.applications')}>{formatNumber(r.applications)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.approved')}>{formatNumber(r.approved)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.rejected')}>{formatNumber(r.rejected)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums" data-label={t('tables.rate')}>{rateText(r.approval_rate)}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums md:px-5" data-label={t('tables.disbursed')}>{formatTaka(r.disbursed)}</td>
               </tr>
             ))}
           </tbody>

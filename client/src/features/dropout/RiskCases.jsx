@@ -49,7 +49,7 @@ export default function RiskCases() {
       <PageHeader title={t('dropout:list.title')} subtitle={t('dropout:list.subtitle')}
         actions={<Button loading={busy} onClick={recompute}><Icon name="refresh" /> {t('dropout:list.recompute')}</Button>} />
 
-      <div className="mb-5 grid grid-cols-3 gap-4">
+      <div className="mb-5 grid gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label={t('dropout:level.high')} value={data ? formatNumber(count('high')) : '—'} hint={t('dropout:list.highHint')} hintTone="bad" />
         <StatCard label={t('dropout:level.medium')} value={data ? formatNumber(count('medium')) : '—'} hintTone="warn" hint={t('dropout:list.mediumHint')} />
         <StatCard label={t('dropout:level.low')} value={data ? formatNumber(count('low')) : '—'} hintTone="good" hint={t('dropout:list.lowHint')} />

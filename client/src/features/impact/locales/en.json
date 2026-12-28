@@ -110,6 +110,7 @@
     "exitFull": "Close",
     "hotspot": "Need hotspot",
     "hotspotKey": "Most applicants still unfunded",
+    "hintTouch": "Tap a district to see its figures and zoom into its upazilas.",
     "hint": "Hover a district for its figure, click to zoom into its upazilas. Ctrl/⌘ + scroll to zoom."
   }
 }

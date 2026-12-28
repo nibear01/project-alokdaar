@@ -127,7 +127,7 @@ export default function DocumentDetail() {
 
   return (
     <>
-      <button type="button" onClick={() => navigate('/student/vault')} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+      <button type="button" onClick={() => navigate('/student/vault')} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
         <Icon name="chevronLeft" /> {t('nav.documentVault')}
       </button>
 
@@ -169,7 +169,7 @@ export default function DocumentDetail() {
         <Card className="h-fit p-4">
           <div className="mb-3 flex items-center justify-between text-sm">
             <span className="truncate font-medium">{d.file_name}</span>
-            <span className="text-xs text-muted">{formatBytes(d.file_size_bytes)}</span>
+            <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatBytes(d.file_size_bytes)}</span>
           </div>
           <FilePreview doc={d} />
           <div className="mt-4 flex flex-wrap gap-2">
