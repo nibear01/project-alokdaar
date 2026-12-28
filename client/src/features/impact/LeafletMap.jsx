@@ -104,6 +104,7 @@ export default function LeafletMap({
   /* ── create the map once ───────────────────────────────────────── */
   useEffect(() => {
     if (!geo || mapRef.current) return undefined;
+    // LIVE-EDIT zoom limits: minZoom / maxZoom below. Plain wheel scrolls the page; ctrl + wheel zooms (onWheel below).
     const map = L.map(box.current, {
       zoomSnap: 0.25,
       minZoom: 6,
@@ -180,6 +181,7 @@ export default function LeafletMap({
   useEffect(() => {
     const d = layers.current.districts;
     if (!d) return;
+    // LIVE-EDIT look of the districts: border colour / weight and fill opacity here; the colour steps are SCALE and NEED_SCALE at the top.
     const fillOpacity = mode === 'heat' ? 0.1 : mode === 'both' ? 0.72 : 0.88;
     d.options.style = (feature) => {
       const name = feature.properties.name;

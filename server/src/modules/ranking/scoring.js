@@ -14,6 +14,9 @@
  * no per-program magic numbers in code. Missing keys fall back to defaults.
  */
 
+// LIVE-EDIT change how merit / need / attendance is normalised: change the default here. A programme's own saved
+// scoring_config wins over these. Limits are in ranking/schemas.js scoringSchema.
+// Scores already saved change only at the next re-rank (saving weights, or a new submission).
 export const DEFAULT_SCORING = {
   // CGPA scale maximum (3.0, 3.3, 4.0 …)
   max_cgpa: 4,
@@ -97,6 +100,13 @@ export function attendanceScore(attendancePct, config) {
   return clamp((Number(attendancePct) / config.attendance_max) * 100);
 }
 
+// Example with weights 40/40/20: merit 90, need 50, attendance 80 → (40*90 + 40*50 + 20*80) / 100 = 72.
+// LIVE-EDIT add a fourth ranking factor:
+// 1. migration: column in program_weights AND its CHECK weights_sum_100 (001_init.sql)
+// 2. ranking/schemas.js weightsBase + sumHundred; the same sum check in service.js
+// 3. ranking/repository.js DEFAULT_WEIGHTS, getWeights, upsertWeights, and the input in getApplicationsWithInputs
+// 4. here: a score function, the formula, and an entry in breakdown
+// 5. client shared.jsx PART_KEYS / PART_COLORS, RankingWeights.jsx DEFAULTS, and the locales
 /**
  * @param {{cgpa?: number|null, attendance_pct?: number|null, household?: object|null}} inputs
  * @param {{merit: number, need: number, attendance: number}} weights — sums to 100

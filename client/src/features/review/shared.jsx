@@ -12,6 +12,8 @@ import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Select, cx } from '../../common/components/ui.jsx';
 import { localDigits } from '../../common/lib/format.js';
 
+// The order here is the order of the sliders, the bar segments and scoreParts().
+// LIVE-EDIT bar colours: change PART_COLORS. New part: see the steps above computeScore in server ranking/scoring.js.
 export const PART_KEYS = ['merit', 'need', 'attendance'];
 export const PART_COLORS = { merit: 'bg-leaf', need: 'bg-amber', attendance: 'bg-[#2F5A9E]' };
 

@@ -20,6 +20,7 @@ import { displayName, formatDate, formatNumber, formatTaka } from '../../common/
 import { REJECT_CHIPS } from './ReviewQueue.jsx';
 import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 
+// LIVE-EDIT undo time: change this. Bulk shortlist has its own 6000 (twice) in ReviewQueue.jsx queueBulkShortlist.
 /** Decisions wait this long (with an Undo button) before they are sent — the
  *  student is notified the moment the server records one. */
 export const UNDO_MS = 6000;
@@ -64,6 +65,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   const appPending = isDecisionPending(app.id);
 
   // Close the dialog now, send after UNDO_MS unless the provider clicks Undo.
+  // body is exactly what decideSchema (server applications/schemas.js) accepts. It is sent when the undo time ends.
   const decide = (body) => {
     const appKey = String(app.id);
     if (isDecisionPending(appKey)) return;

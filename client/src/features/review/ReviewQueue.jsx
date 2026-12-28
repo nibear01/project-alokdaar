@@ -23,6 +23,9 @@ import { displayName, formatNumber } from '../../common/lib/format.js';
 import { formatGrade } from '../../common/lib/grades.js';
 import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } from './shared.jsx';
 
+// LIVE-EDIT rows per page: change PAGE (the server allows at most 100).
+// LIVE-EDIT new tab: add [key, { filter }] to TABS; its label comes from status.<key> in the locales.
+// LIVE-EDIT new quick reject reason: add a key to REJECT_CHIPS and to review:decide.chip.* and chipLabel.* in both locales.
 const PAGE = 25;
 const TABS = [
   ['all', {}],
@@ -113,6 +116,7 @@ export default function ReviewQueue() {
 
   const selectedNames = rows.filter((r) => selected.includes(Number(r.id))).map((r) => displayName(r.student.name));
 
+  // The server handles each applicant separately, so some can be skipped: res.counts has updated and skipped.
   const bulk = async (decision, ids = selected) => {
     setBusy(true);
     try {
@@ -161,6 +165,7 @@ export default function ReviewQueue() {
     return `"${s.replace(/"/g, '""')}"`;
   };
 
+  // LIVE-EDIT new CSV column: add the heading to the first array and the value at the same position in the row array.
   const exportShortlist = async () => {
     if (exportState === 'working') return;
     setExportState('working');

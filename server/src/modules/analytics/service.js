@@ -15,6 +15,7 @@ function httpError(status, code, message, details) {
 const daysBetween = (a, b) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
+// LIVE-EDIT default period when no dates are sent: -182. Weekly or monthly bars: the 92-day limit below.
 /**
  * Fill in the date range (default: the last 6 months, Dhaka time) and pick
  * weekly buckets for ranges up to ~3 months, monthly beyond that.
@@ -33,6 +34,9 @@ export function resolveRange(f, today = zonedDate(Date.now())) {
 
 const rate = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);
 
+// approval rate = approved / (approved + rejected): undecided applications are left out. rate() returns null when there is nothing to divide by.
+// LIVE-EDIT new KPI: 1. return the column in repository.js byProgram  2. sum it here  3. buildCsv, and tiles in buildPdf
+// 4. a <StatCard> in Analytics.jsx  5. kpi.* in the analytics locales.
 /**
  * Totals across the programme rows (each application belongs to one programme, so sums are exact).
  * Note: applications, approved, rejected and disbursed reflect the active region + date filters;
@@ -65,6 +69,7 @@ const withRates = (row) => ({
   ...(row.total_fund !== undefined ? { utilization: rate(row.disbursed_to_date, row.total_fund) } : {}),
 });
 
+// Security: the provider id comes from the login token, never from the query, so a provider can't read another's figures (403).
 /** Providers may only ask for their own programmes. */
 async function scopeFor(user, filters) {
   const providerId = user.role === 'provider' ? user.id : null;
@@ -121,6 +126,7 @@ export function csvCell(v) {
 const csvRow = (cells) => cells.map(csvCell).join(',');
 const pct = (v) => (v === null || v === undefined ? '' : v);
 
+// LIVE-EDIT new CSV column: add the heading and the value at the same position in that section.
 /** One sectioned CSV: summary, trend, by programme, by region. */
 export function buildCsv(report, meta = {}) {
   const { filters: f, kpis: k } = report;
@@ -318,6 +324,7 @@ export function buildPdf(report, meta = {}) {
 
     // KPI tiles
     ensureSpace(74);
+    // LIVE-EDIT PDF tiles: [label, value, small text]. The width below is for 4 tiles; for 5 use (W - 4 * 8) / 5.
     const tiles = [
       ['Applications', String(k.applications), `${k.programs} programmes`],
       ['Approval rate', pctText(k.approval_rate), `${k.approved} approved / ${k.rejected} rejected`],
@@ -415,6 +422,7 @@ const isUniqueViolation = (err) => err && err.code === '23505';
 
 export const listReports = (user) => repo.listReports(user.id);
 
+// 23505 is PostgreSQL's code for a broken UNIQUE rule (report_configs_owner_name); it becomes 409 REPORT_NAME_TAKEN.
 export async function createReport(user, { name, filters }) {
   await assertOwnPrograms(user, filters.program_ids);
   try {

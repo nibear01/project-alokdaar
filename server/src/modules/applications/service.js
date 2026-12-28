@@ -13,6 +13,9 @@ function err(message, code, status = 400, details) {
 
 // --- decision rules (Application Lifecycle State Diagram) ---
 
+// DECISION_TO: the status a decision leads to. DECISION_FROM: the statuses it is allowed from (otherwise 409 INVALID_TRANSITION).
+// LIVE-EDIT change when a decision is allowed: edit DECISION_FROM, and the button conditions in ApplicantDetail.jsx.
+// New decision: also decideSchema, decisionNotice() below, DecisionDialogs.jsx and the locales.
 const DECISION_TO = {
   shortlist: 'shortlisted',
   approve: 'approved',
@@ -192,6 +195,7 @@ export async function preApproveCheck(applicationId, actor) {
 
 // --- decide (FR-RS-05) ---
 
+// LIVE-EDIT change what the student is told: edit the title/body of that case.
 /** What the student is told about a decision (sent once the decision has committed). */
 export function decisionNotice(row, decision, { remarks, message, waitlistPosition } = {}) {
   const title = row.program_title;
@@ -223,6 +227,9 @@ function cancelCalendarEventsAfterCommit(cancelledRows, contextLabel) {
   }
 }
 
+// Runs inside the transaction opened by the caller, so seats, waitlist, status and history change together or not at all.
+// Error codes: INVALID_TRANSITION, DUPLICATE_AID, SEATS_EXHAUSTED, CONFLICT (409) · REMARKS_REQUIRED (400).
+// LIVE-EDIT new rule for a decision: add an if + throw err(…) before repo.updateDecision.
 async function applyDecision(client, row, input, actor) {
   const toStatus = DECISION_TO[input.decision];
   const allowedFrom = DECISION_FROM[input.decision];
@@ -325,6 +332,8 @@ async function applyDecision(client, row, input, actor) {
   };
 }
 
+// BEGIN → lock the row (FOR UPDATE) → check owner → applyDecision → COMMIT → then notify and cancel calendar events.
+// Notices are sent after COMMIT, so a rolled-back decision never sends a message.
 export async function decide(applicationId, actor, input) {
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
@@ -598,6 +607,7 @@ export async function listWaitlist(programId, actor) {
   return { waitlist, total: waitlist.length };
 }
 
+// The client must send every waitlisted id exactly once; otherwise 409 WAITLIST_MISMATCH (someone else changed the list).
 export async function reorderWaitlist(programId, actor, applicationIds) {
   await assertProgramOwned(programId, actor);
   const current = await repo.listWaitlist(programId);

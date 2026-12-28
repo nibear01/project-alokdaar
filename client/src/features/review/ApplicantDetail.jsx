@@ -27,6 +27,7 @@ import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
 
+// Statuses that show Approve / Reject. Keep in step with DECISION_FROM in server applications/service.js.
 const DECIDABLE = ['submitted', 'under_review', 'shortlisted', 'waitlisted'];
 
 export default function ApplicantDetail() {

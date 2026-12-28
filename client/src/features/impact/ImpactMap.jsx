@@ -30,10 +30,13 @@ import { DISTRICT_SHAPES } from './DistrictMap.jsx';
 import DistrictPanel from './DistrictPanel.jsx';
 import LeafletMap, { normName, upazilaKey } from './LeafletMap.jsx';
 
+// Tabs above the map; each name is a column returned by server impact/repository.js byDistrict.
+// LIVE-EDIT tab order: reorder this list. First tab shown: useState('students_supported') below.
 const METRICS = ['funds_disbursed', 'funds_committed', 'students_supported', 'unfunded_eligible', 'funds_raised'];
 const MONEY = new Set(['funds_disbursed', 'funds_committed', 'funds_raised']);
 // Date boxes are Bangladesh calendar days.
 const toIso = (d, end) => (d ? `${d}T${end ? '23:59:59' : '00:00:00'}+06:00` : undefined);
+// LIVE-EDIT how many of the neediest districts get a pulsing ring.
 const HOTSPOTS = 3;
 
 export default function ImpactMap() {
@@ -77,6 +80,7 @@ export default function ImpactMap() {
   }, [known, metric]);
   const total = (k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
   const reached = known.filter((r) => Number(r.students_supported) > 0 || Number(r.donations) > 0 || Number(r.funds_disbursed) > 0).length;
+  // LIVE-EDIT length of the "top districts" list: change 5 at the end of this line.
   const top = [...known].sort((a, b) => Number(b[metric]) - Number(a[metric])).filter((r) => Number(r[metric]) > 0).slice(0, 5);
   const byNeed = [...known].sort((a, b) => Number(b.unfunded_eligible) - Number(a.unfunded_eligible));
   const neediest = byNeed[0];

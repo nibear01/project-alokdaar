@@ -42,6 +42,7 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
     if (!open) return;
     let cancelled = false;
     setPicked(null); setFailure(null); setNotes(interview?.notes || ''); setMode(interview?.mode || 'online'); setSlots(null);
+    // LIVE-EDIT how far ahead slots are offered: change 21 below (server maximum: MAX_SLOT_RANGE_DAYS = 31).
     const from = new Date().toISOString();
     const to = new Date(Date.now() + 21 * 86400000).toISOString();
     const query = {

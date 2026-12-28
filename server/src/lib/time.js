@@ -23,6 +23,7 @@ function offsetMs(ms, tz) {
   return Date.parse(`${date}T${time}Z`) - Math.floor(ms / 1000) * 1000;
 }
 
+// Rule: times are stored in UTC and converted only here, using Asia/Dhaka (+6 h). 16:30 in Dhaka is saved as 10:30Z.
 /** 'YYYY-MM-DD' + 'HH:MM[:SS]' in `tz` → Date (the real instant). DST-safe. */
 export function zonedToDate(date, time, tz = APP_TIME_ZONE) {
   const asUtc = Date.parse(`${date}T${time.length === 5 ? `${time}:00` : time}Z`);

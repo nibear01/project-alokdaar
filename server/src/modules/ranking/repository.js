@@ -1,5 +1,6 @@
 import { query } from '../../config/db.js';
 
+// Used until a provider saves weights. LIVE-EDIT: also change DEFAULTS in RankingWeights.jsx and the column defaults (new migration).
 export const DEFAULT_WEIGHTS = { merit: 40, need: 40, attendance: 20 };
 
 export async function getWeights(programId) {
@@ -101,6 +102,7 @@ export async function refreshDuplicateAidForStudents(studentIds) {
   return refreshDuplicateAidFlags(rows.map((r) => r.id));
 }
 
+// NOTE: despite its name, the parameter holds APPLICATION ids (see WHERE a.id = ANY below).
 /** Duplicate-aid flag: student holds an approved scholarship on ANOTHER program. */
 export async function refreshDuplicateAidFlags(studentIds) {
   if (!studentIds.length) return;
