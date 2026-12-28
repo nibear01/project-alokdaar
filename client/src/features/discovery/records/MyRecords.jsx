@@ -264,7 +264,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
       <h2 className="text-lg font-semibold">{t('discovery:records.academic')}</h2>
       <p className="mt-1 text-xs text-muted">{t(hasScholarship ? 'discovery:records.academicHintRenewal' : 'discovery:records.academicHint')}</p>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[520px] text-sm">
           <thead><tr className="label-caps text-left">
             <th className="py-2">{t('discovery:records.term')}</th><th>{t('discovery:records.gradeCol')}</th>
             <th>{t('discovery:records.attendance')}</th><th>{t('discovery:records.institution')}</th><th className="text-right">{t('discovery:records.actions')}</th>
@@ -393,7 +393,7 @@ function HouseholdCard({ rows, onSaved }) {
     <Card className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.household')}</h2>
       {latest && (
-        <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-cream p-4 text-sm">
+        <div className="mt-4 grid gap-3 sm:grid-cols-3 rounded-xl bg-cream p-4 text-sm">
           <div><p className="label-caps">{t('discovery:records.income')}</p><p className="mt-1 font-semibold">{formatTaka(latest.monthly_income)}</p></div>
           <div><p className="label-caps">{t('discovery:records.familySize')}</p><p className="mt-1 font-semibold">{latest.family_size}</p></div>
           <div><p className="label-caps">{t('discovery:records.earners')}</p><p className="mt-1 font-semibold">{latest.earners}</p></div>

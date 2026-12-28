@@ -18,6 +18,8 @@ import { Banner, EmptyState, ErrorState, SkeletonRows, useToast } from '../../co
 import Icon from '../../common/components/Icon.jsx';
 import MoreMenu from '../../common/components/MoreMenu.jsx';
 import { APP_TIME_ZONE, displayName, formatClock, formatDate, formatDateTime, formatNumber, formatTime, localDigits } from '../../common/lib/format.js';
+import Dialog from '../../common/components/Dialog.jsx';
+import { LengthField, TimePicker, endTime, validLength } from './InterviewTime.jsx';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 
@@ -26,43 +28,10 @@ import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 const BUCKETS = ['upcoming', 'reschedule_requested', 'past', 'no_show'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
-/** 'HH:MM' + minutes → 'HH:MM', or null when it runs past midnight. */
-function endTime(start, minutes) {
-  const [h, m] = String(start).split(':').map(Number);
-  const total = h * 60 + m + Number(minutes);
-  if (!Number.isFinite(total) || total >= 24 * 60) return null;
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
+const isLive = (iv) => ['scheduled', 'reschedule_requested'].includes(iv.status);
+const hasStarted = (iv) => new Date(iv.slot_start) <= new Date();
 
-/**
- * Start time as Hour / Minute / AM-PM dropdowns. The browser's own time box shows 24-hour
- * or AM/PM depending on the computer's settings, which made 4:30 PM easy to enter as AM.
- * value/onChange use 'HH:MM' (24-hour), which is what the API stores.
- */
-function TimePicker({ id, value, onChange, labels }) {
-  const [h24, m] = String(value || '10:00').split(':').map(Number);
-  const hour12 = h24 % 12 || 12;
-  const pm = h24 >= 12;
-  const emit = (h, min, isPm) => onChange(`${String((h % 12) + (isPm ? 12 : 0)).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
-  return (
-    <div className="flex gap-1.5" role="group" aria-labelledby={`${id}-label`}>
-      <Select id={id} aria-label={labels.hour} value={hour12} onChange={(e) => emit(Number(e.target.value), m, pm)} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
-        {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => <option key={h} value={h}>{localDigits(String(h))}</option>)}
-      </Select>
-      <Select aria-label={labels.minute} value={m - (m % 5)} onChange={(e) => emit(hour12, Number(e.target.value), pm)} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
-        {Array.from({ length: 12 }, (_, i) => i * 5).map((x) => <option key={x} value={x}>{localDigits(String(x).padStart(2, '0'))}</option>)}
-      </Select>
-      <Select aria-label={labels.ampm} value={pm ? 'PM' : 'AM'} onChange={(e) => emit(hour12, m, e.target.value === 'PM')} className="min-w-0 flex-1 !pl-3 !pr-7 !bg-[position:right_0.5rem_center]">
-        <option value="AM">AM</option>
-        <option value="PM">PM</option>
-      </Select>
-    </div>
-  );
-}
-
-/** Interview lengths on offer — same list the server accepts (interviews/schemas.js). */
-const SLOT_LENGTHS = [15, 20, 30, 45, 60];
-
+// Optional: without weekly times the booking dialog offers office hours by itself (server availableSlots).
 // Weekly slot form. Only day, start and length are sent; the server works out the end time (interviews/service.js addSlot).
 // LIVE-EDIT default start or length: change the useState values below.
 function SlotTemplates({ programId }) {
@@ -71,14 +40,10 @@ function SlotTemplates({ programId }) {
   const { data, reload } = useApi(`/programs/${programId}/slots`);
   const [form, setForm] = useState({ weekday: 0, start_time: '10:00', duration_minutes: 30 });
   const [failure, setFailure] = useState(null);
-  // All slots in a programme share one length; once there are slots, new ones use it.
-  const fixedLength = data?.slots?.length ? Number(data.slots[0].duration_minutes) : null;
-  useEffect(() => {
-    if (fixedLength) setForm((f) => (Number(f.duration_minutes) === fixedLength ? f : { ...f, duration_minutes: fixedLength }));
-  }, [fixedLength]);
+  const [adding, setAdding] = useState(false);
   const dayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(i18n.language === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long' });
   // One slot = one interview; the end time follows from start + minutes.
-  const endPreview = form.start_time && Number(form.duration_minutes) >= 5 ? endTime(form.start_time, form.duration_minutes) : null;
+  const endPreview = form.start_time && validLength(form.duration_minutes) ? endTime(form.start_time, form.duration_minutes) : null;
 
   const add = async (e) => {
     e.preventDefault();
@@ -106,7 +71,8 @@ function SlotTemplates({ programId }) {
         ))}
         {data && !data.slots?.length && <li className="py-2 text-muted">{t('review:interviews.noTemplates')}</li>}
       </ul>
-      <form onSubmit={add} className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+      {!adding && <Button variant="outline" className="mt-3 w-full" onClick={() => setAdding(true)}>{t('review:interviews.addWeekly')}</Button>}
+      {adding && <form onSubmit={add} className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
         {failure && <Banner className="col-span-2" title={failure.message} />}
         <Field label={t('review:interviews.day')} htmlFor="s-day" className="col-span-2">
           <Select id="s-day" value={form.weekday} onChange={(e) => setForm((f) => ({ ...f, weekday: e.target.value }))}>
@@ -117,20 +83,14 @@ function SlotTemplates({ programId }) {
           <TimePicker id="s-from" value={form.start_time} onChange={(v) => setForm((f) => ({ ...f, start_time: v }))}
             labels={{ hour: t('review:interviews.hour'), minute: t('review:interviews.minute'), ampm: 'AM / PM' }} />
         </Field>
-        <Field label={t('review:interviews.length')} htmlFor="s-len" className="col-span-2"
-          hint={fixedLength ? t('review:interviews.lengthFixed', { n: formatNumber(fixedLength) }) : undefined}>
-          <Select id="s-len" value={form.duration_minutes} disabled={Boolean(fixedLength)}
-            onChange={(e) => setForm((f) => ({ ...f, duration_minutes: Number(e.target.value) }))}>
-            {SLOT_LENGTHS.map((n) => <option key={n} value={n}>{t('review:interviews.minutes', { n: formatNumber(n) })}</option>)}
-          </Select>
-        </Field>
-        <p className={cx('col-span-2 text-xs', endPreview === null && form.start_time && Number(form.duration_minutes) >= 5 ? 'text-danger' : 'text-muted')} aria-live="polite">
+        <LengthField id="s-len" className="col-span-2" value={form.duration_minutes} onChange={(v) => setForm((x) => ({ ...x, duration_minutes: v }))} />
+        <p className={cx('col-span-2 text-xs', endPreview === null && form.start_time && validLength(form.duration_minutes) ? 'text-danger' : 'text-muted')} aria-live="polite">
           {endPreview
             ? t('review:interviews.endsAt', { time: formatClock(endPreview) })
-            : form.start_time && Number(form.duration_minutes) >= 5 ? t('review:interviews.tooLate') : ''}
+            : form.start_time && validLength(form.duration_minutes) ? t('review:interviews.tooLate') : ''}
         </p>
         <Button type="submit" variant="outline" className="col-span-2" disabled={!endPreview}>{t('review:interviews.addSlot')}</Button>
-      </form>
+      </form>}
     </Card>
   );
 }
@@ -169,13 +129,17 @@ export default function Interviews() {
   const scheduledIds = new Set(liveInterviews.map((i) => String(i.application_id)));
   const waiting = (shortlisted.data?.applications || []).filter((a) => !scheduledIds.has(String(a.id)));
   const [pick, setPick] = useState('');
+  const [cancelling, setCancelling] = useState(null); // the interview being cancelled
+  const [saving, setSaving] = useState(false);
 
   const outcome = async (iv, status) => {
+    setSaving(true);
     try {
       await api(`/interviews/${iv.id}/status`, { method: 'POST', body: { status } });
       toast(t('review:interviews.marked', { status: t(`status.${status}`) }));
-      reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload();
-    } catch (err) { toast(err.message, 'bad'); }
+      setCancelling(null);
+      reloadAll();
+    } catch (err) { toast(err.message, 'bad'); } finally { setSaving(false); }
   };
   const reloadAll = () => { reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload(); shortlisted.reload(); };
   const list = data?.interviews || [];
@@ -184,10 +148,10 @@ export default function Interviews() {
     <>
       <PageHeader title={t('nav.interviews')} subtitle={t('review:interviews.subtitle')}
         actions={<ProgrammeSelect value={programId} onChange={(id) => id && navigate(`${base}/interviews/${id}`)} />} />
-      <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div>
           <Card className="mb-5 flex flex-wrap items-end gap-3 p-5">
-            <Field label={t('review:interviews.newFor')} htmlFor="iv-app" className="min-w-[240px] flex-1">
+            <Field label={t('review:interviews.newFor')} htmlFor="iv-app" className="min-w-0 basis-60 flex-1">
               <Select id="iv-app" value={pick} onChange={(e) => setPick(e.target.value)}>
                 <option value="">{waiting.length ? t('review:interviews.pickApplicant') : t('review:interviews.noneWaiting')}</option>
                 {waiting.map((a) => <option key={a.id} value={a.id}>#{a.rank} · {displayName(a.student.name)}</option>)}
@@ -219,16 +183,18 @@ export default function Interviews() {
                 </div>
                 <StatusPill status={iv.status} />
                 <div className="flex flex-wrap items-center gap-2">
-                  {iv.meet_link && iv.status === 'scheduled' && <Button size="sm" href={iv.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
-                  {iv.status === 'scheduled' && bucket !== 'upcoming' && (
+                  {iv.meet_link && isLive(iv) && <Button size="sm" href={iv.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
+                  {iv.status === 'reschedule_requested' && <Button size="sm" variant="outline" onClick={() => setScheduleFor({ interview: iv })}>{t('review:interviews.answerRequest')}</Button>}
+                  {isLive(iv) && hasStarted(iv) && (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => outcome(iv, 'completed')}>{t('review:interviews.markDone')}</Button>
-                      <Button size="sm" variant="danger-outline" onClick={() => outcome(iv, 'no_show')}>{t('review:interviews.markNoShow')}</Button>
+                      <Button size="sm" variant="outline" disabled={saving} onClick={() => outcome(iv, 'completed')}>{t('review:interviews.markDone')}</Button>
+                      <Button size="sm" variant="danger-outline" disabled={saving} onClick={() => outcome(iv, 'no_show')}>{t('review:interviews.markNoShow')}</Button>
                     </>
                   )}
                   <MoreMenu items={[
-                    ['scheduled', 'reschedule_requested'].includes(iv.status) && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
+                    isLive(iv) && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
                     { label: t('review:interviews.openApplicant'), icon: 'user', to: `${base}/applicants/${iv.application_id}` },
+                    isLive(iv) && !hasStarted(iv) && { label: t('review:interviews.cancel'), icon: 'x', onClick: () => setCancelling(iv) },
                   ]} />
                 </div>
               </Card>
@@ -240,6 +206,15 @@ export default function Interviews() {
 
       <ScheduleInterviewDialog open={Boolean(scheduleFor)} onClose={() => { setScheduleFor(null); setPick(''); }} programId={programId}
         application={scheduleFor?.application} interview={scheduleFor?.interview} onDone={reloadAll} />
+      <Dialog open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={t('review:interviews.cancelTitle')} icon="calendar" tone="bad"
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setCancelling(null)}>{t('review:interviews.keep')}</Button>
+            <Button variant="danger" loading={saving} onClick={() => outcome(cancelling, 'cancelled')}>{t('review:interviews.cancel')}</Button>
+          </>
+        )}>
+        {cancelling && t('review:interviews.cancelBody', { name: displayName(cancelling.student_name), when: formatDateTime(cancelling.slot_start) })}
+      </Dialog>
     </>
   );
 }

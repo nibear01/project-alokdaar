@@ -43,7 +43,8 @@ function generateMeetLink() {
 
 // --- weekly slot templates (FR-RS-06) ---
 
-// Checks in order: owner → doesn't pass midnight → same length as the other slots → no overlap on that day → save.
+// Weekly times are optional: without any, availableSlots() offers office hours by itself.
+// Checks in order: owner → doesn't pass midnight → no overlap on that day → save. Each slot has its own length.
 // LIVE-EDIT new rule (e.g. no slots on Friday: weekday 5, 0 = Sunday): throw err(message, CODE, 409) before repo.createSlot.
 // Two times overlap when startA < endB and startB < endA; that is the clash test below.
 export async function addSlot(programId, actor, input) {
@@ -71,17 +72,6 @@ export async function addSlot(programId, actor, input) {
     );
   }
   const existing = await repo.listSlots(programId);
-  // Every slot in a programme has the same length, so a "30 min" programme can't
-  // also offer a 4:00–4:50 slot. Remove the existing slots to change the length.
-  const length = existing[0] ? Number(existing[0].duration_minutes) : null;
-  if (length && Number(input.duration_minutes) !== length) {
-    throw err(
-      `Slots for this programme are ${length} minutes long. Remove them first to use a different length.`,
-      "SLOT_LENGTH_MISMATCH",
-      409,
-      { duration_minutes: length },
-    );
-  }
   const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const clash = existing.find(
     (s) =>
@@ -136,11 +126,55 @@ const MAX_SLOT_RANGE_DAYS = 31;
 const MAX_SLOT_RANGE_MS = MAX_SLOT_RANGE_DAYS * 24 * 3600 * 1000;
 const BLOCKED_APP_STATUSES = ["rejected", "withdrawn", "approved", "waitlisted", "draft"];
 
-/** Expand weekly templates into concrete datetimes, filtering past + provider/student conflicts. */
+// LIVE-EDIT automatic interview hours (Dhaka time): used when a programme has no weekly times of its own.
+const AUTO_WEEKDAYS = [0, 1, 2, 3, 4]; // Sunday–Thursday (0 = Sunday)
+const AUTO_HOURS = [["10:00", "13:00"], ["14:00", "17:00"]]; // lunch break 1–2 PM
+const AUTO_NOTICE_MS = 24 * 3600 * 1000; // give the student at least a day's notice
+const DEFAULT_MINUTES = 30;
+
+/**
+ * Office-hour start times on one day, back to back: 10:00, 10:30, … for 30-minute interviews.
+ * Any length works: starts are rounded up to 5 minutes (37 min → 10:00, 10:40, …), and one
+ * too long for a half day may run through lunch.
+ */
+function autoTimesFor(date, minutes) {
+  if (!AUTO_WEEKDAYS.includes(weekdayOf(date))) return [];
+  const step = Math.ceil(minutes / 5) * 5;
+  const startsIn = ([open, close]) => {
+    const starts = [];
+    let start = open;
+    let end = addMinutesToTime(start, minutes);
+    while (end && end <= close) {
+      starts.push({ start_time: start, duration_minutes: minutes, id: null });
+      start = addMinutesToTime(start, step);
+      end = start && addMinutesToTime(start, minutes);
+    }
+    return starts;
+  };
+  const starts = AUTO_HOURS.flatMap(startsIn);
+  if (starts.length > 0) return starts;
+  return startsIn([AUTO_HOURS[0][0], AUTO_HOURS.at(-1)[1]]);
+}
+
+/** Two time ranges overlap when each one starts before the other ends. */
+function overlaps(startMs, minutes, busy) {
+  const busyStart = new Date(busy.slot_start).getTime();
+  return (
+    startMs < busyStart + Number(busy.duration_minutes) * 60_000 &&
+    busyStart < startMs + minutes * 60_000
+  );
+}
+
+/**
+ * Free interview times. The provider doesn't have to set anything up:
+ *   source "weekly" — the programme's own weekly times, if it has any that are still free
+ *   source "auto"   — otherwise office hours (AUTO_WEEKDAYS / AUTO_HOURS)
+ * Past times and times that clash with the provider's or student's interviews are left out.
+ */
 export async function availableSlots(
   programId,
   actor,
-  { from, to, excludeId, exclude_id, studentId, student_id, application_id } = {},
+  { from, to, duration_minutes, excludeId, exclude_id, studentId, student_id, application_id } = {},
 ) {
   const { query } = await import("../../config/db.js");
   const { rows: prog } = await query(
@@ -157,7 +191,7 @@ export async function availableSlots(
   // Cap date range to MAX_SLOT_RANGE_DAYS (31 days) to prevent unbounded expansion.
   const toMs = Math.min(rawToMs, fromMs + MAX_SLOT_RANGE_MS);
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
-    return { slots: [] };
+    return { source: "auto", slots: [] };
   }
 
   let resolvedStudentId = studentId ?? student_id ?? null;
@@ -168,55 +202,54 @@ export async function availableSlots(
     );
     if (appRows[0]) resolvedStudentId = Number(appRows[0].student_id);
   }
-  const resolvedExcludeId = excludeId ?? exclude_id ?? null;
 
   const templates = await repo.listSlots(programId);
-  const providerId = Number(prog[0].provider_id);
+  // One query for the whole range, then compare in memory.
+  const busy = await repo.findBusy({
+    from: new Date(fromMs).toISOString(),
+    to: new Date(toMs + 24 * 3600 * 1000).toISOString(),
+    providerId: Number(prog[0].provider_id),
+    studentId: resolvedStudentId ?? -1,
+    excludeId: excludeId ?? exclude_id ?? null,
+  });
 
-  // Templates are wall-clock times in the app's zone (Dhaka): walk the local calendar days
-  // and convert each "weekday + start_time" to the real instant. Reading them as UTC
-  // shifted every interview by the zone offset (16:30 → 22:30 in Dhaka).
-  const candidates = [];
-  const lastDate = zonedDate(toMs);
-  for (
-    let date = zonedDate(fromMs);
-    date <= lastDate;
-    date = addDays(date, 1)
-  ) {
-    const weekday = weekdayOf(date);
-    for (const t of templates) {
-      if (t.weekday !== weekday) continue;
-      const startMs = zonedToDate(date, t.start_time).getTime();
-      if (startMs < fromMs || startMs >= toMs || startMs < Date.now()) continue;
-      candidates.push({
-        slot_start: new Date(startMs).toISOString(),
-        duration_minutes: t.duration_minutes,
-        template_id: t.id,
-      });
+  // Times are wall-clock times in the app's zone (Dhaka): walk the local calendar days and
+  // convert each one to the real instant. Reading them as UTC shifted every interview by
+  // the zone offset (16:30 → 22:30 in Dhaka).
+  const expand = (timesFor, earliestMs) => {
+    const found = [];
+    const lastDate = zonedDate(toMs);
+    for (let date = zonedDate(fromMs); date <= lastDate; date = addDays(date, 1)) {
+      for (const slot of timesFor(date)) {
+        const startMs = zonedToDate(date, String(slot.start_time)).getTime();
+        const minutes = Number(duration_minutes ?? slot.duration_minutes);
+        if (startMs < fromMs || startMs >= toMs || startMs < earliestMs) continue;
+        if (busy.some((b) => overlaps(startMs, minutes, b))) continue;
+        found.push({
+          slot_start: new Date(startMs).toISOString(),
+          duration_minutes: minutes,
+          template_id: slot.id,
+        });
+      }
     }
-  }
-  candidates.sort(
-    (a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start),
-  );
+    return found.sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start));
+  };
 
-  const open = [];
-  for (const c of candidates) {
-    const conflicts = await repo.findConflicts({
-      slotStart: c.slot_start,
-      durationMinutes: c.duration_minutes,
-      providerId,
-      studentId: resolvedStudentId ?? -1,
-      excludeId: resolvedExcludeId,
-    });
-    if (conflicts.length === 0) open.push(c);
-  }
-  return { slots: open };
+  const weekly = expand(
+    (date) => templates.filter((t) => t.weekday === weekdayOf(date)),
+    Date.now(),
+  );
+  if (weekly.length > 0) return { source: "weekly", slots: weekly };
+  return {
+    source: "auto",
+    slots: expand(
+      (date) => autoTimesFor(date, duration_minutes ?? DEFAULT_MINUTES),
+      Date.now() + AUTO_NOTICE_MS,
+    ),
+  };
 }
 
-/**
- * Length of the weekly slot that starts at `slotStart`, or null if no slot does.
- * The server decides the length from the slot — a client can't book 50 minutes in a 30-minute slot.
- */
+/** Length of the weekly slot that starts at `slotStart`, or null if no slot does. */
 async function slotLengthAt(programId, slotStart) {
   const ms = Date.parse(slotStart);
   const date = zonedDate(ms);
@@ -248,10 +281,11 @@ export async function schedule(applicationId, actor, input) {
     );
   }
 
+  // The length the provider chose wins; without one, use the weekly slot's own length.
   const duration =
-    (await slotLengthAt(context.program_id, input.slot_start)) ??
     input.duration_minutes ??
-    30;
+    (await slotLengthAt(context.program_id, input.slot_start)) ??
+    DEFAULT_MINUTES;
   if (Date.parse(input.slot_start) < Date.now()) {
     throw err("slot_start must be in the future", "PAST_SLOT");
   }
@@ -438,8 +472,8 @@ export async function reschedule(interviewId, actor, input) {
   }
 
   const duration =
-    (await slotLengthAt(iv.program_id, input.slot_start)) ??
     input.duration_minutes ??
+    (await slotLengthAt(iv.program_id, input.slot_start)) ??
     iv.duration_minutes;
   const conflicts = await repo.findConflicts({
     slotStart: input.slot_start,
@@ -465,28 +499,38 @@ export async function reschedule(interviewId, actor, input) {
     online && !iv.meet_link ? generateMeetLink() : online ? iv.meet_link : null;
   let calendarEventId = iv.calendar_event_id;
   let createdNewEventId = null;
+  let movedEventId = null;
   if (calendar.isConfigured()) {
-    const ev = iv.calendar_event_id
-      ? await calendar.updateInterviewEvent(iv.calendar_event_id, {
+    let ev = null;
+    if (iv.calendar_event_id) {
+      try {
+        ev = await calendar.updateInterviewEvent(iv.calendar_event_id, {
           start: input.slot_start,
           durationMinutes: duration,
           online,
           hasMeet: Boolean(iv.meet_link),
-        })
-      : await calendar.createInterviewEvent({
-          programTitle: iv.program_title,
-          student: { email: iv.student_email, name: iv.student_name },
-          provider: { email: iv.provider_email, name: iv.provider_name },
-          start: input.slot_start,
-          durationMinutes: duration,
-          online,
-          notes: normalizedNotes !== undefined ? normalizedNotes : iv.notes,
         });
-    if (!iv.calendar_event_id && ev?.eventId) {
+        movedEventId = iv.calendar_event_id;
+      } catch (e) {
+        // Someone deleted the event in Google Calendar: make a new one instead of blocking the move.
+        if (![404, 410].includes(e.details?.status)) throw e;
+      }
+    }
+    if (!ev) {
+      ev = await calendar.createInterviewEvent({
+        programTitle: iv.program_title,
+        student: { email: iv.student_email, name: iv.student_name },
+        provider: { email: iv.provider_email, name: iv.provider_name },
+        start: input.slot_start,
+        durationMinutes: duration,
+        online,
+        notes: normalizedNotes !== undefined ? normalizedNotes : iv.notes,
+      });
       createdNewEventId = ev.eventId;
     }
     calendarEventId = ev.eventId;
-    meetLink = online ? ev.meetLink || iv.meet_link : null;
+    // Keep the old link only if its event still exists; an old placeholder link opens no meeting.
+    meetLink = online ? ev.meetLink || (movedEventId ? iv.meet_link : null) : null;
   }
 
   const { getClient } = await import("../../config/db.js");
@@ -553,9 +597,23 @@ export async function reschedule(interviewId, actor, input) {
     });
 
     await client.query("COMMIT");
-    return { interview: updated };
+    return {
+      interview: updated,
+      calendar: calendar.isConfigured() ? "google" : "placeholder",
+    };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
+    // The move wasn't saved, so put the Google event back to the time we still show.
+    if (movedEventId) {
+      calendar
+        .updateInterviewEvent(movedEventId, {
+          start: iv.slot_start,
+          durationMinutes: iv.duration_minutes,
+          online: iv.mode === "online",
+          hasMeet: Boolean(meetLink),
+        })
+        .catch((e2) => console.error("[calendar] move back failed", iv.id, e2.message));
+    }
     // If reschedule created a brand-new Google Calendar event and the DB rolled back, clean it up.
     if (createdNewEventId) {
       calendar.cancelInterviewEvent(createdNewEventId).catch(() => {});

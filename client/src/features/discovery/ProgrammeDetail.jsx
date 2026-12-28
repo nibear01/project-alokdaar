@@ -51,7 +51,7 @@ export default function ProgrammeDetail() {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) {
     return (
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5"><Skeleton className="h-28" /><Skeleton className="h-60" /></div>
         <Skeleton className="h-96" />
       </div>
@@ -100,7 +100,7 @@ export default function ProgrammeDetail() {
       <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${districtLabel(p.location_district, i18n.language)}` : ''}</p>
       <h1 className="mb-6 mt-1 text-3xl font-semibold md:text-4xl">{p.title}</h1>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr_1fr]">
             <Card className="p-5">

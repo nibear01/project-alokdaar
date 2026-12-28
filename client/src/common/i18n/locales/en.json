@@ -667,7 +667,6 @@
         "website": "Add a website or Facebook page",
         "contact": "Name a contact person",
         "published": "Publish your first programme",
-        "slots": "Set your interview availability",
         "identity": "Add your date of birth and ID number"
       },
       "showDone": "Show what’s done ({{n}})",

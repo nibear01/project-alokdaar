@@ -87,7 +87,7 @@ export default function MyDonations() {
               <ul className="mt-3 divide-y divide-line">
                 {recurring.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                       <p className="font-medium">{d.program_title || t('landing.generalFund')}</p>
                       <p className="text-xs text-muted">{formatTaka(d.amount)} {t('donations:checkout.perMonth')} · {t('donations:mine.since', { date: formatDate(d.created_at) })}
                         {d.months_paid ? ` · ${t('donations:mine.monthsPaid', { count: Number(d.months_paid), n: formatNumber(d.months_paid) })}` : ''}

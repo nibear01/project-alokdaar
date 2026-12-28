@@ -27,7 +27,6 @@ export function completionItems({ role = 'student', user, profile, docs }) {
       { key: 'website', done: Boolean(profile?.website), to: edit },
       { key: 'contact', done: Boolean(profile?.contact_name), to: edit },
       { key: 'published', done: Boolean(profile?.has_published), to: '/provider/programmes' },
-      { key: 'slots', done: Boolean(profile?.has_slots), to: '/provider/interviews' },
     ];
   }
   const byKind = Object.fromEntries((docs?.documents || []).map((d) => [d.kind, d]));

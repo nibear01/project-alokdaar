@@ -62,7 +62,7 @@ project-alokdaar/
 7. **i18n:** Bangla/English via react-i18next; toggle on landing + key screens.
 8. **FR IDs** in PRD are stable identifiers — reference them in commits and tasks.
 9. **Time:** interview slots and all shown date-times are **Bangladesh time** (`APP_TIMEZONE`, default Asia/Dhaka) on a **12-hour clock with AM/PM**. Server: `server/src/lib/time.js`; client: `formatDateTime / formatTime / formatClock` in `common/lib/format.js`. Never build a datetime by appending `Z` to a wall-clock time.
-10. **Interviews:** a weekly slot = day + start + minutes (end is computed); one live interview per application (409 `INTERVIEW_EXISTS` — move it with Reschedule); the booking sends the slot's own length.
+10. **Interviews:** free times are automatic (Sun–Thu 10 AM–5 PM Dhaka, `AUTO_*` in `interviews/service.js`); weekly times are optional and replace them; any length 5–480 min; one live interview per application (409 `INTERVIEW_EXISTS` — move it with Reschedule); the length the provider types wins.
 11. **Applications:** the owning provider opening a submitted application moves it to `under_review` (event + student notification). Discovery level filter uses `criteria.education_levels`; search also filters by `provider_id`.
 12. **Branches:** `main` + `feature/module3` (work branch; merge into main via PR, CI must be green). `module2` was deleted after merging. Old `feature/*` branches are fully merged — deleted locally, still on GitHub. Commit/push only when the user asks; commits under the user's own git name.
 

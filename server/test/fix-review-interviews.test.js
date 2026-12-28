@@ -441,7 +441,7 @@ test('#91: listByProgram past bucket excludes no_show and reschedule_requested',
   const sql = poolQueries[0].sql;
   const pastClause = sql.match(/WHEN 'past' THEN([\s\S]*?)WHEN 'no_show'/i)?.[1] || '';
   assert.match(pastClause, /i\.status IN \('completed', 'cancelled'\)/i);
-  assert.match(pastClause, /i\.status = 'scheduled' AND i\.slot_start <= now\(\)/i);
+  assert.match(pastClause, /i\.status = 'scheduled' AND i\.slot_start \+ .*::interval <= now\(\)/i, 'past starts when the interview ends');
   assert.doesNotMatch(pastClause, /i\.slot_start <= now\(\) OR/i);
 });
 
@@ -532,8 +532,8 @@ test('#113: rescheduleSchema allows clearing notes with empty string or null, an
   assert.equal(qParsed.exclude_id, 42);
   assert.equal(qParsed.student_id, 77);
 
-  // Test availableSlots capping to 31 days and forwarding excludeId + studentId to findConflicts
-  const conflictParams = [];
+  // Test availableSlots capping to 31 days and forwarding excludeId + studentId to findBusy
+  const busyParams = [];
   pool.query = async (sql, params) => {
     if (/SELECT provider_id FROM programs/i.test(sql)) return { rows: [{ provider_id: 3 }] };
     if (/FROM interview_slots/i.test(sql)) {
@@ -541,7 +541,7 @@ test('#113: rescheduleSchema allows clearing notes with empty string or null, an
       return { rows: [{ id: 1, weekday: 0, start_time: '10:00', duration_minutes: 30 }] };
     }
     if (/FROM interviews i/i.test(sql) && /i\.slot_start </i.test(sql)) {
-      conflictParams.push(params);
+      busyParams.push(params);
       return { rows: [] };
     }
     return { rows: [] };
@@ -558,11 +558,10 @@ test('#113: rescheduleSchema allows clearing notes with empty string or null, an
 
   // In 31 days there are at most 5 Sundays (vs ~52 in a year)
   assert.ok(res.slots.length >= 4 && res.slots.length <= 5, `expected 4-5 Sundays in 31-day cap, got ${res.slots.length}`);
-  assert.ok(conflictParams.length === res.slots.length);
-  for (const p of conflictParams) {
-    assert.equal(p[3], 77, 'studentId forwarded to findConflicts');
-    assert.equal(p[4], 42, 'excludeId forwarded to findConflicts');
-  }
+  assert.equal(res.source, 'weekly');
+  assert.equal(busyParams.length, 1, 'one query for the whole range');
+  assert.equal(busyParams[0][3], 77, 'studentId forwarded to findBusy');
+  assert.equal(busyParams[0][4], 42, 'excludeId forwarded to findBusy');
 });
 
 test('#23: schedule locks application FOR UPDATE + advisory locks and cancels created Calendar event on conflict rollback', async () => {

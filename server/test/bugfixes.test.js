@@ -40,10 +40,10 @@ test("vault: a student can't register a file from another student's folder", asy
   );
 });
 
-import { SLOT_LENGTHS, slotCreateSchema } from '../src/modules/interviews/schemas.js';
+import { slotCreateSchema } from '../src/modules/interviews/schemas.js';
 
-test('interview slots: only the offered lengths are accepted', () => {
+test('interview slots: any whole number of minutes from 5 to 480 is accepted', () => {
   const ok = (n) => slotCreateSchema.safeParse({ weekday: 1, start_time: '16:00', duration_minutes: n }).success;
-  for (const n of SLOT_LENGTHS) assert.equal(ok(n), true, `${n}`);
-  for (const n of [50, 25, 5, 480]) assert.equal(ok(n), false, `${n}`);
+  for (const n of [5, 17, 30, 50, 90, 480]) assert.equal(ok(n), true, `${n}`);
+  for (const n of [4, 481, 0, -10, 22.5]) assert.equal(ok(n), false, `${n}`);
 });

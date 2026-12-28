@@ -68,10 +68,10 @@ export default function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#141E17]/95 text-white backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:gap-6 md:px-8">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-8 lg:gap-6">
           <Link to="/" aria-label={t('nav.homeAria')} className="shrink-0"><Logo dark /></Link>
           <nav
-            className="hidden flex-1 justify-center md:flex"
+            className="hidden flex-1 justify-center lg:flex"
             aria-label={t('nav.primaryAria')}
           >
             <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1 text-sm">
@@ -92,7 +92,7 @@ export default function PublicLayout() {
               ))}
             </div>
           </nav>
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <div className="ml-auto flex items-center gap-2 lg:ml-0">
             <LangToggle dark className="hidden sm:inline-flex" />
             {user ? (
               <Button size="sm" variant="amber" to={homeFor(user.role)}>{t('nav.dashboard')}</Button>
@@ -111,7 +111,7 @@ export default function PublicLayout() {
             )}
             <button
               type="button"
-              className="rounded-full p-2 text-white/85 hover:bg-white/10 md:hidden"
+              className="rounded-full p-2 text-white/85 hover:bg-white/10 lg:hidden"
               onClick={() => setOpen((o) => !o)}
               aria-label={t('nav.menu')}
               aria-expanded={open}
@@ -121,7 +121,7 @@ export default function PublicLayout() {
           </div>
         </div>
         {open && (
-          <nav className="border-t border-white/10 bg-forest-2 px-4 py-3 text-white/90 md:hidden">
+          <nav className="border-t border-white/10 bg-forest-2 px-4 py-3 text-white/90 lg:hidden">
             {links.map((l) => (
               <Link key={l.to} to={l.to} onClick={handleNavClick(l.to)} className="block rounded-lg px-2 py-2.5 text-sm hover:bg-white/10">
                 {l.label}
