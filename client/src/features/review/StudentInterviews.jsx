@@ -16,18 +16,7 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Dialog from '../../common/components/Dialog.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, localDigits } from '../../common/lib/format.js';
-
-/**
- * The picker is in Bangladesh time (UTC+6, no daylight saving) — the zone interviews are
- * scheduled and shown in — whatever zone the student's device uses.
- */
-const DHAKA_OFFSET_MS = 6 * 3600000;
-const fromDhakaInput = (value) => new Date(`${value}:00+06:00`);
-
-/** "YYYY-MM-DDTHH:mm" for now in Bangladesh time — the min for the datetime-local input. */
-function nowLocalInput() {
-  return new Date(Date.now() + DHAKA_OFFSET_MS).toISOString().slice(0, 16);
-}
+import { TimePicker, dhakaDay, dhakaToIso } from './InterviewTime.jsx';
 
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
@@ -59,30 +48,32 @@ export default function StudentInterviews() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi('/interviews/mine');
   const [requesting, setRequesting] = useState(null);
-  const [when, setWhen] = useState('');
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('10:00'); // Bangladesh time
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
+  const now = useNow(); // re-checks every 30 s, so an interview moves to "past" by itself when it ends
 
   // The server sends one interview per application. Upcoming = live and still ahead
   // (soonest first); the soonest gets the big card, the rest their own rows with Join.
   const list = [...(data?.interviews || [])].sort((a, b) => new Date(a.slot_start) - new Date(b.slot_start));
   const isLive = (i) => ['scheduled', 'reschedule_requested'].includes(i.status);
   const ending = (i) => new Date(i.slot_start).getTime() + Number(i.duration_minutes || 30) * 60000;
-  const upcoming = list.filter((i) => isLive(i) && ending(i) > Date.now());
+  const upcoming = list.filter((i) => isLive(i) && ending(i) > now);
   const next = upcoming[0];
   const laterUpcoming = upcoming.slice(1);
   const past = list.filter((i) => !upcoming.includes(i)).reverse();
 
   const openRequest = (iv) => {
-    setWhen('');
+    setDay('');
+    setTime('10:00');
     setNote('');
     setFailure(null);
     setRequesting(iv);
   };
   const closeRequest = () => {
     setRequesting(null);
-    setWhen('');
     setNote('');
     setFailure(null);
   };
@@ -90,10 +81,11 @@ export default function StudentInterviews() {
   const request = async () => {
     setFailure(null);
     // Typed dates can bypass the picker's min — never send a time in the past.
-    if (fromDhakaInput(when) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
+    const proposed = dhakaToIso(day, time);
+    if (!proposed || new Date(proposed) <= new Date()) { setFailure({ message: t('review:student.pastTime') }); return; }
     setBusy(true);
     try {
-      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: fromDhakaInput(when).toISOString(), ...(note.trim() ? { note: note.trim() } : {}) } });
+      await api(`/interviews/${requesting.id}/request-slot`, { method: 'POST', body: { proposed_slot_start: proposed, ...(note.trim() ? { note: note.trim() } : {}) } });
       toast(t('review:student.requested'));
       closeRequest();
       reload();
@@ -107,14 +99,14 @@ export default function StudentInterviews() {
       {loading ? <SkeletonRows rows={3} /> : list.length === 0 ? (
         <EmptyState icon="calendar" title={t('review:student.empty')} body={t('review:student.emptyBody')} action={<Button to="/student/applications">{t('nav.myApplications')}</Button>} />
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
             {next && (
               <Card className="border-forest bg-forest p-6 text-white">
                 <Pill tone="info" dot>{t('status.interview')}</Pill>
                 <h2 className="mt-3 text-2xl font-semibold">{next.program_title}</h2>
                 <p className="mt-1 text-white/75">{formatDateTime(next.slot_start)} · {t(`review:interviews.modes.${next.mode}`)}</p>
-                <div className="mt-5"><Countdown at={next.slot_start} /></div>
+                <div className="mt-5">{new Date(next.slot_start) > now ? <Countdown at={next.slot_start} /> : <p className="text-lg font-semibold">{t('review:student.now')}</p>}</div>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {next.meet_link && <Button variant="amber" href={next.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
                   {next.status === 'scheduled' && (
@@ -172,12 +164,18 @@ export default function StudentInterviews() {
         footer={(
           <>
             <Button variant="outline" onClick={closeRequest}>{t('actions.cancel')}</Button>
-            <Button loading={busy} disabled={!when} onClick={request}>{t('review:student.send')}</Button>
+            <Button loading={busy} disabled={!day} onClick={request}>{t('review:student.send')}</Button>
           </>
         )}>
         {failure && <p className="mb-3 text-sm text-danger">{failure.message}</p>}
         <p className="text-muted">{t('review:student.requestBody')}</p>
-        <Field label={t('review:student.proposed')} htmlFor="req-when" className="mt-4"><Input id="req-when" type="datetime-local" min={nowLocalInput()} value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label={t('review:interviews.date')} htmlFor="req-day"><Input id="req-day" type="date" min={dhakaDay(Date.now())} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+          <Field label={<span id="req-time-label">{t('review:interviews.from')}</span>} htmlFor="req-time">
+            <TimePicker id="req-time" value={time} onChange={setTime} labels={{ hour: t('review:interviews.hour'), minute: t('review:interviews.minute'), ampm: 'AM / PM' }} />
+          </Field>
+        </div>
+        <p className="mt-1 text-xs text-muted">{t('review:interviews.timesLocal')}</p>
         <Field label={t('review:student.note')} htmlFor="req-note" className="mt-3"><Input id="req-note" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </Dialog>
     </>

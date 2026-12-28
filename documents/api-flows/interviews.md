@@ -7,7 +7,10 @@ Statuses: `scheduled → reschedule_requested → scheduled` (after provider res
 
 ---
 
-## 1. Weekly slot templates (FR-RS-06 slot picker)
+## 1. Weekly times (FR-RS-06) — optional
+
+Providers don't need these: without any, section 2 offers office hours by itself. Add them only to
+offer specific times instead. Slots in one programme can have different lengths.
 
 ```http
 GET  /api/programs/:id/slots
@@ -23,7 +26,7 @@ POST /api/programs/:id/slots
 |---|---|---|
 | `weekday` | int | 0–6 (0 = Sunday) |
 | `start_time` | `"HH:MM"` | Bangladesh wall-clock time (`APP_TIMEZONE`, default Asia/Dhaka) |
-| `duration_minutes` | int | 5–480, default 30 |
+| `duration_minutes` | int | any whole number 5–480, default 30 |
 
 One slot = one interview. The server sets `end_time` = start + minutes (an `end_time` sent by
 older clients is ignored). 400 if it would run past midnight; 409 `SLOT_OVERLAP` if it overlaps
@@ -38,25 +41,31 @@ DELETE /api/slots/:id
 
 ---
 
-## 2. Expanded available datetimes
+## 2. Free times (what the booking dialog shows)
 
 ```http
 GET /api/programs/:id/slots/available?from=2026-11-13T00:00:00Z&to=2026-11-21T00:00:00Z
 ```
-Both ISO datetimes optional; default = now → now+14d.
+All optional: `from`/`to` (default now → now+14d, at most 31 days), `duration_minutes` (5–480),
+`student_id` or `application_id` (also skip that student's interviews), `exclude_id` (the interview being moved).
 
 **200**
 ```json
-{ "slots": [
+{ "source": "weekly", "slots": [
   { "slot_start": "2026-11-14T09:00:00Z", "duration_minutes": 30, "template_id": 2 },
   { "slot_start": "2026-11-20T10:00:00Z", "duration_minutes": 30, "template_id": 1 }
 ] }
 ```
-Slot times are converted from Dhaka time to real instants (16:30 Dhaka → `10:30Z`), so
-the server's own zone (UTC on Render) doesn't shift them. The booking dialog sends the slot's
-`duration_minutes` with `slot_start`, so the meeting gets the slot's length.
+| `source` | Times |
+|---|---|
+| `weekly` | the programme's own weekly times, if any are free |
+| `auto` | otherwise Sunday–Thursday, 10 AM–1 PM and 2–5 PM, at least 24 h ahead (`AUTO_*` in `interviews/service.js`) |
 
-Filters out: past datetimes and provider-side conflicts (overlapping scheduled interviews). Student conflicts are checked at schedule time.
+Slot times are converted from Dhaka time to real instants (16:30 Dhaka → `10:30Z`), so
+the server's own zone (UTC on Render) doesn't shift them.
+
+Filters out: past datetimes and overlaps with the provider's or student's interviews. The dialog picks
+the first free time by itself; the provider can also type any future date and time.
 
 ---
 
@@ -68,7 +77,7 @@ Content-Type: application/json
 
 {
   "slot_start": "2026-11-14T09:30:00Z",   // ISO, future
-  "duration_minutes": 30,                   // optional, default 30
+  "duration_minutes": 30,                   // optional: else the weekly slot's length, else 30
   "mode": "online",                         // online | in_person | phone, default online
   "notes": "Intro round"                    // optional
 }
@@ -113,7 +122,7 @@ GET /api/programs/:id/interviews?bucket=upcoming
 
 | `bucket` | Rows |
 |---|---|
-| `upcoming` (default) | `status=scheduled` **and** `slot_start > now()` |
+| `upcoming` (default) | `status=scheduled` **and** not finished yet (start + minutes > now) |
 | `past` | time passed or `completed`/`cancelled`, not upcoming |
 | `no_show` | `status=no_show` |
 | `reschedule_requested` | student asked for another slot |
@@ -137,7 +146,7 @@ Content-Type: application/json
 { "slot_start": "2026-11-16T14:00:00Z", "duration_minutes": 30, "mode": "online", "notes": "…" }
 ```
 
-**200** → `{ "interview": { …, "status": "scheduled", "proposed_slot_start": null } }`
+**200** → `{ "interview": { …, "status": "scheduled", "proposed_slot_start": null }, "calendar": "google" }`
 
 - Clears any student `reschedule_requested` + `proposed_slot_start`.
 - Conflict check excludes the interview itself; back-to-back (14:00–14:30 then 14:30) is **not** a conflict — true overlap is.
@@ -209,7 +218,7 @@ GET  /api/programs/3/interviews?bucket=upcoming
 
 | When Calendar is… | Schedule | Reschedule | Cancel / withdraw |
 |---|---|---|---|
-| **connected** (3 env vars set) | creates a Calendar event with a **real Meet link**, invites the **student and provider** (Google emails them); stores `calendar_event_id` | moves the event (guests get an update); creates one if the interview predates the connection | deletes the event (guests get a cancellation) — best effort |
+| **connected** (3 env vars set) | creates a Calendar event with a **real Meet link**, invites the **student and provider** (Google emails them); stores `calendar_event_id` | moves the event (guests get an update); creates one if the interview predates the connection or the event was deleted in Google; moved back if saving fails | deletes the event (guests get a cancellation) — best effort |
 | **not connected** | placeholder Meet link (demo only), in-app/SMS notice | keeps the link | DB only |
 
 If Calendar is connected but Google fails, scheduling is refused with **502 `CALENDAR_UNAVAILABLE`** and

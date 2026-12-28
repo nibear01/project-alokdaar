@@ -263,7 +263,7 @@ export default function ReviewQueue() {
       {!error && (rows.length > 0 || (loading && !data)) && (
         <SkeletonHandoff loading={loading && !data} skeleton={<SkeletonRows rows={6} />}>
           {/* Desktop table */}
-          <Card className="hidden overflow-x-auto md:block">
+          <Card className="relative hidden overflow-x-auto md:block">
             <table className="w-full min-w-[900px] text-sm">
               <caption className="sr-only">{t('nav.reviewQueue')}</caption>
               <thead className="bg-sage-soft/70">

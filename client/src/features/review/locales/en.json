@@ -290,15 +290,14 @@
     }
   },
   "interviews": {
-    "subtitle": "Weekly slots, scheduled interviews and outcomes.",
+    "subtitle": "Schedule interviews with shortlisted applicants and record how they went.",
     "newFor": "Schedule a shortlisted applicant",
     "pickApplicant": "Choose an applicant…",
     "noneWaiting": "Everyone shortlisted already has an interview",
     "newInterview": "New interview",
     "newTitle": "Schedule an interview with {{name}}",
     "rescheduleTitle": "Reschedule {{name}}",
-    "pickSlot": "Pick a free slot from your weekly availability.",
-    "noSlots": "No free slots in the next three weeks — add weekly slots first.",
+    "noSlots": "No free times in the next three weeks. Choose another time below.",
     "mode": "Mode",
     "modes": {
       "online": "Google Meet",
@@ -324,14 +323,13 @@
     "marked": "Marked as {{status}}",
     "proposed": "Student proposed {{when}}",
     "minutes": "{{n}} min",
-    "weekly": "Weekly availability",
-    "weeklySub": "Each slot is one interview: pick the day, start time and length — the end time is worked out for you. Times are Bangladesh time.",
-    "noTemplates": "No weekly slots yet.",
+    "weekly": "Weekly times (optional)",
+    "weeklySub": "You don't need to set these up: free times are offered automatically, Sunday to Thursday, 10 AM – 5 PM. Add your own weekly times only if you want to offer those instead.",
+    "noTemplates": "No weekly times — using the automatic hours.",
     "removeSlot": "Remove slot",
     "day": "Day",
     "from": "From",
-    "to": "To",
-    "length": "Minutes",
+    "length": "Length (minutes)",
     "addSlot": "Add slot",
     "slotAdded": "Weekly slot added",
     "createdLocal": "Interview created (Google Calendar not connected — placeholder Meet link, student notified in the app)",
@@ -343,7 +341,22 @@
     "timesLocal": "Times shown in Bangladesh time",
     "hour": "Hour",
     "minute": "Minute",
-    "lengthFixed": "Every slot in this programme is {{n}} min. Remove the slots above to use a different length."
+    "source": {
+      "auto": "Free times, Sunday to Thursday, 10 AM – 5 PM",
+      "weekly": "Free times from your weekly times"
+    },
+    "date": "Date",
+    "otherTime": "Choose another date or time",
+    "backToFree": "Back to the free times",
+    "pickTime": "Pick a time to continue.",
+    "conflict": "That time clashes with another interview. The free times are updated — pick another one.",
+    "addWeekly": "Add a weekly time",
+    "answerRequest": "Answer request",
+    "cancel": "Cancel interview",
+    "keep": "Keep interview",
+    "cancelTitle": "Cancel this interview?",
+    "cancelBody": "{{name}}'s interview on {{when}} will be cancelled and they will be notified. Their application stays shortlisted.",
+    "lengthRange": "Enter {{min}} to {{max}} minutes."
   },
   "waitlist": {
     "title": "Waitlist",
@@ -368,7 +381,6 @@
     "request": "Request another slot",
     "requestTitle": "Request another slot",
     "requestBody": "Suggest a time that works for you. The provider will confirm or offer another slot.",
-    "proposed": "Proposed date & time",
     "note": "Note (optional)",
     "send": "Send request",
     "requested": "Request sent to the provider",
@@ -381,6 +393,7 @@
     "tip4": "Ask questions — it shows you are serious about the programme.",
     "alsoUpcoming": "Also coming up",
     "past": "Past interviews",
-    "awaitingResult": "Awaiting result"
+    "awaitingResult": "Awaiting result",
+    "now": "It's time — your interview is on now."
   }
 }

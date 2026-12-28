@@ -44,6 +44,23 @@ export async function findConflicts({ slotStart, durationMinutes, providerId, st
   return rows;
 }
 
+/** Every live interview of the provider or student between two instants (for listing free times). */
+export async function findBusy({ from, to, providerId, studentId, excludeId }) {
+  const { rows } = await query(
+    `SELECT i.id, i.slot_start, i.duration_minutes
+     FROM interviews i
+     JOIN applications a ON a.id = i.application_id
+     JOIN programs p ON p.id = i.program_id
+     WHERE i.status IN ('scheduled', 'reschedule_requested')
+       AND i.slot_start < $2::timestamptz
+       AND i.slot_start + (i.duration_minutes || ' minutes')::interval > $1::timestamptz
+       AND (p.provider_id = $3 OR a.student_id = $4)
+       AND ($5::bigint IS NULL OR i.id <> $5)`,
+    [from, to, providerId, studentId, excludeId ?? null],
+  );
+  return rows;
+}
+
 /** Serialize concurrent bookings for the same provider or student inside a transaction (fixed namespace order). */
 export async function lockParticipants(client, providerId, studentId) {
   await client.query(
@@ -154,6 +171,7 @@ export async function updateInterview(client, id, fields) {
   return rows[0];
 }
 
+// An interview stays in "upcoming" until it ends, so Join Meet is still there while it runs.
 export async function listByProgram(programId, bucket) {
   const { rows } = await query(
     `SELECT i.*, a.student_id, s.name AS student_name, s.email AS student_email
@@ -163,10 +181,10 @@ export async function listByProgram(programId, bucket) {
      WHERE i.program_id = $1
        AND (
          CASE $2
-           WHEN 'upcoming' THEN i.status = 'scheduled' AND i.slot_start > now()
+           WHEN 'upcoming' THEN i.status = 'scheduled' AND i.slot_start + (i.duration_minutes || ' minutes')::interval > now()
            WHEN 'past' THEN (
              i.status IN ('completed', 'cancelled')
-             OR (i.status = 'scheduled' AND i.slot_start <= now())
+             OR (i.status = 'scheduled' AND i.slot_start + (i.duration_minutes || ' minutes')::interval <= now())
            )
            WHEN 'no_show' THEN i.status = 'no_show'
            WHEN 'reschedule_requested' THEN i.status = 'reschedule_requested'

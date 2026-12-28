@@ -109,7 +109,7 @@ export default function Profile() {
       {/* Identity strip */}
       <Card className="mb-6 flex flex-wrap items-center gap-5 p-6">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-sage text-xl font-semibold text-forest">{initials(user?.name)}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <p className="text-xl font-semibold">{displayName(user?.name)}</p>
           <p className="truncate text-sm text-muted">{user?.email}</p>
           <div className="mt-2 flex flex-wrap gap-2">

@@ -179,6 +179,8 @@ function Sidebar({ role, onNavigate, onClose }) {
           </Fragment>
         ))}
       </nav>
+      {/* No room for this in the top bar on phones. */}
+      {onClose && <LangToggle dark className="mt-3 self-start sm:hidden" />}
     </div>
   );
 }
@@ -313,13 +315,13 @@ export default function AppShell({ role }) {
             aria-label={t('nav.homeAria')}
             className={cx('shrink-0', sidebarOpen && 'lg:hidden')}
           >
-            <Logo suffix={suffix} size={28} />
+            <Logo suffix={suffix && <span className="hidden sm:inline">{suffix}</span>} size={28} />
           </Link>
           {location.pathname !== '/student/scholarships' && (
             <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
           )}
           <div className="ml-auto flex items-center gap-3">
-            <LangToggle />
+            <LangToggle className="hidden sm:inline-flex" />
             <NotificationBell role={role} />
             <div className="relative" ref={menuBox}>
               <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu} title={user?.email}>
