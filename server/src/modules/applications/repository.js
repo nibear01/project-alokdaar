@@ -1,5 +1,8 @@
 import { query } from '../../config/db.js';
 
+// LIVE-EDIT new filter: params.push(value), then where.push('… $n'). New sort: add a key to sortCol below; it is a fixed
+// list on purpose, because a column name can't be a $n parameter and user text must never reach ORDER BY.
+// LIVE-EDIT new column in the table: add it to this SELECT, then a <th> and <td> in ReviewQueue.jsx.
 /**
  * Review queue rows (FR-RS-01): ranked applicants + student identity
  * + score breakdown for the colour bar + duplicate-aid badge.

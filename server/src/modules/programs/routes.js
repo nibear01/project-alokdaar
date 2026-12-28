@@ -65,6 +65,9 @@ router.get(
   }),
 );
 
+// FLOW of every request here: authJwt (401) → requireRole (403) → validate with zod (400) → service (rules) → repository (SQL).
+// handle() passes any thrown error to the error middleware, which sends { error, code, details }.
+// NOTE: the API also edits open/paused programmes, within the limits in service.js assertEditable().
 /** PATCH /api/programs/:id — draft only */
 router.patch(
   '/:id',
@@ -77,6 +80,8 @@ router.patch(
   }),
 );
 
+// One loop makes four POST routes. The rules for each action are in service.js TRANSITIONS.
+// LIVE-EDIT new action: add its name here AND in TRANSITIONS, then in ACTIONS (Programmes.jsx) and the locale files.
 /** POST /api/programs/:id/publish | pause | resume | close */
 for (const action of ['publish', 'pause', 'resume', 'close']) {
   router.post(

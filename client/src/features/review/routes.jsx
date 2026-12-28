@@ -24,6 +24,8 @@ const StudentInterviews = lazy(() => import('./StudentInterviews.jsx'));
 
 registerLocales('review', en, bn);
 
+// LIVE-EDIT new page: create the component, add a lazy() import above and a path here. For a sidebar link,
+// add it to NAV in common/layouts/AppShell.jsx and its nav.* label to the locales.
 const managerRoutes = [
   { path: 'programmes', element: <ProgrammeList /> },                     // FR-M1-02
   { path: 'programmes/new', element: <ProgrammeForm /> },

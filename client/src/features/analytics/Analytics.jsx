@@ -28,6 +28,8 @@ import {
   ApprovalBars, COLORS, ChartCard, LegendRow, SeriesTable, TimeBars, UtilizationBars,
 } from './charts.jsx';
 
+// LIVE-EDIT new period (e.g. '7d'): add it here, a case in presetRange below, the preset enum in server analytics/schemas.js
+// storedFilters, and filters.presets.* in the locales. TOP_N = programmes shown in the per-programme charts.
 const PRESETS = ['30d', '3m', '6m', '12m', 'custom'];
 const DEFAULT_PRESET = '6m';
 const TOP_N = 8;
@@ -168,6 +170,7 @@ export default function Analytics() {
     setSp(toParams({ ...filters, preset: DEFAULT_PRESET, from: '', to: '' }), { replace: true });
   }, [badRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The dashboard, the CSV and the PDF all use this same object, so a download always matches the screen.
   const query = {
     program_ids: filters.program || undefined,
     districts: filters.district || undefined,

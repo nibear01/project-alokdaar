@@ -21,6 +21,8 @@ async function assertOwnership(programId, actor) {
   return rows[0];
 }
 
+// Load weights + inputs → score each application → sort high to low → save score and rank.
+// LIVE-EDIT change the tie-break: edit computed.sort below (now: the lower application id, i.e. the earlier one, wins).
 async function computeRanking(programId) {
   const weights = await repo.getWeights(programId);
   const storedConfig = await repo.getScoringConfig(programId);

@@ -35,6 +35,8 @@ const APPS = `
 
 const params = (s) => [s.providerId, s.programIds, s.districts, s.from, s.to, s.granularity];
 
+// generate_series makes every week/month in the range, so a period with no activity shows as 0 instead of being missing.
+// LIVE-EDIT new line on the time charts: add a WITH block grouped by bucket(…), LEFT JOIN it to buckets, and COALESCE it to 0.
 /** Counts per period: submitted applications, approvals, rejections, payouts. */
 export async function series(s) {
   const { rows } = await query(

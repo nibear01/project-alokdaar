@@ -14,6 +14,12 @@ const DISTRICT = `COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.locati
 const PROG_DISTRICT = `COALESCE(NULLIF(btrim(p.location_district), ''), 'Unknown')`;
 const filterParams = ({ program_id = null, provider_id = null, from = null, to = null }) => [program_id, provider_id, from, to];
 
+// Three separate totals (apps, paid, dons) are joined at the end; joining the tables directly would count money twice.
+// LIVE-EDIT new measure on the map:
+// 1. compute it in one of the WITH blocks and add it to the final SELECT (and to districtDetail for the panel)
+// 2. impact/routes.js buildImpactCsv: heading and value
+// 3. client ImpactMap.jsx METRICS (and MONEY if it is taka), DistrictPanel.jsx MEASURES
+// 4. locales: impact:metric.* and impact:panel.m.*
 /**
  * Per-district aggregates (FR-IM-01):
  *   students_supported  approved applications submitted in range

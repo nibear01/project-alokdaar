@@ -5,6 +5,7 @@ import { z } from 'zod';
  * day + start (Dhaka wall-clock time) + length. The end is computed by the service;
  * an end_time sent by older clients is ignored.
  */
+// LIVE-EDIT add a length (e.g. 90): change this list AND SLOT_LENGTHS in client Interviews.jsx. The database allows 5–480.
 /** Interview lengths a provider can pick for a slot (the form offers exactly these). */
 export const SLOT_LENGTHS = [15, 20, 30, 45, 60];
 
@@ -25,6 +26,8 @@ export const slotQuerySchema = z.object({
   application_id: z.coerce.number().int().positive().optional(),
 });
 
+// LIVE-EDIT new interview mode: add it to "mode" here and in rescheduleSchema, to the CHECK on interviews.mode (new migration),
+// to the picker in ScheduleInterviewDialog.jsx, and to review:interviews.modes.* in the locales.
 /** New interview form — direct datetime (picked from expanded weekly slots) */
 export const interviewCreateSchema = z.object({
   slot_start: z.string().datetime({ offset: true }),

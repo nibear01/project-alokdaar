@@ -21,6 +21,8 @@ import { APP_TIME_ZONE, displayName, formatClock, formatDate, formatDateTime, fo
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 
+// The tabs. LIVE-EDIT new tab: add it here, to bucketQuerySchema and listByProgram on the server, and to
+// review:interviews.bucket.* in the locales.
 const BUCKETS = ['upcoming', 'reschedule_requested', 'past', 'no_show'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -61,6 +63,8 @@ function TimePicker({ id, value, onChange, labels }) {
 /** Interview lengths on offer — same list the server accepts (interviews/schemas.js). */
 const SLOT_LENGTHS = [15, 20, 30, 45, 60];
 
+// Weekly slot form. Only day, start and length are sent; the server works out the end time (interviews/service.js addSlot).
+// LIVE-EDIT default start or length: change the useState values below.
 function SlotTemplates({ programId }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();

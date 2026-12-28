@@ -27,6 +27,8 @@ function validate(schema, data) {
   return result.data;
 }
 
+// LIVE-EDIT new map filter: add it here, pass it on in BOTH routes below (summary and districts/:district), use it in SCOPE
+// or filterParams in repository.js, then add the control and the query key in ImpactMap.jsx.
 export const summarySchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   provider_id: z.coerce.number().int().positive().optional(),
@@ -45,6 +47,7 @@ export function csvCell(v) {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+// The headings and the values must stay in the same order. The \uFEFF at the start makes Excel read Bangla correctly.
 export function buildImpactCsv(rows) {
   const lines = [
     'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',

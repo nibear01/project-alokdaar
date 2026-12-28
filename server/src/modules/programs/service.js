@@ -13,6 +13,10 @@ import { notifyAfterCommit } from '../../lib/notify.js';
  * closed is read-only. RULES: "Auto-close when deadline passes or fund exhausted."
  */
 
+// State machine: each action lists the statuses it may start from and the one it ends in.
+// LIVE-EDIT allow an action from another status: change "from". A brand-new status also needs a migration
+// (ALTER TYPE program_status ADD VALUE …), listProgramsQuerySchema, ACTIONS in Programmes.jsx and status.* in the locales.
+// NOTE: the 15-minute job (jobs/scheduler.js autoClosePrograms) closes only 'open' programmes, not paused ones.
 const TRANSITIONS = {
   publish: { from: ['draft'], to: 'open' },
   pause: { from: ['open'], to: 'paused' },
@@ -49,6 +53,8 @@ function deadlineChanged(program, input) {
     && (!program.deadline || new Date(input.deadline).getTime() !== new Date(program.deadline).getTime());
 }
 
+// LIVE-EDIT new editing rule: add another "if (changed('field') …) throw lifecycleError(message, CODE, 409)" below.
+// The client shows the message under the field through ruleError('CODE') in Programmes.jsx.
 function assertEditable(program, input) {
   if (deadlineChanged(program, input)) assertFutureDeadline(input.deadline);
   if (program.status === 'draft') return;
@@ -156,6 +162,8 @@ export async function transition(id, actor, action) {
     );
   }
 
+  // LIVE-EDIT new publish rule: add an if + throw in this block.
+  // NOTE: a missing deadline is only blocked by the form (Programmes.jsx save); here only a past deadline is refused.
   // publish sanity: needs seats + fund + deadline
   if (action === 'publish') {
     if (!Number(program.seats)) {

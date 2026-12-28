@@ -36,6 +36,7 @@ export default function Waitlist() {
   const rows = data?.waitlist || [];
   const seatsFree = p ? Number(p.seats_available ?? 0) : 0;
 
+  // Optimistic update: the list moves at once, and the old order comes back if the server refuses. dir is -1 (up) or +1 (down).
   const move = async (index, dir) => {
     const next = [...rows];
     const [row] = next.splice(index, 1);

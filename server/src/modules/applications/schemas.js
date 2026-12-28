@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+// Filters accepted by the review queue. LIVE-EDIT new filter or sort: add it here, then in repository.js queueForProgram,
+// then send it from ReviewQueue.jsx.
 export const queueQuerySchema = z.object({
   status: z
     .enum(['submitted', 'under_review', 'shortlisted', 'approved', 'waitlisted', 'rejected', 'withdrawn'])
@@ -11,6 +13,8 @@ export const queueQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+// LIVE-EDIT change the remarks length: edit min/max here, in bulkDecideSchema, and the "< 3" checks in DecisionDialogs.jsx.
+// superRefine is for rules that depend on two fields (reject needs remarks).
 /** FR-RS-05 decision modals */
 export const decideSchema = z
   .object({

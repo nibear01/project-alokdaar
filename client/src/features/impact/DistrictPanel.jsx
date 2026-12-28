@@ -16,6 +16,7 @@ import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js
 import { districtLabel } from '../../common/lib/districts.js';
 import { normName } from './LeafletMap.jsx';
 
+// LIVE-EDIT measures in the upazila table: each must be returned by districtDetail (server) and named in impact:panel.m.*.
 const MEASURES = ['funds_disbursed', 'funds_committed', 'unfunded_eligible'];
 const MONEY = new Set(['funds_disbursed', 'funds_committed']);
 

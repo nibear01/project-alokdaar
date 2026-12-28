@@ -26,6 +26,13 @@ const booleanQueryParam = z.preprocess((v) => {
   return v;
 }, z.boolean().optional());
 
+// LIVE-EDIT change a limit (e.g. title length, max seats): edit it here AND in updateProgramSchema below.
+// LIVE-EDIT new programme field, in this order:
+// 1. new migration: ALTER TABLE programs ADD COLUMN …
+// 2. here: createProgramSchema and updateProgramSchema
+// 3. repository.js: COLS, insertProgram, updateProgram
+// 4. client Programmes.jsx: EMPTY, the useEffect that fills the form, body in save(), and a <Field>
+// 5. locales en.json and bn.json
 export const createProgramSchema = z.object({
   title: z.string().trim().min(3).max(200),
   description: z.string().trim().max(5000).optional().default(''),

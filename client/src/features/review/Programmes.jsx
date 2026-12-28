@@ -35,10 +35,13 @@ function calcTotal(amount, seats) {
   return Math.round(Number(amount) * Number(seats) * 100) / 100;
 }
 
+// ACTIONS: buttons shown per status; keep it in step with TRANSITIONS in server programs/service.js.
 const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 const ACTIONS = { draft: ['publish'], open: ['pause', 'close'], paused: ['resume', 'close'], closed: [] };
 const ACTION_ICONS = { pause: 'pause', resume: 'play', close: 'lock' };
 
+// useApi(path, query) loads data and reloads when the query changes; api(path, { method, body }) is for changes.
+// LIVE-EDIT show another field on the card: use {p.<column>} below (the column must be in COLS in repository.js).
 export function ProgrammeList() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -136,6 +139,7 @@ export function ProgrammeList() {
   );
 }
 
+// LIVE-EDIT new form field: add it here, in the useEffect that fills the form, in body inside save(), and as a <Field> in the JSX.
 const EMPTY = {
   title: '', description: '', total_fund: '', amount_per_student: '', seats: '', deadline: '',
   location_district: '', education_level: '', min_cgpa: '', min_gpa: '', renewal_min_cgpa: '', renewal_min_gpa: '', max_household_income: '', districts: [], education_levels: [], required_docs: [],
@@ -207,6 +211,8 @@ export function ProgrammeForm() {
   const toggle = (k, v) => setForm((f) => ({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] }));
   const num = (v) => (v === '' || v === null ? undefined : Number(v));
 
+  // Order: browser checks → POST (new) or PATCH (existing) → optional publish → toast and go back to the list.
+  // The browser checks are for convenience only; the server repeats the important ones because a client can be bypassed.
   const save = async (publish) => {
     setDeadlineError(null);
     // Typed-in past dates bypass the picker's min — catch them before calling the API.

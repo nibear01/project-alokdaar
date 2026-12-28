@@ -6,6 +6,8 @@ const weightsBase = z.object({
   attendance: z.number().int().min(0).max(100),
 });
 
+// "Total must be 100" is enforced four times: the disabled Save button (RankingWeights.jsx), here,
+// service.js saveWeightsAndRerank, and the database CHECK weights_sum_100.
 const sumHundred = (w) => w.merit + w.need + w.attendance === 100;
 
 export const weightsSchema = weightsBase.refine(sumHundred, {

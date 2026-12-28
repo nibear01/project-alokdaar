@@ -43,6 +43,9 @@ function generateMeetLink() {
 
 // --- weekly slot templates (FR-RS-06) ---
 
+// Checks in order: owner → doesn't pass midnight → same length as the other slots → no overlap on that day → save.
+// LIVE-EDIT new rule (e.g. no slots on Friday: weekday 5, 0 = Sunday): throw err(message, CODE, 409) before repo.createSlot.
+// Two times overlap when startA < endB and startB < endA; that is the clash test below.
 export async function addSlot(programId, actor, input) {
   const { query } = await import("../../config/db.js");
   const { rows } = await query(
@@ -128,6 +131,7 @@ export async function removeSlot(slotId, actor) {
   return { deleted: true };
 }
 
+// LIVE-EDIT offer slots further ahead: the dialog asks for 21 days (ScheduleInterviewDialog.jsx); this is the server's maximum.
 const MAX_SLOT_RANGE_DAYS = 31;
 const MAX_SLOT_RANGE_MS = MAX_SLOT_RANGE_DAYS * 24 * 3600 * 1000;
 const BLOCKED_APP_STATUSES = ["rejected", "withdrawn", "approved", "waitlisted", "draft"];
@@ -228,6 +232,8 @@ async function slotLengthAt(programId, slotStart) {
 
 // --- schedule interview (FR-RS-06) ---
 
+// Checks in order: owner → shortlisted → in the future → no live interview yet (INTERVIEW_EXISTS) → no clash (SLOT_CONFLICT).
+// LIVE-EDIT allow interviews for another status: change the context.status check below. (BLOCKED_APP_STATUSES above is the matching list for rescheduling.)
 export async function schedule(applicationId, actor, input) {
   const context = await repo.findContext(applicationId);
   if (!context)

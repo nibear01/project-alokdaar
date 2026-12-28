@@ -16,6 +16,7 @@ import {
 import { Card, cx } from '../../common/components/ui.jsx';
 import { formatNumber, formatTaka, formatTakaShort, localDigits } from '../../common/lib/format.js';
 
+// LIVE-EDIT chart colours: change them here (the PDF has its own colours in C, server analytics/service.js).
 export const COLORS = {
   applications: '#4A7A35',
   approved: '#4A7A35',
@@ -93,6 +94,7 @@ function TooltipBox({ active, payload, label, granularity, lang, money }) {
   );
 }
 
+// LIVE-EDIT extra bars in a chart: pass another { key, name, color } in "series"; key is a field of the rows from repository.js series().
 /**
  * Bars over time. `series` = [{ key, name, color }]; one series → no legend,
  * two → legend row above (passed in by the caller).

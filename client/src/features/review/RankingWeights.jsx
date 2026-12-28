@@ -21,6 +21,7 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber, localDigits } from '../../common/lib/format.js';
 import { PART_COLORS, PART_KEYS, rescore, useAreaBase } from './shared.jsx';
 
+// What the Reset button restores. Keep equal to DEFAULT_WEIGHTS in server ranking/repository.js.
 const DEFAULTS = { merit: 40, need: 40, attendance: 20 };
 
 export default function RankingWeights() {
@@ -36,6 +37,7 @@ export default function RankingWeights() {
 
   useEffect(() => { if (current.data?.weights) setWeights(current.data.weights); }, [current.data]);
 
+  // "valid" disables Save while the total isn't 100; the server checks again and answers 400 WEIGHTS_SUM.
   const total = PART_KEYS.reduce((s, k) => s + Number(weights[k] || 0), 0);
   const valid = total === 100;
 
@@ -47,6 +49,7 @@ export default function RankingWeights() {
       .sort((a, b) => b.preview - a.preview)
       .map((a, i) => ({ ...a, newRank: i + 1, move: (a.rank ?? i + 1) - (i + 1) }));
   }, [apps.data, weights]);
+  // LIVE-EDIT show more applicants in the preview: change 5 (and the "top 5" wording in the locales).
   const top5 = preview.slice(0, 5);
   const movers = preview.filter((a) => a.move !== 0).length;
 

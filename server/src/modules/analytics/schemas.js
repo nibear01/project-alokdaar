@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// LIVE-EDIT longest date range: change it here AND in client Analytics.jsx, plus the "3 years" text here, in service.js and the locales.
 export const MAX_RANGE_DAYS = 3 * 366;
 export const MAX_PROGRAMS = 50;
 export const MAX_DISTRICTS = 64;
@@ -20,6 +21,9 @@ const isRealDate = (s) => {
 
 const dateStr = z.string().regex(DATE, 'Use YYYY-MM-DD').refine(isRealDate, 'Not a real date');
 
+// LIVE-EDIT new report filter: add it here and in storedFilters below (saved reports), then in service.js scopeFor and dashboard,
+// in repository.js params() and the WHERE parts, and in Analytics.jsx (readFilters, toParams, toStored, fromStored, query, FilterBar).
+// Every query in repository.js uses the same six $ parameters, so a seventh must be used in all of them.
 /**
  * Report filters. Shared by the dashboard, the CSV/PDF export and saved
  * report configurations, so a saved report always regenerates the same way.
