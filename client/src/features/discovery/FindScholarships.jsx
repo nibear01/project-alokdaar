@@ -123,7 +123,7 @@ export default function FindScholarships() {
         <SearchInput value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder={t('discovery:find.searchPlaceholder')} aria-label={t('discovery:find.searchPlaceholder')} />
       </form>
 
-      <div className="mb-3 flex flex-wrap items-center gap-3">
+      <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-control/40 bg-surface px-3 py-1.5">
           <Switch
             checked={active('eligible', 'true')}
@@ -140,7 +140,7 @@ export default function FindScholarships() {
           id="district-filter"
           value={filters.district || ''}
           onChange={(e) => setParam('district', e.target.value || undefined)}
-          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
+          className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyDistrict')}</option>
           {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
@@ -151,7 +151,7 @@ export default function FindScholarships() {
           id="provider-filter"
           value={filters.provider_id || ''}
           onChange={(e) => setParam('provider_id', e.target.value || undefined)}
-          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.provider_id ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
+          className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.provider_id ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyProvider')}</option>
           {providers.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatNumber(p.open_programs)})</option>)}
@@ -162,14 +162,14 @@ export default function FindScholarships() {
           id="level-filter"
           value={filters.education_level || ''}
           onChange={(e) => setParam('education_level', e.target.value || undefined)}
-          className={cx('min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-medium', filters.education_level ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
+          className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.education_level ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyLevel')}</option>
           {LEVELS.map((lvl) => <option key={lvl} value={lvl}>{t(`discovery:level.${lvl}`)}</option>)}
         </select>
 
-        <Chip active={active('min_amount', 10000)} onClick={() => toggleFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
-        <Chip active={active('deadline_within_days', 30)} onClick={() => toggleFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
+        <Chip className="justify-center" active={active('min_amount', 10000)} onClick={() => toggleFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
+        <Chip className="justify-center" active={active('deadline_within_days', 30)} onClick={() => toggleFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
       </div>
 
       {hasFilters && (

@@ -264,7 +264,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
       <h2 className="text-lg font-semibold">{t('discovery:records.academic')}</h2>
       <p className="mt-1 text-xs text-muted">{t(hasScholarship ? 'discovery:records.academicHintRenewal' : 'discovery:records.academicHint')}</p>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
+        <table className="stack-table w-full min-w-[520px] text-sm">
           <thead><tr className="label-caps text-left">
             <th className="py-2">{t('discovery:records.term')}</th><th>{t('discovery:records.gradeCol')}</th>
             <th>{t('discovery:records.attendance')}</th><th>{t('discovery:records.institution')}</th><th className="text-right">{t('discovery:records.actions')}</th>
@@ -273,9 +273,9 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
             {sorted.map((r) => (
               <tr key={r.id} className={cx(editing?.id === r.id && 'bg-sage-soft/50')}>
                 <td className="py-2 font-medium">{formatTerm(r.term)}</td>
-                <td>{formatGrade(r.cgpa, r.grade_scale)}</td>
-                <td>{r.attendance_pct != null ? `${localDigits(Number(r.attendance_pct))}%` : '—'}</td>
-                <td className="text-muted">{r.institution || '—'}</td>
+                <td data-label={t('discovery:records.gradeCol')}>{formatGrade(r.cgpa, r.grade_scale)}</td>
+                <td data-label={t('discovery:records.attendance')}>{r.attendance_pct != null ? `${localDigits(Number(r.attendance_pct))}%` : '—'}</td>
+                <td className="text-muted" data-label={t('discovery:records.institution')}>{r.institution || '—'}</td>
                 <td className="py-1.5 text-right">
                   {r.locked ? (
                     <Pill tone="info" icon="lock" className="ml-auto" >{t('discovery:records.locked')}</Pill>

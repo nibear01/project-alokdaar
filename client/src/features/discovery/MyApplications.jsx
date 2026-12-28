@@ -121,8 +121,8 @@ export default function MyApplications() {
                 </p>
                 <ProgressTrack status={a.status} />
               </div>
-              <div className="flex items-center gap-4">
-                <div className="text-center">
+              <div className="flex items-center justify-between gap-4">
+                <div className="sm:text-center">
                   <StatusPill status={pillStatus} />
                   {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
                 </div>

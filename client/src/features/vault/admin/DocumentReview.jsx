@@ -78,7 +78,7 @@ export default function DocumentReview() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => navigate('/admin/documents')} className="inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+        <button type="button" onClick={() => navigate('/admin/documents')} className="inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
           <Icon name="chevronLeft" /> {t('vault:queue.title')}
         </button>
         <Button size="sm" variant="outline" onClick={goNext}>{t('vault:review.skip')} <Icon name="chevronRight" /></Button>

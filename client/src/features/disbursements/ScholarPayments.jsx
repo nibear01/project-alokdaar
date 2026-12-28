@@ -34,7 +34,7 @@ export default function ScholarPayments() {
   const done = () => { setDialog(null); reload(); };
 
   const back = (
-    <Link to={`${base}/disbursements`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+    <Link to={`${base}/disbursements`} className="mb-1 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
       <Icon name="chevronLeft" className="h-4 w-4" />{t('disbursements:detail.back')}
     </Link>
   );
@@ -84,7 +84,7 @@ export default function ScholarPayments() {
               </div>
             ) : (
               <div className="relative overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="stack-table w-full min-w-[640px] text-sm">
                   <thead><tr className="label-caps border-b border-line text-left">
                     <th className="px-5 py-3">{t('disbursements:col.installment')}</th>
                     <th className="px-5 py-3">{t('disbursements:col.amount')}</th>
@@ -98,12 +98,12 @@ export default function ScholarPayments() {
                       return (
                         <tr key={i.id} className={cx('border-b border-line last:border-0', i.status === 'void' && 'text-muted line-through')}>
                           <td className="px-5 py-3 font-semibold">#{i.seq}</td>
-                          <td className="px-5 py-3">{formatTaka(i.paid_amount ?? i.amount)}</td>
-                          <td className={cx('px-5 py-3', state === 'overdue' && 'font-semibold text-danger')}>{formatDate(i.due_date)}</td>
-                          <td className="px-5 py-3">
+                          <td className="px-5 py-3" data-label={t('disbursements:col.amount')}>{formatTaka(i.paid_amount ?? i.amount)}</td>
+                          <td className={cx('px-5 py-3', state === 'overdue' && 'font-semibold text-danger')} data-label={t('disbursements:col.due')}>{formatDate(i.due_date)}</td>
+                          <td className="px-5 py-3" data-label={t('disbursements:col.status')}>
                             <InstallmentBadge installment={i} />
                             {i.status === 'paid' && i.method && <p className="mt-1 text-xs text-muted"><MethodLabel method={i.method} /> · <span className="font-mono">{i.ref}</span></p>}
-                            {i.on_hold && i.hold_reason && <p className="mt-1 max-w-[220px] text-xs text-danger">{i.hold_reason}</p>}
+                            {i.on_hold && i.hold_reason && <p className="mt-1 text-xs text-danger [clear:both] md:max-w-[220px]">{i.hold_reason}</p>}
                           </td>
                           <td className="px-5 py-3 text-right">
                             {approved && i.status === 'scheduled' && (

@@ -98,7 +98,7 @@ export default function Checkout() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
-      <Link to={general ? '/donate' : `/donate/${id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-forest">
+      <Link to={general ? '/donate' : `/donate/${id}`} className="inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
         <Icon name="chevronLeft" className="h-4 w-4" /> {t('actions.back')}
       </Link>
       <h1 className="mt-3 text-3xl font-semibold">{t('donations:checkout.title')}</h1>

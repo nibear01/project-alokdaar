@@ -87,7 +87,7 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
                         <span className={cx('ml-2 text-xs', installmentState(i) === 'overdue' ? 'text-danger' : 'text-muted')}>{formatDate(i.due_date)}</span>
                         {pay && <p className="text-xs text-muted"><MethodLabel method={pay.method} /> · <span className="font-mono">{pay.ref}</span></p>}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <InstallmentBadge installment={i} />
                         {pay && (pay.receipt_confirmed_at
                           ? <Pill tone="good" icon="check">{t('disbursements:student.confirmed', { date: formatDate(pay.receipt_confirmed_at) })}</Pill>

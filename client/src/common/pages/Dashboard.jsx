@@ -250,12 +250,12 @@ function Pipeline({ apps }) {
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="trendingUp" className="h-4 w-4 text-leaf" />{t('dashboard.pipe.title')}</h2>
-        <Link to="/student/applications" className="text-xs font-medium text-leaf hover:underline">{t('dashboard.pipe.all')}</Link>
+        <Link to="/student/applications" className="-my-1 inline-flex min-h-[32px] items-center text-xs font-medium text-leaf hover:underline">{t('dashboard.pipe.all')}</Link>
       </div>
       <div className="flex h-2.5 overflow-hidden rounded-full bg-cream" role="img" aria-label={t('dashboard.pipe.title')}>
         {STAGES.map((s, i) => counts[i] > 0 && <span key={s.key} className={cx(s.color, 'border-r-2 border-white last:border-0')} style={{ width: `${(counts[i] / total) * 100}%` }} />)}
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {STAGES.map((s, i) => (
           <Link key={s.key} to={`/student/applications?tab=${s.tab}`} className="rounded-lg px-2 py-1.5 hover:bg-cream">
             <span className="flex items-center gap-1.5 text-[11px] text-muted"><span className={cx('h-2 w-2 shrink-0 rounded-full', s.color)} />{t(`dashboard.pipe.${s.key}`)}</span>

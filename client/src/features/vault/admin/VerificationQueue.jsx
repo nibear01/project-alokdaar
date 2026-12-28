@@ -51,17 +51,17 @@ export default function VerificationQueue() {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <SearchInput className="lg:w-80 lg:shrink-0" placeholder={t('vault:queue.search')} aria-label={t('vault:queue.search')} value={search}
           onChange={(e) => set(setSearch)(e.target.value)} />
-        <Chip active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
-        <div className="flex flex-wrap gap-2 lg:ml-auto">
-          <select className="input w-auto min-w-[9rem] py-1.5 text-xs" value={kind} onChange={(e) => set(setKind)(e.target.value)} aria-label={t('vault:queue.allKinds')}>
+        <Chip className="self-start lg:self-auto" active={mismatchOnly} onClick={() => set(setMismatchOnly)(!mismatchOnly)}>{t('vault:queue.mismatchOnly')}</Chip>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ml-auto">
+          <select className="input min-h-[36px] py-1.5 text-xs sm:w-auto sm:min-w-[9rem]" value={kind} onChange={(e) => set(setKind)(e.target.value)} aria-label={t('vault:queue.allKinds')}>
             <option value="">{t('vault:queue.allKinds')}</option>
             {KINDS.map((k) => <option key={k} value={k}>{t(`vault:kind.${k}`)}</option>)}
           </select>
-          <select className="input w-auto min-w-[9rem] py-1.5 text-xs" value={status} onChange={(e) => set(setStatus)(e.target.value)} aria-label={t('vault:queue.status')}>
+          <select className="input min-h-[36px] py-1.5 text-xs sm:w-auto sm:min-w-[9rem]" value={status} onChange={(e) => set(setStatus)(e.target.value)} aria-label={t('vault:queue.status')}>
             <option value="">{t('vault:queue.openItems')}</option>
             {['pending', 'action_required', 'verified', 'rejected'].map((s) => <option key={s} value={s}>{t(`vault:status.${s}`)}</option>)}
           </select>
-          <select className="input w-auto min-w-[8rem] py-1.5 text-xs" value={sort} onChange={(e) => set(setSort)(e.target.value)} aria-label={t('vault:queue.sort')}>
+          <select className="input min-h-[36px] py-1.5 text-xs sm:w-auto sm:min-w-[8rem]" value={sort} onChange={(e) => set(setSort)(e.target.value)} aria-label={t('vault:queue.sort')}>
             <option value="oldest">{t('vault:queue.oldest')}</option>
             <option value="newest">{t('vault:queue.newest')}</option>
           </select>

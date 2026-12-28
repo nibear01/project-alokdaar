@@ -4,7 +4,7 @@
  *   Button, Card, Pill / StatusPill, Chip, StatCard, ProgressBar, Tabs,
  *   PageHeader, Photo placeholder, Logo, form fields.
  */
-import { cloneElement, forwardRef, isValidElement, useId, useState } from 'react';
+import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
@@ -207,6 +207,15 @@ export function ProgressBar({ value = 0, label, className, tone = 'leaf', height
 
 /** Underlined tab row with keyboard arrow navigation (UX-28). */
 export function Tabs({ tabs, value, onChange, className }) {
+  const listRef = useRef(null);
+  // When the row is wider than the screen, slide the chosen tab into view.
+  useEffect(() => {
+    const list = listRef.current;
+    const chosen = list?.querySelector('[aria-selected="true"]');
+    if (!chosen || list.scrollWidth <= list.clientWidth) return;
+    const offset = chosen.getBoundingClientRect().left - list.getBoundingClientRect().left;
+    list.scrollLeft += offset - (list.clientWidth - chosen.offsetWidth) / 2;
+  }, [value, tabs.length]);
   const onKeyDown = (e, idx) => {
     let next = null;
     if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
@@ -220,7 +229,7 @@ export function Tabs({ tabs, value, onChange, className }) {
     buttons?.[next]?.focus();
   };
   return (
-    <div className={cx('flex gap-5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_theme(colors.line)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
+    <div ref={listRef} className={cx('flex gap-5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_theme(colors.line)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)} role="tablist">
       {tabs.map((tab, idx) => {
         const selected = value === tab.value;
         return (

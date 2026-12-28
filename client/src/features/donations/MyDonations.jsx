@@ -110,16 +110,16 @@ export default function MyDonations() {
               <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:mine.emptyTitle')} action={<Button variant="amber" to="/donate">{t('landing.donateNow')}</Button>} />
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+                <table className="stack-table w-full min-w-[560px] text-sm">
                   <thead><tr className="label-caps text-left"><th className="py-2">{t('donations:mine.date')}</th><th>{t('donations:mine.programme')}</th><th>{t('donations:status.amount')}</th><th>{t('donations:status.type')}</th><th>{t('donations:mine.status')}</th><th /></tr></thead>
                   <tbody className="divide-y divide-line">
                     {items.map((d) => (
                       <tr key={d.id}>
-                        <td className="py-2.5">{formatDate(d.confirmed_at || d.created_at)}</td>
-                        <td>{d.program_title || t('landing.generalFund')}</td>
-                        <td className="font-medium">{formatTaka(d.amount)}</td>
-                        <td>{d.recurring || d.renewal_of ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
-                        <td><StatusPill status={d.status} /></td>
+                        <td className="py-2.5" data-label={t('donations:mine.date')}>{formatDate(d.confirmed_at || d.created_at)}</td>
+                        <td data-label={t('donations:mine.programme')}>{d.program_title || t('landing.generalFund')}</td>
+                        <td className="font-medium" data-label={t('donations:status.amount')}>{formatTaka(d.amount)}</td>
+                        <td data-label={t('donations:status.type')}>{d.recurring || d.renewal_of ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td data-label={t('donations:mine.status')}><StatusPill status={d.status} /></td>
                         <td className="text-right">{d.status === 'confirmed' && <Button size="sm" variant="ghost" to={`/donate/receipt/${d.id}`}>{t('donations:mine.receipt')}</Button>}</td>
                       </tr>
                     ))}

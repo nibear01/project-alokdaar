@@ -207,13 +207,14 @@ export default function ImpactMap() {
                 formatValue={fmt}
                 hotspots={hotspots}
               />
-              <p className="mt-2 text-xs text-muted">{t('impact:map.hint')}</p>
+              <p className="mt-2 text-xs text-muted sm:hidden">{t('impact:map.hintTouch')}</p>
+              <p className="mt-2 hidden text-xs text-muted sm:block">{t('impact:map.hint')}</p>
               {unmapped.length > 0 && <p className="mt-2 text-xs text-muted">{t('impact:legend.unmapped', { n: localDigits(unmapped.length), list: unmapped.map((r) => (normName(r.district) === 'unknown' ? t('impact:panel.unknown') : r.district)).join(', ') })}</p>}
             </>
           )}
           {!error && data && !empty && view === 'table' && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
+              <table className="stack-table stack-table-grid w-full min-w-[560px] text-sm">
                 <thead><tr className="label-caps text-left"><th className="py-2">{t('impact:table.district')}</th>{METRICS.map((m) => <th key={m} className="text-right">{t(`impact:metric.${m}`)}</th>)}</tr></thead>
                 <tbody className="divide-y divide-line">
                   {[...rows].sort((a, b) => Number(b[metric]) - Number(a[metric])).map((r) => {
@@ -231,7 +232,7 @@ export default function ImpactMap() {
                             {dName}
                           </button>
                         </td>
-                        {METRICS.map((m) => <td key={m} className="text-right tabular-nums">{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
+                        {METRICS.map((m) => <td key={m} className="text-right tabular-nums" data-label={t(`impact:metric.${m}`)}>{MONEY.has(m) ? formatTaka(r[m]) : formatNumber(r[m])}</td>)}
                       </tr>
                     );
                   })}

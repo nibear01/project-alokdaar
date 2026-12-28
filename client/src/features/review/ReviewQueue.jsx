@@ -252,7 +252,7 @@ export default function ReviewQueue() {
 
       {result?.skipped?.length > 0 && (
         <Banner tone="warn" className="mb-4" title={t('review:queue.skippedTitle', { n: formatNumber(result.skipped.length) })}
-          action={<button type="button" onClick={() => setResult(null)} aria-label={t('actions.close')}><Icon name="x" /></button>}>
+          actionInline action={<button type="button" onClick={() => setResult(null)} aria-label={t('actions.close')}><Icon name="x" /></button>}>
           {result.skipped.map((s) => `#${s.id}: ${s.message || s.reason}`).join(' · ')}
         </Banner>
       )}
@@ -263,7 +263,7 @@ export default function ReviewQueue() {
       {!error && (rows.length > 0 || (loading && !data)) && (
         <SkeletonHandoff loading={loading && !data} skeleton={<SkeletonRows rows={6} />}>
           {/* Desktop table */}
-          <Card className="relative hidden overflow-x-auto md:block">
+          <Card className="relative hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[900px] text-sm">
               <caption className="sr-only">{t('nav.reviewQueue')}</caption>
               <thead className="bg-sage-soft/70">
@@ -304,7 +304,7 @@ export default function ReviewQueue() {
           </Card>
 
           {/* Mobile stacked cards (N1-1 mobile) */}
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3 lg:hidden">
             {rows.map((a) => {
               const id = Number(a.id);
               return (

@@ -636,26 +636,28 @@ export default function ApplyWizard() {
   return (
     <div className="min-h-screen bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3 sm:gap-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:gap-4">
           <Button variant="outline" size="sm" onClick={exitWizard}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('discovery:wizard.exit')}</Button>
-          <div className="min-w-0 flex-1">
+          {/* Phones: the title gets its own line under the buttons. */}
+          <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
             <p className="truncate text-sm font-semibold">{program.title}</p>
             <p className="truncate text-xs text-muted">
               {displayName(program.provider_name)}{headerStatus ? ` · ${headerStatus}` : ''}
             </p>
           </div>
-          <button type="button" onClick={() => setDiscard(true)} className="shrink-0 whitespace-nowrap text-xs text-danger hover:underline">{t('discovery:wizard.discard')}</button>
+          <button type="button" onClick={() => setDiscard(true)} className="ml-auto min-h-[32px] shrink-0 whitespace-nowrap text-xs text-danger hover:underline sm:ml-0">{t('discovery:wizard.discard')}</button>
           <LangToggle />
           <Link to="/" className="hidden md:block" aria-label="Alokdaar"><Logo /></Link>
         </div>
         <ol className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 pb-3" aria-label={t('discovery:wizard.progress')}>
           {steps.map(([label, sub], i) => (
-            <li key={label} className="flex min-w-[150px] flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
+            <li key={label} className={cx('flex items-center gap-2 sm:min-w-[150px] sm:flex-1', i === step && 'min-w-0 flex-1')} aria-current={i === step ? 'step' : undefined}>
               <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
                 i < step ? 'bg-leaf text-white' : i === step ? 'step-current bg-forest text-white' : 'bg-line text-muted')}>
                 {i < step ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : formatNumber(i + 1)}
               </span>
-              <span className="leading-tight">
+              {/* Phones: only the current step shows its name, so all four fit. */}
+              <span className={cx('leading-tight', i !== step && 'sr-only sm:not-sr-only')}>
                 <span className={cx('block text-xs font-medium', i > step && 'text-muted')}>{label}</span>
                 <span className="block text-[10px] text-muted">{sub}</span>
               </span>

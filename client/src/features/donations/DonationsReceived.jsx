@@ -79,16 +79,16 @@ export default function DonationsReceived() {
               <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:received.empty')} body={t('donations:received.emptyBody')} action={<Button variant="outline" to="/donate">{t('donations:received.seeCampaigns')}</Button>} />
             ) : (
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="stack-table w-full min-w-[640px] text-sm">
                   <thead><tr className="label-caps text-left"><th className="py-2">{t('donations:mine.date')}</th><th>{t('donations:received.donor')}</th><th>{t('donations:mine.programme')}</th><th>{t('donations:status.type')}</th><th className="text-right">{t('donations:status.amount')}</th></tr></thead>
                   <tbody className="divide-y divide-line">
                     {items.map((d) => (
                       <tr key={d.id}>
-                        <td className="py-2.5">{formatDate(d.confirmed_at)}</td>
-                        <td>{d.donor_name ? <>{d.donor_name}<span className="block text-xs text-muted">{d.donor_email}</span></> : <span className="text-muted">{t('donations:donate.anonymous')}</span>}</td>
-                        <td>{d.program_title || t('landing.generalFund')}</td>
-                        <td>{d.monthly ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
-                        <td className="text-right font-medium">{formatTaka(d.amount)}</td>
+                        <td className="py-2.5" data-label={t('donations:mine.date')}>{formatDate(d.confirmed_at)}</td>
+                        <td data-label={t('donations:received.donor')}>{d.donor_name ? <>{d.donor_name}<span className="block text-xs text-muted">{d.donor_email}</span></> : <span className="text-muted">{t('donations:donate.anonymous')}</span>}</td>
+                        <td data-label={t('donations:mine.programme')}>{d.program_title || t('landing.generalFund')}</td>
+                        <td data-label={t('donations:status.type')}>{d.monthly ? t('donations:checkout.monthly') : t('donations:checkout.oneTime')}</td>
+                        <td className="text-right font-medium" data-label={t('donations:status.amount')}>{formatTaka(d.amount)}</td>
                       </tr>
                     ))}
                   </tbody>

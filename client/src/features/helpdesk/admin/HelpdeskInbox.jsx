@@ -44,7 +44,7 @@ export default function HelpdeskInbox() {
           <Chip active={assignee === 'unassigned'} onClick={() => setAssignee(assignee === 'unassigned' ? '' : 'unassigned')}>{t('helpdesk:inbox.unassigned')}</Chip>
           <span className="mx-1 h-5 w-px bg-line" aria-hidden />
           <Chip active={priority === 'high'} onClick={() => setPriority(priority === 'high' ? '' : 'high')}>{t('helpdesk:inbox.highOnly')}</Chip>
-          <select className="input ml-auto w-auto min-w-[11rem] py-1.5 text-xs" value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('helpdesk:inbox.col.category')}>
+          <select className="input min-h-[36px] py-1.5 text-xs sm:ml-auto sm:w-auto sm:min-w-[11rem]" value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('helpdesk:inbox.col.category')}>
             <option value="">{t('helpdesk:inbox.allCategories')}</option>
             {CATEGORIES.map((x) => <option key={x} value={x}>{t(`helpdesk:category.${x}`)}</option>)}
           </select>
@@ -56,7 +56,7 @@ export default function HelpdeskInbox() {
 
       {!error && !loading && items.length > 0 && (
         <>
-          <Card className="hidden overflow-x-auto md:block">
+          <Card className="hidden overflow-x-auto lg:block">
             <table className="w-full text-sm">
               <thead className="bg-sage-soft/60 text-left text-xs uppercase tracking-wide text-forest/70">
                 <tr>
@@ -88,7 +88,7 @@ export default function HelpdeskInbox() {
               </tbody>
             </table>
           </Card>
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3 lg:hidden">
             {items.map((tk) => (
               <Card key={tk.id} className="p-4">
                 <div className="flex items-start justify-between gap-2">
