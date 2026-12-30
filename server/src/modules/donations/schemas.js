@@ -15,6 +15,8 @@ import { z } from 'zod';
 // donor_phone, provider, ….
 export const orderSchema = z.object({
   program_id: z.coerce.number().int().positive().nullable().optional().default(null),
+  // DRILL 1 (1 of 3): raise the minimum donation from 10 to 50 taka. Swap with the line below. Also change Checkout.jsx (2 lines).
+  // amount: z.number().min(50).max(10_000_000),
   amount: z.number().min(10).max(10_000_000),
   tip_amount: z.number().min(0).max(10_000_000).optional().default(0),
   recurring: z.boolean().optional().default(false),

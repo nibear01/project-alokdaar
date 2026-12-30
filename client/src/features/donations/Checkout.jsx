@@ -103,6 +103,8 @@ export default function Checkout() {
   const pay = async (e) => {
     e.preventDefault();
     const errs = {};
+    // DRILL 1 (2 of 3): minimum donation 50 taka, the error check. Swap with the line below.
+    // if (!effective || effective < 50) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(50) });
     if (!effective || effective < 10) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(10) });
     if (!user && name.trim().length < 2) errs.name = t('donations:checkout.nameRequired');
     if (!user && !/^\S+@\S+\.\S+$/.test(email)) errs.email = t('donations:checkout.emailRequired');
@@ -193,6 +195,7 @@ export default function Checkout() {
               hint={c && effective ? t('donations:checkout.impactHint', { pct: formatNumber(Math.min(share, 999), share < 10 ? 1 : 0) }) : null}>
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold">৳</span>
+                {/* DRILL 1 (3 of 3): minimum donation 50 taka, the input box. In the line below, change min="10" to min="50". */}
                 <Input id="amount" type="number" min="10" inputMode="numeric" className="pl-8 font-display text-lg" value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)} />
                 {recurring && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted">{t('donations:checkout.perMonth')}</span>}
