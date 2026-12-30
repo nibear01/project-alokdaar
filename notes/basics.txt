@@ -1,0 +1,373 @@
+THE BASICS: LANGUAGES IN ALOKDAAR
+
+For the exam on Saturday 2 January 2027. Code is from your project, sometimes shortened. Blocks marked "Example" are made up for teaching.
+
+============================================================
+1. What each language does
+============================================================
+Think of a restaurant. The client is the dining room the customer sees. The server is the kitchen. The database is the store room.
+
+JavaScript = The main language. It runs in both the browser and the server.
+SQL = The language for asking the database to read or save data.
+HTML = What is on the page: headings, buttons, forms.
+CSS = How the page looks: colours, sizes, spacing.
+JSON = A text format for sending data between client and server.
+
+These are tools, not languages. They are written in JavaScript or used with it:
+
+Node.js = Runs JavaScript outside the browser, so it can be a server.
+Express = Connects web addresses to functions on the server.
+zod = Checks that incoming data is valid.
+React = Builds pages from reusable pieces called components.
+Tailwind = Ready-made CSS class names.
+Vite = Runs and builds the client.
+
+File endings: .js is JavaScript. .jsx is JavaScript with HTML-like tags. .sql is SQL. .json is data or settings.
+
+============================================================
+2. JavaScript
+============================================================
+
+--- Variables: names for values ---
+
+    // Example
+    const minimum = 50;     // cannot be reassigned
+    let total = 0;          // can change
+    total = total + 500;    // total is now 500
+
+Use const unless the value must change. // starts a comment, which the computer ignores.
+
+--- Kinds of values ---
+
+    // Example
+    const name = 'Rafi';                      // string (text)
+    const amount = 500;                       // number
+    const paid = false;                       // boolean: true or false
+    const methods = ['bkash', 'nagad'];       // array (a list)
+    const gift = { amount: 500, tip: 20 };    // object (named values)
+
+    methods[0]     // 'bkash' (counting starts at 0)
+    gift.amount    // 500
+
+null means "empty on purpose". undefined means "no value was given".
+
+--- Functions: named steps you can reuse ---
+
+    // Example
+    function add(a, b) {
+      return a + b;
+    }
+    const addShort = (a, b) => a + b;   // same thing, arrow style
+
+    add(2, 3)   // 5
+
+a and b are inputs. return gives the answer back and ends the function.
+
+--- if: make a decision ---
+This is your date rule in disbursements/service.js:
+
+    function assertNotPast(iso, field = 'due_date') {
+      if (iso < todayDhakaIso()) {
+        throw err(`${field} cannot be in the past`,
+          'DUE_DATE_IN_PAST', 400, { [field]: iso });
+      }
+    }
+
+- iso is the date the provider entered, such as '2026-12-30'.
+- field = 'due_date' is a default, used if no field is given.
+- If the date is before today, throw stops the work with an error.
+- ${field} puts a value inside text. It needs backticks, not normal quotes.
+
+--- Symbols you will see often ---
+
+=== and !==   means: is equal to, is not equal to
+=   means: stores a value. It does not compare.
+< > <= >=   means: less, more, "or equal"
+&&   means: and
+||   means: or
+!   means: not
+a ? b : c   means: if a is true use b, otherwise c
+data?.items   means: get items, but don't crash if data is empty
+...student   means: spread: put each item of the list here
+
+--- Working with lists ---
+
+    // Example
+    const amounts = [100, 500, 900];
+    amounts.filter((a) => a >= 500)   // [500, 900]  keep some
+    amounts.map((a) => a * 2)         // [200, 1000, 1800]  change each
+    amounts.length                    // 3
+
+--- async and await: wait for slow work ---
+The database takes time to answer. await waits for it. You can use await inside a function marked async.
+
+    export async function bookmark(user, programId, on) {
+      const program = await repo.programForStudent(user.id, programId);
+      if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
+      if (on) await repo.addBookmark(user.id, programId);
+      else await repo.removeBookmark(user.id, programId);
+      return { program_id: programId, bookmarked: on };
+    }
+
+In plain words: find the programme. If there is none, stop with a 404 error. If on is true, save the bookmark, otherwise remove it. Then send back the result.
+Common mistake: forgetting await. You then get a "promise" instead of the data.
+
+--- import and export: share code between files ---
+
+    import * as service from './service.js';   // bring in everything exported
+    export async function bookmark(...) { }     // let other files use this
+
+--- try, catch, finally: handle errors ---
+try runs the code. catch runs if something failed. finally always runs.
+
+============================================================
+3. The server: Node, Express and zod
+============================================================
+
+--- A route in Express ---
+
+    const student = [authJwt, requireRole('student')];
+
+    router.put('/bookmarks/:programId', ...student, handle(async (req, res) => {
+      res.json(await service.bookmark(req.user, Number(req.params.programId), true));
+    }));
+
+- router.put answers PUT requests at this address.
+- :programId is a blank in the address. In /bookmarks/7 it is 7.
+- authJwt checks that you are logged in. If not: 401.
+- requireRole checks that you are a student. If not: 403.
+- req is what came in. res is what goes back.
+- Number(...) turns the text '7' into the number 7.
+- res.json sends the answer as JSON.
+
+--- Checking input with zod ---
+From donations/schemas.js:
+
+    export const orderSchema = z.object({
+      amount: z.number().min(10).max(10_000_000),
+      recurring: z.boolean().optional().default(false),
+      donor_name: z.string().trim().min(2).max(120).optional(),
+      provider: z.enum(['sslcommerz', 'shurjopay']).optional(),
+    });
+
+- For a number, min(10) means at least 10. For a string, min(2) means at least 2 characters.
+- optional() means it can be left out.
+- enum means only these choices are allowed.
+- trim() removes spaces at both ends.
+
+Many small live changes happen here. To raise the minimum donation to ৳50, change min(10) to min(50). Then change the page too: Checkout.jsx has its own limit of 10 in two places, the error check and the min="10" on the input.
+
+============================================================
+4. SQL and PostgreSQL
+============================================================
+A database holds tables. A table has columns (kinds of data) and rows (the records).
+
+--- Make a table ---
+
+    CREATE TABLE bookmarks (
+      student_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      program_id BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (student_id, program_id)
+    );
+
+- BIGINT is a whole number. TIMESTAMPTZ is a date and time.
+- NOT NULL means it cannot be empty.
+- REFERENCES users(id) is a foreign key: the student must exist in users.
+- ON DELETE CASCADE means if the student is deleted, their bookmarks go too.
+- PRIMARY KEY identifies each row and stops duplicates. Here, a student can save a programme only once.
+
+--- The four main commands ---
+
+    -- Examples
+    SELECT title, status FROM programs WHERE status = 'open';   -- read
+    INSERT INTO bookmarks (student_id, program_id) VALUES (5, 7);  -- add
+    UPDATE programs SET title = 'New name' WHERE id = 7;        -- change
+    DELETE FROM bookmarks WHERE student_id = 5 AND program_id = 7; -- remove
+
+Be careful: UPDATE or DELETE without WHERE affects every row. Your group shares one database, so don't try these on it.
+
+--- JOIN: combine tables ---
+
+    SELECT p.title, u.name AS provider_name
+    FROM bookmarks b
+    JOIN programs p ON p.id = b.program_id
+    JOIN users u ON u.id = p.provider_id
+    WHERE b.student_id = $1
+    ORDER BY b.created_at DESC
+
+- b, p and u are short names for the tables.
+- ON says which rows belong together.
+- JOIN keeps only rows that match. LEFT JOIN keeps all rows from the first table, even without a match.
+- DESC means newest or biggest first. ASC is the opposite.
+
+--- Why $1? ---
+$1 is a blank filled in safely with the first value in the list sent beside the query. We never glue user text into SQL, because someone could type SQL and run it. That attack is called SQL injection.
+
+--- Transactions: all or nothing ---
+
+    BEGIN      start
+    COMMIT     save everything
+    ROLLBACK   undo everything
+
+When a payment is made, several rows change. If one step fails, none should be saved.
+
+============================================================
+5. React and JSX
+============================================================
+A component is a function that returns what to show. Its name starts with a capital letter.
+
+    // Example
+    import { useState } from 'react';
+
+    export default function Counter() {
+      const [count, setCount] = useState(0);
+      return (
+        <button onClick={() => setCount(count + 1)}>
+          Clicked {count} times
+        </button>
+      );
+    }
+
+- State is what the component remembers. useState(0) starts it at 0.
+- Calling setCount changes the state, and React redraws the component.
+- { } inside the tags means "put JavaScript here".
+- onClick runs a function when the button is clicked.
+
+Props are inputs passed to a component. In <Card key={p.id}>, Card is a component. key is a special label that helps React track items in a list.
+
+--- Real pieces from Bookmarks.jsx ---
+
+    const { data, error, loading } = useApi('/discovery/bookmarks');
+    const items = data?.items || [];
+
+Ask the server for bookmarks. Use the list, or an empty list while there is no data. useApi is your project's own helper.
+
+    {!error && loading && <SkeletonRows rows={3} />}
+
+If there is no error and it is loading, show grey placeholder rows.
+
+    {items.map((p) => (
+      <Card key={p.id}>{p.title}</Card>
+    ))}
+
+Draw one card for each programme.
+
+--- Text on the page ---
+t('discovery:bookmarks.title') looks up text in en.json or bn.json. To change those words, edit the JSON files, not the page. Change both languages.
+
+============================================================
+6. HTML and Tailwind CSS
+============================================================
+
+    // Example
+    <div className="flex gap-2 p-4 text-lg font-semibold">
+      <button className="rounded-xl">Apply</button>
+    </div>
+
+div = a box. p is a paragraph, button a button, input a form box.
+className = the JSX word for HTML's class
+flex and gap-2 = put items in a row, with a small gap
+p-4 = space inside the box
+mt-2 = space above the box
+text-lg and font-semibold = larger text, fairly bold
+sm:flex-row = use a row only on screens that are at least "small" size
+
+============================================================
+7. JSON and HTTP
+============================================================
+
+    { "program_id": 7, "bookmarked": true }
+
+JSON looks like a JavaScript object, but names need double quotes and comments are not allowed.
+
+--- Request types ---
+
+GET = read
+POST = create or do something
+PUT / PATCH = set or change
+DELETE = remove
+
+--- Answer codes ---
+
+200 / 201 = worked / created
+400 = the data sent is wrong
+401 = not logged in
+403 = logged in, but not allowed
+404 = not found
+409 = conflicts with what is already there
+500 = the server broke
+
+============================================================
+8. How to read a line you don't know
+============================================================
+
+1. Is it making a name (const), deciding (if), or giving something back (return)?
+2. Find the function being called. It is the word before (.
+3. Look inside the brackets. Those are its inputs.
+4. Read the names. removeBookmark does what it says.
+5. Say the line in one plain sentence.
+
+In the exam: find the place first, make the smallest change, save, then test it on the page.
+
+============================================================
+9. "Why did you use it?" answers
+============================================================
+These are the usual reasons for choosing each one. Say them in your own words. If your group had another reason, use that.
+
+Why JavaScript? = One language for both client and server, so the whole team can read all the code.
+Why Node and Express? = Node runs JavaScript on the server and handles many waiting requests well. Express makes routes short and simple.
+Why PostgreSQL and SQL? = Our data is connected: students, programmes, applications, payments. It supports links between tables, and transactions keep money records correct.
+Why React? = We reuse pieces like cards and buttons, and the page updates without a full reload.
+Why Tailwind? = We style quickly in the same file, and the design stays consistent.
+Why zod? = Users can send wrong or harmful data. zod refuses bad input before it reaches our rules.
+Why check on the server if the page checks too? = Someone can skip the page and send a request directly. The server check is the one that protects us.
+Why separate route, service and repository? = Each has one job, so we know where to make a change.
+
+============================================================
+10. Quiz
+============================================================
+Say your answer out loud before reading the answer.
+
+Q: What is the difference between const and let?
+A: A const name cannot be reassigned. A let name can.
+
+Q: What is the difference between = and ===?
+A: = stores a value. === checks if two values are equal.
+
+Q: What does await do?
+A: It waits for slow work, such as a database answer, before going to the next line.
+
+Q: What does [100, 500, 900].filter((a) => a > 100) give?
+A: [500, 900]
+
+Q: What does z.string().min(3) check?
+A: The text has at least 3 characters.
+
+Q: What does z.number().min(3) check?
+A: The number is 3 or more.
+
+Q: Why do we write $1 in SQL?
+A: To pass the value safely and prevent SQL injection.
+
+Q: Which SQL words undo a transaction, and which save it?
+A: ROLLBACK undoes it. COMMIT saves it.
+
+Q: What happens on the page when you call setCount?
+A: The state changes and React redraws the component.
+
+Q: What is the difference between 401 and 403?
+A: 401: not logged in. 403: logged in, but not allowed.
+
+Q: Where do you change the words on a page?
+A: In en.json and bn.json.
+
+Q: Which layer contains the SQL, and which contains the rules?
+A: Usually the repository has the SQL and the service has the rules. In your records feature, both are inside routes.js.
+
+Try this on paper: write a function isBigDonation(amount) that returns true if the amount is 5,000 or more.
+Show one answer:
+
+    function isBigDonation(amount) {
+      return amount >= 5000;
+    }
