@@ -27,10 +27,16 @@ import ProfileCompletion, { completionItems, completionPercent } from '../compon
 
 
 
+
+
+
 // ============================================================================
 // SMALL PIECES
 // ============================================================================
 function Row({ label, children }) {
+
+
+  // What is shown on the screen.
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
       <dt className="text-muted">{label}</dt>
@@ -41,8 +47,12 @@ function Row({ label, children }) {
 
 
 
+
 // COPY ME: a titled box with an icon and a button.
 function SectionCard({ icon, title, action, children }) {
+
+
+  // What is shown on the screen.
   return (
     <Card className="p-6">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -54,6 +64,9 @@ function SectionCard({ icon, title, action, children }) {
   );
 }
 
+
+
+
 /** "Chrome on Windows" from a user-agent string; good enough for a device list. */
 function deviceName(ua = '') {
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome'
@@ -62,6 +75,9 @@ function deviceName(ua = '') {
     : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : null;
   return [browser, os].filter(Boolean).join(' · ') || null;
 }
+
+
+
 
 
 
@@ -76,37 +92,57 @@ export default function Profile() {
   const location = useLocation();
   const role = user?.role;
   const student = role === 'student';
+
+  // Load the data from the server: GET /api/me/profile
   const sp = useApi(student ? '/me/profile' : null);
+
+  // Load the data from the server: GET /api/me/profile/requests
   const requests = useApi(student ? '/me/profile/requests' : null);
   const [editing, setEditing] = useState(false);
+
+  // Load the data from the server: GET /api/documents
   const docs = useApi(student ? '/documents' : null);
   const provider = role === 'provider';
+
+  // Load the data from the server: GET /api/me/provider-profile
   const org = useApi(provider ? '/me/provider-profile' : null);
   const [editingOrg, setEditingOrg] = useState(false);
   const completion = student && sp.data && docs.data
     ? completionPercent(completionItems({ user, profile: sp.data.profile, docs: docs.data }))
     : provider && org.data ? completionPercent(completionItems({ role, user, profile: org.data.profile })) : null;
+
+
   // Completion checklist links here with ?edit=1 to open the edit dialog straight away.
   useEffect(() => {
     if (new URLSearchParams(location.search).get('edit') !== '1') return;
+
     if (provider && org.data) {
       setEditingOrg(true);
       navigate(location.pathname, { replace: true });
       return;
     }
+
     if (!student || !sp.data || requests.loading || requests.data?.pending) return;
     setEditing(true);
     navigate(location.pathname, { replace: true });
   }, [student, provider, org.data, sp.data, requests.loading, requests.data, location.search, location.pathname, navigate]);
+
+  // Load the data from the server: GET /api/auth/sessions
   const sessions = useApi('/auth/sessions');
+
+
   // Name/phone may have changed since sign-in (an admin approved a request).
   useEffect(() => { refreshUser?.(); }, [refreshUser]);
+  // Remembered while the page is open (changing one redraws it): confirm, busy.
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const p = sp.data?.profile;
 
+
+  // Sends POST /api/auth/logout-all to the server, then loads the list again.
   const signOutEverywhere = async () => {
     setBusy(true);
+
     try {
       await api('/auth/logout-all', { method: 'POST' });
     } finally {
@@ -123,22 +159,28 @@ export default function Profile() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "My profile". */}
       <PageHeader title={t('profile.title')} subtitle={t('profile.subtitle')} />
 
       {/* Identity strip */}
       <Card className="mb-6 flex flex-wrap items-center gap-5 p-6">
         <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-sage text-xl font-semibold text-forest">{initials(user?.name)}</span>
+
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-xl font-semibold">{displayName(user?.name)}</p>
           <p className="truncate text-sm text-muted">{user?.email}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Pill tone="info">{t(`shell.role_${role}`)}</Pill>
+
+            {/* Two versions: the first if `user.email_verified`, otherwise the second. */}
             {user?.email_verified
               ? <Pill tone="good" icon="check">{t('profile.verified')}</Pill>
               : <Pill tone="warn">{t('profile.unverified')}</Pill>}
             {completion === 100 && <Pill tone="good" icon="check">{t('profile.done.complete')}</Pill>}
           </div>
         </div>
+
+        {/* Button "Edit details". Only if `student`. */}
         {student && (
           <Button variant="outline" disabled={!p || Boolean(requests.data?.pending)} onClick={() => setEditing(true)}
             title={requests.data?.pending ? t('profile.req.oneAtATime') : undefined}>
@@ -153,9 +195,11 @@ export default function Profile() {
       )}
       {provider && org.data && <ProfileCompletion className="mb-6" role="provider" user={user} profile={org.data.profile} />}
 
+      {/* The part that shows "English". */}
       <div className="grid gap-6 lg:grid-cols-2">
         {provider && <OrgCard profile={org.data?.profile} loading={org.loading} onEdit={() => setEditingOrg(true)} />}
 
+        {/* Block "Account". */}
         <SectionCard icon="user" title={t('profile.account')}>
           <Row label={t('profile.name')}>{displayName(user?.name)}</Row>
           <Row label={t('profile.email')}>{user?.email}</Row>
@@ -164,8 +208,10 @@ export default function Profile() {
           <Row label={t('profile.memberSince')}>{user?.created_at && formatDate(user.created_at)}</Row>
         </SectionCard>
 
+        {/* Block "Student details". Only if `student`. */}
         {student && (
           <SectionCard icon="graduation" title={t('profile.studentDetails')}>
+            {/* One of these is shown: still loading → the real content. */}
             {sp.loading ? <SkeletonRows rows={5} /> : (
               <>
                 <Row label={t('profile.field.date_of_birth')}>{p?.date_of_birth && formatDate(p.date_of_birth)}</Row>
@@ -188,10 +234,12 @@ export default function Profile() {
           </SectionCard>
         )}
 
+        {/* Block "Signed-in devices". */}
         <SectionCard icon="lock" title={t('profile.devices')}
           action={sessions.data?.sessions?.length > 1 && (
             <Button size="sm" variant="danger-outline" onClick={() => setConfirm(true)}>{t('profile.signOutAll')}</Button>
           )}>
+          {/* One of these is shown: still loading → the real content. */}
           {sessions.loading ? <SkeletonRows rows={3} /> : (sessions.data?.sessions || []).map((s, i) => (
             <div key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span className="min-w-0">
@@ -203,6 +251,7 @@ export default function Profile() {
           ))}
         </SectionCard>
 
+        {/* Block "Notifications". */}
         <SectionCard icon="bell" title={t('profile.notifications')}>
           <p className="py-2 text-sm text-muted">{t('profile.notificationsBody')}</p>
           <div className="pt-2">
@@ -211,16 +260,23 @@ export default function Profile() {
         </SectionCard>
       </div>
 
+      {/* Pop-up window. Open when `editing` is true. Only if `student`. */}
       {student && (
         <EditProfileDialog open={editing} onClose={() => setEditing(false)} profile={p}
           onSaved={() => { requests.reload(); sp.reload(); refreshUser?.(); }} />
       )}
 
+      {/* Pop-up window. Open when `editingOrg` is true. Only if `provider`. */}
       {provider && (
         <EditOrgDialog open={editingOrg} onClose={() => setEditingOrg(false)} profile={org.data?.profile}
           onSaved={() => { org.reload(); refreshUser?.(); }} />
       )}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window: "Sign out of every device?". Open when `confirm` is true. Buttons:
+          "Cancel", "Sign out everywhere". */}
+      {/* Also copy from this page: confirm, setConfirm, busy, signOutEverywhere. */}
       <Dialog open={confirm} onClose={() => setConfirm(false)} icon="alert" tone="bad"
         title={t('profile.signOutAllTitle')}
         footer={(
@@ -231,6 +287,7 @@ export default function Profile() {
         )}>
         {t('profile.signOutAllBody')}
       </Dialog>
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

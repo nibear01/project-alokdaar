@@ -9,21 +9,30 @@ import { localDigits } from './format.js';
 
 
 
+
+
+
 // ============================================================================
 // SORT TERMS BY TIME
 // ============================================================================
 export const SEASONS = ['spring', 'summer', 'fall'];
 
+
+
+
 // "2026-fall" becomes a number (year * 10 + season), so terms can be compared like numbers.
 export function termKey(term) {
   const t = String(term || '');
   const year = Number((t.match(/(\d{4})/) || [])[1] || 0);
+
   const season = /(spring|jan)/i.test(t) ? 1
     : /(summer|may|jun)/i.test(t) ? 2
       : /(fall|autumn|sep)/i.test(t) ? 3
         : /(winter|dec)/i.test(t) ? 4 : 0;
+
   return year * 10 + season;
 }
+
 
 
 
@@ -33,6 +42,9 @@ export function compareTerms(a, b) {
   return termKey(a.term) - termKey(b.term)
     || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 }
+
+
+
 
 
 
@@ -47,10 +59,16 @@ export function splitTerm(term) {
   return { year, season };
 }
 
+
+
+
 const SEASON_NAMES = {
   en: { spring: 'Spring', summer: 'Summer', fall: 'Fall' },
   bn: { spring: 'স্প্রিং', summer: 'সামার', fall: 'ফল' },
 };
+
+
+
 
 /** "2026-spring" → "Spring 2026" / "স্প্রিং ২০২৬". Anything not in that form is shown as typed. */
 export function formatTerm(term) {

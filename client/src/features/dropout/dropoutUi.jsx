@@ -12,10 +12,14 @@ import { formatNumber } from '../../common/lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // SMALL PIECES USED BY BOTH PAGES
 // ============================================================================
 const LEVEL_TONE = { high: 'bad', medium: 'warn', low: 'good' };
+
 
 
 
@@ -25,11 +29,18 @@ export function LevelPill({ level }) {
   return <Pill tone={LEVEL_TONE[level] || 'neutral'} dot>{t(`dropout:level.${level}`)}</Pill>;
 }
 
+
+
+
 export function FactorChips({ factors = [], className }) {
   const { t } = useTranslation();
   if (!factors.length) return <p className={cx('text-xs text-muted', className)}>{t('dropout:factor.none')}</p>;
+
+
+  // What is shown on the screen: one block for every item in `factors`.
   return (
     <div className={cx('flex flex-wrap gap-1.5', className)}>
+      {/* One block for every item in `factors`. */}
       {factors.map((f, i) => (
         <span key={i} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px]">
           {t(`dropout:factor.${f.factor}`, { value: typeof f.value === 'number' ? formatNumber(f.value) : f.value })}
@@ -39,6 +50,9 @@ export function FactorChips({ factors = [], className }) {
     </div>
   );
 }
+
+
+
 
 // Admin and provider use the same pages. This gives the right start of the link for each.
 export function useAreaBase() {

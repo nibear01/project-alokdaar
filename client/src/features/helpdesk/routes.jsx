@@ -12,6 +12,9 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
@@ -22,10 +25,16 @@ const KnowledgeAdmin = lazy(() => import('./admin/KnowledgeAdmin.jsx'));
 
 
 
+
+
+
 // ============================================================================
 // TEXTS AND ROUTES
 // ============================================================================
 registerLocales('helpdesk', en, bn);
+
+
+
 
 export default {
   student: [

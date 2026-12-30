@@ -23,11 +23,15 @@ import { ProgrammeCard } from './shared.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SEARCH PAGE WITH FILTERS
 // ============================================================================
 const PAGE = 12;
 const LEVELS = ['hsc', 'diploma', 'undergraduate'];
+
 
 
 
@@ -38,12 +42,15 @@ export default function FindScholarships() {
   const eligibleId = useId();
   const [view, setView] = useState('grid');
   const urlSearch = params.get('search') || '';
+  // Remembered while the page is open (changing one redraws it): searchText.
   const [searchText, setSearchText] = useState(urlSearch);
   const filterKey = params.toString();
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
   const page = paging.key === filterKey ? paging.page : 1;
   const [pages, setPages] = useState({ key: filterKey, items: [] });
 
+
+  // Runs when the page opens and when urlSearch changes.
   useEffect(() => {
     setSearchText(urlSearch);
   }, [urlSearch]);
@@ -62,10 +69,15 @@ export default function FindScholarships() {
     deadline_within_days: params.get('deadline_within_days') || undefined,
     sort: params.get('sort') || 'deadline',
   };
+
+  // Load the data from the server: GET /api/discovery/programs
   const { data, error, loading, reload } = useApi('/discovery/programs', { ...filters, page, limit: PAGE });
 
+
+  // Runs when the page opens and when data, page, filterKey changes.
   useEffect(() => {
     if (!data?.items || data.page !== page) return;
+
     setPages((prev) => {
       if (page === 1 || prev.key !== filterKey) {
         return { key: filterKey, items: data.items };
@@ -86,24 +98,33 @@ export default function FindScholarships() {
     else next.set(key, String(value));
     setParams(next, { replace: true });
   };
+
+
   const toggleFilter = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === undefined || value === null || value === '' || next.get(key) === String(value)) next.delete(key);
     else next.set(key, String(value));
     setParams(next, { replace: true });
   };
+
+
   const clearAll = () => { setSearchText(''); setParams({}, { replace: true }); };
   const active = (key, value) => params.get(key) === String(value);
   const hasFilters = ['search', 'eligible', 'district', 'provider_id', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
+
 
   const onSearch = (e) => {
     e.preventDefault();
     setParam('search', searchText.trim() || undefined);
   };
 
+
   const items = pages.key === filterKey ? pages.items : [];
   // Keep the last provider list while a new page loads so the dropdown doesn't flicker.
   const [providers, setProviders] = useState([]);
+
+
+  // Runs when the page opens and when data changes.
   useEffect(() => { if (data?.providers) setProviders(data.providers); }, [data]);
 
 
@@ -113,16 +134,20 @@ export default function FindScholarships() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Find scholarships". */}
       <PageHeader
         title={t('discovery:find.title')}
         subtitle={data ? t('discovery:find.subtitle', { total: formatNumber(data.total), match: formatNumber(data.matching_profile) }) : ' '}
         actions={(
           <>
+            {/* Dropdown "Sort": its value is kept in `filters.sort`. */}
             <Select aria-label={t('discovery:find.sort')} value={filters.sort} onChange={(e) => setParam('sort', e.target.value === 'deadline' ? undefined : e.target.value)} className="w-auto rounded-full py-1.5 text-xs">
               <option value="deadline">{t('discovery:find.sortDeadline')}</option>
               <option value="amount">{t('discovery:find.sortAmount')}</option>
               <option value="newest">{t('discovery:find.sortNewest')}</option>
             </Select>
+
+            {/* Tabs: the chosen one is kept in `view`. */}
             <SegmentedControl
               value={view}
               onChange={setView}
@@ -141,10 +166,15 @@ export default function FindScholarships() {
         )}
       />
 
+      {/* Form. Sending it runs onSearch(). */}
       <form onSubmit={onSearch} className="mb-4 max-w-lg">
         <SearchInput value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder={t('discovery:find.searchPlaceholder')} aria-label={t('discovery:find.searchPlaceholder')} />
       </form>
 
+
+
+      {/* COPY ME (filters): Filter buttons: "…+", "Closing in 30 days", and a dropdown. */}
+      {/* Also copy from this page: active, setParam, eligibleId, toggleFilter, filters, providers. */}
       <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-control/40 bg-surface px-3 py-1.5">
           <Switch
@@ -158,6 +188,8 @@ export default function FindScholarships() {
         </div>
 
         <label className="sr-only" htmlFor="district-filter">{t('discovery:find.district')}</label>
+
+        {/* Dropdown. */}
         <select
           id="district-filter"
           value={filters.district || ''}
@@ -165,10 +197,13 @@ export default function FindScholarships() {
           className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.district ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyDistrict')}</option>
+
+          {/* One option for every item in `DISTRICTS`. */}
           {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
         </select>
 
         <label className="sr-only" htmlFor="provider-filter">{t('discovery:find.provider')}</label>
+
         <select
           id="provider-filter"
           value={filters.provider_id || ''}
@@ -176,10 +211,13 @@ export default function FindScholarships() {
           className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.provider_id ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyProvider')}</option>
+
+          {/* One option for every item in `providers`. */}
           {providers.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatNumber(p.open_programs)})</option>)}
         </select>
 
         <label className="sr-only" htmlFor="level-filter">{t('discovery:records.level')}</label>
+
         <select
           id="level-filter"
           value={filters.education_level || ''}
@@ -187,13 +225,17 @@ export default function FindScholarships() {
           className={cx('min-h-[36px] w-full min-w-0 rounded-full border sm:w-auto px-3 py-1.5 text-xs font-medium', filters.education_level ? 'border-leaf/40 bg-sage-soft' : 'border-control/60 bg-surface')}
         >
           <option value="">{t('discovery:find.anyLevel')}</option>
+
+          {/* One option for every item in `LEVELS`. */}
           {LEVELS.map((lvl) => <option key={lvl} value={lvl}>{t(`discovery:level.${lvl}`)}</option>)}
         </select>
 
         <Chip className="justify-center" active={active('min_amount', 10000)} onClick={() => toggleFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
         <Chip className="justify-center" active={active('deadline_within_days', 30)} onClick={() => toggleFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
       </div>
+      {/* END OF COPY (filters) */}
 
+      {/* Filter buttons: "Eligible for me", "…+", "Closing in 30 days", "Clear all". Only if `hasFilters`. */}
       {hasFilters && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
           {filters.search && <Chip active onClick={() => { setSearchText(''); setParam('search', undefined); }}>{filters.search} <Icon name="x" className="h-3 w-3" /></Chip>}
@@ -207,6 +249,7 @@ export default function FindScholarships() {
         </div>
       )}
 
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && !loading && data && items.length === 0 && (
         <EmptyState
@@ -215,11 +258,15 @@ export default function FindScholarships() {
           action={<Button variant="outline" onClick={clearAll}>{t('discovery:find.resetFilters')}</Button>}
         />
       )}
+
+      {/* Still loading: show grey placeholders. */}
       {!error && (items.length > 0 || loading) && (
         <SkeletonHandoff loading={loading && items.length === 0} skeleton={<SkeletonCards count={6} variant="scholarship" />}>
           <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
             {items.map((p) => <ProgrammeCard key={p.id} program={p} view={view} />)}
           </div>
+
+          {/* Button "Show more (… of …)". Only if `data && data.total > items.length`. */}
           {data && data.total > items.length && (
             <div className="mt-8 text-center">
               <Button variant="outline" loading={loading} onClick={() => setPaging({ key: filterKey, page: page + 1 })}>

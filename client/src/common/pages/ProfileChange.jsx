@@ -16,6 +16,9 @@ import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../lib/districts.js'
 
 
 
+
+
+
 // ============================================================================
 // FIELDS THAT CAN BE CHANGED
 // ============================================================================
@@ -23,6 +26,9 @@ export const FIELDS = [
   'name', 'phone', 'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number',
   'district', 'upazila', 'education_level', 'institution',
 ];
+
+
+
 
 /** Human-readable value for a profile field. */
 // Changes a stored value into the text the user reads (date, district name, level).
@@ -37,6 +43,9 @@ export function fieldValue(t, lang, field, value) {
 
 
 
+
+
+
 // ============================================================================
 // SHOW OLD AND NEW VALUES
 // COPY ME: a before / after list.
@@ -44,8 +53,12 @@ export function fieldValue(t, lang, field, value) {
 /** Old → new list used on the pending card and in the admin queue. */
 export function ChangeList({ changes, previous, className }) {
   const { t, i18n } = useTranslation();
+
+
+  // What is shown on the screen: one block for every item in `Object.keys(changes`.
   return (
     <dl className={className}>
+      {/* One block for every item in `Object.keys(changes`. */}
       {Object.keys(changes).map((f) => (
         <div key={f} className="flex flex-wrap items-baseline gap-x-2 py-1 text-sm">
           <dt className="w-28 shrink-0 text-muted">{t(`profile.field.${f}`)}</dt>
@@ -62,6 +75,9 @@ export function ChangeList({ changes, previous, className }) {
 
 
 
+
+
+
 // ============================================================================
 // STATUS OF MY REQUEST
 // ============================================================================
@@ -74,8 +90,11 @@ export function RequestStatus({ data, onChanged }) {
   const last = !pending && data?.requests?.find((r) => r.status === 'approved' || r.status === 'rejected');
   const recent = last && Date.now() - new Date(last.decided_at).getTime() < 14 * 864e5;
 
+
+  // Sends DELETE /api/me/profile/requests/{id} to the server.
   const cancel = async () => {
     setBusy(true);
+
     try {
       await api(`/me/profile/requests/${pending.id}`, { method: 'DELETE' });
       toast(t('profile.req.cancelled'));
@@ -87,7 +106,12 @@ export function RequestStatus({ data, onChanged }) {
     }
   };
 
+
+  // A request is waiting for the admin: show what was asked and a cancel button.
   if (pending) {
+
+
+    // What is shown on the screen.
     return (
       <Banner tone="warn" icon="clock" className="mb-6" title={t('profile.req.pendingTitle', { date: formatDate(pending.created_at) })}
         action={<Button size="sm" variant="outline" loading={busy} onClick={cancel}>{t('profile.req.cancel')}</Button>}>
@@ -96,10 +120,16 @@ export function RequestStatus({ data, onChanged }) {
       </Banner>
     );
   }
+
+  // The last request was accepted, or (below) refused with the reason.
   if (recent && last.status === 'approved') {
     return <Banner tone="good" icon="check" className="mb-6" title={t('profile.req.approvedTitle')}>{t('profile.req.approvedBody', { date: formatDate(last.decided_at) })}</Banner>;
   }
+
   if (recent && last.status === 'rejected') {
+
+
+    // What is shown on the screen.
     return (
       <Banner tone="bad" icon="alert" className="mb-6" title={t('profile.req.rejectedTitle')}>
         {last.review_note && <p>“{last.review_note}”</p>}
@@ -107,8 +137,12 @@ export function RequestStatus({ data, onChanged }) {
       </Banner>
     );
   }
+
   return null;
 }
+
+
+
 
 
 
@@ -120,11 +154,14 @@ export function RequestStatus({ data, onChanged }) {
 export function EditProfileDialog({ open, onClose, profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  // Remembered while the page is open (changing one redraws it): form, reason, busy, failure.
   const [form, setForm] = useState({});
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
 
+
+  // Runs when the page opens and when open, profile changes.
   useEffect(() => {
     if (!open) return;
     setForm(Object.fromEntries(FIELDS.map((f) => [f, profile?.[f] || ''])));
@@ -133,23 +170,33 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
   }, [open, profile]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+
   const normalizeField = (f, raw) => {
     const trimmed = (raw || '').trim();
     return f === 'id_number' ? trimmed.replace(/\s+/g, '') : trimmed;
   };
+
+
   const changed = FIELDS.filter((f) => normalizeField(f, form[f]) !== normalizeField(f, profile?.[f]));
   const needsReview = changed.filter((f) => profile?.[f]);
 
+
+  // Sends POST /api/me/profile/requests to the server.
   const submit = async (e) => {
     e.preventDefault();
     if (!changed.length) { onClose(); return; }
     setBusy(true);
     setFailure(null);
+
+    // Try it; if the server refuses, show the message.
     try {
+      // Send only the fields that were really changed.
       const body = Object.fromEntries(changed.map((f) => {
         const val = normalizeField(f, form[f]);
         return [f, f === 'id_kind' && val === '' ? null : val];
       }));
+
       if (reason.trim()) body.reason = reason.trim();
       const res = await api('/me/profile/requests', { method: 'POST', body });
       toast(res.request ? t('profile.req.sent') : t('profile.req.saved'));
@@ -162,6 +209,8 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
     }
   };
 
+
+  // One form field with its label and a hint. Used for every field below.
   const field = (f, control) => (
     <Field label={t(`profile.field.${f}`)} htmlFor={`pe-${f}`}
       hint={changed.includes(f) ? (profile?.[f] ? t('profile.req.willReview') : t('profile.req.willSave')) : null}>
@@ -180,12 +229,20 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
         <>
           <Button variant="outline" onClick={onClose}>{t('actions.cancel')}</Button>
           <Button type="submit" form="profile-edit" loading={busy} disabled={!changed.length}>
+            {/* Two versions: the first if `needsReview.length`, otherwise the second. */}
             {needsReview.length ? t('profile.req.send') : t('actions.save')}
           </Button>
         </>
       )}>
+
+
+
+      {/* COPY ME (form): Form. Fields: "Why the change? (optional)". Sending it runs submit(). */}
+      {/* Also copy from this page: submit, failure, field, form, set, needsReview, reason, setReason. */}
       <form id="profile-edit" onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted">{t('profile.req.intro')}</p>
+
+        {/* Message box. */}
         {failure && (
           <Banner title={failure.message}>
             {failure.details && typeof failure.details === 'object' && (
@@ -193,6 +250,7 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
                 {Object.entries(failure.details).flatMap(([k, msgs]) =>
                   (Array.isArray(msgs) ? msgs : [msgs]).filter(Boolean).map((m, i) => (
                     <li key={`${k}-${i}`}>
+                      {/* Two versions: the first if `FIELDS.includes(k`, otherwise the second. */}
                       {FIELDS.includes(k) ? `${t(`profile.field.${k}`)}: ` : ''}{String(m)}
                     </li>
                   )),
@@ -201,6 +259,7 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
             )}
           </Banner>
         )}
+
         <div className="grid gap-4 sm:grid-cols-2">
           {field('name', <Input id="pe-name" value={form.name || ''} onChange={set('name')} required minLength={2} />)}
           {field('phone', <Input id="pe-phone" type="tel" value={form.phone || ''} onChange={set('phone')} />)}
@@ -218,6 +277,8 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
           {field('district', (
             <Select id="pe-district" value={form.district || ''} onChange={set('district')}>
               <option value="">—</option>
+
+              {/* One option for every item in `DISTRICTS`. */}
               {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
             </Select>
           ))}
@@ -225,17 +286,22 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
           {field('education_level', (
             <Select id="pe-education_level" value={form.education_level || ''} onChange={set('education_level')}>
               <option value="">—</option>
+
+              {/* One option for every item in `EDUCATION_LEVELS`. */}
               {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{t(`discovery:level.${l}`)}</option>)}
             </Select>
           ))}
           {field('institution', <Input id="pe-institution" value={form.institution || ''} onChange={set('institution')} />)}
         </div>
+
+        {/* Field "Why the change? (optional)". Only if `needsReview.length > 0`. */}
         {needsReview.length > 0 && (
           <Field label={t('profile.req.reason')} htmlFor="pe-reason" hint={t('profile.req.reasonHint')}>
             <Textarea id="pe-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
         )}
       </form>
+      {/* END OF COPY (form) */}
     </Dialog>
   );
 }

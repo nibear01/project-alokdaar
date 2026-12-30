@@ -8,6 +8,9 @@
 -- DONATION STATUSES
 -- ============================================================================
 CREATE TYPE donation_status AS ENUM ('pending', 'confirmed', 'failed', 'cancelled');
+
+
+-- New type recurring_status: only these values are allowed.
 CREATE TYPE recurring_status AS ENUM ('active', 'paused', 'cancelled');
 
 
@@ -53,6 +56,9 @@ CREATE TABLE donations (
 -- INDEXES
 -- ============================================================================
 CREATE INDEX idx_donations_donor ON donations (donor_id, created_at DESC);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_donations_program ON donations (program_id, status);
 CREATE INDEX idx_donations_status_time ON donations (status, created_at DESC);
 

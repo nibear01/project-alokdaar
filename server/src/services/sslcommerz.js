@@ -7,6 +7,9 @@
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS FROM .ENV
 // ============================================================================
@@ -15,12 +18,18 @@ export function isConfigured() {
   return Boolean(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWORD);
 }
 
+
+
+
 // Sandbox (test, no real money) unless it is switched off on purpose.
 function baseUrl() {
   return process.env.SSLCOMMERZ_SANDBOX === 'false'
     ? 'https://securepay.sslcommerz.com'
     : 'https://sandbox.sslcommerz.com';
 }
+
+
+
 
 
 
@@ -33,6 +42,7 @@ function baseUrl() {
 // Called by createOrder() in donations/service.js. Card details never reach our server.
 export async function createSession({ tranId, total, donorName, donorEmail, donorPhone, purpose }) {
   const app = process.env.APP_URL || 'http://localhost:4000';
+
   const body = new URLSearchParams({
     store_id: process.env.SSLCOMMERZ_STORE_ID,
     store_passwd: process.env.SSLCOMMERZ_STORE_PASSWORD,
@@ -56,20 +66,27 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
     shipping_method: 'NO',
     num_of_item: '1',
   });
+
   // AbortSignal.timeout: give up after 15 seconds, so the donor is not left waiting forever.
   const res = await fetch(`${baseUrl()}/gwprocess/v4/api.php`, {
     method: 'POST',
     body,
     signal: AbortSignal.timeout(15_000),
   });
+
+  // Checks. The function stops here with an error if one fails: SUCCESS.
   if (!res.ok) throw new Error(`SSLCommerz HTTP ${res.status}`);
   const json = await res.json();
+
   // SSLCommerz can answer HTTP 200 and still say it failed, so the content is checked too.
   if (json.status !== 'SUCCESS' || !json.GatewayPageURL) {
     throw new Error(json.failedreason || 'SSLCommerz session failed');
   }
   return { gatewayUrl: json.GatewayPageURL, raw: json };
 }
+
+
+
 
 
 
@@ -87,9 +104,14 @@ export async function validateIpn(valId) {
   url.searchParams.set('store_passwd', process.env.SSLCOMMERZ_STORE_PASSWORD);
   url.searchParams.set('format', 'json');
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`SSLCommerz validator HTTP ${res.status}`);
   return res.json();
 }
+
+
+
 
 /**
  * Server-to-server lookup of a transaction by our tran_id (SSLCommerz "Transaction
@@ -103,6 +125,8 @@ export async function queryByTranId(tranId) {
   url.searchParams.set('store_passwd', process.env.SSLCOMMERZ_STORE_PASSWORD);
   url.searchParams.set('format', 'json');
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`SSLCommerz transaction query HTTP ${res.status}`);
   const body = await res.json();
   return Array.isArray(body.element) ? body.element : [];

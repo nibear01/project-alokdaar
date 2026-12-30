@@ -19,12 +19,19 @@ import { restoreSession } from './restoreSession.js';
 
 
 
+
+
+
 // ============================================================================
 // LOGIN STATE FOR THE WHOLE APP
 // ============================================================================
 const AuthContext = createContext(null);
 
+
+
+
 export function AuthProvider({ children }) {
+  // Remembered while the page is open (changing one redraws it): user, booting, sessionUnavailable.
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(true);
   // The server couldn't be reached, so we don't know yet whether they are signed in.
@@ -49,11 +56,14 @@ export function AuthProvider({ children }) {
     setBooting(false);
   }, []);
 
+
+  // Runs when the page opens and when retrySession changes.
   useEffect(() => {
     setSessionExpiredHandler(() => setUser(null));
     setUserChangedHandler((nextUser) => setUser(nextUser));
     retrySession();
   }, [retrySession]);
+
 
   // Back online: try again without waiting for a click.
   useEffect(() => {
@@ -87,12 +97,17 @@ export function AuthProvider({ children }) {
     try { const data = await api('/auth/me'); if (data?.user) setUser(data.user); } catch { /* keep current */ }
   }, []);
 
+  // Calculated again only when user, booting, sessionUnavailable, retrySession, login, logout, … changes.
   const value = useMemo(
     () => ({ user, booting, sessionUnavailable, retrySession, login, logout, refreshUser }),
     [user, booting, sessionUnavailable, retrySession, login, logout, refreshUser],
   );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
+
+
+
 
 
 
@@ -102,9 +117,14 @@ export function AuthProvider({ children }) {
 // ============================================================================
 export function useAuth() {
   const ctx = useContext(AuthContext);
+
+  // Check first: stop with an error if this is wrong.
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
 }
+
+
+
 
 
 

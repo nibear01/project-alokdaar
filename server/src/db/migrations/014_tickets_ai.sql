@@ -6,6 +6,9 @@
 -- TICKET STATUS AND PRIORITY
 -- ============================================================================
 CREATE TYPE ticket_status AS ENUM ('open', 'in_progress', 'resolved', 'closed');
+
+
+-- New type ticket_priority: only these values are allowed.
 CREATE TYPE ticket_priority AS ENUM ('low', 'normal', 'high');
 
 
@@ -38,6 +41,9 @@ CREATE TABLE tickets (
 -- INDEXES
 -- ============================================================================
 CREATE INDEX idx_tickets_inbox ON tickets (status, priority, created_at);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_tickets_user ON tickets (user_id, created_at DESC);
 
 

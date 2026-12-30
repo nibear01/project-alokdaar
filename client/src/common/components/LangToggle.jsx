@@ -8,18 +8,26 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // BANGLA / ENGLISH BUTTONS
 // ============================================================================
 export default function LangToggle({ className, dark = false }) {
   const { i18n, t } = useTranslation();
   const isBn = i18n.language === 'bn';
+
+
   const btnCls = (active) => cx(
     'min-h-[32px] rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
     active
       ? (dark ? 'bg-amber text-forest font-semibold' : 'bg-forest text-white font-semibold')
       : (dark ? 'text-white/80 hover:text-white' : 'text-muted hover:text-forest'),
   );
+
+
+  // What is shown on the screen.
   return (
     <div
       role="group"

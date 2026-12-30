@@ -3,20 +3,32 @@ import crypto from 'crypto';
 
 
 
+
+
+
 // ============================================================================
 // PASSWORDS
 // ============================================================================
 // bcrypt is slow on purpose. That makes guessing stolen passwords very expensive.
 const BCRYPT_ROUNDS = 12;
 
+
+
+
 export async function hashPassword(password) {
   return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
+
+
+
 
 export async function verifyPassword(password, hash) {
   if (!hash) return false;
   return bcrypt.compare(password, hash);
 }
+
+
+
 
 
 
@@ -31,11 +43,15 @@ export function hashOtp(otp) {
 
 
 
+
 // COPY ME: any random 6-digit code.
 export function generateOtp() {
   // 6-digit numeric OTP
   return crypto.randomInt(100000, 1000000).toString();
 }
+
+
+
 
 
 
@@ -46,6 +62,9 @@ export function generateOtp() {
 export function generateRefreshToken() {
   return crypto.randomBytes(48).toString('base64url');
 }
+
+
+
 
 // Only the hash is saved, so somebody who reads the database cannot use the token.
 export function hashToken(token) {

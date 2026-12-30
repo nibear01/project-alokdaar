@@ -8,6 +8,9 @@ import * as gemini from '../services/gemini.js';
 
 
 
+
+
+
 // ============================================================================
 // IS THERE AN API KEY?
 // ============================================================================
@@ -16,6 +19,9 @@ if (!gemini.isConfigured()) {
   console.log('Get a key at https://aistudio.google.com/apikey and put it in server/.env (and on Render).');
   process.exit(1);
 }
+
+
+
 
 
 

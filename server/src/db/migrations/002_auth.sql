@@ -35,5 +35,8 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_user
   ON auth_sessions (user_id) WHERE revoked_at IS NULL;
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_hash
   ON auth_sessions (refresh_token_hash);

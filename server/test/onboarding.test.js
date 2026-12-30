@@ -4,10 +4,14 @@ import { onboardingSchema } from '../src/modules/profiles/onboarding.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const ok = (body) => onboardingSchema.safeParse(body);
+
 
 
 
@@ -25,6 +29,9 @@ test('setup accepts the wizard payload and lower-cases the level', () => {
   assert.equal(r.data.education_level, 'undergraduate');
 });
 
+
+
+
 test('setup rejects a missing name, a future birth date, a bad ID number and an unknown level', () => {
   assert.equal(ok({}).success, false);
   const r = ok({ name: 'N J', date_of_birth: '2999-01-01', id_number: '12ab', education_level: 'phd-ish' });
@@ -32,6 +39,9 @@ test('setup rejects a missing name, a future birth date, a bad ID number and an 
   const errs = r.error.flatten().fieldErrors;
   assert.ok(errs.date_of_birth && errs.id_number && errs.education_level);
 });
+
+
+
 
 test('optional fields may be left empty', () => {
   assert.equal(ok({ name: 'Nusrat Jahan', date_of_birth: '', id_number: '' }).success, true);

@@ -48,15 +48,29 @@ import disbursements from '../features/disbursements/routes.jsx'; // FR-M3-01 Ra
 
 
 
+
+
+
 // ============================================================================
 // FEATURE LIST
 // COPY ME: a new feature folder: import its routes.jsx at the top and add the name to this list.
 // ============================================================================
 const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout, analytics, disbursements];
+
+
+
+
 // Takes one area (for example 'student') out of every feature and joins them into one list.
 const collect = (area) => FEATURES.flatMap((m) => m[area] || []);
+
+
+
+
 // Turns that list into <Route> elements.
 const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />);
+
+
+
 
 
 
@@ -65,8 +79,12 @@ const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} el
 // ============================================================================
 // <Suspense> shows a spinner while the code of a page is still downloading.
 export default function AppRoutes() {
+
+
+  // What is shown on the screen.
   return (
     <Suspense fallback={<FullPageSpinner />}>
+    {/* Routes (its own component). */}
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<Landing extraSections={collect('landingSections')} />} />
@@ -78,6 +96,7 @@ export default function AppRoutes() {
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
 
+      {/* Pages for students only. mount(collect('student')) adds the student pages of every feature. */}
       <Route element={<RequireRole roles={['student']} />}>
         <Route path="/student" element={<AppShell role="student" />}>
           <Route index element={<Dashboard />} />
@@ -88,6 +107,7 @@ export default function AppRoutes() {
         {mount(collect('studentBare'))}
       </Route>
 
+      {/* Pages for providers only. */}
       <Route element={<RequireRole roles={['provider']} />}>
         <Route path="/provider" element={<AppShell role="provider" />}>
           <Route index element={<Dashboard />} />
@@ -96,6 +116,7 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
+      {/* Pages for donors only. */}
       <Route element={<RequireRole roles={['donor']} />}>
         <Route path="/donor" element={<AppShell role="donor" />}>
           <Route index element={<Navigate to="donations" replace />} />
@@ -104,6 +125,7 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
+      {/* Pages for admins only. */}
       <Route element={<RequireRole roles={['admin']} />}>
         <Route path="/admin" element={<AppShell role="admin" />}>
           <Route index element={<Dashboard />} />
@@ -113,6 +135,7 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
+      {/* Any other address: "page not found". */}
       <Route path="*" element={<NotFound />} />
     </Routes>
     </Suspense>

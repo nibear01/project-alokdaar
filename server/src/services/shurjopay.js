@@ -15,15 +15,24 @@
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS FROM .ENV
 // ============================================================================
 const TIMEOUT_MS = 15_000;
 
+
+
+
 // true only if both keys are in the .env file, same as in sslcommerz.js.
 export function isConfigured() {
   return Boolean(process.env.SHURJOPAY_USERNAME && process.env.SHURJOPAY_PASSWORD);
 }
+
+
+
 
 // Sandbox (test, no real money) unless it is switched off on purpose.
 function baseUrl() {
@@ -32,13 +41,22 @@ function baseUrl() {
     : 'https://sandbox.shurjopayment.com';
 }
 
+
+
+
 // Every ShurjoPay shop has its own prefix. NOK is the one of the public test shop.
 function prefix() {
   return process.env.SHURJOPAY_PREFIX || 'NOK';
 }
 
+
+
+
 // Tokens live 15 minutes; reuse one until shortly before it expires.
 let cached = null;
+
+
+
 
 
 
@@ -51,12 +69,14 @@ export function clearTokenCache() {
 
 
 
+
 // COPY ME: any API that needs a login token first: keep it until it expires.
 // ShurjoPay needs a token before every request. We keep it in memory and use it again.
 // + 60_000 = get a new one a minute early, so it does not expire in the middle of a payment.
 async function token(force = false) {
   if (!force && cached && cached.expiresAt > Date.now() + 60_000) return cached;
   cached = null;
+
   const res = await fetch(`${baseUrl()}/api/get_token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -66,17 +86,24 @@ async function token(force = false) {
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`ShurjoPay token HTTP ${res.status}`);
   const json = await res.json();
   if (!json.token) throw new Error(json.message || 'ShurjoPay token request failed');
+
   cached = {
     token: json.token,
     storeId: json.store_id,
     executeUrl: json.execute_url || `${baseUrl()}/api/secret-pay`,
     expiresAt: Date.now() + Number(json.expires_in || 900) * 1000,
   };
+
   return cached;
 }
+
+
+
 
 /** Run an authenticated ShurjoPay request; on HTTP 401 refresh the cached token once. */
 // requestFn is a function we receive and call here. This way the retry is written once
@@ -84,13 +111,18 @@ async function token(force = false) {
 async function withAuth(requestFn) {
   let t = await token(false);
   let res = await requestFn(t);
+
   if (res.status === 401) {
     cached = null;
     t = await token(true);
     res = await requestFn(t);
   }
+
   return res;
 }
+
+
+
 
 
 
@@ -102,6 +134,9 @@ export function returnUrl() {
   const app = process.env.APP_URL || 'http://localhost:4000';
   return process.env.SHURJOPAY_RETURN_URL || `${app}/api/donations/shurjopay/return`;
 }
+
+
+
 
 /**
  * Create a hosted-checkout payment → { gatewayUrl, spOrderId }.
@@ -132,6 +167,8 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   }));
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`ShurjoPay HTTP ${res.status}`);
   const json = await res.json();
   if (!json.checkout_url || !json.sp_order_id) {
@@ -139,6 +176,9 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
   }
   return { gatewayUrl: json.checkout_url, spOrderId: json.sp_order_id, raw: json };
 }
+
+
+
 
 
 
@@ -156,11 +196,17 @@ export async function verify(spOrderId) {
     body: JSON.stringify({ order_id: spOrderId }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   }));
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`ShurjoPay verification HTTP ${res.status}`);
   const json = await res.json();
+
   // The answer is a list with one record. An error comes as an object, and then we return null.
   return Array.isArray(json) ? json[0] || null : null;
 }
+
+
+
 
 /**
  * Map a verification record to our outcome.

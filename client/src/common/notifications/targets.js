@@ -8,11 +8,15 @@
 
 
 
+
+
+
 // ============================================================================
 // WHICH PAGE AND WHICH ICON BELONGS TO A NOTIFICATION
 // ============================================================================
 // "application_approved:42" is the kind plus an id. This takes the 42 out of it.
 const idFrom = (kind, index = 1) => String(kind || '').split(':')[index] || null;
+
 
 
 
@@ -61,15 +65,21 @@ export function notificationTarget(n, role = 'student') {
   if (name.startsWith('donation_')) return '/student/donations';
   if (name.startsWith('dropout_')) return '/student/scholarships';
   if (name.startsWith('interview') || n.interview_id) return '/student/interviews';
+
   // payments, schedule changes and corrections → the scholar's payments page (FR-M3-01)
   if (name.startsWith('installment') || name.startsWith('disbursement_')) return '/student/payments';
   if (n.application_id) return `/student/applications/${n.application_id}`;
   return null;
 }
 
+
+
+
 /** Icon name (common/components/Icon.jsx) + tone for a notification kind. */
 export function notificationLook(kind) {
   const k = String(kind || '').split(':')[0];
+
+  // Icon and colour for one exact kind of notification. A new kind: add one line here.
   const exact = {
     application_shortlisted: { icon: 'star', tone: 'good' },
     application_submitted: { icon: 'clipboard', tone: 'info' },
@@ -88,6 +98,8 @@ export function notificationLook(kind) {
     program_auto_closed: { icon: 'lock', tone: 'warn' },
     interview_rescheduled: { icon: 'calendar', tone: 'warn' },
   };
+
+  // Not in the list: use the first word of the kind (document_, ticket_, ...).
   if (exact[k]) return exact[k];
   if (k === 'application_approved' || k === 'waitlist_promoted') return { icon: 'check', tone: 'good' };
   if (k === 'renewal_hold' || k === 'renewal_hold_student' || k === 'renewal_on_hold') return { icon: 'clock', tone: 'bad' };

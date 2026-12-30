@@ -22,6 +22,9 @@ import benchNotes from '../../../assets/photos/bench-notes.webp';
 
 
 
+
+
+
 // ============================================================================
 // LICENCES AND PHOTOGRAPHERS
 // ============================================================================
@@ -32,14 +35,24 @@ const LICENCES = {
   bysa2: ['CC BY-SA 2.0', 'https://creativecommons.org/licenses/by-sa/2.0/'],
   bysa4: ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'],
 };
+
+
+
+
 const DFID = 'DFID (UK)';
 const AUSAID = 'Conor Ashleigh / AusAID';
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
+
+
+
 
 // Builds one photo object. Every list below uses it.
 const photo = (id, src, w, h, author, licence, source, focus = 'center') => ({
   id, src, w, h, author, licence: LICENCES[licence][0], licenceUrl: LICENCES[licence][1], source, focus,
 });
+
+
+
 
 
 
@@ -55,6 +68,9 @@ export const HERO_PHOTOS = [
   photo('teachers', teachers, 1280, 853, DFID, 'by2', `${COMMONS}Cool_for_school_(26915881535).jpg`, '15% center'),
 ];
 
+
+
+
 export const WALL_PHOTOS = [
   photo('shoes', shoes, 1200, 800, AUSAID, 'by4', `${COMMONS}Each_morning_at_BRAC_schools_throughout_Bangladesh_children_create_a_circle_with_their_shoes_before_entering_the_classroom._(10693841406).jpg`),
   photo('swapna', swapna, 1024, 683, DFID, 'by2', 'https://www.flickr.com/photos/14214150@N02/20574262260'),
@@ -64,6 +80,9 @@ export const WALL_PHOTOS = [
   photo('rangamati', rangamati, 1024, 683, DFID, 'bysa2', 'https://www.flickr.com/photos/14214150@N02/8405276063'),
   photo('parade', parade, 1200, 800, 'Sajidhasan2003', 'bysa4', `${COMMONS}Parade_of_school_girls_in_Bangladeah.jpg`),
 ];
+
+
+
 
 /** Campaign card headers: objects only, so nobody pictured is taken for that campaign's student. */
 export const CARD_PHOTOS = [

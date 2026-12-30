@@ -20,12 +20,23 @@ import { applyFields, currentProfile, identitySchema, splitChanges } from './cha
 
 
 
+
+
+
 // ============================================================================
 // FORM RULES
 // ============================================================================
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
+
+
+
+
 const text = (min, max) => z.string().trim().min(min).max(max);
 
+
+
+
+// Must be sent: name. May be left out: district, upazila, education_level, institution.
 export const onboardingSchema = z.object({
   name: text(2, 120),
   ...identitySchema,
@@ -35,6 +46,9 @@ export const onboardingSchema = z.object({
     .refine((v) => LEVELS.includes(v), `Use one of: ${LEVELS.join(', ')}`).nullable().optional(),
   institution: text(2, 200).nullable().optional(),
 });
+
+
+
 
 
 
@@ -51,6 +65,11 @@ function fail(status, code, message, details) {
   return e;
 }
 
+
+
+
+// Database: adds rows to profile_change_requests, student_profiles; reads users, student_profiles, applications,
+// profile_change_requests.
 export async function runOnboarding(userId, rawBody, deps = {}) {
   const parsed = onboardingSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -66,14 +85,19 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
 
   const client = await acquireClient();
   let request = null;
+
   try {
+    // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
+
     // Lock the user row first so first-time onboarding (when student_profiles
     // does not exist yet) is still serialized against concurrent requests (#37).
     await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
     const { rows: done } = await client.query(
       'SELECT onboarded_at FROM student_profiles WHERE user_id = $1 FOR UPDATE', [userId],
     );
+
+    // Checks. The function stops here with an error if one fails: ALREADY_ONBOARDED.
     if (done[0]?.onboarded_at) throw fail(409, 'ALREADY_ONBOARDED', 'Setup is already finished. Change details from My profile.');
 
     const current = await loadProfile(client, userId);
@@ -83,9 +107,12 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
     const now = fresh ? { ...direct, ...review } : direct;
 
     if (!fresh && Object.keys(review).length) {
+      // Database: reads profile_change_requests.
       const { rows: open } = await client.query(
         `SELECT id FROM profile_change_requests WHERE student_id = $1 AND status = 'pending' FOR UPDATE`, [userId],
       );
+
+      // Checks. The function stops here with an error if one fails: REQUEST_PENDING.
       if (open.length) {
         // Do not silently drop edits or lock onboarded_at when a pending request blocks them (#37).
         throw fail(
@@ -94,20 +121,26 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
           'You already have a pending profile change request. Cancel it from My profile or wait for review before changing existing details during setup.',
         );
       }
+
       const { rows } = await client.query(
         `INSERT INTO profile_change_requests (student_id, changes, previous, reason)
          VALUES ($1, $2, $3, 'Corrected during profile setup') RETURNING *`,
         [userId, review, previous],
       );
+
       request = rows[0];
     }
 
     if (Object.keys(now).length) await writeFields(client, userId, now);
+
+    // Database: adds rows to student_profiles.
     await client.query(
       `INSERT INTO student_profiles (user_id, onboarded_at) VALUES ($1, now())
        ON CONFLICT (user_id) DO UPDATE SET onboarded_at = now(), updated_at = now()`,
       [userId],
     );
+
+    // Everything worked: save it.
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -124,11 +157,15 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
       body: `Wants to change: ${Object.keys(request.changes).join(', ').replace(/_/g, ' ')}.`,
     });
   }
+
   // The name may now match the uploaded ID — let that document go on to review.
   await recheckDoc(userId).catch((e) => console.warn('[onboarding] recheck failed:', e.message));
 
   return { onboarded: true, request };
 }
+
+
+
 
 
 
@@ -138,6 +175,10 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+
+// POST /api/me/onboarding (only for: student).
 router.post('/onboarding', authJwt, requireRole('student'), async (req, res, next) => {
   try {
     const result = await runOnboarding(req.user.id, req.body);
@@ -146,5 +187,8 @@ router.post('/onboarding', authJwt, requireRole('student'), async (req, res, nex
     return next(e);
   }
 });
+
+
+
 
 export default router;

@@ -16,10 +16,14 @@ import { appCode, displayName, formatDate, formatDateTime, formatNumber } from '
 
 
 
+
+
+
 // ============================================================================
 // GROUPS AND STEPS
 // ============================================================================
 const hasInterview = (a) => Boolean(a.interview_at) && a.status === 'shortlisted';
+
 
 
 
@@ -32,6 +36,10 @@ const TABS = [
   ['decided', (a) => ['approved', 'rejected', 'withdrawn'].includes(a.status)],
   ['drafts', (a) => a.status === 'draft'],
 ];
+
+
+
+
 // Used for the header counts only.
 const COUNTS = {
   shortlisted: (a) => a.status === 'shortlisted',
@@ -44,6 +52,9 @@ const DECISION_TONE = { approved: 'bg-leaf', rejected: 'bg-danger', waitlisted: 
 
 
 
+
+
+
 // ============================================================================
 // SMALL PIECES
 // COPY ME: a row of steps that shows how far something is.
@@ -53,13 +64,20 @@ function ProgressTrack({ status }) {
   const reached = STEP_OF[status];
   if (reached == null) return null;
   const labels = [t('discovery:myapps.track.submitted'), t('discovery:myapps.track.review'), t('discovery:myapps.track.shortlist'), t('discovery:myapps.track.decision')];
+
+
+  // What is shown on the screen: one list item for every item in `labels`.
   return (
     <ol className="mt-3 flex items-center gap-1.5" aria-label={t('discovery:myapps.track.label')}>
+      {/* One list item for every item in `labels`. */}
       {labels.map((label, i) => {
         const done = i <= reached;
         const now = i === reached + 1; // the step the application is waiting on
         const color = now ? 'bg-amber bar-flow' : !done ? 'bg-line' : i === 3 ? DECISION_TONE[status] || 'bg-leaf' : 'bg-leaf';
         const here = now || (reached === 3 && i === 3);
+
+
+        // What is shown on the screen.
         return (
           <li key={label} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={here ? 'step' : undefined}>
             <span className={cx('h-1.5 rounded-full', color)} />
@@ -71,17 +89,28 @@ function ProgressTrack({ status }) {
   );
 }
 
+
+
+
 const AVATAR_TONES = ['bg-sage-soft text-forest', 'bg-amber/20 text-amber-ink', 'bg-info-soft text-info', 'bg-forest text-amber'];
+
+
+
+
 function ProviderAvatar({ name }) {
   const clean = displayName(name || '?');
   const initials = clean.split(/\s+/).filter((w) => /^[A-Za-zঀ-৿]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   const tone = AVATAR_TONES[[...clean].reduce((h, c) => h + c.charCodeAt(0), 0) % AVATAR_TONES.length];
+
   return (
     <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-display text-base font-semibold', tone)} aria-hidden>
       {initials}
     </span>
   );
 }
+
+
+
 
 
 
@@ -94,6 +123,8 @@ export default function MyApplications() {
     const want = new URLSearchParams(window.location.search).get('tab');
     return TABS.some(([k]) => k === want) ? want : 'all';
   });
+
+  // Load the data from the server: GET /api/discovery/applications
   const { data, error, loading, reload } = useApi('/discovery/applications', { limit: 100 });
   const items = data?.items || [];
   const count = (key) => items.filter(TABS.find(([k]) => k === key)[1]).length;
@@ -113,6 +144,7 @@ export default function MyApplications() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "My applications". */}
       <PageHeader title={t('nav.myApplications')} subtitle={subtitle} />
       <Tabs
         className="mb-5"
@@ -120,12 +152,19 @@ export default function MyApplications() {
         onChange={setTab}
         tabs={TABS.map(([key]) => ({ value: key, label: t(`discovery:myapps.tabs.${key}`), count: data ? formatNumber(count(key)) : undefined }))}
       />
+
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonRows rows={4} />}
       {!error && !loading && visible.length === 0 && (
         <EmptyState icon="file" title={t('discovery:myapps.emptyTitle')} body={t('discovery:myapps.emptyBody')}
           action={<Button to="/student/scholarships">{t('nav.findScholarships')}</Button>} />
       )}
+
+
+
+      {/* COPY ME (list): One card for every item in `visible`. */}
+      {/* Also copy from this page: visible. */}
       <div className="space-y-3">
         {visible.map((a) => {
           const pillStatus = a.interview_at && a.status === 'shortlisted' ? 'interview' : a.status;
@@ -133,9 +172,13 @@ export default function MyApplications() {
             : a.rank ? t('discovery:myapps.rank', { rank: formatNumber(a.rank) })
               : a.status === 'draft' ? t('discovery:myapps.notSubmitted') : null;
           const href = a.status === 'draft' ? `/student/apply/${a.program_id}` : `/student/applications/${a.id}`;
+
+
+          // What is shown on the screen: card that shows "Continue" / "View".
           return (
             <Card key={a.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
               <ProviderAvatar name={a.provider_name} />
+
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">{displayName(a.provider_name)}</p>
                 <p className="mt-0.5 text-lg font-semibold">{a.program_title}</p>
@@ -145,12 +188,15 @@ export default function MyApplications() {
                 </p>
                 <ProgressTrack status={a.status} />
               </div>
+
+              {/* Button "Continue" / "View" and the text around it. */}
               <div className="flex items-center justify-between gap-4">
                 <div className="sm:text-center">
                   <StatusPill status={pillStatus} />
                   {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
                 </div>
                 <Button size="sm" variant={pillStatus === 'interview' || a.status === 'draft' ? 'primary' : 'outline'} to={href}>
+                  {/* Two versions: the first if `a.status === 'draft'`, otherwise the second. */}
                   {a.status === 'draft' ? t('discovery:myapps.continue') : t('actions.view')}
                 </Button>
               </div>
@@ -158,6 +204,10 @@ export default function MyApplications() {
           );
         })}
       </div>
+      {/* END OF COPY (list) */}
+
+
+
       {items.some((a) => a.status === 'draft') && tab === 'all' && (
         <p className="mt-4 text-xs text-muted"><Pill tone="neutral">{t('status.draft')}</Pill> {t('discovery:myapps.draftNote')}</p>
       )}

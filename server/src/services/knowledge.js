@@ -14,6 +14,9 @@ import { parse as parseYaml } from 'yaml';
 
 
 
+
+
+
 // ============================================================================
 // READ THE HELP ARTICLES
 // ============================================================================
@@ -22,9 +25,14 @@ const RESERVED = new Set(['index.md', 'log.md']); // OKF §3.1
 
 // ---- parsing ----
 
+
+
+
 /** Split a markdown file into frontmatter + body (OKF §4). Throws on a non-conformant file. */
 export function parseConcept(text, id = '?') {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text.replace(/^﻿/, ''));
+
+  // Check first: stop with an error if this is wrong.
   if (!m) throw new Error(`${id}: no YAML frontmatter block`);
   const meta = parseYaml(m[1]) ?? {};
   if (typeof meta !== 'object' || Array.isArray(meta)) throw new Error(`${id}: frontmatter is not a mapping`);
@@ -32,20 +40,29 @@ export function parseConcept(text, id = '?') {
   return { meta, body: m[2] };
 }
 
+
+
+
 /** Body → sections split on headings, so a hit points at the paragraph that answers. */
 export function sections(body) {
   const out = [];
   let cur = { heading: '', lines: [] };
+
   for (const line of body.split(/\r?\n/)) {
     const h = /^#{1,3}\s+(.*)$/.exec(line);
+
     if (h) {
       if (cur.lines.join('').trim()) out.push(cur);
       cur = { heading: h[1].trim(), lines: [] };
     } else cur.lines.push(line);
   }
+
   if (cur.lines.join('').trim()) out.push(cur);
   return out.map((s) => ({ heading: s.heading, text: s.lines.join('\n').trim() }));
 }
+
+
+
 
 /** Markdown → readable plain text (links keep their label, tables become lines). */
 export function plain(md) {
@@ -58,6 +75,9 @@ export function plain(md) {
     .trim();
 }
 
+
+
+
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
@@ -66,14 +86,19 @@ function walk(dir) {
   });
 }
 
+
+
+
 /** Read every concept in a bundle directory (index.md / log.md skipped). */
 export function loadBundle(dir = DEFAULT_DIR) {
   const concepts = [];
+
   for (const file of walk(dir)) {
     const name = file.split(sep).pop();
     if (RESERVED.has(name)) continue;
     const id = relative(dir, file).split(sep).join('/').replace(/\.md$/, ''); // OKF concept ID
     const { meta, body } = parseConcept(readFileSync(file, 'utf8'), id);
+
     concepts.push({
       id,
       type: meta.type,
@@ -89,10 +114,14 @@ export function loadBundle(dir = DEFAULT_DIR) {
       sections: sections(body),
     });
   }
+
   return concepts;
 }
 
 // ---- search ----
+
+
+
 
 
 
@@ -105,16 +134,25 @@ const STOP = new Set(('a an and are as at be but by can do does for from how i i
 
 // Common Bangla inflections, longest first: সাক্ষাৎকারের → সাক্ষাৎকার, মিলছে / মিললে → মিল.
 const BN_SUFFIX = /(গুলোর|গুলো|দের|েরা|ের|ছে|লে|তে|কে|টি|টা|ে)$/u;
+
+
+
+
 const stem = (w) => {
   // change / changes / changed / changing → chang
   // rejection / rejected → reject
   if (/^[a-z]+$/.test(w)) return w.length > 4 ? w.replace(/(?<=ct)ion$/, '').replace(/(ies|ing|ed|es|s)$/, (s) => (s === 'ies' ? 'y' : '')).replace(/(?<=\w{4})e$/, '') : w;
+
   if (/^[\u0980-\u09FF]+$/.test(w)) {
     const cut = w.replace(BN_SUFFIX, '');
     return cut.length >= 2 ? cut : w;
   }
+
   return w;
 };
+
+
+
 
 /** Words with Bangla vowel signs kept (\p{M}), light English and Bangla stemming. */
 export function tokens(text) {
@@ -122,6 +160,9 @@ export function tokens(text) {
     .filter((w) => w.length > 1 && !STOP.has(w))
     .map(stem);
 }
+
+
+
 
 
 
@@ -162,6 +203,10 @@ const SYNONYM_WORDS = {
   নবায়ন: 'নবায়ন', অমিল: 'মিলছে', পুনরায়: 'আপলোড',
   দান: 'অনুদান', অনুদানের: 'অনুদান', ভাইভা: 'সাক্ষাৎকার', রেজাল্ট: 'সিজিপিএ',
 };
+
+
+
+
 // Banglish conversational glue words ignored ONLY during search relevance checks (never stripped from tokens()).
 const BANGLISH_GLUE = new Set([
   'amar', 'ami', 'amr', 'kobe', 'koto', 'asbe', 'ase', 'pabo', 'hoyeche', 'hoise',
@@ -169,9 +214,16 @@ const BANGLISH_GLUE = new Set([
 ]);
 // Stemmed the same way as the text, so "change" and "changing" both find "edit". A word may map to several.
 const SYNONYMS = Object.fromEntries(Object.entries(SYNONYM_WORDS).map(([k, v]) => [stem(k), [v].flat().map(stem)]));
+
+
+
+
 const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, ...SYNONYMS[t]] : [t]));
 
 // ---- typo tolerance & multi-turn context ----
+
+
+
 
 
 
@@ -183,12 +235,14 @@ const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, ...SYNONYMS[t]] : [t
 function editDistance(a, b, maxDist = 2) {
   if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+
   for (let i = 1; i <= a.length; i += 1) {
     let cur = i;
     let rowMin = cur;
     const prevRow = prev[0];
     prev[0] = i;
     let diag = prevRow;
+
     for (let j = 1; j <= b.length; j += 1) {
       const up = prev[j];
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
@@ -197,10 +251,15 @@ function editDistance(a, b, maxDist = 2) {
       prev[j] = cur;
       if (cur < rowMin) rowMin = cur;
     }
+
     if (rowMin > maxDist) return maxDist + 1;
   }
+
   return prev[b.length];
 }
+
+
+
 
 /**
  * Correct misspelled ASCII domain words against the indexed vocabulary & synonym keys.
@@ -208,29 +267,41 @@ function editDistance(a, b, maxDist = 2) {
  */
 function spellCorrectWords(words, vocab) {
   let changed = false;
+
   const corrected = words.map((w) => {
     if (!/^[a-z]{4,}$/.test(w) || vocab.has(w) || SYNONYMS[w]) return w;
     const maxDist = w.length >= 7 ? 2 : 1;
     let best = w;
     let bestDist = maxDist + 1;
+
+    // Do this for every candidate in `vocab`.
     for (const candidate of vocab) {
       if (!/^[a-z]{4,}$/.test(candidate)) continue;
       if (Math.abs(candidate.length - w.length) > maxDist) continue;
       if (candidate[0] !== w[0] && candidate[candidate.length - 1] !== w[w.length - 1]) continue;
       const d = editDistance(w, candidate, maxDist);
+
       if (d < bestDist || (d === bestDist && candidate.length === w.length)) {
         best = candidate;
         bestDist = d;
       }
     }
+
     if (best !== w) changed = true;
     return best;
   });
+
   return { words: [...new Set(corrected)], changed };
 }
 
+
+
+
 const FOLLOW_UP_RE = /^(and|also|what about|how about|what else|tell me more|more details?|তারপর|বিস্তারিত|আর কী)(?![\p{L}\p{M}\p{N}])/iu;
 const PRONOUN_RE = /\b(it|its|that|this|them|they|there|those|same)\b|(এটা|ওটা|সেটা|এটি|ওটি|তার|তাদের)/iu;
+
+
+
 
 /**
  * Resolve short or pronoun-heavy follow-up questions using the previous user turn in `history`.
@@ -255,6 +326,9 @@ export function resolveFollowUp(question, history = []) {
 
 
 
+
+
+
 // ============================================================================
 // SEARCH INDEX AND SCORE
 // ============================================================================
@@ -265,18 +339,22 @@ export function resolveFollowUp(question, history = []) {
  */
 export function buildIndex(concepts) {
   const docs = [];
+
   for (const c of concepts) {
     if (c.status === 'deprecated') continue;
     const head = `${c.title} ${c.description} ${c.tags.join(' ')}`;
+
     // What the article is about (head) and every word it contains, for the relevance check in search().
     c.headTerms = new Set(expand(tokens(head)));
     c.allTerms = new Set([...c.headTerms, ...c.sections.flatMap((x) => expand(tokens(`${x.heading} ${x.text}`)))]);
+
     c.sections.forEach((s, i) => {
       const h = tokens(head);
       const bodyTokens = [...tokens(s.heading), ...tokens(s.text)];
       const terms = expand([...h, ...h, ...h, ...bodyTokens]);
       const tf = new Map();
       for (const t of terms) tf.set(t, (tf.get(t) || 0) + 1);
+
       // Bigrams capture exact phrases like "need score", "file size", "document vault", "due date".
       const seq = [...h, ...bodyTokens];
       const bigrams = new Set();
@@ -284,6 +362,7 @@ export function buildIndex(concepts) {
       docs.push({ concept: c, section: i, tf, len: terms.length, bigrams });
     });
   }
+
   const df = new Map();
   for (const d of docs) for (const t of d.tf.keys()) df.set(t, (df.get(t) || 0) + 1);
   const avgLen = docs.reduce((n, d) => n + d.len, 0) / (docs.length || 1);
@@ -291,11 +370,17 @@ export function buildIndex(concepts) {
   return { docs, df, avgLen, concepts, vocab };
 }
 
+
+
+
 // BM25 is a standard search score: rare words count more, and long articles get no free advantage.
 function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
   const N = index.docs.length;
+
   return index.docs.map((d) => {
     let score = 0;
+
+    // Do this for every t in `new Set(terms`.
     for (const t of new Set(terms)) {
       const f = d.tf.get(t);
       if (!f) continue;
@@ -303,12 +388,19 @@ function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
       score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.len) / index.avgLen)));
     }
+
     return { d, score };
   });
 }
 
+
+
+
 // Audience is a soft signal: a student asking how to donate still gets the donor article.
 const forRole = (c, role) => !role || role === 'admin' || !c.audience.length || c.audience.includes(role);
+
+
+
 
 
 
@@ -327,12 +419,14 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
   const rawWords = [...new Set(rawTokens)];
   if (!rawWords.length) return [];
 
+
   const runSearch = (words, seqTokens, usedTypoFix = false) => {
     const contentWords = words.filter((w) => !BANGLISH_GLUE.has(w));
     const activeWords = contentWords.length ? contentWords : words;
     const terms = expand(activeWords);
     if (!terms.length) return [];
     const has = (set, w) => set.has(w) || (SYNONYMS[w] || []).some((x) => set.has(x));
+
     // Keyword scores alone can't tell "cricket score today" from "how is the score calculated":
     // the article must be about a word in the question, and contain at least half of its words.
     const relevant = (c) => activeWords.some((w) => has(c.headTerms, w))
@@ -340,47 +434,62 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
     const asked = new Set(terms);
     const queryBigrams = [];
     for (let i = 0; i < seqTokens.length - 1; i += 1) queryBigrams.push(`${seqTokens[i]}_${seqTokens[i + 1]}`);
+
     const scored = bm25(index, terms)
       .map((s) => {
         let score = s.score;
+
         // Exact consecutive phrase match bonus (hybrid lexical + proximity signal).
         if (queryBigrams.length && s.d.bigrams) {
           const phraseHits = queryBigrams.filter((bg) => s.d.bigrams.has(bg)).length;
           if (phraseHits > 0) score += phraseHits * 0.9;
         }
+
         // A question word in the article title is the strongest "this is about that" signal.
         if (expand(tokens(s.d.concept.title)).some((t) => asked.has(t))) score *= 1.3;
         if (!forRole(s.d.concept, role)) score *= 0.75;
         return { ...s, score };
       })
       .filter((s) => s.score >= minScore && relevant(s.d.concept));
+
+
     const rank = (want) => {
       const per = new Map(); // concept id → its sections, best first
+
       for (const s of scored) {
         if (s.d.concept.lang !== want) continue;
         per.set(s.d.concept.id, [...(per.get(s.d.concept.id) || []), s]);
       }
+
       return [...per.values()].map((list) => {
         list.sort((a, b) => b.score - a.score);
+
         // The summary often wins on title words; then also show the detail section that matched.
         const extra = list[0].d.section === 0 ? list.find((x) => x.d.section !== 0) : null;
         return { ...list[0], extra: extra?.d.section };
       }).sort((a, b) => b.score - a.score).slice(0, k);
     };
+
+
     let hits = rank(lang);
+
     if (!hits.length) {
       const byId = new Map(index.concepts.map((c) => [c.id, c]));
+
       hits = rank(lang === 'bn' ? 'en' : 'bn').map((s) => {
         const t = s.d.concept.translation && byId.get(s.d.concept.translation.replace(/^\/|\.md$/g, ''));
         const at = (i) => (i == null ? i : Math.min(i, t.sections.length - 1));
         return t ? { d: { concept: t, section: at(s.d.section) }, score: s.score, extra: at(s.extra) } : s;
       });
     }
+
     return hits.map(({ d, score, extra }) => {
       const c = d.concept;
       const summary = c.sections[0];
       const shown = extra != null ? extra : d.section;
       const sec = c.sections[shown];
+
+      // The answer that is sent back.
       return {
         id: c.id,
         title: c.title,
@@ -398,15 +507,21 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
     });
   };
 
+
   let results = runSearch(rawWords, rawTokens, false);
+
   if (!results.length && index.vocab) {
     const fixed = spellCorrectWords(rawWords, index.vocab);
     if (fixed.changed) results = runSearch(fixed.words, fixed.words, true);
   }
+
   return results;
 }
 
 // ---- extractive answers (no AI model) ----
+
+
+
 
 
 
@@ -416,9 +531,11 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
 /** A section → answer units: each bullet, and each sentence of a paragraph. */
 function units(section) {
   const out = [];
+
   for (const block of plain(section.text).split(/\n{2,}/)) {
     const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
     const table = lines.length > 1 && lines.every((l) => / — /.test(l)); // plain() turns table rows into "a — b"
+
     if (table || lines.every((l) => /^([-•]|\d+\.)\s/.test(l))) {
       // Bullets lose their marker; numbered steps keep their number ("4. Verified or Rejected").
       for (const l of lines) out.push({ text: l.replace(/^[-•]\s+/, ''), bullet: !/^\d+\./.test(l), step: /^\d+\./.test(l) });
@@ -428,8 +545,12 @@ function units(section) {
       }
     }
   }
+
   return out;
 }
+
+
+
 
 /**
  * Builds an answer from an article by picking its passages instead of writing
@@ -464,14 +585,18 @@ export function extractAnswer(index, question, articleId, { maxSummary = 2, maxS
   //    so a passing mention ("every payment is written to a ledger") isn't tacked on.
   const top = Math.max(0, ...scored.flatMap((x) => x.list.map((u) => u.score)));
   const strong = (u) => u.score > 0 && u.score >= 0.5 * top;
+
   const support = scored.slice(1)
     .map((x) => ({ ...x, best: Math.max(0, ...x.list.filter(strong).map((u) => u.score)), strongTotal: x.list.filter(strong).reduce((n, u) => n + u.score, 0) }))
     .filter((x) => x.best > 0)
     // The section with the single best-matching line wins; a long list of weak matches doesn't.
     .sort((a, b) => b.best - a.best || b.strongTotal - a.strongTotal)[0];
+
   let picked = [];
+
   if (support) {
     const hits = support.list.filter(strong);
+
     // A matching heading over a list ("The criteria a programme can set") means the list is the answer.
     picked = (support.headBonus > 0 && support.list.every((u) => u.bullet || u.step) ? support.list : hits.length ? hits : support.list)
       .slice(0, maxSupport);
@@ -486,13 +611,18 @@ export function extractAnswer(index, question, articleId, { maxSummary = 2, maxS
 
   const parts = [];
   if (lead.length) parts.push(lead.map((u) => u.text).join(' '));
+
   if (picked.length) {
     const body = picked.map((u) => (u.bullet ? `• ${u.text}` : u.text)).join(picked.every((u) => u.bullet || u.step) ? '\n' : ' ');
     parts.push(`${support.heading}:\n${body}`);
   }
+
   if (!parts.length) return null;
   return { text: parts.join('\n\n'), sections: [c.sections[0].heading, ...(picked.length ? [support.heading] : [])] };
 }
+
+
+
 
 /**
  * The whole no-AI answer for a question: search the bundle, extract an answer
@@ -506,19 +636,25 @@ export function answerQuestion(index, question, { lang = 'en', role, k = 3 } = {
   const hits = search(index, question, { lang, role, k });
   if (!hits.length) return null;
   const asked = [...new Set(expand(tokens(question)))];
+
   // Covered question words, each weighted by how rare it is in the bundle ("interview" outweighs "change").
   const N = index.docs.length;
   const idf = (t) => Math.log(1 + (N - (index.df.get(t) || 0) + 0.5) / ((index.df.get(t) || 0) + 0.5));
+
+
   const coverage = (text) => {
     const have = new Set(expand(tokens(text)));
     return [...new Set(tokens(question))]
       .filter((w) => have.has(w) || (SYNONYMS[w] || []).some((x) => have.has(x)))
       .reduce((n, w) => n + idf(w), 0);
   };
+
+
   const tried = hits
     .map((hit, rank) => ({ hit, rank, answer: extractAnswer(index, question, hit.id) }))
     .filter((x) => x.answer)
     .map((x) => ({ ...x, covers: coverage(x.answer.text) }));
+
   if (!tried.length || !asked.length) return null;
   tried.sort((a, b) => b.covers - a.covers || a.rank - b.rank);
   const best = tried[0];
@@ -526,6 +662,9 @@ export function answerQuestion(index, question, { lang = 'en', role, k = 3 } = {
 }
 
 // ---- admin-written articles (stored in the database) ----
+
+
+
 
 
 
@@ -557,6 +696,9 @@ export function conceptFromArticle(row) {
 
 
 
+
+
+
 // ============================================================================
 // BUILD THE INDEX ONCE AND KEEP IT
 // ============================================================================
@@ -564,11 +706,17 @@ let bundle;
 let extra = [];
 let cached;
 
+
+
+
 /** Replace the admin-written concepts; the next knowledge() call rebuilds the index. */
 export function setExtraConcepts(concepts) {
   extra = concepts;
   cached = undefined;
 }
+
+
+
 
 /** The app's bundle plus admin articles, parsed and indexed on first use. */
 export function knowledge() {

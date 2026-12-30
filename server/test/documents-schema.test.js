@@ -11,10 +11,14 @@ import { confirmSchema } from '../src/modules/documents/schemas.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const ok = (body) => confirmSchema.safeParse(body).success;
+
 
 
 
@@ -29,6 +33,9 @@ test('confirm: resolving only the mismatched field is accepted', () => {
   assert.equal(ok({ resolutions: { full_name: 'profile' } }), true);
   assert.equal(ok({ resolutions: { full_name: 'document', monthly_income: 'profile' } }), true);
 });
+
+
+
 
 test('confirm: empty, unknown or invalid resolutions are rejected', () => {
   assert.equal(ok({ resolutions: {} }), false);

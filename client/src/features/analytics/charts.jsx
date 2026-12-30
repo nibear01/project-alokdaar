@@ -18,6 +18,9 @@ import { formatNumber, formatTaka, formatTakaShort, localDigits } from '../../co
 
 
 
+
+
+
 // ============================================================================
 // COLOURS AND LABELS
 // ============================================================================
@@ -32,6 +35,9 @@ export const COLORS = {
   axis: '#6B6F66',
 };
 
+
+
+
 /** "2026-11-09" → "9 Nov" (week) / "Nov 26" (month), in the UI language. */
 export function periodLabel(period, granularity, lang, long = false) {
   const d = new Date(`${period}T00:00:00Z`);
@@ -44,6 +50,9 @@ export function periodLabel(period, granularity, lang, long = false) {
 
 
 
+
+
+
 // ============================================================================
 // FRAME AROUND A CHART
 // COPY ME: a box for any chart, with a "show as table" button.
@@ -52,6 +61,9 @@ export function periodLabel(period, granularity, lang, long = false) {
 export function ChartCard({ title, subtitle, table, children, className, legend }) {
   const { t } = useTranslation('analytics');
   const [showTable, setShowTable] = useState(false);
+
+
+  // What is shown on the screen.
   return (
     <Card className={cx('flex flex-col p-5', className)}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -59,6 +71,7 @@ export function ChartCard({ title, subtitle, table, children, className, legend 
           <h2 className="font-display text-base font-semibold text-forest">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
         </div>
+
         {table && (
           <button
             type="button"
@@ -66,19 +79,29 @@ export function ChartCard({ title, subtitle, table, children, className, legend 
             className="rounded-full px-2.5 py-1 text-xs font-medium text-leaf hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf"
             aria-expanded={showTable}
           >
+            {/* Two versions: the first if `showTable`, otherwise the second. */}
             {showTable ? t('charts.hideTable') : t('charts.showTable')}
           </button>
         )}
       </div>
       {legend}
+
+      {/* Two versions: the first if `showTable && table`, otherwise the second. */}
       {showTable && table ? <div className="max-h-72 overflow-auto">{table}</div> : children}
     </Card>
   );
 }
 
+
+
+
 export function LegendRow({ items }) {
+
+
+  // What is shown on the screen: one list item for every item in `items`.
   return (
     <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      {/* One list item for every item in `items`. */}
       {items.map((it) => (
         <li key={it.label} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: it.color }} aria-hidden />
@@ -91,14 +114,22 @@ export function LegendRow({ items }) {
 
 
 
+
+
+
 // ============================================================================
 // BAR CHART OVER TIME
 // ============================================================================
 function TooltipBox({ active, payload, label, granularity, lang, money }) {
   if (!active || !payload?.length) return null;
+
+
+  // What is shown on the screen: one block for every item in `payload`.
   return (
     <div className="rounded-xl border border-line bg-white px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-semibold text-forest">{periodLabel(label, granularity, lang, true)}</p>
+
+      {/* One block for every item in `payload`. */}
       {payload.map((p) => (
         <p key={p.dataKey} className="flex items-center gap-2 text-forest">
           <span className="h-2 w-2 rounded-sm" style={{ background: p.color }} aria-hidden />
@@ -112,6 +143,7 @@ function TooltipBox({ active, payload, label, granularity, lang, money }) {
 
 
 
+
 // COPY ME: a bar chart: <TimeBars data={rows} series={[{ key, name, color }]} granularity="month" />.
 // LIVE-EDIT extra bars in a chart: pass another { key, name, color } in "series"; key is a field of the rows from repository.js series().
 /**
@@ -121,11 +153,17 @@ function TooltipBox({ active, payload, label, granularity, lang, money }) {
 export function TimeBars({ data, series, granularity, money = false, height = 220 }) {
   const { i18n } = useTranslation();
   const lang = i18n.language;
+
+
+  // What is shown on the screen.
   return (
     <div style={{ height }} className="-ml-2">
+      {/* Responsive Container (its own component). */}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barGap={2} barCategoryGap="20%">
           <CartesianGrid vertical={false} stroke={COLORS.grid} strokeWidth={1} />
+
+          {/* XAxis (its own component). */}
           <XAxis
             dataKey="period"
             tickFormatter={(v) => periodLabel(v, granularity, lang)}
@@ -135,6 +173,8 @@ export function TimeBars({ data, series, granularity, money = false, height = 22
             tickLine={false}
             axisLine={{ stroke: COLORS.grid }}
           />
+
+          {/* YAxis (its own component). */}
           <YAxis
             allowDecimals={false}
             width={money ? 64 : 36}
@@ -143,6 +183,8 @@ export function TimeBars({ data, series, granularity, money = false, height = 22
             tickLine={false}
             axisLine={false}
           />
+
+          {/* Tooltip (its own component). */}
           <Tooltip
             cursor={{ fill: 'rgba(31,42,34,0.05)' }}
             content={<TooltipBox granularity={granularity} lang={lang} money={money} />}
@@ -156,9 +198,15 @@ export function TimeBars({ data, series, granularity, money = false, height = 22
   );
 }
 
+
+
+
 /** Small table used by the "show as table" toggle of the time charts. */
 export function SeriesTable({ data, columns, granularity }) {
   const { t, i18n } = useTranslation('analytics');
+
+
+  // What is shown on the screen: table.
   return (
     <table className="w-full text-sm">
       <thead className="sticky top-0 bg-white text-left text-xs text-muted">
@@ -167,12 +215,15 @@ export function SeriesTable({ data, columns, granularity }) {
           {columns.map((c) => <th key={c.key} className="py-1.5 text-right font-medium">{c.label}</th>)}
         </tr>
       </thead>
+
+      {/* One table row for every item in `data`. */}
       <tbody>
         {data.map((r) => (
           <tr key={r.period} className="border-t border-line">
             <td className="py-1.5">{periodLabel(r.period, granularity, i18n.language, true)}</td>
             {columns.map((c) => (
               <td key={c.key} className="py-1.5 text-right tabular-nums">
+                {/* Two versions: the first if `c.money`, otherwise the second. */}
                 {c.money ? formatTaka(r[c.key]) : formatNumber(r[c.key])}
               </td>
             ))}
@@ -185,6 +236,9 @@ export function SeriesTable({ data, columns, granularity }) {
 
 
 
+
+
+
 // ============================================================================
 // HORIZONTAL BARS
 // COPY ME: a simple bar per row without a chart library: a div with width in percent.
@@ -192,10 +246,17 @@ export function SeriesTable({ data, columns, granularity }) {
 /** Horizontal bars: approval rate per programme (only programmes with decisions). */
 export function ApprovalBars({ rows }) {
   const { t } = useTranslation('analytics');
+
+
+  // What is shown on the screen: one list item for every item in `rows`.
   return (
     <ul className="space-y-3">
+      {/* One list item for every item in `rows`. */}
       {rows.map((p) => {
         const decided = p.approved + p.rejected;
+
+
+        // What is shown on the screen.
         return (
           <li key={p.id} className="group" title={`${p.title}: ${p.approval_rate}%`}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
@@ -217,6 +278,9 @@ export function ApprovalBars({ rows }) {
   );
 }
 
+
+
+
 /**
  * Fund utilisation per programme: the track is the budget (100%), the light
  * bar is money raised, the dark bar inside it is money paid out.
@@ -224,17 +288,25 @@ export function ApprovalBars({ rows }) {
 export function UtilizationBars({ rows }) {
   const { t } = useTranslation('analytics');
   const share = (v, total) => (total > 0 ? Math.min(100, (v / total) * 100) : 0);
+
+
+  // What is shown on the screen: one list item for every item in `rows`.
   return (
     <ul className="grid gap-x-10 gap-y-3.5 md:grid-cols-2">
+      {/* One list item for every item in `rows`. */}
       {rows.map((p) => {
         const raised = share(p.fund_raised, p.total_fund);
         const paid = share(p.disbursed_to_date, p.total_fund);
+
+
+        // What is shown on the screen.
         return (
           <li key={p.id}>
             <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate text-forest">{p.title}</span>
               <span className="shrink-0 font-semibold tabular-nums text-forest">{localDigits(p.utilization ?? 0)}%</span>
             </div>
+
             <div
               className="relative h-3 w-full overflow-hidden rounded-full bg-cream ring-1 ring-inset ring-line"
               role="img"

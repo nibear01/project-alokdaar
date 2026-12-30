@@ -23,6 +23,9 @@ import { localDigits } from '../../common/lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS AND COLOURS
 // ============================================================================
@@ -36,23 +39,43 @@ const HEAT = {
 
 
 
+
+
+
 // ============================================================================
 // NAMES AND COLOUR STEPS
 // ============================================================================
 export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+
+
+
 /** Student-entered upazila → key that matches the boundary data ("Sadar" → "<district>sadar"). */
 export function upazilaKey(name, district) {
   const n = normName(name).replace(/(upazila|upazilla|thana)$/, '');
   return n === 'sadar' ? `${normName(district)}sadar` : n;
 }
+
+
+
+
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+
+
 
 function bucket(v, max) {
   if (!v || !max) return 0;
   return Math.min(5, Math.max(1, Math.ceil((v / max) * 5)));
 }
 
+
+
+
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+
+
 
 
 
@@ -61,15 +84,24 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
 // ============================================================================
 /** Fetch a static geo file once per session. */
 const geoCache = new Map();
+
+
+
+
 function loadGeo(url) {
   if (!geoCache.has(url)) {
     geoCache.set(url, fetch(url).then((r) => {
+      // Check first: stop with an error if this is wrong.
       if (!r.ok) throw new Error(`Map data failed to load (${r.status})`);
       return r.json();
     }).catch((e) => { geoCache.delete(url); throw e; }));
   }
+
   return geoCache.get(url);
 }
+
+
+
 
 
 
@@ -92,6 +124,7 @@ export default function LeafletMap({
   const shell = useRef(null);
   const mapRef = useRef(null);
   const layers = useRef({});
+  // Remembered while the page is open (changing one redraws it): geo, upazilaGeo, loadError, full.
   const [geo, setGeo] = useState(null); // { districts, centers, country }
   const [upazilaGeo, setUpazilaGeo] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -102,8 +135,10 @@ export default function LeafletMap({
   const live = useRef({});
   live.current = { values, formatValue, onSelect, lang, selected, upazilaValues };
 
+  // Calculated again only when values changes.
   const max = useMemo(() => Math.max(0, ...values.values()), [values]);
   const scale = need ? NEED_SCALE : SCALE;
+
 
   /* ── load boundaries ───────────────────────────────────────────── */
   useEffect(() => {
@@ -114,6 +149,8 @@ export default function LeafletMap({
     return () => { alive = false; };
   }, []);
 
+
+  // Runs when the page opens and when selected changes. The returned function cleans up.
   useEffect(() => {
     setUpazilaGeo(null);
     if (!selected || normName(selected) === 'unknown') return undefined;
@@ -122,9 +159,11 @@ export default function LeafletMap({
     return () => { alive = false; };
   }, [selected]);
 
+
   /* ── create the map once ───────────────────────────────────────── */
   useEffect(() => {
     if (!geo || mapRef.current) return undefined;
+
     // LIVE-EDIT zoom limits: minZoom / maxZoom below. Plain wheel scrolls the page; ctrl + wheel zooms (onWheel below).
     const map = L.map(box.current, {
       zoomSnap: 0.25,
@@ -136,12 +175,16 @@ export default function LeafletMap({
       zoomControl: false,
       scrollWheelZoom: false, // page scroll stays page scroll; ctrl/⌘ + wheel or the buttons zoom
     });
+
     L.control.zoom({ position: 'topright' }).addTo(map);
+
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · Boundaries <a href="https://www.geoboundaries.org/" target="_blank" rel="noreferrer">geoBoundaries</a> (CC BY 3.0 IGO)',
     }).addTo(map);
+
     map.fitBounds(BD_BOUNDS, { animate: false });
+
 
     // ctrl/⌘ + wheel zooms (plain wheel scrolls the page)
     const onWheel = (e) => {
@@ -149,6 +192,8 @@ export default function LeafletMap({
       e.preventDefault();
       map.setZoom(map.getZoom() + (e.deltaY < 0 ? 0.5 : -0.5));
     };
+
+
     box.current.addEventListener('wheel', onWheel, { passive: false });
 
     const pane = (name, z) => { const p = map.createPane(name); p.style.zIndex = z; p.style.pointerEvents = 'none'; return p; };
@@ -179,10 +224,12 @@ export default function LeafletMap({
     layers.current.districts = L.geoJSON(geo.districts, {
       onEachFeature: (feature, layer) => {
         const name = feature.properties.name;
+
         layer.bindTooltip(() => {
           const v = live.current.values.get(normName(name)) || 0;
           return `<strong>${districtLabel(name, live.current.lang)}</strong><br>${live.current.formatValue(v)}`;
         }, { sticky: true, direction: 'top', className: 'impact-tip', offset: [0, -8] });
+
         layer.on({
           mouseover: () => { layer.setStyle({ weight: 2.5, color: '#1F2A22', opacity: 1 }); layer.bringToFront(); },
           mouseout: () => layers.current.districts.resetStyle(layer),
@@ -198,17 +245,22 @@ export default function LeafletMap({
     return () => { ro.disconnect(); el?.removeEventListener('wheel', onWheel); map.remove(); mapRef.current = null; layers.current = {}; };
   }, [geo]);
 
+
   /* ── district styling (measure, mode, selection) ───────────────── */
   useEffect(() => {
     const d = layers.current.districts;
     if (!d) return;
+
     // LIVE-EDIT look of the districts: border colour / weight and fill opacity here; the colour steps are SCALE and NEED_SCALE at the top.
     const fillOpacity = mode === 'heat' ? 0.1 : mode === 'both' ? 0.72 : 0.88;
+
     d.options.style = (feature) => {
       const name = feature.properties.name;
       const v = values.get(normName(name)) || 0;
       const isSel = normName(selected) === normName(name);
       const dim = selected && !isSel;
+
+      // What the other files can use.
       return {
         color: isSel ? '#D69E1E' : '#1F2A22',
         weight: isSel ? 3.5 : 0.9,
@@ -217,22 +269,27 @@ export default function LeafletMap({
         fillOpacity: dim ? fillOpacity * 0.45 : isSel && upazilaGeo ? 0.06 : fillOpacity,
       };
     };
+
     d.setStyle(d.options.style);
   }, [geo, values, max, mode, selected, scale, upazilaGeo]);
+
 
   /* ── district name labels ─────────────────────────────────────── */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geo) return undefined;
+
     // Far out only the busiest districts are named; zoomed in, all of them.
     const pinned = new Set(hotspots.map(normName));
     const key = new Set([...values.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k));
     const group = L.layerGroup().addTo(map);
+
     geo.districts.features.forEach((f) => {
       const name = f.properties.name;
       const [lng, lat] = f.properties.center;
       const hidden = selected && upazilaGeo && normName(selected) === normName(name);
       if (hidden) return;
+
       L.marker([lat, lng], {
         pane: 'labels',
         interactive: false,
@@ -244,41 +301,53 @@ export default function LeafletMap({
         }),
       }).addTo(group);
     });
+
     return () => { group.remove(); };
   }, [geo, values, lang, selected, upazilaGeo, hotspots]);
+
 
   /* ── heat layer ────────────────────────────────────────────────── */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geo) return undefined;
     if (mode === 'areas') return undefined;
+
     // Spread each district's value over its upazila centres; where upazila data exists, follow it.
     const perDistrict = new Map();
+
     geo.centers.forEach(([district, , lng, lat]) => {
       const k = normName(district);
       if (!perDistrict.has(k)) perDistrict.set(k, []);
       perDistrict.get(k).push([lat, lng]);
     });
+
     const points = [];
+
     for (const [k, pts] of perDistrict) {
       const v = values.get(k) || 0;
       if (!v || !max) continue;
       const each = v / max / Math.sqrt(pts.length);
       pts.forEach(([lat, lng]) => points.push([lat, lng, each]));
     }
+
     const heat = new HeatLayer(points, {
       pane: 'heat', radius: 28, blur: 22, minOpacity: 0.25, max: 0.6, maxZoom: 9,
       gradient: need ? HEAT.need : HEAT.good,
     }).addTo(map);
+
     return () => { heat.remove(); };
   }, [geo, values, max, mode, need]);
+
 
   /* ── upazila drill-down layer ──────────────────────────────────── */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !upazilaGeo || !selected) return undefined;
+
+    // Draw the upazilas of the chosen district, coloured by their value.
     const vals = upazilaValues || new Map();
     const umax = Math.max(0, ...vals.values());
+
     const layer = L.geoJSON(upazilaGeo, {
       pane: 'upazilas',
       style: (f) => {
@@ -290,15 +359,19 @@ export default function LeafletMap({
           const v = live.current.upazilaValues?.get(upazilaKey(f.properties.name, selected)) || 0;
           return `<strong>${f.properties.name}</strong><br>${live.current.formatValue(v)}`;
         }, { sticky: true, direction: 'top', className: 'impact-tip', offset: [0, -8] });
+
         l.on({ mouseover: () => l.setStyle({ weight: 2.2, dashArray: null, opacity: 1 }), mouseout: () => layer.resetStyle(l) });
       },
     }).addTo(map);
+
     const names = L.layerGroup(upazilaGeo.features.map((f) => L.marker([f.properties.center[1], f.properties.center[0]], {
       pane: 'labels', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'impact-label is-key is-upazila', html: `<span>${f.properties.name}</span>`, iconSize: [0, 0] }),
     }))).addTo(map);
+
     return () => { layer.remove(); names.remove(); };
   }, [upazilaGeo, upazilaValues, selected, scale]);
+
 
   /* ── fly to the selection ──────────────────────────────────────── */
   useEffect(() => {
@@ -307,6 +380,7 @@ export default function LeafletMap({
     if (!map || !d) return;
     const animate = !prefersReducedMotion();
     if (!selected) { map.flyToBounds(BD_BOUNDS, { animate, duration: 0.8 }); return; }
+
     d.eachLayer((l) => {
       if (normName(l.feature.properties.name) === normName(selected)) {
         map.flyToBounds(l.getBounds(), { padding: [30, 30], maxZoom: 10, animate, duration: 0.9 });
@@ -314,15 +388,18 @@ export default function LeafletMap({
     });
   }, [selected, geo]);
 
+
   /* ── pulsing hotspots ──────────────────────────────────────────── */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geo || !hotspots.length) return undefined;
     const group = L.layerGroup().addTo(map);
+
     hotspots.forEach((name, i) => {
       const f = geo.districts.features.find((x) => normName(x.properties.name) === normName(name));
       if (!f) return;
       const [lng, lat] = f.properties.center;
+
       L.marker([lat, lng], {
         pane: 'hotspots',
         keyboard: true,
@@ -333,8 +410,10 @@ export default function LeafletMap({
         .on('click', () => onSelect(name))
         .addTo(group);
     });
+
     return () => { group.remove(); };
   }, [geo, hotspots, lang, onSelect, t]);
+
 
   // Browser full screen (Esc leaves it); Leaflet re-measures through the ResizeObserver.
   useEffect(() => {
@@ -342,10 +421,14 @@ export default function LeafletMap({
     document.addEventListener('fullscreenchange', onChange);
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
+
+
   const toggleFull = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else shell.current?.requestFullscreen?.().catch(() => {});
   };
+
+
   const canFull = typeof document !== 'undefined' && document.fullscreenEnabled;
 
   if (loadError) {
@@ -368,6 +451,7 @@ export default function LeafletMap({
 
       {/* Layer switch + controls */}
       <div className="pointer-events-none absolute left-3 top-3 z-[500] flex flex-col gap-2">
+        {/* Tabs: the chosen one is kept in `mode`. */}
         <SegmentedControl
           className="pointer-events-auto w-fit shadow-md"
           value={mode}
@@ -375,6 +459,8 @@ export default function LeafletMap({
           ariaLabel={t('impact:map.layers')}
           options={['areas', 'heat', 'both'].map((m) => ({ value: m, label: t(`impact:map.mode.${m}`) }))}
         />
+
+        {/* Button "All of Bangladesh": runs onSelect(). Only if `selected`. */}
         {selected && (
           <button type="button" onClick={() => onSelect(null)}
             className="pointer-events-auto inline-flex w-fit items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-medium text-forest shadow-md ring-1 ring-line hover:bg-cream">
@@ -382,6 +468,8 @@ export default function LeafletMap({
           </button>
         )}
       </div>
+
+      {/* Button "Close" / "Full screen": runs toggleFull(). Only if `canFull`. */}
       {canFull && (
         <button type="button" onClick={toggleFull} title={full ? t('impact:map.exitFull') : t('impact:map.full')}
           className={cx('absolute right-3 z-[500] inline-flex h-[34px] w-[34px] items-center justify-center rounded-xl bg-white text-forest shadow-md ring-1 ring-line hover:bg-cream', full ? 'top-[100px]' : 'top-[88px]')}

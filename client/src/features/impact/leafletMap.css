@@ -3,6 +3,8 @@
 /* ============================================================================ */
 /* OWNER: Naved Abrar Nibir (22201025) — Leaflet impact map styling */
 .impact-leaflet { font-family: inherit; }
+
+
 /* Calm, warm-grey basemap so the data colours carry the meaning */
 .impact-leaflet .leaflet-tile-pane { filter: grayscale(0.65) sepia(0.08) brightness(1.02); }
 .impact-leaflet .leaflet-control-attribution {
@@ -40,6 +42,7 @@
 /* ============================================================================ */
 /* Pulsing "need hotspot" marker */
 .impact-hotspot { position: relative; }
+/* The red dot with the number. */
 .impact-hotspot .dot {
   position: absolute; inset: 5px;
   display: flex; align-items: center; justify-content: center;
@@ -48,6 +51,7 @@
   font-size: 10px; font-weight: 700;
   box-shadow: 0 0 0 2px #fff;
 }
+/* The ring that grows around the dot. */
 .impact-hotspot .ring {
   position: absolute; inset: 0;
   border-radius: 9999px;

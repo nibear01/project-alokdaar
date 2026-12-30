@@ -3,6 +3,9 @@ import { APP_TIME_ZONE } from '../../lib/time.js';
 
 
 
+
+
+
 // ============================================================================
 // SHARED FILTERS
 // ============================================================================
@@ -14,10 +17,25 @@ const TZ = APP_TIME_ZONE.replace(/'/g, '');
 // Draft programmes and non-active (draft/rejected/withdrawn) applications are excluded.
 const SCOPE = `p.status <> 'draft' AND ($1::bigint IS NULL OR p.id = $1) AND ($2::bigint IS NULL OR p.provider_id = $2)`;
 const ACTIVE_APP_STATUSES = `('approved','submitted','under_review','shortlisted','waitlisted')`;
+
+
+
+
 const inRange = (col) => `($3::timestamptz IS NULL OR ${col} >= $3) AND ($4::timestamptz IS NULL OR ${col} <= $4)`;
+
+
+
+
 const DISTRICT = `COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.location_district), ''), 'Unknown')`;
 const PROG_DISTRICT = `COALESCE(NULLIF(btrim(p.location_district), ''), 'Unknown')`;
+
+
+
+
 const filterParams = ({ program_id = null, provider_id = null, from = null, to = null }) => [program_id, provider_id, from, to];
+
+
+
 
 
 
@@ -39,6 +57,7 @@ const filterParams = ({ program_id = null, provider_id = null, from = null, to =
  *   unfunded_eligible   applications still waiting (submitted … waitlisted)
  *   funds_raised        confirmed donations to programmes in the district
  */
+// Database: reads applications, programs, student_profiles, disbursements, installments, donations.
 export async function byDistrict(filters) {
   const { rows } = await query(
     `WITH apps AS (
@@ -94,8 +113,12 @@ export async function byDistrict(filters) {
      ORDER BY COALESCE(pd.funds_disbursed, 0) DESC, COALESCE(a.funds_committed, 0) DESC, district`,
     filterParams(filters),
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -103,9 +126,11 @@ export async function byDistrict(filters) {
 // ONE DISTRICT
 // ============================================================================
 /** Upazila breakdown + programmes in one district, with the same filters and scope (FR-IM-03/04). */
+// Database: reads applications, programs, student_profiles, disbursements, installments.
 export async function districtDetail(district, filters) {
   const params = [...filterParams(filters), district];
   const UPAZILA = `COALESCE(NULLIF(btrim(sp.upazila), ''), 'Unknown')`;
+
   const { rows: upazilas } = await query(
     `WITH apps AS (
        SELECT lower(${UPAZILA}) AS ukey,
@@ -148,6 +173,7 @@ export async function districtDetail(district, filters) {
      ORDER BY COALESCE(pd.funds_disbursed, 0) DESC, COALESCE(a.funds_committed, 0) DESC, upazila`,
     params,
   );
+
   const { rows: programs } = await query(
     `SELECT p.id, p.title, p.status, p.amount_per_student, p.fund_raised, p.total_fund, p.deadline
      FROM programs p
@@ -156,8 +182,12 @@ export async function districtDetail(district, filters) {
      LIMIT 20`,
     [filters.program_id ?? null, filters.provider_id ?? null, district],
   );
+
   return { upazilas, programs };
 }
+
+
+
 
 
 
@@ -165,6 +195,7 @@ export async function districtDetail(district, filters) {
 // FILTER LIST
 // ============================================================================
 /** Providers with at least one non-draft programme (admin's provider filter). */
+// Database: reads users, programs.
 export async function providers() {
   const { rows } = await query(
     `SELECT u.id, u.name, count(p.id)::int AS programs
@@ -173,8 +204,12 @@ export async function providers() {
      GROUP BY u.id, u.name
      ORDER BY u.name`,
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -182,6 +217,7 @@ export async function providers() {
 // PUBLIC NUMBERS
 // ============================================================================
 /** Headline numbers for the public landing section (FR-IM-06). */
+// Database: reads donations, applications, programs, student_profiles.
 export async function publicSummary() {
   const { rows } = await query(
     `SELECT
@@ -204,14 +240,19 @@ export async function publicSummary() {
             AND p.status <> 'draft'
             AND COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.location_district), '')) IS NOT NULL) AS districts_reached`,
   );
+
   return rows[0];
 }
+
+
+
 
 /**
  * Lightweight list of currently open programmes for the interactive landing
  * district explorer (FR-IM-06). Contains only public programme metadata (no
  * applicant or per-student analytics), fetched once and cached in memory.
  */
+// Database: reads programs, users.
 export async function publicOpenPrograms() {
   const { rows } = await query(
     `SELECT p.id, p.title, NULLIF(btrim(p.location_district), '') AS location_district,
@@ -225,8 +266,12 @@ export async function publicOpenPrograms() {
      ORDER BY p.deadline ASC NULLS LAST, p.id
      LIMIT 100`,
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -234,8 +279,10 @@ export async function publicOpenPrograms() {
 // OVERVIEW FOR THE DASHBOARD
 // ============================================================================
 /** Analytics overview (M6.8 base): status funnel, weekly donations, programme progress. */
+// Database: reads applications, programs, donations.
 export async function overview(providerId) {
   const params = [providerId];
+
   const { rows: funnel } = await query(
     `SELECT a.status, count(*)::int AS count
      FROM applications a JOIN programs p ON p.id = a.program_id
@@ -244,6 +291,7 @@ export async function overview(providerId) {
      GROUP BY a.status`,
     params,
   );
+
   const { rows: weekly } = await query(
     `SELECT date_trunc('week', d.confirmed_at AT TIME ZONE '${TZ}')::date AS week,
             COALESCE(sum(d.amount), 0) AS raised, count(*)::int AS donations
@@ -256,6 +304,7 @@ export async function overview(providerId) {
      GROUP BY 1 ORDER BY 1`,
     params,
   );
+
   const { rows: programs } = await query(
     `SELECT id, title, status, total_fund, fund_raised, seats, seats_available
      FROM programs
@@ -265,5 +314,6 @@ export async function overview(providerId) {
      LIMIT 25`,
     params,
   );
+
   return { funnel, weekly, programs };
 }

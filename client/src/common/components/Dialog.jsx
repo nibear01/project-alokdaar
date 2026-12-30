@@ -12,10 +12,14 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // POP-UP WINDOW
 // ============================================================================
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 
 
 
@@ -42,6 +46,7 @@ export default function Dialog({
   dismissRef.current = dismissible;
   dirtyRef.current = dirty;
 
+
   // Asks before closing when the user has typed something that is not saved (dirty).
   const requestClose = (source) => {
     if (source === 'backdrop' && (!dismissRef.current || dirtyRef.current)) return;
@@ -50,28 +55,38 @@ export default function Dialog({
     onCloseRef.current?.();
   };
 
+
+  // Runs when the page opens and when open changes. The returned function cleans up.
   useEffect(() => {
     if (!open) return undefined;
+
+    // Remember where the user was, and make the page behind the pop-up unusable.
     const previouslyFocused = document.activeElement;
     const appRoot = document.getElementById('root');
     const prevInert = appRoot?.hasAttribute('inert') ?? false;
     if (appRoot && !prevInert) appRoot.setAttribute('inert', '');
 
+
+    // Escape closes the pop-up. Tab goes round inside it and never reaches the page behind.
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
         requestClose('escape');
         return;
       }
+
       if (e.key === 'Tab' && panelRef.current) {
         const nodes = [...panelRef.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+
         if (!nodes.length) {
           e.preventDefault();
           panelRef.current.focus();
           return;
         }
+
         const first = nodes[0];
         const last = nodes[nodes.length - 1];
+
         if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
           e.preventDefault();
           last.focus();
@@ -81,6 +96,8 @@ export default function Dialog({
         }
       }
     };
+
+
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
 
@@ -126,6 +143,8 @@ export default function Dialog({
             </div>
           )}
           <h2 id={titleId} className="flex-1 pt-1 text-xl font-semibold">{title}</h2>
+
+          {/* Button "Close": runs requestClose(). */}
           <button
             type="button"
             onClick={() => requestClose('button')}

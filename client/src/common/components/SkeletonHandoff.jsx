@@ -9,21 +9,28 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // FADE FROM LOADING TO CONTENT
 // ============================================================================
 export default function SkeletonHandoff({ loading, skeleton, children, className }) {
+  // Remembered while the page is open (changing one redraws it): visible, leaving.
   const [visible, setVisible] = useState(false); // the skeleton has been shown
   const [leaving, setLeaving] = useState(false); // ...and is now fading out over the content
   const visibleRef = useRef(false);
   visibleRef.current = visible;
 
+
+  // Runs when the page opens and when loading changes. The returned function cleans up.
   useEffect(() => {
     if (loading) {
       setLeaving(false);
       const timer = setTimeout(() => setVisible(true), 150);
       return () => clearTimeout(timer);
     }
+
     if (!visibleRef.current) return undefined;
     setVisible(false);
     setLeaving(true);
@@ -34,6 +41,8 @@ export default function SkeletonHandoff({ loading, skeleton, children, className
   // Invisible at first, so a fast load never flashes but the space is already reserved.
   if (loading) return <div aria-busy="true" className={cx(!visible && 'invisible', className)}>{skeleton}</div>;
 
+
+  // What is shown on the screen.
   return (
     <div className={cx('relative', className)}>
       <div className={cx((visible || leaving) && 'handoff-in')}>{typeof children === 'function' ? children() : children}</div>

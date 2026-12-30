@@ -21,6 +21,9 @@ import { DocStatusPill, KINDS, formatBytes } from './vaultUi.jsx';
 
 
 
+
+
+
 // ============================================================================
 // MY DOCUMENTS
 // COPY ME: a page with a fixed list of slots, each empty or filled.
@@ -29,6 +32,8 @@ export default function MyVault() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+
+  // Load the data from the server: GET /api/documents
   const { data, error, loading, reload } = useApi('/documents');
   const [upload, setUpload] = useState(null); // { kind?, replace? }
 
@@ -37,9 +42,11 @@ export default function MyVault() {
   const inReview = (data?.documents || []).filter((d) => ['pending', 'processing'].includes(d.status)).length;
   const needsYou = (data?.documents || []).filter((d) => ['action_required', 'rejected'].includes(d.status)).length;
 
+
   const onDone = (doc) => {
     setUpload(null);
     reload();
+
     if (doc.status === 'action_required') {
       const count = (doc.mismatch || []).length;
       toast(t('vault:toast.mismatchBody', { kind: t(`vault:kind.${doc.kind}`) }), 'bad',
@@ -57,25 +64,33 @@ export default function MyVault() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Document vault", with the button "Upload document" beside it. */}
       <PageHeader
         title={t('nav.documentVault')}
         subtitle={t('vault:list.subtitle')}
         actions={<Button onClick={() => setUpload({})}><Icon name="plus" /> {t('vault:list.upload')}</Button>}
       />
 
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonCards count={4} className="grid gap-5 sm:grid-cols-2" />}
 
+      {/* The main content (shown when the data is here). Only if `!error && !loading && data`. */}
       {!error && !loading && data && (
         <>
+          {/* COPY ME (number cards): Number cards: "Documents verified", "In review", "Needs your attention". */}
+          {/* Also copy from this page: verified, inReview, needsYou. */}
           <div className="mb-5 grid gap-4 sm:grid-cols-3">
             <StatCard label={t('vault:list.verified')} value={`${formatNumber(verified)} / ${formatNumber(KINDS.length)}`}>
               <ProgressBar className="mt-3" value={(verified / KINDS.length) * 100} />
             </StatCard>
             <StatCard label={t('vault:list.inReview')} value={formatNumber(inReview)} hint={t('vault:list.inReviewHint')} />
+
+            {/* Number card "Needs your attention". */}
             <StatCard label={t('vault:list.needsYou')} value={formatNumber(needsYou)}
               hint={needsYou ? t('vault:list.needsYouHint') : t('vault:list.allGood')} hintTone={needsYou ? 'warn' : 'good'} />
           </div>
+          {/* END OF COPY (number cards) */}
 
           {data.documents.length === 0 && (
             <Banner tone="info" icon="info" className="mb-5" title={t('vault:list.emptyTitle')}>
@@ -83,10 +98,15 @@ export default function MyVault() {
             </Banner>
           )}
 
+          {/* One block for every item in `KINDS`. */}
           <div className="grid gap-5 sm:grid-cols-2">
             {KINDS.map((kind) => {
               const d = byKind[kind];
+
               if (!d) {
+
+
+                // What is shown on the screen: button "Upload now" and the text around it.
                 return (
                   <div key={kind} className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-cream/40 px-5 py-8 text-center">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sage-soft text-leaf"><Icon name="file" className="h-5 w-5" /></div>
@@ -96,9 +116,14 @@ export default function MyVault() {
                   </div>
                 );
               }
+
               const mismatches = d.mismatch?.length || 0;
+
+
+              // What is shown on the screen: card that shows "uploaded …".
               return (
                 <Card key={kind} className={d.status === 'rejected' ? 'border-danger/30 p-5' : d.status === 'action_required' ? 'border-amber/40 p-5' : 'p-5'}>
+                  {/* The part that shows "uploaded …". */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-display text-lg font-semibold">{t(`vault:kind.${kind}`)}</p>
@@ -109,11 +134,15 @@ export default function MyVault() {
                     <DocStatusPill status={d.status} />
                   </div>
 
+                  {/* Message box: "Tell us which value is correct before it goes…". Only if `d.status ===
+                      'action_required'`. */}
                   {d.status === 'action_required' && (
                     <Banner tone="warn" className="mt-4" title={t('vault:list.mismatchTitle', { count: mismatches })}>
                       {t('vault:list.mismatchBody')}
                     </Banner>
                   )}
+
+                  {/* Message box: "Why it was rejected". Only if `d.status === 'rejected'`. */}
                   {d.status === 'rejected' && (
                     <Banner className="mt-4" title={t('vault:list.rejectedTitle')}>{d.reject_reason}</Banner>
                   )}
@@ -124,6 +153,7 @@ export default function MyVault() {
                     </p>
                   )}
 
+                  {/* Buttons: "Check what we read", "Re-upload", "View", "Replace". */}
                   <div className="mt-4 flex flex-wrap gap-2">
                     {d.status === 'action_required' && <Button size="sm" to={`/student/vault/${d.id}`}>{t('vault:list.checkRead')}</Button>}
                     {d.status === 'rejected' && <Button size="sm" onClick={() => setUpload({ kind, replace: true })}>{t('vault:list.reupload')}</Button>}
@@ -140,6 +170,10 @@ export default function MyVault() {
         </>
       )}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(upload` is true. */}
+      {/* Also copy from this page: upload, setUpload, onDone. */}
       <UploadDialog
         open={Boolean(upload)}
         initialKind={upload?.kind}
@@ -147,6 +181,7 @@ export default function MyVault() {
         onClose={() => setUpload(null)}
         onDone={onDone}
       />
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

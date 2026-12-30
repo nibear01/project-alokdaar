@@ -19,16 +19,25 @@ import { KINDS, checkFile, formatBytes, uploadDocument, waitForOcr } from './vau
 
 
 
+
+
+
 // ============================================================================
 // PROGRESS WHILE UPLOADING
 // ============================================================================
 const STAGES = ['signing', 'uploading', 'registering', 'reading'];
+
+
+
 
 /** Step-based progress bar: each stage fills its share; the current one pulses. */
 function UploadProgress({ stage, className }) {
   const { t } = useTranslation();
   const index = Math.max(0, STAGES.indexOf(stage));
   const pct = Math.round(((index + 0.5) / STAGES.length) * 100);
+
+
+  // What is shown on the screen.
   return (
     <div className={cx('rounded-xl border border-line bg-cream/50 px-4 py-3', className)} role="progressbar"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={t(`vault:upload.progress.${STAGES[index]}`)}>
@@ -45,21 +54,28 @@ function UploadProgress({ stage, className }) {
 
 
 
+
+
+
 // ============================================================================
 // UPLOAD POP-UP
 // COPY ME: a file upload with drag and drop, checks and progress.
 // ============================================================================
 export default function UploadDialog({ open, onClose, initialKind, forceReplace = false, onDone }) {
   const { t } = useTranslation();
+  // Remembered while the page is open (changing one redraws it): kind, file, dragging.
   const [kind, setKind] = useState(initialKind || KINDS[0]);
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
   const uploadedRef = useRef(null); // storage ref from an attempt that hit DOCUMENT_EXISTS
+  // Remembered while the page is open (changing one redraws it): stage, error, needsReplace.
   const [stage, setStage] = useState('idle'); // idle | signing | uploading | registering | reading
   const [error, setError] = useState(null);
   const [needsReplace, setNeedsReplace] = useState(false);
   const inputRef = useRef(null);
 
+
+  // Runs when the page opens and when open, initialKind changes.
   useEffect(() => {
     if (open) {
       setKind(initialKind || KINDS[0]);
@@ -84,10 +100,13 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
     setError(problem ? { message: t(problem) } : null);
   };
 
+
   const submit = async (replace = forceReplace) => {
     const problem = checkFile(file);
     if (problem) { setError({ message: t(problem) }); return; }
     setError(null);
+
+    // Try it; if the server refuses, show the message.
     try {
       const doc = await uploadDocument({ file, kind, replace, onStage: setStage, ref: uploadedRef.current });
       uploadedRef.current = null;
@@ -116,6 +135,8 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
       footer={stage === 'reading' ? null : (
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>{t('actions.cancel')}</Button>
+
+          {/* Two versions: the first if `needsReplace`, otherwise the second. */}
           {needsReplace ? (
             <ProgressButton
               variant="amber"
@@ -141,12 +162,15 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
         </>
       )}
     >
+      {/* Two versions: the first if `stage === 'reading'`, otherwise the second. */}
       {stage === 'reading' ? (
         <div className="flex flex-col items-center py-6 text-center" role="status">
           <span className="h-12 w-12 animate-spin rounded-full border-4 border-leaf border-r-transparent" />
           <p className="mt-5 font-semibold">{t('vault:upload.reading')}</p>
           <p className="mt-1 max-w-sm text-sm text-muted">{t('vault:upload.readingBody', { name: file?.name })}</p>
           <UploadProgress stage="reading" className="mt-5 w-full max-w-sm text-left" />
+
+          {/* The part that shows "File uploaded". */}
           <ul className="mt-5 space-y-1.5 text-left text-xs text-muted">
             <li className="flex items-center gap-2"><Icon name="check" className="h-3.5 w-3.5 text-leaf" /> {t('vault:upload.step.uploaded')}</li>
             <li className="flex items-center gap-2"><span className="h-3.5 w-3.5 animate-pulse rounded-full bg-amber" /> {t('vault:upload.step.extract')}</li>
@@ -155,12 +179,14 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
         </div>
       ) : (
         <div className="space-y-4">
+          {/* Field "Document type". */}
           <Field label={t('vault:upload.kind')} htmlFor="vault-kind">
             <Select id="vault-kind" value={kind} disabled={busy || Boolean(initialKind)} onChange={(e) => { setKind(e.target.value); setNeedsReplace(false); uploadedRef.current = null; }}>
               {KINDS.map((k) => <option key={k} value={k}>{t(`vault:kind.${k}`)}</option>)}
             </Select>
           </Field>
 
+          {/* The part that shows "Release to upload" / "Drop your file here or click to browse". */}
           <div
             role="button"
             tabIndex={0}
@@ -192,14 +218,19 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
             </div>
           )}
 
+          {/* Message box: "You already have a … in your vault". Only if `needsReplace`. */}
           {needsReplace && (
             <Banner tone="warn" title={t('vault:upload.existsTitle', { kind: t(`vault:kind.${kind}`) })}>
               {t('vault:upload.existsBody')}
             </Banner>
           )}
+
+          {/* Message box: "Upload failed". */}
           {error && (
             <Banner title={t('vault:upload.failed')}>
               {errorText(error, t)}
+
+              {/* The part that shows "Details for support". Only if `error.code && error.code !== 'UNKNOWN'`. */}
               {error.code && error.code !== 'UNKNOWN' && (
                 <details className="mt-1 text-xs">
                   <summary className="cursor-pointer opacity-80">{t('states.supportDetails')}</summary>

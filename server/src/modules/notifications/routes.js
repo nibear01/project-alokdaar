@@ -14,6 +14,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPER EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -31,6 +34,9 @@ function handle(fn) {
 
 
 
+
+
+
 // ============================================================================
 // LIST AND LIVE UPDATES
 // ============================================================================
@@ -44,6 +50,9 @@ router.get(
   }),
 );
 
+
+
+
 /** GET /api/notifications/poll?after=<id> — unread badge + new items for live pop-ups */
 router.get(
   '/poll',
@@ -53,6 +62,9 @@ router.get(
     res.json(await service.poll(req.user, validate(pollQuerySchema, req.query)));
   }),
 );
+
+
+
 
 /** GET /api/notifications/preferences */
 router.get(
@@ -70,6 +82,9 @@ router.get(
   }),
 );
 
+
+
+
 /** PUT /api/notifications/preferences — email/SMS toggles (in-app always on) */
 router.put(
   '/preferences',
@@ -79,6 +94,9 @@ router.put(
     res.json(await service.updatePreferences(req.user, data));
   }),
 );
+
+
+
 
 
 
@@ -94,6 +112,9 @@ router.post(
   }),
 );
 
+
+
+
 /** POST /api/notifications/:id/unread — put it back in the unread list */
 router.post(
   '/:id/unread',
@@ -103,6 +124,9 @@ router.post(
   }),
 );
 
+
+
+
 /** POST /api/notifications/:id/read */
 router.post(
   '/:id/read',
@@ -111,6 +135,9 @@ router.post(
     res.json(await service.markRead(req.user, Number(req.params.id)));
   }),
 );
+
+
+
 
 
 
@@ -130,5 +157,8 @@ router.post(
     res.json(await service.handleInboundSms(data));
   }),
 );
+
+
+
 
 export default router;

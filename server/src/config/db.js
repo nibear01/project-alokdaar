@@ -5,6 +5,9 @@ import pg from 'pg';
 
 
 
+
+
+
 // ============================================================================
 // LOAD SERVER/.ENV
 // ============================================================================
@@ -14,6 +17,9 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 dotenv.config();
 
 const { Pool } = pg;
+
+
+
 
 
 
@@ -33,9 +39,15 @@ export const pool = new Pool({
   connectionTimeoutMillis: 10_000,
 });
 
+
+
+
 pool.on('error', (err) => {
   console.error('[db] unexpected pool error', err);
 });
+
+
+
 
 
 
@@ -46,6 +58,7 @@ pool.on('error', (err) => {
 export async function query(text, params) {
   return pool.query(text, params);
 }
+
 
 
 

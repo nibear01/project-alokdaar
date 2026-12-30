@@ -8,6 +8,8 @@
 -- ============================================================================
 CREATE TYPE user_role AS ENUM ('student', 'provider', 'admin');
 
+
+-- New table: users.
 CREATE TABLE users (
   id            BIGSERIAL PRIMARY KEY,
   role          user_role NOT NULL,
@@ -27,6 +29,8 @@ CREATE TABLE users (
 -- ============================================================================
 CREATE TYPE program_status AS ENUM ('draft', 'open', 'paused', 'closed');
 
+
+-- New table: programs.
 CREATE TABLE programs (
   id             BIGSERIAL PRIMARY KEY,
   provider_id    BIGINT NOT NULL REFERENCES users(id),
@@ -62,4 +66,7 @@ CREATE TABLE program_weights (
 -- INDEXES (MAKE COMMON SEARCHES FASTER)
 -- ============================================================================
 CREATE INDEX idx_programs_status_deadline ON programs (status, deadline);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_programs_provider ON programs (provider_id);

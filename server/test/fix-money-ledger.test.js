@@ -13,10 +13,16 @@ import * as disbService from '../src/modules/disbursements/service.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+
+
 
 /** Helper to temporarily replace pool.query and pool.connect with stub implementations. */
 async function withMockDb({ queryFn, connectFn }, fn) {
@@ -24,6 +30,8 @@ async function withMockDb({ queryFn, connectFn }, fn) {
   const origConnect = pool.connect;
   if (queryFn) pool.query = queryFn;
   if (connectFn) pool.connect = connectFn;
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   try {
     return await fn();
   } finally {
@@ -32,14 +40,19 @@ async function withMockDb({ queryFn, connectFn }, fn) {
   }
 }
 
+
+
+
 /** Helper to temporarily set environment variables. */
 async function withEnv(overrides, fn) {
   const saved = {};
+
   for (const [k, v] of Object.entries(overrides)) {
     saved[k] = process.env[k];
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
+
   try {
     return await fn();
   } finally {
@@ -51,6 +64,7 @@ async function withEnv(overrides, fn) {
 }
 
 /* ── #2: .env.example SSLCommerz return URLs ──────────────────────────── */
+
 
 
 
@@ -69,20 +83,31 @@ test('#2: server/.env.example uses /api/donations/sslcommerz/return (not nonexis
 
 /* ── #13: CSV formula injection, BOM, and unpaginated CSV export ──────── */
 
+
+
+
 test('#13: escapeCsvCell neutralizes spreadsheet formula triggers', () => {
   for (const trigger of ['=CMD|x', '+1+1', '-2+3', '@SUM(A1)', '\t=1', '\r=1']) {
+    // Run the real code: donationsService.escapeCsvCell().
     const out = donationsService.escapeCsvCell(trigger);
     assert.ok(out.startsWith(`"'`), `expected leading quote-apostrophe for ${JSON.stringify(trigger)}, got ${out}`);
   }
+
   assert.equal(donationsService.escapeCsvCell('Normal "Name"'), '"Normal ""Name"""');
   assert.equal(donationsService.escapeCsvCell(500), '"500"');
 });
 
+
+
+
 test('#13: providerReceived(format=csv) prepends UTF-8 BOM and omits LIMIT/OFFSET', async () => {
   const queries = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async (sql, params) => {
       queries.push({ sql, params });
+
       return {
         rows: [{
           id: 1, confirmed_at: '2026-01-01T00:00:00Z', amount: '500.00',
@@ -92,6 +117,7 @@ test('#13: providerReceived(format=csv) prepends UTF-8 BOM and omits LIMIT/OFFSE
       };
     },
   }, async () => {
+    // Run the real code: donationsService.providerReceived().
     const res = await donationsService.providerReceived({ id: 5, role: 'provider' }, { format: 'csv', page: 1, limit: 50 });
     assert.ok(res.csv.startsWith('\uFEFF'), 'CSV should start with UTF-8 BOM');
     assert.match(res.csv, /"'=HYPERLINK/);
@@ -102,6 +128,9 @@ test('#13: providerReceived(format=csv) prepends UTF-8 BOM and omits LIMIT/OFFSE
 
 /* ── #15: SSLCommerz IPN guards ───────────────────────────────────────── */
 
+
+
+
 test('#15: handleIpn checks isConfigured(), finite amount, and BDT currency', async () => {
   const baseDonation = { id: 10, tran_id: 'T-10', amount: '1000.00', tip_amount: '50.00', status: 'pending' };
   const origFetch = globalThis.fetch;
@@ -110,7 +139,10 @@ test('#15: handleIpn checks isConfigured(), finite amount, and BDT currency', as
   await withEnv({ SSLCOMMERZ_STORE_ID: undefined, SSLCOMMERZ_STORE_PASSWORD: undefined }, async () => {
     let fetched = false;
     globalThis.fetch = async () => { fetched = true; throw new Error('should not fetch'); };
+
+    // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
     try {
+      // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
       await withMockDb({ queryFn: async () => ({ rows: [baseDonation] }) }, async () => {
         const r = await donationsService.handleIpn({ tran_id: 'T-10', val_id: 'VAL1', status: 'VALID' });
         assert.equal(r.ok, false);
@@ -130,7 +162,10 @@ test('#15: handleIpn checks isConfigured(), finite amount, and BDT currency', as
       { status: 'VALID', tran_id: 'T-10', amount: '1050.00', currency_type: 'USD' },
     ]) {
       globalThis.fetch = async () => ({ ok: true, json: async () => payload });
+
+      // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
       try {
+        // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
         await withMockDb({ queryFn: async () => ({ rows: [baseDonation] }) }, async () => {
           const r = await donationsService.handleIpn({ tran_id: 'T-10', val_id: 'VAL1', status: 'VALID' });
           assert.equal(r.ok, false);
@@ -145,31 +180,45 @@ test('#15: handleIpn checks isConfigured(), finite amount, and BDT currency', as
 
 /* ── #16: Hash-chained ledger integrity & delimiter collision ─────────── */
 
+
+
+
 test('#16: ledger canonical() preserves legacy format without pipes and prevents pipe collisions', () => {
   const normal = {
     entry_type: 'disbursement', disbursement_id: 7, installment_id: 70, application_id: 5,
     program_id: 2, amount: 3000, method: 'bkash', ref: 'TX-1', paid_at: '2026-12-01T10:00:00.000Z', reason: null,
   };
+
   assert.equal(canonical(normal), 'disbursement|7|70|5|2|3000.00|bkash|TX-1|2026-12-01T10:00:00.000Z|');
 
   const a = { ...normal, ref: 'TX|2026', paid_at: '10:00', reason: '' };
   const b = { ...normal, ref: 'TX', paid_at: '2026|10:00', reason: '' };
+
+  // Check the result.
   assert.notEqual(canonical(a), canonical(b));
   assert.notEqual(entryHash(GENESIS, a), entryHash(GENESIS, b));
 });
+
+
+
 
 test('#16: verifyChain() and crossCheck() catch relational column vs payload mismatch', () => {
   const payload = {
     entry_type: 'disbursement', disbursement_id: 7, installment_id: 70, application_id: 5,
     program_id: 2, amount: 3000, method: 'bkash', ref: 'TX-1', paid_at: '2026-12-01T10:00:00.000Z', reason: null,
   };
+
   const hash = entryHash(GENESIS, payload);
 
   const tamperedType = [{ id: 1, entry_type: 'void', disbursement_id: 7, prev_hash: GENESIS, hash, payload }];
+
+  // Check the result.
   assert.equal(verifyChain(tamperedType).ok, false);
   assert.match(verifyChain(tamperedType).reason, /entry_type/);
 
   const tamperedDisb = [{ id: 1, entry_type: 'disbursement', disbursement_id: 99, prev_hash: GENESIS, hash, payload }];
+
+  // Check the result.
   assert.equal(verifyChain(tamperedDisb).ok, false);
   assert.match(verifyChain(tamperedDisb).reason, /disbursement_id/);
 
@@ -177,14 +226,21 @@ test('#16: verifyChain() and crossCheck() catch relational column vs payload mis
     id: 7, installment_id: 70, amount: '3000.00', method: 'bkash', ref: 'TX-1',
     paid_at: new Date('2026-12-01T10:00:00.000Z'), voided: false, void_reason: null,
   };
+
   const issues = crossCheck(tamperedType, [liveRow]);
+
+  // Check the result.
   assert.equal(issues.length, 1);
   assert.ok(issues[0].fields.includes('entry_type'));
 });
 
 /* ── #17 & #18: disburse() application_status guard & voidDisbursement() ─ */
 
+
+
+
 test('#17: disburse() refuses non-approved (withdrawn) application', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const mockClient = {
     query: async (sql) => {
       if (sql.includes('FROM installments i')) {
@@ -195,11 +251,14 @@ test('#17: disburse() refuses non-approved (withdrawn) application', async () =>
           }],
         };
       }
+
       return { rows: [] };
     },
     release: () => {},
   };
+
   await withMockDb({ connectFn: async () => mockClient }, async () => {
+    // This must be refused with TRX123.
     await assert.rejects(
       () => disbService.disburse({ id: 9, role: 'provider' }, 1, { method: 'bkash', ref: 'TRX123' }),
       (e) => e.status === 409 && e.code === 'NOT_APPROVED',
@@ -207,11 +266,18 @@ test('#17: disburse() refuses non-approved (withdrawn) application', async () =>
   });
 });
 
+
+
+
 test('#18: voidDisbursement() checks rowCount on AND NOT voided and sets installment void when terminated/withdrawn', async () => {
   const executed = [];
+
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   const makeClient = ({ rowCount = 1, appStatus = 'approved', terminated = true } = {}) => ({
     query: async (sql, params) => {
       executed.push({ sql, params });
+
       if (sql.includes('FROM disbursements d')) {
         return {
           rows: [{
@@ -222,10 +288,12 @@ test('#18: voidDisbursement() checks rowCount on AND NOT voided and sets install
           }],
         };
       }
+
       if (sql.includes('UPDATE disbursements SET voided = TRUE')) {
         assert.match(sql, /AND NOT voided/);
         return { rowCount, rows: [] };
       }
+
       if (sql.includes('INSERT INTO ledger_entries')) {
         return { rows: [{ id: 1, hash: 'h1' }] };
       }
@@ -235,6 +303,7 @@ test('#18: voidDisbursement() checks rowCount on AND NOT voided and sets install
     },
     release: () => {},
   });
+
 
   // Terminated award -> installment must become 'void', NOT 'scheduled'
   await withMockDb({ connectFn: async () => makeClient({ rowCount: 1, terminated: true }) }, async () => {
@@ -254,8 +323,13 @@ test('#18: voidDisbursement() checks rowCount on AND NOT voided and sets install
 
 /* ── #19: Pending recurring rows start with recurring_state = NULL ────── */
 
+
+
+
 test('#19: repo.insert leaves recurring_state NULL; confirm activates it; setRecurringState requires confirmed', async () => {
   const seen = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async (sql, params) => {
       seen.push({ sql, params });
@@ -266,24 +340,35 @@ test('#19: repo.insert leaves recurring_state NULL; confirm activates it; setRec
       donor_id: 2, program_id: 1, amount: 500, tip_amount: 0, recurring: true,
       anonymous: false, donor_name: 'A', donor_email: 'a@b.c', donor_phone: null, tran_id: 'T1',
     });
+
     assert.equal(seen[0].params[5], null, 'pending recurring donation must have recurring_state = NULL');
 
     await donationsRepo.setRecurringState(2, 1, 'paused');
+
+    // Check the result.
     assert.match(seen[1].sql, /status = 'confirmed'/);
   });
 
   const confirmCalls = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const fakeClient = {
     query: async (sql, params) => {
       confirmCalls.push({ sql, params });
       return { rows: [{ id: 1, recurring: true, recurring_state: 'active' }] };
     },
   };
+
   await donationsRepo.confirm(fakeClient, { id: 1, program_id: null, amount: 500 }, { valId: 'V1', payload: {} });
+
+  // Check the result.
   assert.match(confirmCalls[0].sql, /recurring_state = CASE/);
 });
 
 /* ── #61 & N4: devConfirm checks anyGatewayConfigured + production ────── */
+
+
+
 
 test('#61 & N4: devConfirm blocked in production and when ANY gateway is configured', async () => {
   // PAYMENT_PROVIDER points to unconfigured sslcommerz, while shurjopay IS configured
@@ -297,6 +382,8 @@ test('#61 & N4: devConfirm blocked in production and when ANY gateway is configu
   }, async () => {
     assert.equal(donationsService.activeProvider(), null);
     assert.equal(donationsService.anyGatewayConfigured(), true);
+
+    // This must be refused with FORBIDDEN.
     await assert.rejects(
       () => donationsService.devConfirm(1),
       (e) => e.status === 403 && e.code === 'FORBIDDEN',
@@ -312,6 +399,7 @@ test('#61 & N4: devConfirm blocked in production and when ANY gateway is configu
     SHURJOPAY_USERNAME: undefined,
     SHURJOPAY_PASSWORD: undefined,
   }, async () => {
+    // This must be refused with FORBIDDEN.
     await assert.rejects(
       () => donationsService.devConfirm(1),
       (e) => e.status === 403 && e.code === 'FORBIDDEN',
@@ -321,8 +409,13 @@ test('#61 & N4: devConfirm blocked in production and when ANY gateway is configu
 
 /* ── #62, #68, #111: Donor impact k-anonymity, donor_count, donor_label ─ */
 
+
+
+
 test('#62 & #68: SQL invariants for donorImpact k-anonymity and donor_count namespace separation', async () => {
   const sqls = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   await withMockDb({
     queryFn: async (sql) => {
       sqls.push(sql);
@@ -332,6 +425,8 @@ test('#62 & #68: SQL invariants for donorImpact k-anonymity and donor_count name
     await donationsRepo.donorImpact(42);
     await donationsRepo.listCampaigns({ page: 1, limit: 12 });
   });
+
+  // Check the result.
   assert.match(sqls[0], /SELECT DISTINCT a\.student_id/);
   assert.match(sqls[0], /ar\.cgpa IS NOT NULL/);
   assert.match(sqls[0], /count\(first_cgpa\) >= 3/);
@@ -339,6 +434,9 @@ test('#62 & #68: SQL invariants for donorImpact k-anonymity and donor_count name
   assert.match(sqls[1], /'u:' \|\| d\.donor_id/);
   assert.match(sqls[1], /'g:' \|\| d\.id/);
 });
+
+
+
 
 test('#111: formatDonorLabel preserves single-word names and formats multi-word names', () => {
   assert.equal(donationsRepo.formatDonorLabel('Rafiq'), 'Rafiq');
@@ -350,8 +448,13 @@ test('#111: formatDonorLabel preserves single-word names and formats multi-word 
 
 /* ── #63 & N9: Real donor email lookup & gateway check before insert ──── */
 
+
+
+
 test('#63: createOrder resolves signed-in user email from users table', async () => {
   const inserts = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withEnv({
     NODE_ENV: 'development',
     SSLCOMMERZ_STORE_ID: undefined,
@@ -359,15 +462,18 @@ test('#63: createOrder resolves signed-in user email from users table', async ()
     SHURJOPAY_USERNAME: undefined,
     SHURJOPAY_PASSWORD: undefined,
   }, async () => {
+    // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
     await withMockDb({
       queryFn: async (sql, params) => {
         if (sql.includes('FROM users WHERE id = $1')) {
           return { rows: [{ name: 'Nadia Karim', email: 'nadia@example.com', phone: '01711111111' }] };
         }
+
         if (sql.includes('INSERT INTO donations')) {
           inserts.push(params);
           return { rows: [{ id: 55, donor_name: params[7], donor_email: params[8], donor_phone: params[9] }] };
         }
+
         return { rows: [] };
       },
     }, async () => {
@@ -375,6 +481,7 @@ test('#63: createOrder resolves signed-in user email from users table', async ()
         { id: 7, role: 'donor', name: 'Nadia Karim' },
         { program_id: null, amount: 500, tip_amount: 0, recurring: false, anonymous: false },
       );
+
       assert.equal(inserts.length, 1);
       assert.equal(inserts[0][8], 'nadia@example.com');
       assert.equal(inserts[0][9], '01711111111');
@@ -382,20 +489,27 @@ test('#63: createOrder resolves signed-in user email from users table', async ()
   });
 });
 
+
+
+
 test('N9: createOrder rejects unavailable provider BEFORE inserting donation row', async () => {
   let inserted = false;
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withEnv({
     SSLCOMMERZ_STORE_ID: 'store',
     SSLCOMMERZ_STORE_PASSWORD: 'pass',
     SHURJOPAY_USERNAME: undefined,
     SHURJOPAY_PASSWORD: undefined,
   }, async () => {
+    // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
     await withMockDb({
       queryFn: async (sql) => {
         if (sql.includes('INSERT INTO donations')) inserted = true;
         return { rows: [] };
       },
     }, async () => {
+      // This must be refused with GATEWAY_NOT_AVAILABLE.
       await assert.rejects(
         () => donationsService.createOrder(
           null,
@@ -403,6 +517,7 @@ test('N9: createOrder rejects unavailable provider BEFORE inserting donation row
         ),
         (e) => e.status === 409 && e.code === 'GATEWAY_NOT_AVAILABLE',
       );
+
       assert.equal(inserted, false, 'must not insert pending row when provider is unavailable');
     });
   });
@@ -410,12 +525,17 @@ test('N9: createOrder rejects unavailable provider BEFORE inserting donation row
 
 /* ── #64: Award issuance & verification reject terminated scholarships ── */
 
+
+
+
 test('#64: issueAward blocks terminated scholarships and verifyAward returns valid=false', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async (sql) => {
       if (sql.includes('FROM applications a')) {
         return { rows: [{ id: 5, status: 'approved', provider_id: 9, renewal_terminated: true }] };
       }
+
       if (sql.includes('FROM award_letters al') && sql.includes('JOIN users pu')) {
         return {
           rows: [{
@@ -425,13 +545,17 @@ test('#64: issueAward blocks terminated scholarships and verifyAward returns val
           }],
         };
       }
+
       return { rows: [{ installments: 2, paid: 1, amount_paid: '1000' }] };
     },
   }, async () => {
+    // This must be refused with SCHOLARSHIP_TERMINATED.
     await assert.rejects(
       () => disbService.issueAward({ id: 9, role: 'provider' }, 5),
       (e) => e.status === 409 && e.code === 'SCHOLARSHIP_TERMINATED',
     );
+
+    // Run the real code: disbService.verifyAward().
     const verified = await disbService.verifyAward('abc');
     assert.equal(verified.valid, false);
     assert.equal(verified.application_status, 'terminated');
@@ -439,6 +563,9 @@ test('#64: issueAward blocks terminated scholarships and verifyAward returns val
 });
 
 /* ── #66: Calendar date validation & month-end clamping ───────────────── */
+
+
+
 
 test('#66: isValidCalendarDate rejects impossible dates and addMonthsIso clamps month-end dates', () => {
   assert.equal(disbService.isValidCalendarDate('2026-02-31'), false);
@@ -456,7 +583,11 @@ test('#66: isValidCalendarDate rejects impossible dates and addMonthsIso clamps 
 
 /* ── #67: confirmReceipt() rejects concurrently voided disbursement ───── */
 
+
+
+
 test('#67: confirmReceipt() checks AND NOT voided and throws 409 if rowCount === 0', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   const mockClient = {
     query: async (sql) => {
       assert.match(sql, /AND NOT voided/);
@@ -464,10 +595,13 @@ test('#67: confirmReceipt() checks AND NOT voided and throws 409 if rowCount ===
     },
     release: () => {},
   };
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async () => ({ rows: [{ id: 10, student_id: 3, voided: false }] }),
     connectFn: async () => mockClient,
   }, async () => {
+    // This must be refused with INVALID_STATUS.
     await assert.rejects(
       () => disbService.confirmReceipt({ id: 3, role: 'student' }, 10),
       (e) => e.status === 409 && e.code === 'INVALID_STATUS',
@@ -477,13 +611,20 @@ test('#67: confirmReceipt() checks AND NOT voided and throws 409 if rowCount ===
 
 /* ── N1: a payment the student confirmed can no longer be corrected or voided ─ */
 
+
+
+
 test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; unconfirmed edit still works', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const makeClient = (confirmedAt) => {
     const sqls = [];
+
+    // Pretend database: it gives fixed answers, so no real database is needed.
     return {
       sqls,
       query: async (sql) => {
         sqls.push(sql);
+
         if (sql.includes('FROM disbursements d')) {
           return {
             rows: [{
@@ -494,6 +635,7 @@ test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; 
             }],
           };
         }
+
         if (sql.includes('UPDATE disbursements')) return { rows: [{ id: 10 }], rowCount: 1 };
         if (sql.includes('FROM users u')) {
           return { rows: [{ email: 's@e.co', phone: null, name: 'Stu', email_enabled: false, sms_enabled: false }] };
@@ -504,6 +646,8 @@ test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; 
       release: () => {},
     };
   };
+
+
   const provider = { id: 9, role: 'provider' };
   const confirmed = (e) => e.status === 409 && e.code === 'RECEIPT_CONFIRMED';
 
@@ -513,6 +657,7 @@ test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; 
   ]) {
     const client = makeClient('2026-01-02T00:00:00Z');
     await withMockDb({ connectFn: async () => client }, async () => {
+      // This must be refused.
       await assert.rejects(run, confirmed);
     });
     assert.ok(!client.sqls.some((q) => q.includes('UPDATE disbursements')), 'nothing written');
@@ -522,30 +667,39 @@ test('N1: editDisbursement() and voidDisbursement() reject a confirmed payment; 
   await withMockDb({ connectFn: async () => client }, async () => {
     await disbService.editDisbursement(provider, 10, { amount: 1500, reason: 'Fixing typo' });
   });
+
+  // Check the result.
   assert.match(client.sqls.find((q) => q.includes('UPDATE disbursements')), /receipt_confirmed_at IS NULL/);
 });
 
 /* ── N2: ShurjoPay token refresh on 401 ───────────────────────────────── */
+
+
+
 
 test('N2: shurjopay.verify() clears cached token on HTTP 401 and retries once', async () => {
   const origFetch = globalThis.fetch;
   let tokenCalls = 0;
   let verifyCalls = 0;
   shurjopay.clearTokenCache();
+
   await withEnv({ SHURJOPAY_USERNAME: 'u', SHURJOPAY_PASSWORD: 'p' }, async () => {
     globalThis.fetch = async (url, opts) => {
       if (String(url).includes('/api/get_token')) {
         tokenCalls += 1;
         return { ok: true, status: 200, json: async () => ({ token: `tok-${tokenCalls}`, store_id: 1, expires_in: 900 }) };
       }
+
       if (String(url).includes('/api/verification')) {
         verifyCalls += 1;
         if (verifyCalls === 1) return { ok: false, status: 401, json: async () => ({}) };
         assert.equal(opts.headers.authorization, 'Bearer tok-2');
         return { ok: true, status: 200, json: async () => ([{ sp_code: '1000', customer_order_id: 'T1', amount: 500, currency: 'BDT' }]) };
       }
+
       throw new Error(`unexpected url ${url}`);
     };
+
     try {
       const rec = await shurjopay.verify('SP-123');
       assert.equal(tokenCalls, 2);
@@ -560,6 +714,9 @@ test('N2: shurjopay.verify() clears cached token on HTTP 401 and retries once', 
 
 /* ── N3: Comma-separated CLIENT_URL splitting ─────────────────────────── */
 
+
+
+
 test('N3: primaryClientUrl and verifyUrl split comma-separated CLIENT_URL', async () => {
   await withEnv({ PUBLIC_APP_URL: undefined, CLIENT_URL: 'https://alokdaar.app/ , http://localhost:5173' }, async () => {
     assert.equal(donationsService.primaryClientUrl(), 'https://alokdaar.app');
@@ -569,9 +726,13 @@ test('N3: primaryClientUrl and verifyUrl split comma-separated CLIENT_URL', asyn
 
 /* ── N5: settleShurjopay() rejects NaN amount ─────────────────────────── */
 
+
+
+
 test('N5: settleShurjopay() rejects missing/non-numeric record.amount', async () => {
   const origFetch = globalThis.fetch;
   shurjopay.clearTokenCache();
+
   await withEnv({ SHURJOPAY_USERNAME: 'u', SHURJOPAY_PASSWORD: 'p' }, async () => {
     globalThis.fetch = async (url) => {
       if (String(url).includes('/api/get_token')) {
@@ -579,10 +740,14 @@ test('N5: settleShurjopay() rejects missing/non-numeric record.amount', async ()
       }
       return { ok: true, status: 200, json: async () => ([{ sp_code: '1000', order_id: 'SP1', customer_order_id: 'T1', amount: 'NaN', currency: 'BDT' }]) };
     };
+
+    // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
     try {
+      // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
       await withMockDb({
         queryFn: async () => ({ rows: [{ id: 1, tran_id: 'T1', amount: '500', tip_amount: '0', status: 'pending' }] }),
       }, async () => {
+        // Run the real code: donationsService.settleShurjopay().
         const res = await donationsService.settleShurjopay('SP1');
         assert.equal(res.status, 'pending');
       });
@@ -595,6 +760,9 @@ test('N5: settleShurjopay() rejects missing/non-numeric record.amount', async ()
 
 /* ── N8: Guest receipt & renewal allowed even when another user signed in */
 
+
+
+
 test('N8: receipt() and renewalInfo() accept valid guest tran_id/token even when req.user is signed in', async () => {
   const guestDonation = {
     id: 10, donor_id: null, tran_id: 'GUEST-TRAN-1', status: 'confirmed',
@@ -603,19 +771,26 @@ test('N8: receipt() and renewalInfo() accept valid guest tran_id/token even when
     receipt_no: 'RCP-2026-000010', confirmed_at: '2026-01-31T10:00:00Z',
     last_paid_at: '2026-01-31T10:00:00Z', months_paid: 1, program_status: 'open',
   };
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({ queryFn: async () => ({ rows: [guestDonation] }) }, async () => {
     const otherUser = { id: 999, role: 'student' };
     const rec = await donationsService.receipt(otherUser, 10, { format: 'json', tranId: 'GUEST-TRAN-1' });
     assert.equal(rec.receipt.receipt_no, 'RCP-2026-000010');
 
+    // Run the real code: donationsService.renewalInfo().
     const ren = await donationsService.renewalInfo(otherUser, 10, 'GUEST-TRAN-1');
     assert.equal(ren.series.id, 10);
+
     // Also verify N10 month-end clamping: 2026-01-31 + 1 month -> 2026-02-28
     assert.equal(ren.series.next_due_at.toISOString(), '2026-02-28T10:00:00.000Z');
   });
 });
 
 /* ── N10: addOneMonthClamped leap year & month-end handling ───────────── */
+
+
+
 
 test('N10: addOneMonthClamped matches Postgres interval 1 month', () => {
   assert.equal(donationsService.addOneMonthClamped('2026-01-31T12:00:00.000Z').toISOString(), '2026-02-28T12:00:00.000Z');
@@ -625,7 +800,11 @@ test('N10: addOneMonthClamped matches Postgres interval 1 month', () => {
 
 /* ── N11 & N12: scholarList program_id scoping & repeatable-read verify ─ */
 
+
+
+
 test('N11: scholarList() scopes totals.disbursed by program_id', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async (sql) => {
       if (sql.includes('FROM programs p') && sql.includes('still_scheduled')) {
@@ -636,13 +815,16 @@ test('N11: scholarList() scopes totals.disbursed by program_id', async () => {
           ],
         };
       }
+
       return { rows: [{ application_id: 1, program_id: 2, installments: 3, overdue: 0, unconfirmed: 0, amount_paid: '1000', amount_scheduled: '3000', terminated: false }] };
     },
   }, async () => {
+    // Run the real code: disbService.scholarList().
     const scoped = await disbService.scholarList({ id: 9, role: 'provider' }, { program_id: 2 });
     assert.equal(scoped.totals.disbursed, 1000);
     assert.equal(scoped.funds.length, 2); // keeps full list for filter dropdown
 
+    // Run the real code: disbService.scholarList().
     const all = await disbService.scholarList({ id: 9, role: 'provider' }, {});
     assert.equal(all.totals.disbursed, 10000);
   });
@@ -650,41 +832,53 @@ test('N11: scholarList() scopes totals.disbursed by program_id', async () => {
 
 /* ── N7, #65, #69, #74: Additional service & repo checks ──────────────── */
 
+
+
+
 test('N7: editInstallment locks FOR UPDATE + checks approved/scheduled; addInstallment blocks terminated & maps 23505', async () => {
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   const editClient = {
     query: async (sql) => {
       if (sql.includes('FROM installments i')) {
         assert.match(sql, /FOR UPDATE OF i/);
         return { rows: [{ id: 1, provider_id: 9, application_status: 'withdrawn', status: 'scheduled' }] };
       }
+
       return { rows: [] };
     },
     release: () => {},
   };
+
   await withMockDb({ connectFn: async () => editClient }, async () => {
+    // This must be refused with NOT_APPROVED.
     await assert.rejects(
       () => disbService.editInstallment({ id: 9, role: 'provider' }, 1, { amount: 2000 }),
       (e) => e.status === 409 && e.code === 'NOT_APPROVED',
     );
   });
 
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   const termClient = {
     query: async (sql) => {
       if (sql.includes('FROM applications a')) {
         assert.match(sql, /FOR UPDATE OF a/);
         return { rows: [{ id: 5, provider_id: 9, status: 'approved', renewal_terminated: true }] };
       }
+
       return { rows: [] };
     },
     release: () => {},
   };
+
   await withMockDb({ connectFn: async () => termClient }, async () => {
+    // This must be refused with SCHOLARSHIP_TERMINATED.
     await assert.rejects(
       () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2099-06-01' }),
       (e) => e.status === 409 && e.code === 'SCHOLARSHIP_TERMINATED',
     );
   });
 
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const raceClient = {
     query: async (sql) => {
       if (sql.includes('FROM applications a')) {
@@ -696,7 +890,9 @@ test('N7: editInstallment locks FOR UPDATE + checks approved/scheduled; addInsta
     },
     release: () => {},
   };
+
   await withMockDb({ connectFn: async () => raceClient }, async () => {
+    // This must be refused with CONFLICT.
     await assert.rejects(
       () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2099-06-01' }),
       (e) => e.status === 409 && e.code === 'CONFLICT',
@@ -704,8 +900,13 @@ test('N7: editInstallment locks FOR UPDATE + checks approved/scheduled; addInsta
   });
 });
 
+
+
+
 test('#69 & #74: listMine fetches unpaginated recurring+summary; publicLedger honors program_id', async () => {
   const seen = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed. The check runs inside it.
   await withMockDb({
     queryFn: async (sql, params) => {
       seen.push({ sql, params });
@@ -716,6 +917,7 @@ test('#69 & #74: listMine fetches unpaginated recurring+summary; publicLedger ho
       return { rows: [] };
     },
   }, async () => {
+    // Run the real code: donationsService.listMine().
     const mine = await donationsService.listMine({ id: 7 }, { page: 2, limit: 20 });
     assert.equal(mine.recurring.length, 1);
     assert.equal(mine.summary.total_given, 2500);
@@ -723,13 +925,20 @@ test('#69 & #74: listMine fetches unpaginated recurring+summary; publicLedger ho
 
     await disbService.publicLedger({ program_id: 42, page: 1, limit: 8 });
     const pubQ = seen.find((q) => q.sql.includes('hash_prefix'));
+
+    // Check the result.
     assert.match(pubQ.sql, /a\.program_id = \$1/);
     assert.equal(pubQ.params[0], 42);
   });
 });
 
+
+
+
 test('N12: verify() reads ledger_entries and disbursements inside one REPEATABLE READ READ ONLY tx', async () => {
   const statements = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const mockClient = {
     query: async (sql) => {
       statements.push(sql.trim());
@@ -737,7 +946,9 @@ test('N12: verify() reads ledger_entries and disbursements inside one REPEATABLE
     },
     release: () => {},
   };
+
   await withMockDb({ connectFn: async () => mockClient }, async () => {
+    // Run the real code: disbService.verify().
     const res = await disbService.verify({ id: 1, role: 'admin' });
     assert.equal(res.ok, true);
     assert.equal(statements[0], 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -749,7 +960,11 @@ test('N12: verify() reads ledger_entries and disbursements inside one REPEATABLE
 
 /* ── N13: receiptPdf handles long wrapped programme titles cleanly ────── */
 
+
+
+
 test('N13: receiptPdf generates valid PDF for long wrapped programme titles', async () => {
+  // Run the real code: donationsService.receiptPdf().
   const buf = await donationsService.receiptPdf({
     receipt_no: 'RCP-2026-000123',
     issued_at: '2026-06-01T10:00:00Z',
@@ -764,11 +979,16 @@ test('N13: receiptPdf generates valid PDF for long wrapped programme titles', as
     confirmed_at: '2026-06-01T10:00:00Z',
     gateway: 'shurjopay',
   });
+
   assert.ok(Buffer.isBuffer(buf) && buf.length > 1000);
   assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
 });
 
+
+
+
 test('addInstallment refuses a due date before today', async () => {
+  // This must be refused with DUE_DATE_IN_PAST.
   await assert.rejects(
     () => disbService.addInstallment({ id: 9, role: 'provider' }, 5, { amount: 1000, due_date: '2020-01-01' }),
     (e) => e.status === 400 && e.code === 'DUE_DATE_IN_PAST',

@@ -8,6 +8,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPER EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -22,6 +25,9 @@ function handle(fn) {
     }
   };
 }
+
+
+
 
 
 
@@ -43,6 +49,9 @@ router.post(
   }),
 );
 
+
+
+
 /**
  * POST /api/applications/:id/decide — FR-RS-05
  * Body: { decision: shortlist|approve|reject|waitlist, remarks?, message?, force_reason?, position? }
@@ -57,6 +66,9 @@ router.post(
     res.json(result);
   }),
 );
+
+
+
 
 
 
@@ -77,6 +89,9 @@ router.post(
 
 
 
+
+
+
 // ============================================================================
 // APPLICANT DETAILS
 // ============================================================================
@@ -89,5 +104,8 @@ router.get(
     res.json(result);
   }),
 );
+
+
+
 
 export default router;

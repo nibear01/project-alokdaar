@@ -25,6 +25,9 @@ CREATE TABLE report_configs (
 -- ============================================================================
 -- One name per owner (case-insensitive), so "Q1 report" can't be saved twice.
 CREATE UNIQUE INDEX report_configs_owner_name ON report_configs (owner_id, lower(btrim(name)));
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX report_configs_owner ON report_configs (owner_id, updated_at DESC);
 
 

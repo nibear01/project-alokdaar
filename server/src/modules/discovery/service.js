@@ -7,6 +7,9 @@ import * as repo from './repository.js';
 
 
 
+
+
+
 // ============================================================================
 // HELPER: ERROR WITH A CODE
 // ============================================================================
@@ -22,19 +25,31 @@ function err(message, code, status = 400, details) {
 
 
 
+
+
+
 // ============================================================================
 // PERSONAL STATEMENT RULES
 // COPY ME: another text field with a word limit: change the two numbers and reuse wordCount().
 // ============================================================================
 export const MIN_STATEMENT_WORDS = 50;
 export const MAX_STATEMENT_WORDS = 500;
+
+
+
+
 // Splits on any spaces/new lines and drops empty pieces, so double spaces are not counted as words.
 export const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
+
+
+
 
 // Throws if the statement is too short or too long. Used on submit, and on edits made after submitting.
 // The same limits are in ApplyWizard.jsx, but that check is only for the user. This one is the real guard.
 export function validateStatementWords(statement) {
   const words = wordCount(statement);
+
+  // Checks. The function stops here with an error if one fails: STATEMENT_TOO_SHORT, STATEMENT_TOO_LONG.
   if (words < MIN_STATEMENT_WORDS) {
     throw err(`Personal statement must be at least ${MIN_STATEMENT_WORDS} words`, 'STATEMENT_TOO_SHORT', 400, { words });
   }
@@ -43,6 +58,9 @@ export function validateStatementWords(statement) {
   }
   return words;
 }
+
+
+
 
 
 
@@ -55,6 +73,8 @@ export function withEligibility(program, snapshot, now = Date.now()) {
   const result = evaluate(program.criteria, program.required_docs, snapshot);
   const deadlineMs = program.deadline ? new Date(program.deadline).getTime() : null;
   const expired = deadlineMs != null && deadlineMs <= now;
+
+  // The answer that is sent back.
   return {
     ...program,
     eligibility: result,
@@ -66,6 +86,9 @@ export function withEligibility(program, snapshot, now = Date.now()) {
   };
 }
 
+
+
+
 /** Find scholarships (FR-DA-01/02): filters + per-card eligibility badge. */
 export async function search(user, f) {
   // Promise.all runs the three queries at the same time instead of one after another.
@@ -74,9 +97,11 @@ export async function search(user, f) {
     repo.openPrograms(user.id, f),
     repo.openProviders(),
   ]);
+
   // Eligibility is calculated here in JS and not in SQL, so we get the rows first and then filter them.
   // That is also why the page is cut with slice() below and not with LIMIT/OFFSET in the query.
   let items = programs.map((p) => withEligibility(p, snapshot));
+
   // Counted before the eligible filter, so "matches your profile" shows the same number either way.
   const matching = items.filter((p) => p.eligibility.eligible).length;
   if (f.eligible === 'true') items = items.filter((p) => p.eligibility.eligible);
@@ -84,6 +109,8 @@ export async function search(user, f) {
 
   const total = items.length;
   const start = (f.page - 1) * f.limit;
+
+  // The answer that is sent back.
   return {
     items: items.slice(start, start + f.limit),
     page: f.page,
@@ -94,14 +121,20 @@ export async function search(user, f) {
   };
 }
 
+
+
+
 /** Programme detail (FR-DA-05): checklist ✓/✗ + vault doc status + apply gate. */
 export async function detail(user, programId) {
   const [snapshot, program] = await Promise.all([
     repo.studentSnapshot(user.id),
     repo.programForStudent(user.id, programId),
   ]);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
   const p = withEligibility(program, snapshot);
+
   return {
     program: p,
     // All four must be true to show the Apply button. The server checks them again in createDraft.
@@ -115,23 +148,34 @@ export async function detail(user, programId) {
 
 
 
+
+
+
 // ============================================================================
 // BOOKMARKS
 // ============================================================================
 // One function for both save and remove: on = true adds, on = false removes.
 export async function bookmark(user, programId, on) {
   const program = await repo.programForStudent(user.id, programId);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
   if (on) await repo.addBookmark(user.id, programId);
   else await repo.removeBookmark(user.id, programId);
   return { program_id: programId, bookmarked: on };
 }
 
+
+
+
 export async function bookmarks(user) {
   const snapshot = await repo.studentSnapshot(user.id);
   const rows = await repo.listBookmarks(user.id);
   return { items: rows.map((p) => withEligibility(p, snapshot)) };
 }
+
+
+
 
 
 
@@ -144,12 +188,15 @@ export async function bookmarks(user) {
 export async function createDraft(user, { program_id }) {
   // Uses detail() again so the rule for "can this student apply" is written in one place only.
   const { can_apply, program } = await detail(user, program_id);
+
   if (program.application_id) {
     throw err('You already have an application for this programme', 'APPLICATION_EXISTS', 409, {
       application_id: program.application_id,
       status: program.application_status,
     });
   }
+
+  // Checks. The function stops here with an error if one fails: NOT_ELIGIBLE.
   if (!can_apply) {
     throw err('You are not eligible for this programme', 'NOT_ELIGIBLE', 403, {
       checks: program.eligibility.checks.filter((c) => !c.pass),
@@ -159,9 +206,12 @@ export async function createDraft(user, { program_id }) {
 
   // BEGIN ... COMMIT is a transaction: the draft and its timeline event are saved together or not at all.
   const client = await getClient();
+
   try {
+    // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     const draft = await repo.insertDraft(client, { programId: program_id, studentId: user.id });
+
     await repo.insertEvent(client, {
       applicationId: draft.id,
       from: null,
@@ -170,10 +220,14 @@ export async function createDraft(user, { program_id }) {
       actorRole: 'student',
       note: 'wizard_started',
     });
+
+    // Everything worked: save it.
     await client.query('COMMIT');
     return draft;
   } catch (e) {
+    // Something failed: undo every change since BEGIN.
     await client.query('ROLLBACK');
+
     // 23505 is the PostgreSQL code for "unique constraint broken". It happens if the student double-clicks
     // Apply and both requests pass the check above. The database stops the second one.
     if (e.code === '23505') {
@@ -186,11 +240,16 @@ export async function createDraft(user, { program_id }) {
   }
 }
 
+
+
+
 // Decides if the statement can still be changed. It returns nothing when it is allowed and throws when not.
 // draft: always. submitted / under_review: only while the programme is open and before the deadline.
 export function assertEditable(app, now = Date.now()) {
   if (app.status === 'draft') return;
   const editable = ['submitted', 'under_review'].includes(app.status);
+
+  // Checks. The function stops here with an error if one fails: INVALID_STATUS, PROGRAM_CLOSED, DEADLINE_PASSED.
   if (!editable) {
     throw err(`Cannot edit a ${app.status} application`, 'INVALID_STATUS', 409);
   }
@@ -203,20 +262,28 @@ export function assertEditable(app, now = Date.now()) {
   }
 }
 
+
+
+
 /** Step 3 autosave + post-submit edits before the deadline (FR-DA-04/05). */
 export async function saveStatement(user, id, { statement }) {
   const client = await getClient();
+
   try {
+    // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
+
     // "ForUpdate" locks the row, so the status cannot change between our check and our save.
     const app = await repo.findOwnForUpdate(client, user.id, id);
     if (!app) throw err('Application not found', 'NOT_FOUND', 404);
     assertEditable(app);
+
     // A draft may have any length. An already submitted statement must still follow the word limits.
     if (app.status !== 'draft') {
       validateStatementWords(statement);
     }
     const saved = await repo.saveStatement(id, statement, client);
+
     if (app.status !== 'draft') {
       await repo.insertEvent(client, {
         applicationId: id,
@@ -227,9 +294,13 @@ export async function saveStatement(user, id, { statement }) {
         note: 'statement_edited_before_deadline',
       });
     }
+
+    // Everything worked: save it.
     await client.query('COMMIT');
+
     // Statement edited on a submitted application: regenerate the AI summary & originality flag.
     if (app.status !== 'draft' && saved.summary_cleared) generateSummaryInBackground(id);
+
     // Takes summary_cleared out of the object, because it is only for us and not for the client.
     const { summary_cleared, ...out } = saved;
     return { ...out, words: wordCount(out.statement), autosaved_at: new Date().toISOString() };
@@ -240,6 +311,9 @@ export async function saveStatement(user, id, { statement }) {
     client.release();
   }
 }
+
+
+
 
 
 
@@ -254,10 +328,15 @@ export async function submit(user, id) {
   const client = await getClient();
   let app;
   let submitted;
+
   try {
+    // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     app = await repo.findOwnForUpdate(client, user.id, id);
     if (!app) throw err('Application not found', 'NOT_FOUND', 404);
+
+    // Checks. The function stops here with an error if one fails: INVALID_STATUS, PROGRAM_CLOSED, DEADLINE_PASSED,
+    // NOT_ELIGIBLE, DOCUMENTS_MISSING.
     if (app.status !== 'draft') throw err(`Application is already ${app.status}`, 'INVALID_STATUS', 409);
     if (app.program_status !== 'open') throw err('Programme is no longer open', 'PROGRAM_CLOSED', 409);
     if (app.deadline && new Date(app.deadline).getTime() <= Date.now()) {
@@ -269,11 +348,13 @@ export async function submit(user, id) {
     // The client is passed in so that this read is part of the same transaction.
     const snapshot = await repo.studentSnapshot(user.id, client);
     const elig = evaluate(app.criteria, app.required_docs, snapshot);
+
     if (!elig.eligible) {
       throw err('You no longer meet the eligibility criteria', 'NOT_ELIGIBLE', 409, {
         checks: elig.checks.filter((c) => !c.pass),
       });
     }
+
     if (elig.missing_docs.length) {
       throw err('Required documents are missing from your vault', 'DOCUMENTS_MISSING', 409, {
         missing: elig.missing_docs,
@@ -283,6 +364,7 @@ export async function submit(user, id) {
     // Returns null if the row is no longer a draft, so one application cannot be submitted twice.
     submitted = await repo.submit(client, id);
     if (!submitted) throw err('Already submitted', 'INVALID_STATUS', 409);
+
     await repo.insertEvent(client, {
       applicationId: id,
       from: 'draft',
@@ -291,6 +373,7 @@ export async function submit(user, id) {
       actorRole: 'student',
       note: `submitted: ${words} words, docs complete`,
     });
+
     // Two notifications: one tells the student it was sent, the other tells the provider it arrived.
     await notify(client, {
       userId: user.id,
@@ -299,6 +382,8 @@ export async function submit(user, id) {
       title: 'Application sent',
       body: `Your application for ${app.program_title} was submitted. Track it in My Applications (ID APP-${id}).`,
     });
+
+    // Tell the user with a notification.
     await notify(client, {
       userId: app.provider_id,
       applicationId: id,
@@ -306,6 +391,8 @@ export async function submit(user, id) {
       title: `New application — ${app.program_title}`,
       body: `A new application arrived and is ready for review.`,
     });
+
+    // Everything worked: save it.
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
@@ -313,12 +400,16 @@ export async function submit(user, id) {
   } finally {
     client.release();
   }
+
   // Score + rank the new applicant right away so the provider's queue shows it in place
   // with its breakdown (FR-RS-02) — not only after the next weights save.
   await refreshRanking({ programIds: [app.program_id], studentIds: [user.id] });
   generateSummaryInBackground(id); // FR-AI-04: reviewer panel ready before the provider opens it
   return submitted;
 }
+
+
+
 
 
 
@@ -329,8 +420,10 @@ export async function submit(user, id) {
 /** My Applications list with status tabs + interview block (FR-DA-06). */
 export async function listMine(user, filters) {
   const rows = await repo.listOwn(user.id, filters);
+
   // total_count is on every row (count(*) OVER() in the query), so reading the first row is enough.
   const total = rows.length ? Number(rows[0].total_count) : 0;
+
   return {
     // Removes total_count from each item and keeps the rest as "a".
     items: rows.map(({ total_count, ...a }) => a),
@@ -340,12 +433,18 @@ export async function listMine(user, filters) {
   };
 }
 
+
+
+
 /** Own application detail: timeline, interview, edit/withdraw affordances. */
 export async function getMine(user, id) {
   const app = await repo.findOwn(user.id, id);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!app) throw err('Application not found', 'NOT_FOUND', 404);
   const beforeDeadline = !app.deadline || new Date(app.deadline).getTime() > Date.now();
   const snapshot = await repo.studentSnapshot(user.id);
+
   return {
     application: app,
     events: await repo.eventsFor(id),
@@ -359,9 +458,14 @@ export async function getMine(user, id) {
   };
 }
 
+
+
+
 /** Abandon the wizard — drafts are deleted, not "withdrawn". */
 export async function discardDraft(user, id) {
   const deleted = await repo.deleteDraft(user.id, id);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!deleted) throw err('No draft of yours with that id', 'NOT_FOUND', 404);
   return { deleted: true, id };
 }

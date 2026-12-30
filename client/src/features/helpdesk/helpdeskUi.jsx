@@ -17,6 +17,9 @@ import { Button, Chip, Field, Input, Pill, Select, Textarea } from '../../common
 
 
 
+
+
+
 // ============================================================================
 // LISTS AND COLOURS
 // COPY ME: a new ticket category: add it here, in the zod enums in server tickets/routes.js and in the
@@ -30,6 +33,9 @@ const PRIORITY_TONE = { low: 'neutral', normal: 'neutral', high: 'bad' };
 
 
 
+
+
+
 // ============================================================================
 // LABELS
 // ============================================================================
@@ -38,12 +44,21 @@ export function TicketStatusPill({ status }) {
   return <Pill tone={STATUS_TONE[status] || 'neutral'} dot>{t(`helpdesk:status.${status}`, { defaultValue: status })}</Pill>;
 }
 
+
+
+
 export function PriorityPill({ priority }) {
   const { t } = useTranslation();
   return <Pill tone={PRIORITY_TONE[priority] || 'neutral'}>{t(`helpdesk:priority.${priority}`, { defaultValue: priority })}</Pill>;
 }
 
+
+
+
 export const ticketCode = (id, date) => `TKT-${new Date(date || Date.now()).getFullYear()}-${String(id).padStart(5, '0')}`;
+
+
+
 
 
 
@@ -53,6 +68,8 @@ export const ticketCode = (id, date) => `TKT-${new Date(date || Date.now()).getF
 // ============================================================================
 export function CreateTicketDialog({ open, onClose, transcript, defaultSubject = '', onCreated }) {
   const { t } = useTranslation();
+  // Remembered while the page is open (changing one redraws it): category, priority, subject, body, docs,
+  // attached, busy, error.
   const [category, setCategory] = useState('documents');
   const [priority, setPriority] = useState('normal');
   const [subject, setSubject] = useState(defaultSubject);
@@ -62,6 +79,8 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+
+  // Runs when the page opens and when open, defaultSubject changes: GET /api/documents.
   useEffect(() => {
     if (!open) return;
     setSubject(defaultSubject.slice(0, 200)); setBody(''); setAttached([]); setError(null);
@@ -70,8 +89,11 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
 
   const toggleDoc = (d) => setAttached((a) => (a.some((x) => x.id === d.id) ? a.filter((x) => x.id !== d.id) : [...a, d].slice(0, 5)));
 
+
+  // Sends POST /api/tickets to the server.
   const submit = async () => {
     setBusy(true); setError(null);
+
     try {
       const { ticket } = await api('/tickets', {
         method: 'POST',
@@ -83,6 +105,7 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
           } : {}),
         },
       });
+
       onCreated?.(ticket);
     } catch (err) {
       setError(err);
@@ -90,6 +113,7 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
       setBusy(false);
     }
   };
+
 
   const valid = subject.trim().length >= 5 && body.trim().length >= 10;
 
@@ -105,11 +129,15 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
         <Button loading={busy} disabled={!valid} onClick={submit}>{t('helpdesk:create.submit')}</Button>
       </>}>
       <p className="-mt-2 mb-4 text-muted">{t('helpdesk:create.subtitle')}</p>
+
+      {/* Message box: "Your chat is attached". Only if `transcript.length > 0`. */}
       {transcript?.length > 0 && (
         <Banner tone="good" icon="check" className="mb-4" title={t('helpdesk:create.transcriptTitle')}>
           {t('helpdesk:create.transcriptBody', { count: transcript.length })}
         </Banner>
       )}
+
+      {/* Fields: "Category", "Priority", "Subject", "Description", "Attach from your document vault". */}
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
           <Field label={t('helpdesk:create.category')} htmlFor="tk-cat">
@@ -117,20 +145,27 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
               {CATEGORIES.map((c) => <option key={c} value={c}>{t(`helpdesk:category.${c}`)}</option>)}
             </Select>
           </Field>
+
+          {/* Field "Priority". */}
           <Field label={t('helpdesk:create.priority')} htmlFor="tk-pri">
             <Select id="tk-pri" value={priority} onChange={(e) => setPriority(e.target.value)}>
               {['low', 'normal', 'high'].map((p) => <option key={p} value={p}>{t(`helpdesk:priority.${p}`)}</option>)}
             </Select>
           </Field>
         </div>
+
+        {/* Field "Subject". */}
         <Field label={t('helpdesk:create.subject')} htmlFor="tk-sub" hint={t('helpdesk:create.subjectHint')}>
           <Input id="tk-sub" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />
         </Field>
         <Field label={t('helpdesk:create.description')} htmlFor="tk-body" hint={t('helpdesk:create.descriptionHint', { n: body.trim().length })}>
           <Textarea id="tk-body" value={body} maxLength={5000} onChange={(e) => setBody(e.target.value)} />
         </Field>
+
+        {/* Field "Attach from your document vault". Only if `docs.length > 0`. */}
         {docs.length > 0 && (
           <Field label={t('helpdesk:create.attach')} hint={t('helpdesk:create.attachHint')}>
+            {/* One button for every item in `docs`. */}
             <div className="flex flex-wrap gap-2">
               {docs.map((d) => (
                 <Chip key={d.id} active={attached.some((x) => x.id === d.id)} onClick={() => toggleDoc(d)}>
@@ -140,6 +175,8 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
             </div>
           </Field>
         )}
+
+        {/* Message box. */}
         {error && <Banner>{error.message}</Banner>}
       </div>
     </Dialog>

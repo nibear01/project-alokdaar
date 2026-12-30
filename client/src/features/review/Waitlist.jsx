@@ -23,6 +23,9 @@ import { useAreaBase } from './shared.jsx';
 
 
 
+
+
+
 // ============================================================================
 // WAITLIST PAGE
 // COPY ME: a list whose order can be changed and saved.
@@ -32,8 +35,13 @@ export default function Waitlist() {
   const { t } = useTranslation();
   const toast = useToast();
   const base = useAreaBase();
+
+  // Load the data from the server: GET /api/programs/{programId}/waitlist
   const { data, error, loading, reload, setData } = useApi(`/programs/${programId}/waitlist`);
+
+  // Load the data from the server: GET /api/programs/{programId}
   const program = useApi(`/programs/${programId}`);
+  // Remembered while the page is open (changing one redraws it): promoting, reason, busy.
   const [promoting, setPromoting] = useState(null); // { row, conflict }
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,6 +62,7 @@ export default function Waitlist() {
     next.splice(index + dir, 0, row);
     const before = data;
     setData({ ...data, waitlist: next.map((r, i) => ({ ...r, position: i + 1 })) });
+
     try {
       await api(`/programs/${programId}/waitlist/reorder`, { method: 'PUT', body: { application_ids: next.map((r) => Number(r.application_id)) } });
     } catch (err) {
@@ -61,6 +70,7 @@ export default function Waitlist() {
       toast(err.message, 'bad');
     }
   };
+
 
   const closeConflict = () => {
     setPromoting(null);
@@ -74,6 +84,7 @@ export default function Waitlist() {
   // ==========================================================================
   const promote = async (row, forceReason) => {
     setBusy(true);
+
     try {
       await api(`/programs/${programId}/waitlist/${row.application_id}/promote`, { method: 'POST', body: forceReason ? { force_reason: forceReason } : {} });
       toast(t('review:waitlist.promoted', { name: displayName(row.student_name) }));
@@ -94,15 +105,25 @@ export default function Waitlist() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Waitlist", with the button "Review queue" beside it. */}
       <PageHeader title={t('review:waitlist.title')} subtitle={p ? p.title : ' '}
         actions={<Button variant="outline" size="sm" to={`${base}/review/${programId}`}><Icon name="chevronLeft" className="h-3.5 w-3.5" /> {t('nav.reviewQueue')}</Button>} />
       {seatsFree > 0 && rows.length > 0 && (
         <Banner tone="info" icon="info" className="mb-4" title={t('review:waitlist.seatsFree', { n: formatNumber(seatsFree) })}>{t('review:waitlist.seatsFreeBody')}</Banner>
       )}
+
+      {/* Message box: "If an approved student withdraws, the student at…". */}
       <Banner tone="good" icon="refresh" className="mb-5">{t('review:waitlist.autoNote')}</Banner>
       {error && <ErrorState error={error} onRetry={reload} />}
+
+      {/* Still loading: show grey placeholders. */}
       {!error && loading && <SkeletonRows rows={3} />}
       {!error && !loading && rows.length === 0 && <EmptyState icon="list" title={t('review:waitlist.empty')} />}
+
+
+
+      {/* COPY ME (list): One card for every item in `rows`. */}
+      {/* Also copy from this page: rows, move, base, busy, promoting, setReason, setPromoting, promote. */}
       <ol className="space-y-3">
         {rows.map((r, i) => (
           <Card as="li" key={r.application_id} className="flex flex-wrap items-center gap-4 p-4">
@@ -121,7 +142,13 @@ export default function Waitlist() {
           </Card>
         ))}
       </ol>
+      {/* END OF COPY (list) */}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window: "… already receives another scholarship". Open when
+          `Boolean(promoting.conflict` is true. Buttons: "Cancel", "Promote". */}
+      {/* Also copy from this page: promoting, closeConflict, busy, reason, promote, setReason. */}
       <Dialog open={Boolean(promoting?.conflict)} onClose={closeConflict} icon="alert" tone="warn"
         title={t('review:decide.conflictTitle', { name: displayName(promoting?.row?.student_name) })}
         footer={(
@@ -131,10 +158,13 @@ export default function Waitlist() {
           </>
         )}>
         <p className="text-muted">{promoting?.conflict?.message}</p>
+
+        {/* Field "Reason for approving anyway". */}
         <Field label={t('review:decide.forceReason')} htmlFor="wl-force" className="mt-4">
           <Input id="wl-force" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('review:decide.forcePlaceholder')} />
         </Field>
       </Dialog>
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

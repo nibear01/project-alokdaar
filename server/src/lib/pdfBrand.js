@@ -5,6 +5,9 @@ const SEAL_PATH = fileURLToPath(new URL('../assets/award-seal.png', import.meta.
 
 
 
+
+
+
 // ============================================================================
 // LOGO
 // COPY ME: put the logo on a new PDF: drawBrandMark(doc, x, y, size).
@@ -21,6 +24,9 @@ export function drawBrandMark(doc, x, y, size) {
   doc.path('M32 39.5V52.5').lineWidth(1.6).lineCap('round').stroke(tile);
   doc.restore();
 }
+
+
+
 
 
 

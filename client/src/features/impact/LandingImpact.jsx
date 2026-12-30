@@ -25,23 +25,34 @@ import DistrictMap, { DISTRICT_SHAPES, MapAttribution } from './DistrictMap.jsx'
 
 
 
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
 // "Cox's Bazar" and "coxs bazar" become the same key, so names still match.
 const normKey = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
+
+
+
 function programDistrictKeys(p) {
   const keys = new Set();
   if (p.location_district) keys.add(normKey(p.location_district));
+
   if (Array.isArray(p.eligible_districts)) {
     for (const d of p.eligible_districts) {
       const k = normKey(d);
       if (k) keys.add(k);
     }
   }
+
   return keys;
 }
+
+
+
 
 
 
@@ -59,11 +70,14 @@ export default function LandingImpact() {
   const s = data?.summary;
   const openPrograms = data?.open_programs || [];
 
+  // Calculated again only when openPrograms changes.
   const { byDistrict, nationwide, counts, topDistricts } = useMemo(() => {
     const map = new Map();
     const nat = [];
+
     for (const p of openPrograms) {
       const keys = programDistrictKeys(p);
+
       if (keys.size === 0) {
         nat.push(p);
       } else {
@@ -73,6 +87,7 @@ export default function LandingImpact() {
         }
       }
     }
+
     const cnt = new Map();
     for (const [k, list] of map.entries()) cnt.set(k, list.length);
 
@@ -96,9 +111,11 @@ export default function LandingImpact() {
   const selectedKey = selected ? normKey(selected) : null;
   const localMatches = selectedKey ? (byDistrict.get(selectedKey) || []) : [];
 
+
   const toggleDistrict = (name) => {
     setSelected((cur) => (cur && normKey(cur) === normKey(name) ? null : name));
   };
+
 
   const formatTooltip = (count) => {
     if (count > 0) return t('impact:landing.openPrograms', { count, n: localDigits(count) });
@@ -113,15 +130,20 @@ export default function LandingImpact() {
   // ==========================================================================
   return (
     <section id="impact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16 md:px-8">
+      {/* Card that shows "Nationwide". */}
       <Card className="grid gap-8 p-6 md:grid-cols-[1.05fr_1fr] md:p-10">
+
         {/* Left pane: national summary OR selected district explorer */}
         <div className="flex flex-col justify-between">
+          {/* Two versions: the first if `!selected`, otherwise the second. */}
           {!selected ? (
             <div key="overview" className="panel-in">
               <p className="eyebrow">{t('impact:landing.eyebrow')}</p>
               <h2 className="mt-2 text-3xl font-semibold">{t('impact:landing.title')}</h2>
               <p className="mt-3 text-sm text-muted">{t('impact:landing.body')}</p>
+
               <dl className="mt-6 grid grid-cols-2 gap-4">
+                {/* Two versions: the first if `loading`, otherwise the second. */}
                 {loading
                   ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)
                   : stats.map(([v, l]) => (
@@ -132,9 +154,12 @@ export default function LandingImpact() {
                   ))}
               </dl>
 
+              {/* The part that shows "Active districts:". Only if `topDistricts.length > 0`. */}
               {topDistricts.length > 0 && (
                 <div className="mt-6 border-t border-line pt-4">
                   <p className="mb-2 text-xs font-medium text-muted">{t('impact:landing.exploreHint')}</p>
+
+                  {/* One button for every item in `topDistricts`. */}
                   <div className="flex flex-wrap gap-1.5">
                     {topDistricts.map(({ name, count }) => (
                       <Chip key={name} onClick={() => setSelected(name)}>
@@ -146,6 +171,7 @@ export default function LandingImpact() {
                 </div>
               )}
 
+              {/* Buttons: "Donate now", "Open full map". */}
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button variant="amber" to="/donate">{t('landing.donateNow')}</Button>
                 <Button variant="outline" to={mapPath}>{t('impact:landing.openMap')}</Button>
@@ -153,6 +179,7 @@ export default function LandingImpact() {
             </div>
           ) : (
             <div key={selected} className="panel-in flex h-full flex-col">
+              {/* The part that shows "All of Bangladesh". */}
               <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
                 <button
                   type="button"
@@ -162,6 +189,8 @@ export default function LandingImpact() {
                   <Icon name="chevronLeft" className="h-3.5 w-3.5" />
                   {t('impact:landing.backToOverview')}
                 </button>
+
+                {/* The part that shows "No district-specific programmes right now". */}
                 <Pill tone={localMatches.length > 0 ? 'good' : 'neutral'}>
                   {localMatches.length > 0
                     ? t('impact:landing.openPrograms', { count: localMatches.length, n: localDigits(localMatches.length) })
@@ -174,6 +203,7 @@ export default function LandingImpact() {
               </h3>
 
               <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-0.5 max-h-[340px]">
+                {/* Two versions: the first if `localMatches.length === 0`, otherwise the second. */}
                 {localMatches.length === 0 ? (
                   <p className="rounded-xl border border-line bg-cream/70 p-4 text-sm leading-relaxed text-muted">
                     {t('impact:landing.districtEmpty', { district: districtLabel(selected, i18n.language) })}
@@ -184,11 +214,14 @@ export default function LandingImpact() {
                   ))
                 )}
 
+                {/* The part that shows "Also open nationwide". Only if `nationwide.length > 0`. */}
                 {nationwide.length > 0 && (
                   <div className="pt-2">
                     <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
                       {t('impact:landing.nationwideAlso')}
                     </p>
+
+                    {/* One block for every item in `nationwide.slice(0, 3`. */}
                     <div className="space-y-2.5">
                       {nationwide.slice(0, 3).map((p) => (
                         <ProgrammeMiniCard key={p.id} program={p} district={selected} nationwide />
@@ -198,6 +231,7 @@ export default function LandingImpact() {
                 )}
               </div>
 
+              {/* Buttons: "Give to general fund", "Browse all scholarships", "Open full map". */}
               <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
                 {localMatches.length === 0 ? (
                   <Button variant="amber" size="sm" to="/donate/general/checkout">
@@ -218,6 +252,7 @@ export default function LandingImpact() {
 
         {/* Right pane: interactive 64-district SVG map */}
         <div className="flex flex-col items-center self-center">
+          {/* District Map (its own component). */}
           <DistrictMap
             values={counts}
             baseFill="fill-[#D6DFC8]"
@@ -229,11 +264,15 @@ export default function LandingImpact() {
             showLabels={false}
             className="max-w-[360px]"
           />
+
+          {/* The part that shows "Nationwide". */}
           <div className="mt-3 flex items-center gap-3 text-[11px] text-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#D6DFC8] border border-forest/15" aria-hidden />
               {t('impact:landing.legendNone')}
             </span>
+
+            {/* The part that shows "Active programmes". */}
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-map-4" aria-hidden />
               {t('impact:landing.legendActive')}
@@ -249,12 +288,18 @@ export default function LandingImpact() {
 
 
 
+
+
+
 // ============================================================================
 // SMALL PROGRAMME CARD
 // ============================================================================
 function ProgrammeMiniCard({ program: p, district, nationwide = false }) {
   const { t } = useTranslation();
   const applyTo = `/student/scholarships?district=${encodeURIComponent(district)}`;
+
+
+  // What is shown on the screen: buttons: "Donate", "Apply".
   return (
     <div className="rounded-xl border border-line bg-surface p-3.5 transition-colors hover:border-forest/30">
       <div className="flex items-start justify-between gap-2">
@@ -264,6 +309,8 @@ function ProgrammeMiniCard({ program: p, district, nationwide = false }) {
         </div>
         {nationwide && <Pill tone="info" className="shrink-0">{t('impact:landing.nationwideBadge')}</Pill>}
       </div>
+
+      {/* Buttons: "Donate", "Apply". */}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span className="tabular-nums">
           {Number(p.amount_per_student) > 0 && (

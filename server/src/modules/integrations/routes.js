@@ -15,13 +15,23 @@ import * as calendar from '../../services/calendar.js';
 
 
 
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+
+
+
+
 // Makes text safe to put into the HTML page.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+
+
 
 // Builds the small HTML page that the admin sees after connecting Google.
 function page(res, status, title, body) {
@@ -40,6 +50,9 @@ textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #E7E2D6;
 
 
 
+
+
+
 // ============================================================================
 // ADMIN: STATUS AND LINK
 // ============================================================================
@@ -52,6 +65,10 @@ router.get('/google/status', authJwt, requireRole('admin'), (_req, res) => {
   });
 });
 
+
+
+
+// GET /api/integrations/google/connect-url (only for: admin).
 router.get('/google/connect-url', authJwt, requireRole('admin'), (req, res, next) => {
   try {
     res.json({ url: calendar.consentUrl({ gmail: req.query.gmail === '1' }), redirect_uri: calendar.redirectUri() });
@@ -59,6 +76,9 @@ router.get('/google/connect-url', authJwt, requireRole('admin'), (req, res, next
     next(Object.assign(e, { status: 400, code: 'GOOGLE_CLIENT_MISSING' }));
   }
 });
+
+
+
 
 
 
@@ -72,15 +92,19 @@ router.get('/google/callback', async (req, res) => {
   if (!stateInfo) {
     return page(res, 400, 'Link expired or invalid', '<p>This link is invalid or older than 15 minutes. Run <code>npm run google:connect</code> to get a fresh one.</p>');
   }
+
   try {
     const tokens = await calendar.exchangeCode(String(code || ''));
+
     if (!tokens.refresh_token) {
       return page(res, 400, 'No refresh token returned',
         '<p>Google did not return a refresh token. Remove the app at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>, then run <code>npm run google:connect</code> again.</p>');
     }
+
     // Determine target from signed OAuth state (not tokens.scope, which includes prior granted scopes).
     const gmail = Boolean(stateInfo.gmail);
     const envVar = gmail ? 'GMAIL_REFRESH_TOKEN' : 'GOOGLE_REFRESH_TOKEN';
+
     return page(res, 200, gmail ? 'Gmail connected for sending ✓' : 'Google Calendar connected ✓', `
 <p>Copy this line into <code>server/.env</code> (and into the Render environment for production), then restart the API:</p>
 <textarea rows="3" readonly onclick="this.select()">${envVar}=${esc(tokens.refresh_token)}</textarea>
@@ -92,5 +116,8 @@ If the OAuth consent screen is still in <b>Testing</b>, Google expires this toke
     return page(res, 502, 'Could not finish connecting', `<p>${esc(e.message)}</p><p>Check that the redirect URI <code>${esc(calendar.redirectUri())}</code> is listed on the OAuth client, then try again.</p>`);
   }
 });
+
+
+
 
 export default router;

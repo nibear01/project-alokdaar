@@ -24,6 +24,9 @@ import { DocStatusPill, fieldValue, formatBytes } from '../vaultUi.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
@@ -36,6 +39,9 @@ const QUICK = ['blurry', 'wrongDoc', 'expired', 'incomeMismatch', 'cropped'];
 
 
 
+
+
+
 // ============================================================================
 // ADMIN: CHECK ONE DOCUMENT
 // ============================================================================
@@ -44,17 +50,23 @@ export default function DocumentReview() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+
+  // Load the data from the server: GET /api/documents/{id}
   const { data, error, loading, reload } = useApi(`/documents/${id}`);
+  // Remembered while the page is open (changing one redraws it): reason, busy, actionError.
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
 
+
+  // Runs when the page opens and when id changes.
   useEffect(() => {
     setReason('');
     setActionError(null);
     setBusy(null);
   }, [id]);
 
+  // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <SkeletonRows rows={6} />;
 
@@ -84,6 +96,7 @@ export default function DocumentReview() {
   // COPY ME: verify / reject on a detail page.
   const decide = async (kind) => {
     setBusy(kind); setActionError(null);
+
     try {
       if (kind === 'verify') await api(`/documents/${id}/verify`, { method: 'POST' });
       else await api(`/documents/${id}/reject`, { method: 'POST', body: { reason: reason.trim() } });
@@ -104,6 +117,7 @@ export default function DocumentReview() {
   // ==========================================================================
   return (
     <>
+      {/* Buttons: "Verification queue", "Next in queue". */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => navigate('/admin/documents')} className="inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
           <Icon name="chevronLeft" /> {t('vault:queue.title')}
@@ -121,6 +135,7 @@ export default function DocumentReview() {
           <FilePreview doc={d} />
         </Card>
 
+        {/* The part that shows "Document". */}
         <div className="space-y-5">
           <Card className="p-5">
             <div className="flex items-center gap-3">
@@ -131,14 +146,19 @@ export default function DocumentReview() {
             <p className="mt-3 text-sm"><span className="label-caps">{t('vault:review.kind')}</span> {t(`vault:kind.${d.kind}`)}</p>
           </Card>
 
+          {/* One block for every item in `fields`. */}
           <Card className="overflow-hidden">
             <div className="grid grid-cols-[1fr_auto_1fr] gap-3 border-b border-line bg-sage-soft/60 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-forest/80">
               <span>{t('vault:detail.extracted')}</span><span /><span className="text-right">{t('vault:review.profile')}</span>
             </div>
             {fields.length === 0 && <p className="px-5 py-6 text-sm text-muted">{t('vault:detail.noFields')}</p>}
+
             {fields.map((f) => {
               const m = mismatchByField[f];
               const profileVal = m ? m.profile_value : p[PROFILE_KEY[f]];
+
+
+              // What is shown on the screen.
               return (
                 <div key={f} className={cx('border-b border-line px-5 py-3 last:border-0', m && 'bg-amber-soft/40')}>
                   <p className="label-caps">{t(`vault:field.${f}`, { defaultValue: f })}</p>
@@ -156,33 +176,48 @@ export default function DocumentReview() {
             })}
           </Card>
 
+          {/* Card "Decision". */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('vault:review.decision')}</h2>
             {!decidable && <p className="mt-2 text-sm text-muted">{t('vault:review.alreadyDecided', { status: t(`vault:status.${d.status}`) })}</p>}
             {d.status === 'action_required' && decidable && (
               <Banner tone="warn" className="mt-3">{t('vault:review.awaitingStudent')}</Banner>
             )}
+
+            {/* Buttons: "Verify document", "Reject with reason". Only if `decidable`. */}
             {decidable && (
               <div className="mt-3 space-y-3">
                 <Button className="w-full bg-leaf hover:bg-leaf/90" loading={busy === 'verify'} disabled={Boolean(busy)} onClick={() => decide('verify')}>
                   <Icon name="check" /> {t('vault:review.verify')}
                 </Button>
+
+                {/* Field "Rejection reason". */}
                 <Field label={t('vault:review.reason')} hint={t('vault:review.reasonHint')} htmlFor="reject-reason">
                   <Textarea id="reject-reason" className="min-h-[88px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('vault:review.reasonPlaceholder')} />
                 </Field>
                 <div className="flex flex-wrap gap-2">
                   {QUICK.map((q) => <Chip key={q} onClick={() => setReason(t(`vault:review.quick.${q}`))}>{t(`vault:review.quickLabel.${q}`)}</Chip>)}
                 </div>
+
+                {/* Button "Reject with reason": runs decide(). */}
                 <Button className="w-full" variant="danger-outline" loading={busy === 'reject'} disabled={Boolean(busy) || reason.trim().length < 5} onClick={() => decide('reject')}>
                   {t('vault:review.reject')}
                 </Button>
               </div>
             )}
+
+            {/* Message box. Only if `actionError`. */}
             {actionError && <Banner className="mt-3">{actionError.message}</Banner>}
           </Card>
 
+          {/* Card "Verification history". */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('vault:detail.history')}</h2>
+
+
+
+            {/* COPY ME (list): One list item for every item in `data.events || []`. */}
+            {/* Also copy from this page: data. */}
             <ol className="mt-3 space-y-2.5">
               {(data.events || []).map((e, i) => (
                 <li key={i} className="text-sm">
@@ -192,6 +227,10 @@ export default function DocumentReview() {
                 </li>
               ))}
             </ol>
+            {/* END OF COPY (list) */}
+
+
+
             {d.reject_reason && <Pill tone="bad" className="mt-3">{d.reject_reason}</Pill>}
           </Card>
         </div>

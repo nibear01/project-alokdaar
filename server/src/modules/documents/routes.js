@@ -15,6 +15,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPER EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -31,6 +34,9 @@ function handle(fn) {
 }
 
 // ---- admin queue (before /:id) ----
+
+
+
 
 
 
@@ -53,6 +59,9 @@ router.get(
 
 
 
+
+
+
 // ============================================================================
 // STUDENT: MY DOCUMENTS
 // ============================================================================
@@ -66,6 +75,9 @@ router.get(
   }),
 );
 
+
+
+
 /** POST /api/documents/upload-sign — presigned Cloudinary params (FR-DV-01) */
 router.post(
   '/upload-sign',
@@ -76,6 +88,7 @@ router.post(
     res.json(service.requestUploadSign(req.user, data));
   }),
 );
+
 
 
 
@@ -92,6 +105,9 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/documents/:id — detail + verification history (student own / admin) */
 router.get(
   '/:id',
@@ -101,6 +117,9 @@ router.get(
     res.json(await service.getDocument(req.user, Number(req.params.id)));
   }),
 );
+
+
+
 
 /** POST /api/documents/:id/confirm — resolve OCR mismatches → pending (FR-DV-02) */
 router.post(
@@ -114,6 +133,9 @@ router.post(
   }),
 );
 
+
+
+
 /** DELETE /api/documents/:id — soft delete own document (FR-DV-01) */
 router.delete(
   '/:id',
@@ -125,6 +147,9 @@ router.delete(
 );
 
 // ---- admin decisions ----
+
+
+
 
 
 
@@ -144,6 +169,7 @@ router.post(
 
 
 
+
 // COPY ME: a reject action that needs a reason.
 /** POST /api/documents/:id/reject — reason required (FR-DV-05, RULES §2) */
 router.post(
@@ -156,5 +182,8 @@ router.post(
     res.json({ document });
   }),
 );
+
+
+
 
 export default router;

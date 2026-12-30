@@ -10,21 +10,33 @@
  */
 export const APP_TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Dhaka';
 
+
+
+
 const partsFormatter = (tz) => new Intl.DateTimeFormat('en-US', {
   timeZone: tz, hourCycle: 'h23',
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
+
+
+
 
 function zoneParts(ms, tz) {
   const p = Object.fromEntries(partsFormatter(tz).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}` };
 }
 
+
+
+
 /** Offset of `tz` from UTC at instant `ms`, in milliseconds (Dhaka: +6h). */
 function offsetMs(ms, tz) {
   const { date, time } = zoneParts(ms, tz);
   return Date.parse(`${date}T${time}Z`) - Math.floor(ms / 1000) * 1000;
 }
+
+
+
 
 
 
@@ -41,10 +53,16 @@ export function zonedToDate(date, time, tz = APP_TIME_ZONE) {
   return new Date(guess);
 }
 
+
+
+
 /** Calendar date ('YYYY-MM-DD') of instant `ms` in `tz`. */
 export function zonedDate(ms, tz = APP_TIME_ZONE) {
   return zoneParts(ms, tz).date;
 }
+
+
+
 
 
 
@@ -58,6 +76,7 @@ export function weekdayOf(date) {
 
 
 
+
 // COPY ME: "7 days later" or a due date.
 /** 'YYYY-MM-DD' plus n days. */
 export function addDays(date, n) {
@@ -66,6 +85,9 @@ export function addDays(date, n) {
   return d.toISOString().slice(0, 10);
 }
 
+
+
+
 /** 'HH:MM' + minutes → 'HH:MM' (null if it runs past midnight). */
 export function addMinutesToTime(time, minutes) {
   const [h, m] = time.split(':').map(Number);
@@ -73,6 +95,9 @@ export function addMinutesToTime(time, minutes) {
   if (total >= 24 * 60) return null;
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
+
+
+
 
 
 
@@ -88,6 +113,7 @@ export function formatInAppZone(value, tz = APP_TIME_ZONE) {
     // Node/ICU versions differ: some put a narrow no-break space (U+202F) before am/pm.
     .replace(/[  ]/g, ' ')
     .replace(/\b(am|pm)\b/g, (m) => m.toUpperCase());
+
   const city = tz.split('/').pop().replace(/_/g, ' ');
   return `${text} (${city} time)`;
 }

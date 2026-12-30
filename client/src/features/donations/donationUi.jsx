@@ -17,10 +17,14 @@ import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '
 
 
 
+
+
+
 // ============================================================================
 // AMOUNTS AND FUNDING RING
 // ============================================================================
 export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
+
 
 
 
@@ -29,6 +33,9 @@ export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
 export function FundingRing({ pct = 0, size = 64, className }) {
   const r = 26;
   const c = 2 * Math.PI * r;
+
+
+  // What is shown on the screen.
   return (
     <div className={cx('relative inline-flex items-center justify-center', className)} style={{ width: size, height: size }}>
       <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden>
@@ -43,10 +50,15 @@ export function FundingRing({ pct = 0, size = 64, className }) {
 
 
 
+
 // COPY ME: quick amount buttons (500, 1000, ...).
 export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = false }) {
+
+
+  // What is shown on the screen: one button for every item in `amounts`.
   return (
     <div className="flex flex-wrap gap-2" role="group">
+      {/* One button for every item in `amounts`. */}
       {amounts.map((a) => (
         <button key={a} type="button" onClick={() => onChange(a)} aria-pressed={value === a}
           className={cx('rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
@@ -58,6 +70,9 @@ export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = 
     </div>
   );
 }
+
+
+
 
 
 
@@ -81,6 +96,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
   // ==========================================================================
   return (
     <div ref={tiltRef} className="h-full will-change-transform">
+    {/* Card that shows "raised". */}
     <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
       <div
         className={cx(
@@ -90,11 +106,13 @@ export function CampaignCard({ campaign: c, primary = false }) {
             : 'bg-gradient-to-br from-[#2F4B2A] via-[#3C5F34] to-[#4C733E]',
         )}
       >
+        {/* Drawing (SVG). */}
         <svg className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 text-white/10" viewBox="0 0 160 160" fill="none" aria-hidden>
           <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 6" />
           <circle cx="80" cy="80" r="44" stroke="currentColor" strokeWidth="1.5" />
           <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
         </svg>
+
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -115,12 +133,15 @@ export function CampaignCard({ campaign: c, primary = false }) {
               )}
             </div>
             <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-white">
+              {/* Two versions: the first if `c.location_district`, otherwise the second. */}
               {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
             </p>
           </div>
+
           <div className="relative inline-flex h-14 w-14 shrink-0 items-center justify-center">
             <svg viewBox="0 0 52 52" className="h-14 w-14 -rotate-90" aria-hidden>
               <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="4.5" />
+
               <circle
                 cx="26"
                 cy="26"
@@ -140,6 +161,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
         </div>
       </div>
 
+      {/* The part that shows "raised". */}
       <div className="flex flex-1 flex-col p-5">
         <div>
           <Link to={`/donate/${c.id}`} className="block text-lg font-semibold leading-snug text-forest hover:underline">
@@ -148,6 +170,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
           {c.description && (
             <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
           )}
+
           <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
             {Number(c.amount_per_student) > 0 && (
               <span>{t('landing.perStudent', { amount: formatTaka(c.amount_per_student) })}</span>
@@ -159,6 +182,7 @@ export function CampaignCard({ campaign: c, primary = false }) {
           </p>
         </div>
 
+        {/* Button "Donate" and the text around it. */}
         <div className="mt-auto border-t border-line pt-4">
           <ProgressBar value={clamped} />
           <div className="mt-2 flex items-baseline justify-between text-xs tabular-nums">
@@ -177,18 +201,32 @@ export function CampaignCard({ campaign: c, primary = false }) {
 
 
 
+
+
+
 // ============================================================================
 // REMEMBER THE PAYMENT NUMBER OF A GUEST
 // ============================================================================
 /* Guests poll /donations/:id/status with their tran_id — remember it for this tab. */
 // sessionStorage belongs to this one tab and is empty again after the tab is closed.
 const KEY = (id) => `alokdaar.tran.${id}`;
+
+
+
+
 export function rememberTran(id, tranId) {
   try { sessionStorage.setItem(KEY(id), tranId); } catch { /* storage blocked — the id stays in the URL */ }
 }
+
+
+
+
 export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
 }
+
+
+
 
 
 
@@ -210,11 +248,17 @@ export function useGivingPaths() {
 
 
 
+
+
+
 // ============================================================================
 // CHOOSE THE PAYMENT SERVICE
 // COPY ME: a new payment service: add its name here and in GATEWAYS in server donations/service.js.
 // ============================================================================
 export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
+
+
+
 
 /**
  * Payment-option picker (SSLCommerz / ShurjoPay). `gateways` is the useApi result
@@ -224,17 +268,26 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
   const { t } = useTranslation();
   const options = gateways.data?.providers ?? [];
   const simulated = Boolean(gateways.data?.simulated);
+
+
+  // What is shown on the screen: card "Payment option".
   return (
     <Card className={cx('p-6', className)}>
       <h2 className="font-semibold">{t('donations:checkout.paymentOption')}</h2>
       <p className="mt-1 text-xs text-muted">{t('donations:checkout.paymentOptionHint')}</p>
+
+      {/* Two versions: the first if `gateways.loading`, otherwise the second. */}
       {gateways.loading ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t('donations:checkout.paymentOption')}>
+          {/* One block for every item in `options`. */}
           {options.map((o) => {
             const selected = provider === o.id;
             const usable = o.available || simulated;
+
+
+            // What is shown on the screen.
             return (
               <label key={o.id}
                 className={cx('relative flex cursor-pointer flex-col rounded-2xl border p-4 transition',
@@ -258,6 +311,9 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
     </Card>
   );
 }
+
+
+
 
 /** Which gateway is selected: the donor's pick, else the server default, else the first usable one. */
 export function chosenGateway(gateways, picked) {

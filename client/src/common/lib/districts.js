@@ -84,6 +84,9 @@ export const DISTRICTS = [
 
 
 
+
+
+
 // ============================================================================
 // LISTS MADE FROM IT
 // ============================================================================
@@ -93,6 +96,9 @@ export const DIVISIONS = [...new Set(DISTRICTS.map((d) => d.division))];
 
 // COPY ME: a new level: add it here, in server/src/lib/grades.js and in the locale files.
 export const EDUCATION_LEVELS = ['ssc', 'hsc', 'diploma', 'undergraduate', 'postgraduate'];
+
+
+
 
 
 

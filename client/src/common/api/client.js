@@ -12,10 +12,16 @@
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
 const BASE = import.meta.env.VITE_API_BASE || '/api';
+
+
+
 
 // Unauthenticated auth endpoints that should never trigger a 401 refresh-and-retry.
 // Bearer-protected endpoints (/auth/me, /auth/sessions, /auth/logout-all) DO refresh & retry (#6).
@@ -30,10 +36,16 @@ export const NO_REFRESH_AUTH_PATHS = new Set([
   '/auth/logout',
 ]);
 
+
+
+
 export function shouldSkipAuthRefresh(path) {
   const clean = String(path || '').split('?')[0].replace(/\/+$/, '');
   return NO_REFRESH_AUTH_PATHS.has(clean);
 }
+
+
+
 
 
 
@@ -45,8 +57,19 @@ let accessToken = null;
 let currentUserId = null;
 let lastRefreshed = null; // { data, at }
 let refreshing = null; // shared promise so parallel 401s trigger one refresh
+
+
+
+
 let onSessionExpired = () => {};
+
+
+
+
 let onUserChanged = () => {};
+
+
+
 
 
 
@@ -57,17 +80,29 @@ const AUTH_CHANNEL_NAME = 'alokdaar:auth';
 const REFRESH_LOCK_NAME = 'alokdaar:auth:refresh';
 const CROSS_TAB_FRESH_MS = 10_000;
 
+
+
+
 /** Auth failures that mean the refresh session itself is dead (never network/429/5xx). */
 export function isAuthFailure(err) {
   return Boolean(err && (err.status === 401 || err.status === 403));
 }
 
+
+
+
 let authChannel = null;
+
+
+
+
 if (typeof BroadcastChannel !== 'undefined') {
   try {
     authChannel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+
     authChannel.onmessage = (ev) => {
       const msg = ev?.data;
+
       if (msg?.type === 'logout') {
         accessToken = null;
         currentUserId = null;
@@ -75,12 +110,14 @@ if (typeof BroadcastChannel !== 'undefined') {
         onSessionExpired();
         return;
       }
+
       if (msg?.type === 'refreshed' && msg.data?.accessToken) {
         const nextUserId = msg.data.user?.id ?? null;
         const switched = currentUserId !== null && nextUserId !== null && Number(nextUserId) !== Number(currentUserId);
         accessToken = msg.data.accessToken;
         if (nextUserId !== null) currentUserId = nextUserId;
         lastRefreshed = { data: msg.data, at: Date.now() };
+
         // Another tab signed into a different account: update React user state so
         // this tab never shows one identity while sending requests as another.
         if (switched && msg.data.user) onUserChanged(msg.data.user);
@@ -91,9 +128,13 @@ if (typeof BroadcastChannel !== 'undefined') {
   }
 }
 
+
+
+
 // Called after login, refresh and logout.
 export function setAccessToken(token, userId = undefined) {
   accessToken = token;
+
   if (!token) {
     lastRefreshed = null;
     currentUserId = null;
@@ -101,6 +142,9 @@ export function setAccessToken(token, userId = undefined) {
     currentUserId = userId;
   }
 }
+
+
+
 
 export function broadcastLogout() {
   try {
@@ -110,13 +154,22 @@ export function broadcastLogout() {
   }
 }
 
+
+
+
 export function setSessionExpiredHandler(fn) {
   onSessionExpired = fn;
 }
 
+
+
+
 export function setUserChangedHandler(fn) {
   onUserChanged = fn;
 }
+
+
+
 
 
 
@@ -133,6 +186,9 @@ export class ApiError extends Error {
   }
 }
 
+
+
+
 // Skips empty filters, so ?search=&page=1 becomes ?page=1.
 function buildUrl(path, query) {
   const url = `${BASE}${path}`;
@@ -144,6 +200,9 @@ function buildUrl(path, query) {
   const qs = params.toString();
   return qs ? `${url}?${qs}` : url;
 }
+
+
+
 
 
 
@@ -162,6 +221,9 @@ export async function getFreshAccessToken(minSeconds = 30) {
   return data.accessToken;
 }
 
+
+
+
 function tokenExpiry(token) {
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -170,6 +232,9 @@ function tokenExpiry(token) {
     return null;
   }
 }
+
+
+
 
 /** ws(s)://…/api/ws: VITE_WS_URL when the API lives on another host (Vercel can't proxy sockets). */
 export function socketUrl() {
@@ -181,11 +246,16 @@ export function socketUrl() {
 
 
 
+
+
+
 // ============================================================================
 // GET A NEW TOKEN WHEN THE OLD ONE EXPIRES
 // ============================================================================
 async function performRefreshFetch() {
   const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
+
+  // Check first: stop with an error if this is wrong.
   if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
   const data = await r.json();
   const nextUserId = data.user?.id ?? null;
@@ -194,16 +264,23 @@ async function performRefreshFetch() {
   if (nextUserId !== null) currentUserId = nextUserId;
   lastRefreshed = { data, at: Date.now() };
   if (switched && data.user) onUserChanged(data.user);
+
   try {
     authChannel?.postMessage({ type: 'refreshed', data });
   } catch {
     /* channel closed or unsupported */
   }
+
   return data;
 }
 
+
+
+
 async function coordinatedRefresh() {
   const tokenBeforeLock = accessToken;
+
+
   const run = async () => {
     // If another tab refreshed while we waited for the lock and broadcast a
     // fresh token with >30s left, reuse it instead of issuing a second refresh (#5).
@@ -218,14 +295,19 @@ async function coordinatedRefresh() {
         return lastRefreshed.data;
       }
     }
+
     return performRefreshFetch();
   };
+
 
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     return navigator.locks.request(REFRESH_LOCK_NAME, run);
   }
   return run();
 }
+
+
+
 
 // If ten requests fail together, they all wait for the same one refresh.
 export async function refreshAccessToken() {
@@ -234,8 +316,12 @@ export async function refreshAccessToken() {
       refreshing = null;
     });
   }
+
   return refreshing;
 }
+
+
+
 
 
 
@@ -281,14 +367,20 @@ export async function api(path, opts = {}, retried = false) {
   }
 
   if (raw) {
+    // Check first: stop with an error if this is wrong.
     if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
     return res;
   }
 
   const data = res.status === 204 ? null : await res.json().catch(() => null);
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
 }
+
+
+
 
 
 

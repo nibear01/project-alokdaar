@@ -11,11 +11,17 @@ import Icon from './Icon.jsx';
 
 
 
+
+
+
 // ============================================================================
 // WHAT THE USER SEES WHEN A PAGE CRASHES
 // ============================================================================
 function ErrorFallback({ onRetry, fullScreen = false }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen.
   return (
     <div
       role="alert"
@@ -23,12 +29,15 @@ function ErrorFallback({ onRetry, fullScreen = false }) {
         ? 'flex min-h-screen items-center justify-center bg-cream px-4 py-12'
         : 'mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-16 text-center'}
     >
+      {/* Block "This page ran into a problem". */}
       <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center shadow-card">
         <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-danger-soft text-danger" aria-hidden>
           <Icon name="alert" className="h-5 w-5" />
         </span>
         <h2 className="mt-4 font-display text-xl font-semibold text-forest">{t('boundary.title')}</h2>
         <p className="mt-2 text-sm text-muted">{t('boundary.body')}</p>
+
+        {/* The part that shows "Try again". */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
@@ -37,6 +46,8 @@ function ErrorFallback({ onRetry, fullScreen = false }) {
           >
             {t('actions.retry')}
           </button>
+
+          {/* The part that shows "Go home". */}
           <Link
             to="/"
             onClick={onRetry}
@@ -52,6 +63,9 @@ function ErrorFallback({ onRetry, fullScreen = false }) {
 
 
 
+
+
+
 // ============================================================================
 // CATCH THE CRASH
 // ============================================================================
@@ -59,6 +73,9 @@ function ErrorFallback({ onRetry, fullScreen = false }) {
 // remembers the failure, so only a reload can recover.
 // Must be a class: React can catch rendering errors only in a class component.
 const CHUNK_ERROR = /dynamically imported module|importing a module script failed|unable to preload/i;
+
+
+
 
 export default class ErrorBoundary extends Component {
   constructor(props) {

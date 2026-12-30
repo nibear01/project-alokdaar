@@ -5,6 +5,9 @@ import { isUndeliverable, provider, sendEmail } from '../src/services/email.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
@@ -12,12 +15,25 @@ const KEYS = ['EMAIL_PROVIDER', 'GMAIL_REFRESH_TOKEN', 'GOOGLE_CLIENT_ID', 'GOOG
   'SMTP_USER', 'SMTP_PASS', 'EMAIL_FROM'];
 let saved;
 const realFetch = globalThis.fetch;
+
+
+
+
 beforeEach(() => { saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]])); KEYS.forEach((k) => delete process.env[k]); });
+
+
+
+
 afterEach(() => {
   KEYS.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k])));
   globalThis.fetch = realFetch;
 });
+
+
+
+
 const google = () => Object.assign(process.env, { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
+
 
 
 
@@ -38,12 +54,18 @@ test('provider: console without credentials, gmail or smtp when configured', () 
   assert.equal(provider(), 'smtp');
 });
 
+
+
+
 test('provider: a forced provider without its credentials falls back to console', () => {
   process.env.EMAIL_PROVIDER = 'gmail';
   assert.equal(provider(), 'console');
   google(); process.env.GOOGLE_REFRESH_TOKEN = 'calendar-token';
   assert.equal(provider(), 'gmail', 'a calendar token granted gmail.send may be reused');
 });
+
+
+
 
 test('demo addresses are never emailed', async () => {
   assert.ok(isUndeliverable('student@alokdaar.local'));
@@ -53,24 +75,36 @@ test('demo addresses are never emailed', async () => {
   assert.equal((await sendEmail({ to: 'x@alokdaar.local', subject: 's', text: 't' })).status, 'skipped');
 });
 
+
+
+
 test('gmail: nodemailer builds the message and the Gmail API gets it base64url-encoded', async () => {
   google(); Object.assign(process.env, { GMAIL_REFRESH_TOKEN: 'r', EMAIL_FROM: 'alokdaar.app@gmail.com' });
   const calls = [];
+
   globalThis.fetch = async (url, init) => {
     calls.push({ url: String(url), init });
     if (String(url).includes('oauth2')) return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }));
     return new Response('{}', { status: 200 });
   };
+
   const r = await sendEmail({ to: 'student@gmail.com', name: 'Nusrat', subject: 'Your Alokdaar verification code', text: 'Code: 123456' });
+
+  // Check the result.
   assert.equal(r.status, 'sent');
   const send = calls.find((c) => c.url.includes('gmail.googleapis.com'));
   assert.equal(send.init.headers.Authorization, 'Bearer tok');
   const mime = Buffer.from(JSON.parse(send.init.body).raw, 'base64url').toString();
+
+  // Check the result.
   assert.match(mime, /Subject: Your Alokdaar verification code/);
   assert.match(mime, /To: Nusrat <student@gmail.com>/);
   assert.match(mime, /From: Alokdaar <alokdaar.app@gmail.com>/);
   assert.match(mime, /Code: 123456/);
 });
+
+
+
 
 test('gmail: an API refusal is reported, never thrown', async () => {
   google(); process.env.GMAIL_REFRESH_TOKEN = 'r';

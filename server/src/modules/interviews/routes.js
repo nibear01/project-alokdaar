@@ -17,6 +17,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPER EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -36,6 +39,9 @@ function handle(fn) {
 
 
 
+
+
+
 // ============================================================================
 // WEEKLY FREE SLOTS
 // ============================================================================
@@ -50,6 +56,7 @@ router.get(
 
 
 
+
 // COPY ME: add / list / delete for a small sub-list of a programme.
 router.post(
   '/programs/:id/slots',
@@ -61,6 +68,10 @@ router.post(
   }),
 );
 
+
+
+
+// DELETE /api/slots/:id (only for: provider, admin). The work is done in service.removeSlot().
 router.delete(
   '/slots/:id',
   authJwt,
@@ -70,6 +81,10 @@ router.delete(
   }),
 );
 
+
+
+
+// GET /api/programs/:id/slots/available (only for: provider, admin). The work is done in service.availableSlots().
 router.get(
   '/programs/:id/slots/available',
   authJwt,
@@ -81,6 +96,9 @@ router.get(
 );
 
 // --- scheduling (FR-RS-06) ---
+
+
+
 
 
 
@@ -98,11 +116,16 @@ router.post(
   }),
 );
 
+
+
+
+// GET /api/applications/:id/interview.
 router.get(
   '/applications/:id/interview',
   authJwt,
   handle(async (req, res) => {
     const { pool } = await import('../../config/db.js');
+
     const { rows } = await pool.query(
       `SELECT i.*, p.title AS program_title
        FROM interviews i
@@ -112,13 +135,16 @@ router.get(
        ORDER BY i.slot_start DESC`,
       [Number(req.params.id)],
     );
+
     // Students see their own; providers only applications to their own programmes; admins all.
     if (req.user.role !== 'admin') {
       const { rows: own } = await pool.query(
         `SELECT a.student_id, p.provider_id FROM applications a JOIN programs p ON p.id = a.program_id WHERE a.id = $1`,
         [Number(req.params.id)],
       );
+
       const owner = req.user.role === 'student' ? own[0]?.student_id : own[0]?.provider_id;
+
       if (!own[0] || Number(owner) !== req.user.id) {
         const e = new Error('Not your application');
         e.status = 403;
@@ -126,11 +152,15 @@ router.get(
         throw e;
       }
     }
+
     res.json({ interviews: rows });
   }),
 );
 
 // --- list (FR-RS-07) ---
+
+
+
 
 
 
@@ -147,6 +177,10 @@ router.get(
   }),
 );
 
+
+
+
+// GET /api/interviews/mine (only for: student). The work is done in service.listMine().
 router.get(
   '/interviews/mine',
   authJwt,
@@ -157,6 +191,9 @@ router.get(
 );
 
 // --- reschedule / outcomes (FR-RS-07) ---
+
+
+
 
 
 
@@ -173,6 +210,10 @@ router.post(
   }),
 );
 
+
+
+
+// POST /api/interviews/:id/status (only for: provider, admin). The work is done in service.setStatus().
 router.post(
   '/interviews/:id/status',
   authJwt,
@@ -184,6 +225,9 @@ router.post(
 );
 
 // --- student slot request (FR-RS-09) ---
+
+
+
 
 
 
@@ -200,5 +244,8 @@ router.post(
     res.json(await service.requestSlot(Number(req.params.id), req.user, input));
   }),
 );
+
+
+
 
 export default router;

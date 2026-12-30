@@ -7,6 +7,9 @@ import * as service from './service.js';
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+
 // Checking the whole ledger is heavy work and this route needs no login,
 // so one address can only call it 20 times per minute.
 const publicVerifyLimiter = rateLimit({
@@ -16,6 +19,9 @@ const publicVerifyLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many verification checks, please wait a moment', code: 'RATE_LIMITED' },
 });
+
+
+
 
 
 
@@ -33,9 +39,13 @@ function handle(fn) {
   };
 }
 
+
+
+
 // Checks the data with zod. Wrong data gives 400 VALIDATION_ERROR, before any service code runs.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -43,8 +53,12 @@ function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   return result.data;
 }
+
+
+
 
 // Money: above 0, at most 1 crore, and at most 2 decimal places (paisa).
 // We compare with 1e-6 and not with === 0, because computers store decimals slightly wrong
@@ -56,7 +70,12 @@ const bdt = z.number().positive().max(10_000_000).refine(
 const day = z.string().refine(service.isValidCalendarDate, {
   message: 'Invalid calendar date (expected YYYY-MM-DD)',
 });
+
+
+
+
 // There are two ways to make a schedule: "months" (same amount every month) or "custom" (own list).
+// May be left out: months, amount, start_date, custom.
 const scheduleSchema = z
   .object({
     months: z.number().int().min(1).max(36).optional(),
@@ -68,6 +87,11 @@ const scheduleSchema = z
     })).min(1).max(36).optional(),
   })
   .refine((d) => d.months || d.custom?.length, { message: 'months or custom[] required' });
+
+
+
+
+// Must be sent: method, ref. May be left out: amount, note.
 const disburseSchema = z.object({
   // The allowed payment methods. To add a new one, the same list in editPaymentSchema, METHODS in the
   // client (disbursements/shared.jsx) and the database type all have to match.
@@ -76,8 +100,18 @@ const disburseSchema = z.object({
   amount: bdt.optional(),
   note: z.string().trim().max(500).optional(),
 });
+
+
+
+
 // A reason is always required, because it is written in the ledger forever.
+// Must be sent: reason.
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
+
+
+
+
+// Must be sent: reason. May be left out: amount, method, ref, note.
 const editPaymentSchema = z.object({
   amount: bdt.optional(),
   method: z.enum(['bkash', 'nagad', 'bank', 'cash']).optional(),
@@ -85,13 +119,21 @@ const editPaymentSchema = z.object({
   note: z.string().trim().max(500).optional(),
   reason: z.string().trim().min(5).max(1000),
 });
+
+
+
+
+// May be left out: amount, due_date.
 const editInstallmentSchema = z.object({ amount: bdt.optional(), due_date: day.optional() })
   .refine((d) => d.amount !== undefined || d.due_date, { message: 'amount or due_date required' });
+// Must be sent: amount, due_date.
 const addInstallmentSchema = z.object({ amount: bdt, due_date: day });
+// May be left out: program_id, q.
 const scholarsSchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   q: z.string().trim().max(100).optional(),
 });
+// May be left out: program_id, page, limit.
 const pageSchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -104,6 +146,9 @@ const mgmt = [authJwt, requireRole('provider', 'admin')];
 
 
 
+
+
+
 // ============================================================================
 // INSTALLMENT SCHEDULE: CREATE, READ, EDIT
 // ============================================================================
@@ -113,10 +158,16 @@ router.post('/applications/:id/installments', ...mgmt, handle(async (req, res) =
     validate(scheduleSchema, req.body)));
 }));
 
+
+
+
 /** GET /api/applications/:id/installments — schedule + totals (student sees own) */
 router.get('/applications/:id/installments', authJwt, handle(async (req, res) => {
   res.json(await service.schedule(req.user, Number(req.params.id)));
 }));
+
+
+
 
 /** POST /api/applications/:id/installments/add — one more installment on an existing schedule */
 router.post('/applications/:id/installments/add', ...mgmt, handle(async (req, res) => {
@@ -124,22 +175,34 @@ router.post('/applications/:id/installments/add', ...mgmt, handle(async (req, re
     validate(addInstallmentSchema, req.body)));
 }));
 
+
+
+
 /** PATCH /api/installments/:id — fix an UNPAID installment's amount / due date */
 router.patch('/installments/:id', ...mgmt, handle(async (req, res) => {
   res.json(await service.editInstallment(req.user, Number(req.params.id),
     validate(editInstallmentSchema, req.body)));
 }));
 
+
+
+
 /** GET /api/disbursements/scholars — approved scholars + schedule progress + programme funds */
 router.get('/disbursements/scholars', ...mgmt, handle(async (req, res) => {
   res.json(await service.scholarList(req.user, validate(scholarsSchema, req.query)));
 }));
+
+
+
 
 /** PATCH /api/disbursements/:id — correct a payment with a reason (appends an 'edit' ledger entry) */
 router.patch('/disbursements/:id', ...mgmt, handle(async (req, res) => {
   res.json(await service.editDisbursement(req.user, Number(req.params.id),
     validate(editPaymentSchema, req.body)));
 }));
+
+
+
 
 
 
@@ -155,17 +218,26 @@ router.post('/installments/:id/disburse', ...mgmt, handle(async (req, res) => {
     validate(disburseSchema, req.body)));
 }));
 
+
+
+
 /** POST /api/disbursements/:id/void — reason required; append-only (RULES §2) */
 router.post('/disbursements/:id/void', ...mgmt, handle(async (req, res) => {
   res.json(await service.voidDisbursement(req.user, Number(req.params.id),
     validate(voidSchema, req.body)));
 }));
 
+
+
+
 /** POST /api/disbursements/:id/confirm-receipt — student (M5.12) */
 router.post('/disbursements/:id/confirm-receipt', authJwt, requireRole('student'),
   handle(async (req, res) => {
     res.json(await service.confirmReceipt(req.user, Number(req.params.id)));
   }));
+
+
+
 
 
 
@@ -177,13 +249,22 @@ router.get('/me/payments', authJwt, requireRole('student'), handle(async (req, r
   res.json(await service.myPayments(req.user));
 }));
 
+
+
+
 /** GET /api/ledger — provider/admin view; /verify walks the chain (M5.10) */
 router.get('/ledger', ...mgmt, handle(async (req, res) => {
   res.json(await service.ledger(req.user, validate(pageSchema, req.query)));
 }));
+
+
+
+
+// GET /api/ledger/verify. The work is done in service.verify().
 router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
   res.json(await service.verify(req.user));
 }));
+
 
 
 
@@ -193,11 +274,17 @@ router.get('/ledger/public', handle(async (req, res) => {
   res.json(await service.publicLedger(validate(pageSchema, req.query)));
 }));
 
+
+
+
 /** GET /api/ledger/public/verify — cached public integrity verdict (no PII or internal IDs) */
 router.get('/ledger/public/verify', publicVerifyLimiter, handle(async (_req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.json(await service.publicVerify());
 }));
+
+
+
 
 
 
@@ -212,17 +299,23 @@ router.post('/applications/:id/award-letter', ...mgmt, handle(async (req, res) =
 
 
 
+
 // COPY ME: a PDF download: set Content-Type and Content-Disposition, then send the buffer.
 /** GET /api/applications/:id/award-letter[?format=pdf] — summary, or the PDF with its QR */
 router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) => {
   const result = await service.awardLetter(req.user, Number(req.params.id), req.query.format);
+
   if (result.pdf) {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
     return res.send(result.pdf);
   }
+
   res.json(result);
 }));
+
+
+
 
 /** GET /api/verify/award/:code — public authenticity page (initials only) */
 router.get('/verify/award/:code', handle(async (req, res) => {

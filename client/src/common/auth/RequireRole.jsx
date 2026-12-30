@@ -9,18 +9,26 @@ import { ErrorState, FullPageSpinner } from '../components/Feedback.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SERVER CANNOT BE REACHED
 // ============================================================================
 /** The session couldn't be checked (offline / server down): offer a retry, not the login page. */
 export function SessionUnavailable() {
   const { retrySession } = useAuth();
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-cream p-4">
+      {/* Loading failed: show the error and a "try again" button. */}
       <ErrorState onRetry={retrySession} className="w-full max-w-lg" />
     </div>
   );
 }
+
+
+
 
 
 
@@ -32,6 +40,7 @@ export default function RequireRole({ roles }) {
   const { user, booting, sessionUnavailable } = useAuth();
   const location = useLocation();
 
+  // Still loading: show grey placeholders.
   if (booting) return <FullPageSpinner />;
   if (!user && sessionUnavailable) return <SessionUnavailable />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;

@@ -18,6 +18,9 @@ import { CreateTicketDialog, ticketCode } from './helpdeskUi.jsx';
 
 
 
+
+
+
 // ============================================================================
 // ROUND CHAT BUTTON ON EVERY PAGE
 // COPY ME: a floating button that opens a panel.
@@ -27,6 +30,7 @@ export default function ChatbotLauncher() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const toast = useToast();
+  // Remembered while the page is open (changing one redraws it): open, opened, engaged, escalate, filled.
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false); // mount the chat on first open, then keep it
   const [engaged, setEngaged] = useState(false);
@@ -35,6 +39,8 @@ export default function ChatbotLauncher() {
   const button = useRef(null);
   const onAssistantPage = pathname.startsWith('/student/assistant');
 
+
+  // Runs when the page opens and when open, escalate changes. The returned function cleans up.
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape' && !escalate) { setOpen(false); button.current?.focus(); } };
@@ -42,6 +48,8 @@ export default function ChatbotLauncher() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open, escalate]);
 
+
+  // Runs when the page opens and when open changes. The returned function cleans up.
   useEffect(() => {
     if (!open) { setFilled(false); return undefined; }
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,7 +57,11 @@ export default function ChatbotLauncher() {
     return () => clearTimeout(timer);
   }, [open]);
 
+
+  // Runs when the page opens and when onAssistantPage changes.
   useEffect(() => { if (onAssistantPage) setOpen(false); }, [onAssistantPage]);
+
+
   // On phones the panel is full screen: after following a link from it (a programme
   // card, an article), close it so the new page is actually visible.
   useEffect(() => {
@@ -66,6 +78,7 @@ export default function ChatbotLauncher() {
   // ==========================================================================
   return (
     <div className="no-print">
+      {/* The part that shows "Alokdaar assistant". Only if `opened`. */}
       {opened && (
         <section
           role="dialog"
@@ -77,6 +90,7 @@ export default function ChatbotLauncher() {
             open ? 'translate-y-0 opacity-100' : 'pointer-events-none invisible translate-y-3 opacity-0',
           )}
         >
+          {/* Top part: "Alokdaar assistant". */}
           <header className="flex items-center gap-3 bg-forest px-4 py-3 text-white">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber text-forest">
               <Icon name="sparkles" className="h-5 w-5" />
@@ -88,6 +102,8 @@ export default function ChatbotLauncher() {
             <Link to="/student/assistant" className="rounded-full p-2 hover:bg-white/10" title={t('helpdesk:bot.fullPage')} aria-label={t('helpdesk:bot.fullPage')}>
               <Icon name="layers" className="h-4 w-4" />
             </Link>
+
+            {/* Button "Close the assistant". */}
             <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10" aria-label={t('helpdesk:bot.close')}>
               <Icon name="x" className="h-4 w-4" />
             </button>
@@ -98,6 +114,7 @@ export default function ChatbotLauncher() {
         </section>
       )}
 
+      {/* Button "Close the assistant" / "Open the assistant": runs toggle(). Only on bigger screens. */}
       <button
         ref={button}
         type="button"
@@ -114,10 +131,15 @@ export default function ChatbotLauncher() {
           open ? 'hidden sm:flex' : 'flex',
         )}
       >
+        {/* Two versions: the first if `open && filled`, otherwise the second. */}
         {open && filled ? <Icon name="x" className="h-6 w-6" /> : <LiquidChatIcon open={open} engaged={engaged} className="h-6 w-6" />}
         {!open && !opened && <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-forest bg-amber" aria-hidden />}
       </button>
 
+
+
+      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(escalate` is true. */}
+      {/* Also copy from this page: escalate, setEscalate, setOpen, toast, navigate. */}
       <CreateTicketDialog
         open={Boolean(escalate)}
         transcript={escalate?.transcript}
@@ -130,6 +152,7 @@ export default function ChatbotLauncher() {
           navigate(`/student/assistant/tickets/${ticket.id}`);
         }}
       />
+      {/* END OF COPY (pop-up) */}
     </div>
   );
 }

@@ -19,6 +19,9 @@ ALTER TYPE application_status ADD VALUE IF NOT EXISTS 'draft' BEFORE 'submitted'
 -- ============================================================================
 -- drafts have no submission time yet
 ALTER TABLE applications ALTER COLUMN submitted_at DROP NOT NULL;
+
+
+-- Change the existing table applications.
 ALTER TABLE applications ALTER COLUMN submitted_at DROP DEFAULT;
 
 
@@ -44,4 +47,6 @@ CREATE TABLE bookmarks (
   PRIMARY KEY (student_id, program_id)
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_bookmarks_program ON bookmarks (program_id);

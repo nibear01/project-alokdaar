@@ -22,6 +22,9 @@ import { GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran, useGivingPa
 
 
 
+
+
+
 // ============================================================================
 // PAY THIS MONTH'S GIFT
 // ============================================================================
@@ -33,8 +36,13 @@ export default function RenewDonation() {
   const { t } = useTranslation();
   const { user, booting } = useAuth();
   const paths = useGivingPaths();
+
+  // Load the data from the server: GET /api/donations/{id}/renewal
   const info = useApi(booting ? null : `/donations/${id}/renewal`, token ? { t: token } : undefined);
+
+  // Load the data from the server: GET /api/donations/gateways
   const gateways = useApi('/donations/gateways');
+  // Remembered while the page is open (changing one redraws it): picked, busy, failure.
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
@@ -44,9 +52,12 @@ export default function RenewDonation() {
   const provider = chosenGateway(gateways, picked);
   const total = s ? Number(s.amount) + Number(s.tip_amount || 0) : 0;
 
+
+  // Sends POST /api/donations/order to the server.
   const pay = async () => {
     setBusy(true);
     setFailure(null);
+
     try {
       const order = await api('/donations/order', { method: 'POST', body: {
         renewal_of: Number(id),
@@ -54,6 +65,7 @@ export default function RenewDonation() {
         amount: Number(s.amount),
         ...(provider && !simulated ? { provider } : {}),
       } });
+
       rememberTran(order.donation_id, order.tran_id);
       if (order.gateway_url) window.location.assign(order.gateway_url);
       else navigate(`/donate/status/${order.donation_id}?tran_id=${encodeURIComponent(order.tran_id)}`);
@@ -63,8 +75,12 @@ export default function RenewDonation() {
     }
   };
 
+
   if (info.error) {
     const needsLogin = info.error.status === 401 || (info.error.status === 403 && !user && !token);
+
+
+    // What is shown on the screen: button "Sign in".
     return (
       <div className="mx-auto max-w-xl px-4 py-14">
         {needsLogin
@@ -89,10 +105,12 @@ export default function RenewDonation() {
       <h1 className="mt-3 text-3xl font-semibold">{t('donations:renew.title')}</h1>
       <p className="mt-1 text-sm text-muted">{t('donations:renew.subtitle')}</p>
 
+      {/* One of these is shown: still loading → the real content. */}
       {!s ? <Skeleton className="mt-6 h-64" /> : (
         <div className="mt-6 space-y-5">
           {failure && <Banner title={failure.message}>{failure.code === 'GATEWAY_UNAVAILABLE' ? t('donations:checkout.gatewayDownHint') : failure.code}</Banner>}
 
+          {/* Card that shows "Monthly gift to". */}
           <Card className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -101,6 +119,8 @@ export default function RenewDonation() {
               </div>
               <Pill tone={s.recurring_state === 'active' ? 'good' : 'warn'} dot>{t(`donations:mine.state.${s.recurring_state}`)}</Pill>
             </div>
+
+            {/* The part that shows "This month". */}
             <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
               <div><dt className="text-muted">{t('donations:renew.thisMonth')}</dt><dd className="font-display text-2xl font-semibold">{formatTaka(total)}</dd></div>
               <div><dt className="text-muted">{t('donations:renew.monthsPaid')}</dt><dd className="text-lg font-semibold">{formatNumber(s.months_paid)}</dd></div>
@@ -110,6 +130,8 @@ export default function RenewDonation() {
             {!s.due_now && s.recurring_state === 'active' && <p className="mt-3 rounded-xl bg-cream p-3 text-xs text-muted">{t('donations:renew.early', { date: formatDate(s.next_due_at) })}</p>}
           </Card>
 
+          {/* Checked from top to bottom: `s.recurring_state !== 'active'` → `!s.program_open` → otherwise the
+              last one. */}
           {s.recurring_state !== 'active' ? (
             <Card className="p-6 text-sm text-muted">{t('donations:renew.notActive')}</Card>
           ) : !s.program_open ? (
@@ -120,6 +142,8 @@ export default function RenewDonation() {
           ) : (
             <>
               <PaymentOptions gateways={gateways} provider={provider} onPick={setPicked} />
+
+              {/* Button "Continue (test payment)" / "Pay with …" / "Continue to payment": runs pay(). */}
               <Button variant="amber" className="w-full" loading={busy} disabled={!simulated && !provider} onClick={pay}>
                 {simulated ? t('donations:checkout.paySimulated') : provider ? t('donations:checkout.pay', { gateway: GATEWAY_NAMES[provider] }) : t('donations:checkout.payGeneric')}
               </Button>

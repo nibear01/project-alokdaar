@@ -14,6 +14,9 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 
 
 
+
+
+
 // ============================================================================
 // FORGOT PASSWORD (STEP 1: EMAIL, STEP 2: CODE AND NEW PASSWORD)
 // COPY ME: a two-step form on one page.
@@ -22,6 +25,7 @@ export default function ForgotPassword() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  // Remembered while the page is open (changing one redraws it): step, email, otp, password, confirm, error, busy.
   const [step, setStep] = useState('email');
   const [email, setEmail] = useState(location.state?.email || '');
   const [otp, setOtp] = useState('');
@@ -30,10 +34,12 @@ export default function ForgotPassword() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+
   // Shared by both steps: shows the busy state, runs the request and shows the error if it fails.
   const run = async (fn) => {
     setBusy(true);
     setError(null);
+
     try {
       await fn();
     } catch (err) {
@@ -43,20 +49,27 @@ export default function ForgotPassword() {
     }
   };
 
+
+  // Sends POST /api/auth/forgot-password to the server.
   const sendCode = (e) => {
     e?.preventDefault();
+
     run(async () => {
       await api('/auth/forgot-password', { method: 'POST', body: { email: email.trim().toLowerCase() } });
       setStep('reset');
     });
   };
 
+
+  // Sends POST /api/auth/reset-password to the server.
   const reset = (e) => {
     e.preventDefault();
+
     if (password !== confirm) {
       setError({ message: t('forgot.mismatch') });
       return;
     }
+
     run(async () => {
       const addr = email.trim().toLowerCase();
       await api('/auth/reset-password', { method: 'POST', body: { email: addr, otp: otp.trim(), password } });
@@ -73,9 +86,11 @@ export default function ForgotPassword() {
     <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('forgot.title')}</h1>
         <p className="mt-1 text-sm text-muted">
+          {/* Two versions: the first if `step === 'email'`, otherwise the second. */}
           {step === 'email' ? t('forgot.subtitle') : t('forgot.codeSent', { email: email.trim() })}
         </p>
 
+        {/* Two versions: the first if `step === 'email'`, otherwise the second. */}
         {step === 'email' ? (
           <form onSubmit={sendCode} className="mt-6 space-y-4">
             {error && <Banner title={t('forgot.failed')}>{error.message}</Banner>}
@@ -86,11 +101,14 @@ export default function ForgotPassword() {
           </form>
         ) : (
           <form onSubmit={reset} className="mt-6 space-y-4">
+            {/* Message box: "Couldn't reset password". */}
             {error && <Banner title={t('forgot.failed')}>{error.message}</Banner>}
             <Field label={t('forgot.code')} htmlFor="otp">
               <Input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" required autoFocus
                 className="tracking-[0.4em]" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
             </Field>
+
+            {/* Field "New password". */}
             <Field label={t('forgot.newPassword')} htmlFor="password" hint={t('forgot.passwordHint')}>
               <PasswordInput id="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
@@ -98,6 +116,8 @@ export default function ForgotPassword() {
               <PasswordInput id="confirm" autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </Field>
             <Button type="submit" className="w-full" loading={busy}>{t('forgot.submit')}</Button>
+
+            {/* Buttons: "Use a different email", "Resend code". */}
             <div className="flex justify-between text-sm">
               <button type="button" className="text-muted hover:text-forest hover:underline" onClick={() => { setStep('email'); setError(null); }}>
                 {t('forgot.changeEmail')}

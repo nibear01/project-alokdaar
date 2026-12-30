@@ -15,6 +15,9 @@ CREATE TYPE installment_status AS ENUM ('scheduled', 'paid', 'void');
 -- COPY ME: a new payment method: do NOT edit this line. Write a new migration with
 --          ALTER TYPE payout_method ADD VALUE IF NOT EXISTS 'rocket';
 CREATE TYPE payout_method AS ENUM ('bkash', 'nagad', 'bank', 'cash');
+
+
+-- New type ledger_entry_type: only these values are allowed.
 CREATE TYPE ledger_entry_type AS ENUM ('disbursement', 'void');
 
 
@@ -42,6 +45,8 @@ CREATE TABLE installments (
   UNIQUE (application_id, seq)
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_installments_due ON installments (status, due_date);
 
 

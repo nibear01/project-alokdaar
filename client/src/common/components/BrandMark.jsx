@@ -8,6 +8,9 @@
  *          `onDark` lifts the tile one shade so it stays visible on the forest sidebar.
  */
 export default function BrandMark({ size = 28, onDark = false, className, title }) {
+
+
+  // What is shown on the screen.
   return (
     <svg
       viewBox="0 0 64 64"

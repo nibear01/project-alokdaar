@@ -11,10 +11,14 @@ import { useTranslation } from 'react-i18next';
 
 
 
+
+
+
 // ============================================================================
 // BROWSER TAB TITLES
 // COPY ME: a new page: add its URL and title key here.
 // ============================================================================
+// Address → title of the browser tab. The first match wins, so put special addresses above general ones.
 const TITLE_MAP = [
   [/^\/$/, null],
   [/^\/login$/, 'nav.signIn'],
@@ -54,6 +58,9 @@ const TITLE_MAP = [
 
 
 
+
+
+
 // ============================================================================
 // ON EVERY PAGE CHANGE: SET THE TITLE, SCROLL TO THE TOP
 // ============================================================================
@@ -63,28 +70,38 @@ export default function RouteManager() {
   const { t, i18n } = useTranslation();
   const prevPath = useRef(pathname);
 
+
+  // Runs when the page opens and when pathname, t, i18n.language changes.
   useEffect(() => {
     const match = TITLE_MAP.find(([re]) => re.test(pathname));
     const brand = t('brand');
     document.title = match && match[1] ? `${t(match[1])} · ${brand}` : brand;
   }, [pathname, t, i18n.language]);
 
+
+  // Runs when the page opens and when pathname, hash, navType changes. The returned function cleans up.
   useEffect(() => {
     if (prevPath.current === pathname) return;
     prevPath.current = pathname;
     if (navType === 'POP' || hash) return;
     window.scrollTo({ top: 0, behavior: 'auto' });
+
     // The page's code may still be downloading, so wait (up to 5s) for its heading.
     const until = performance.now() + 5000;
     let id;
+
+
     const focusHeading = () => {
       if (document.activeElement?.matches('input, textarea, select')) return; // already typing
       const heading = document.querySelector('main h1, h1');
+
       if (heading?.getClientRects().length) { // the old page stays in the DOM, hidden, while loading
         if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
         heading.focus({ preventScroll: true });
       } else if (performance.now() < until) id = requestAnimationFrame(focusHeading);
     };
+
+
     id = requestAnimationFrame(focusHeading);
     return () => cancelAnimationFrame(id);
   }, [pathname, hash, navType]);

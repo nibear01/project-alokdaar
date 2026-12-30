@@ -13,6 +13,9 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
@@ -29,11 +32,17 @@ const StudentInterviews = lazy(() => import('./StudentInterviews.jsx'));
 
 
 
+
+
+
 // ============================================================================
 // TEXTS AND ROUTES
 // COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 registerLocales('review', en, bn);
+
+
+
 
 // LIVE-EDIT new page: create the component, add a lazy() import above and a path here. For a sidebar link,
 // add it to NAV in common/layouts/AppShell.jsx and its nav.* label to the locales.
@@ -49,6 +58,9 @@ const managerRoutes = [
   { path: 'interviews', element: <InterviewsIndex /> },
   { path: 'interviews/:programId', element: <Interviews /> },             // N1-6 / N1-7
 ];
+
+
+
 
 export default {
   provider: managerRoutes,

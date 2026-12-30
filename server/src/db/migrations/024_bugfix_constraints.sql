@@ -13,13 +13,19 @@ ALTER TABLE auth_sessions
   ADD COLUMN IF NOT EXISTS rotated_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
 
+
+-- Correct the rows that are already in auth_sessions.
 UPDATE auth_sessions
   SET expires_at = created_at + interval '7 days'
   WHERE expires_at IS NULL;
 
+
+-- Change the existing table auth_sessions.
 ALTER TABLE auth_sessions
   ALTER COLUMN expires_at SET DEFAULT (now() + interval '7 days');
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_auth_sessions_active_expiry
   ON auth_sessions (user_id, expires_at)
   WHERE revoked_at IS NULL;
@@ -35,6 +41,8 @@ CREATE INDEX IF NOT EXISTS idx_auth_sessions_active_expiry
 ALTER TABLE applications
   DROP CONSTRAINT IF EXISTS applications_program_id_student_id_key;
 
+
+-- Unique index: the database refuses a second row with the same values.
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_applications_active
   ON applications (program_id, student_id)
   WHERE status <> 'withdrawn';
@@ -65,6 +73,9 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_programs_seats ON programs;
+
+
+-- Trigger: the database runs the function by itself when rows change.
 CREATE TRIGGER trg_programs_seats
   BEFORE INSERT OR UPDATE OF seats ON programs
   FOR EACH ROW EXECUTE FUNCTION sync_seats_available();

@@ -16,6 +16,9 @@
 
 
 
+
+
+
 // ============================================================================
 // DEFAULT SETTINGS
 // ============================================================================
@@ -35,14 +38,19 @@ export const DEFAULT_SCORING = {
   need_income_share: 0.7,
 };
 
+
+
+
 /** Merge stored config with defaults — unknown keys ignored, numbers coerced. */
 export function resolveScoringConfig(stored) {
   const cfg = { ...DEFAULT_SCORING };
+
   if (stored && typeof stored === 'object') {
     for (const key of Object.keys(DEFAULT_SCORING)) {
       if (stored[key] === null || stored[key] === undefined || stored[key] === '') continue;
       const v = Number(stored[key]);
       if (!Number.isFinite(v)) continue;
+
       if (key === 'need_income_share') {
         if (v >= 0 && v <= 1) cfg[key] = v;
       } else if (v > 0) {
@@ -50,10 +58,14 @@ export function resolveScoringConfig(stored) {
       }
     }
   }
+
   cfg.need_income_share = Math.min(1, Math.max(0, cfg.need_income_share));
   cfg.dependency_max = Math.max(2, cfg.dependency_max);
   return cfg;
 }
+
+
+
 
 
 
@@ -65,6 +77,9 @@ function clamp(n, min = 0, max = 100) {
   return Math.min(max, Math.max(min, n));
 }
 
+
+
+
 /**
  * Merit 0..100 from the latest result on ITS OWN scale: SSC/HSC GPA out of 5,
  * diploma/university CGPA out of config.max_cgpa (4). A 4.8/5 GPA is 96, never 120 → 100.
@@ -74,6 +89,9 @@ export function meritScore(cgpa, config, gradeScale = 4) {
   const max = Number(gradeScale) === 5 ? 5 : config.max_cgpa;
   return clamp((Number(cgpa) / max) * 100);
 }
+
+
+
 
 /**
  * The parts of the financial need score — income per member, members per earner —
@@ -96,11 +114,15 @@ export function needParts(household, config) {
     ? 100
     : clamp((100 * (membersPerEarner - 1)) / (config.dependency_max - 1));
   const share = config.need_income_share;
+
   return {
     size, earners, incomePerMember, membersPerEarner, incomeNeed, dependencyNeed,
     need: share * incomeNeed + (1 - share) * dependencyNeed,
   };
 }
+
+
+
 
 // Returns 0 when there is no household record.
 export function needScore(household, config) {
@@ -109,11 +131,15 @@ export function needScore(household, config) {
 
 
 
+
 // COPY ME: a simple new score part: turn the value into 0-100 and use clamp().
 export function attendanceScore(attendancePct, config) {
   if (attendancePct === null || attendancePct === undefined) return 0;
   return clamp((Number(attendancePct) / config.attendance_max) * 100);
 }
+
+
+
 
 
 
@@ -144,10 +170,12 @@ export function computeScore(inputs, weights, storedConfig) {
   const score =
     (weights.merit * merit + weights.need * need + weights.attendance * attendance) / 100;
 
+  // The answer that is sent back.
   return {
     score: Math.round(score * 10000) / 10000, // NUMERIC(8,4)
     breakdown: {
       config, // what normalization was applied — surfaced in "Why this rank?"
+      // How each part of the score was made. The review page shows this to the provider.
       merit: {
         cgpa: inputs.cgpa ?? null,
         grade_scale: Number(inputs.grade_scale) === 5 ? 5 : 4,

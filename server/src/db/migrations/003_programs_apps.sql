@@ -29,6 +29,9 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_programs_seats ON programs;
+
+
+-- Trigger: the database runs the function by itself when rows change.
 CREATE TRIGGER trg_programs_seats
   BEFORE INSERT OR UPDATE OF seats ON programs
   FOR EACH ROW EXECUTE FUNCTION sync_seats_available();
@@ -73,6 +76,9 @@ CREATE TABLE applications (
 -- INDEXES
 -- ============================================================================
 CREATE INDEX idx_applications_program_status ON applications (program_id, status);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_applications_program_rank ON applications (program_id, rank);
 CREATE INDEX idx_applications_student ON applications (student_id);
 CREATE INDEX idx_applications_approved_student

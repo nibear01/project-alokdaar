@@ -21,6 +21,9 @@ import { WebSocketServer } from 'ws';
 
 
 
+
+
+
 // ============================================================================
 // WEBSOCKET HUB: WHO IS ONLINE AND HOW TO REACH THEM
 // ============================================================================
@@ -35,23 +38,30 @@ export function createHub({
   let wss = null;
   let beat = null;
 
+
   // One user can have several tabs open, so every user id has a SET of sockets.
   const add = (userId, ws) => {
     if (!sockets.has(userId)) sockets.set(userId, new Set());
     sockets.get(userId).add(ws);
   };
+
+
   const remove = (ws) => {
     const set = ws.userId != null ? sockets.get(ws.userId) : null;
     if (!set) return;
     set.delete(ws);
     if (!set.size) sockets.delete(ws.userId);
   };
+
+
   // Sends only when the socket is still open, because sending on a closed one would fail.
   const json = (ws, msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
+
 
   // A new socket must send its token first. Without a valid token in time it is closed (4401).
   function onConnection(ws, req) {
     const origin = req.headers.origin;
+
     if (allowedOrigins && origin && !allowedOrigins.includes(origin)) {
       ws.close(1008, 'origin not allowed');
       return;
@@ -74,11 +84,13 @@ export function createHub({
         clearTimeout(authTimer);
         ws.userId = who.userId;
         add(ws.userId, ws);
+
         // The socket is only as good as the token that opened it.
         if (who.exp) {
           const ms = who.exp * 1000 - Date.now();
           expiryTimer = setTimeout(() => ws.close(4001, 'token expired'), Math.max(ms, 0));
         }
+
         json(ws, { type: 'ready' });
         onReady?.(ws.userId);
         return undefined;
@@ -93,14 +105,18 @@ export function createHub({
       clearTimeout(expiryTimer);
       remove(ws);
     });
+
     ws.on('error', () => { /* a broken socket just closes */ });
   }
 
+
+  // The answer that is sent back.
   return {
     /** Attach to an http.Server; sockets live at `path`. */
     attach(server, path = '/api/ws') {
       wss = new WebSocketServer({ server, path, maxPayload: 4 * 1024 });
       wss.on('connection', onConnection);
+
       // Drop sockets that stopped answering pings (sleeping laptops, dead Wi-Fi).
       beat = setInterval(() => {
         for (const ws of wss.clients) {
@@ -109,6 +125,7 @@ export function createHub({
           ws.ping();
         }
       }, heartbeatMs);
+
       beat.unref?.();
       return wss;
     },

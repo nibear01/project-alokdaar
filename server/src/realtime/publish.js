@@ -12,13 +12,22 @@ import { query } from '../config/db.js';
 
 
 
+
+
+
 // ============================================================================
 // CHANNEL NAME AND TEXT LIMIT
 // ============================================================================
 export const CHANNEL = 'alokdaar_notifications';
 
+
+
+
 // NOTIFY payloads are capped at 8000 bytes; keep well under it.
 const clip = (s, n) => (s == null ? null : String(s).slice(0, n));
+
+
+
 
 
 
@@ -41,8 +50,12 @@ export function publishNotification(client, row) {
       created_at: row.created_at,
     },
   };
+
   return (client || { query }).query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(payload)]);
 }
+
+
+
 
 
 

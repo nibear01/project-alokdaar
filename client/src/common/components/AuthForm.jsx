@@ -12,10 +12,16 @@ import Icon from './Icon.jsx';
 
 
 
+
+
+
 // ============================================================================
 // TITLE
 // ============================================================================
 export function AuthHeader({ title, subtitle, invalid = false }) {
+
+
+  // What is shown on the screen.
   return (
     <div className="text-center">
       <h1 className={cx('font-display text-2xl font-semibold transition-colors', invalid && 'text-danger')}>{title}</h1>
@@ -23,6 +29,9 @@ export function AuthHeader({ title, subtitle, invalid = false }) {
     </div>
   );
 }
+
+
+
 
 
 
@@ -37,6 +46,9 @@ export const authInputClass = (invalid) => cx(
     : 'focus:!border-leaf focus:!ring-leaf/15',
 );
 
+
+
+
 export const AuthInput = forwardRef(function AuthInput({ invalid, className, ...rest }, ref) {
   return <Input ref={ref} aria-invalid={invalid || undefined} className={cx(authInputClass(invalid), className)} {...rest} />;
 });
@@ -47,12 +59,18 @@ export const AuthPassword = forwardRef(function AuthPassword({ invalid, classNam
 
 
 
+
+
+
 // ============================================================================
 // LABEL, INPUT AND ERROR TOGETHER
 // COPY ME: a field on a login-style page.
 // ============================================================================
 /** Label + control + one line under it: the red error, or else the hint. */
 export function AuthField({ label, htmlFor, error, hint, extra, children }) {
+
+
+  // What is shown on the screen.
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -60,6 +78,8 @@ export function AuthField({ label, htmlFor, error, hint, extra, children }) {
         {extra}
       </div>
       {children}
+
+      {/* Checked from top to bottom: `error` → `hint`. */}
       {error ? (
         <p className="mt-1.5 flex items-center gap-1 text-sm font-medium text-danger" role="alert">
           <Icon name="alert" className="h-3.5 w-3.5 shrink-0" /> {error}
@@ -68,6 +88,9 @@ export function AuthField({ label, htmlFor, error, hint, extra, children }) {
     </div>
   );
 }
+
+
+
 
 
 

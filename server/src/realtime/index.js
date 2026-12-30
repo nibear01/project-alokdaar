@@ -21,6 +21,9 @@ import { CHANNEL } from './publish.js';
 
 
 
+
+
+
 // ============================================================================
 // STATE OF THIS SERVER
 // ============================================================================
@@ -31,6 +34,9 @@ let stopped = false;
 
 
 
+
+
+
 // ============================================================================
 // DATABASE ADDRESS FOR LISTEN
 // ============================================================================
@@ -38,6 +44,9 @@ export function directDatabaseUrl(url = process.env.DATABASE_URL || '') {
   if (process.env.DATABASE_URL_DIRECT) return process.env.DATABASE_URL_DIRECT;
   return url.replace(/(@[^/]*?)-pooler(\.)/, '$1$2');
 }
+
+
+
 
 
 
@@ -53,6 +62,9 @@ async function deliver(evt) {
 
 
 
+
+
+
 // ============================================================================
 // LISTEN TO POSTGRES AND RECONNECT WHEN NEEDED
 // ============================================================================
@@ -60,11 +72,14 @@ async function deliver(evt) {
 async function listen() {
   if (stopped) return;
   const url = directDatabaseUrl();
+
   const client = new pg.Client({
     connectionString: url,
     ssl: process.env.NODE_ENV === 'production' || url.includes('neon.tech') ? { rejectUnauthorized: false } : false,
     keepAlive: true,
   });
+
+
   const retry = (why) => {
     if (listener !== client) return; // already retrying
     listener = null;
@@ -75,9 +90,12 @@ async function listen() {
     retryMs = Math.min(retryMs * 2, 30_000);
   };
 
+
+  // Listen to the database: it tells us when a new notification is saved.
   listener = client;
   client.on('error', (e) => retry(e.message));
   client.on('end', () => retry('connection ended'));
+
   client.on('notification', (msg) => {
     let evt;
     try { evt = JSON.parse(msg.payload); } catch { return; }
@@ -85,6 +103,7 @@ async function listen() {
   });
 
   try {
+    // Connect. If the connection is lost, try again after a longer and longer pause.
     await client.connect();
     await client.query(`LISTEN ${CHANNEL}`);
     retryMs = 1000;
@@ -96,13 +115,18 @@ async function listen() {
 
 
 
+
+
+
 // ============================================================================
 // START, STATUS AND STOP
 // ============================================================================
 /** Call once with the http.Server returned by app.listen(). */
+// Starts the live connection (WebSocket at /api/ws). Called once from server/src/index.js.
 export function startRealtime(server) {
   if (process.env.REALTIME_ENABLED === 'false') return null;
   const origins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean);
+
   hub = createHub({
     verify: (token) => {
       const p = verifyAccessToken(token);
@@ -110,15 +134,23 @@ export function startRealtime(server) {
     },
     allowedOrigins: origins,
   });
+
   hub.attach(server, '/api/ws');
   listen();
   return hub;
 }
 
+
+
+
 export function realtimeStats() {
   return hub ? { enabled: true, listening: Boolean(listener), ...hub.stats() } : { enabled: false };
 }
 
+
+
+
+// Closes everything when the server stops.
 export async function stopRealtime() {
   stopped = true;
   hub?.close();

@@ -34,6 +34,9 @@ import { apiLimiter, heavyLimiter } from './middleware/rateLimit.js';
 
 
 
+
+
+
 // ============================================================================
 // READ SETTINGS AND STOP EARLY IF THEY ARE UNSAFE
 // ============================================================================
@@ -53,6 +56,9 @@ if (process.env.NODE_ENV === 'production' && !(process.env.CLOUDINARY_CLOUD_NAME
 
 
 
+
+
+
 // ============================================================================
 // BASIC APP SETUP (SECURITY, BODY PARSING, LOGGING)
 // ============================================================================
@@ -63,6 +69,10 @@ const PORT = process.env.PORT || 4000;
 
 app.set('trust proxy', 1);
 app.use(helmet());
+
+
+
+
 app.use(
   cors({
     origin: (process.env.CLIENT_URL || 'http://localhost:5173')
@@ -71,10 +81,17 @@ app.use(
     credentials: true,
   }),
 );
+
+
+
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false })); // SSLCommerz IPN posts form-encoded
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+
+
+
 
 
 
@@ -88,6 +105,9 @@ app.use('/api', apiLimiter);
 app.post('/api/documents', heavyLimiter);
 app.post('/api/assistant/chat', heavyLimiter);
 app.get('/api/applications/:id/ai-summary', heavyLimiter);
+
+
+
 
 
 
@@ -124,10 +144,14 @@ app.use('/api/admin/knowledge', knowledgeRoutes);
 
 
 
+
+
+
 // ============================================================================
 // HEALTH CHECK AND API INFO PAGE
 // ============================================================================
 // Render calls this URL to see if the server and the database are alive.
+// GET /api/health: is the server running and can it reach the database?
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -137,12 +161,17 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+
+
+
+// GET /api: a list of all URLs, only for information. After adding a new route you can add a line here.
 app.get('/api', (_req, res) => {
   res.json({
     name: process.env.APP_NAME || 'Alokdaar',
     docs: 'See docs/ARCHITECTURE.md',
     endpoints: [
       '/api/health',
+      // Login and accounts
       'POST /api/auth/register',
       'POST /api/auth/verify-otp',
       'POST /api/auth/resend-otp',
@@ -152,6 +181,7 @@ app.get('/api', (_req, res) => {
       'POST /api/auth/logout',
       'POST /api/auth/logout-all',
       'GET  /api/auth/sessions',
+      // Programmes, applications and waitlist
       'POST /api/programs',
       'GET  /api/programs',
       'GET  /api/programs/:id',
@@ -171,6 +201,7 @@ app.get('/api', (_req, res) => {
       'PUT  /api/programs/:id/waitlist/reorder',
       'POST /api/programs/:id/waitlist/:applicationId/promote',
       'POST /api/applications/:id/withdraw',
+      // Interviews
       'GET  /api/programs/:id/slots',
       'POST /api/programs/:id/slots',
       'DELETE /api/slots/:id',
@@ -182,6 +213,7 @@ app.get('/api', (_req, res) => {
       'POST /api/interviews/:id/reschedule',
       'POST /api/interviews/:id/status',
       'POST /api/interviews/:id/request-slot',
+      // Documents
       'GET  /api/documents',
       'POST /api/documents/upload-sign',
       'POST /api/documents',
@@ -191,12 +223,14 @@ app.get('/api', (_req, res) => {
       'GET  /api/documents/queue',
       'POST /api/documents/:id/verify',
       'POST /api/documents/:id/reject',
+      // Notifications
       'GET  /api/notifications',
       'POST /api/notifications/:id/read',
       'POST /api/notifications/read-all',
       'GET  /api/notifications/preferences',
       'PUT  /api/notifications/preferences',
       'POST /api/notifications/sms/inbound',
+      // Donations
       'GET  /api/campaigns',
       'GET  /api/campaigns/:id',
       'POST /api/donations/order',
@@ -211,14 +245,17 @@ app.get('/api', (_req, res) => {
       'GET  /api/donations/:id/receipt',
       'GET  /api/donations/impact',
       'GET  /api/providers/donations',
+      // Profile
       'GET  /api/me/profile',
       'PUT  /api/me/profile',
+      // Dropout risk
       'POST /api/dropout/recompute',
       'GET  /api/dropout/cases',
       'GET  /api/dropout/cases/:id',
       'POST /api/dropout/cases/:id/notes',
       'POST /api/dropout/cases/:id/status',
       'POST /api/dropout/cases/:id/recommend',
+      // Impact map and analytics
       'GET  /api/impact/public',
       'GET  /api/impact/summary',
       'GET  /api/impact/districts/:district',
@@ -231,6 +268,7 @@ app.get('/api', (_req, res) => {
       'POST /api/analytics/reports',
       'PATCH /api/analytics/reports/:id',
       'DELETE /api/analytics/reports/:id',
+      // Records and renewals
       'GET  /api/me/records',
       'POST /api/me/academic',
       'POST /api/me/household',
@@ -241,6 +279,7 @@ app.get('/api', (_req, res) => {
       'GET  /api/me/renewals',
       'GET  /api/renewals',
       'POST /api/renewals/:id/decision',
+      // Finding and applying for scholarships
       'GET  /api/discovery/programs',
       'GET  /api/discovery/programs/:id',
       'GET  /api/discovery/bookmarks',
@@ -252,6 +291,7 @@ app.get('/api', (_req, res) => {
       'PATCH /api/discovery/applications/:id',
       'POST /api/discovery/applications/:id/submit',
       'DELETE /api/discovery/applications/:id',
+      // Payments, ledger and award letters
       'POST /api/applications/:id/installments',
       'GET  /api/applications/:id/installments',
       'POST /api/installments/:id/disburse',
@@ -268,6 +308,7 @@ app.get('/api', (_req, res) => {
       'POST /api/applications/:id/award-letter',
       'GET  /api/applications/:id/award-letter',
       'GET  /api/verify/award/:code',
+      // AI assistant and help desk
       'POST /api/assistant/chat',
       'GET  /api/applications/:id/ai-summary',
       'POST /api/tickets',
@@ -284,6 +325,9 @@ app.get('/api', (_req, res) => {
 
 
 
+
+
+
 // ============================================================================
 // ERRORS (MUST STAY AFTER ALL ROUTES)
 // ============================================================================
@@ -291,6 +335,9 @@ app.get('/api', (_req, res) => {
 // A route added below this line would never be reached.
 app.use(notFound);
 app.use(errorHandler);
+
+
+
 
 
 

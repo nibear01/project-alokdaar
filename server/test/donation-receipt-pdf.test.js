@@ -5,6 +5,9 @@ import { receiptPdf } from '../src/modules/donations/service.js';
 
 
 
+
+
+
 // ============================================================================
 // TESTS FOR THE DONATION RECEIPT PDF
 // COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
@@ -18,6 +21,7 @@ for (const [name, program] of [['short', 'General fund'], ['long', 'Haor Region 
       receipt_no: 'ALK-2026-000001', donor: 'Test Donor', email: 'donor@example.test', program, type: 'One-time',
       amount: 1000, tip_amount: 50, total: 1050, transaction_ref: 'TEST-1', confirmed_at: '2026-12-25T06:00:00Z', gateway: 'sslcommerz',
     })).toString('latin1');
+
     assert.ok(raw.startsWith('%PDF-'));
     assert.equal(raw.match(/\/Type \/Page\b(?!s)/g).length, 1);
     assert.match(raw, /\/Subtype \/Image/);

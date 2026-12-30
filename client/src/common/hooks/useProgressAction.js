@@ -8,6 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 
 
+
+
+
 // ============================================================================
 // STATE FOR PROGRESSBUTTON
 // ============================================================================
@@ -16,6 +19,9 @@ export function useProgressAction() {
   const [state, setState] = useState('idle');
   const busy = useRef(false);
   const timer = useRef(null);
+
+
+  // Runs once, when this appears on the screen.
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const run = useCallback(async (action, onError) => {
@@ -23,6 +29,7 @@ export function useProgressAction() {
     busy.current = true;
     clearTimeout(timer.current);
     setState('working');
+
     try {
       await action();
       setState('done');

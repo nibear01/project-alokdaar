@@ -21,12 +21,18 @@ import { localDigits } from '../lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
 const COOLDOWN = 60;
 const LENGTH = 6;
 const EMPTY = Array(LENGTH).fill('');
+
+
+
 
 
 
@@ -40,9 +46,14 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
   const refs = useRef([]);
   const focus = (i) => refs.current[Math.max(0, Math.min(LENGTH - 1, i))]?.focus();
 
+
+  // Runs once, when this appears on the screen.
   useEffect(() => { focus(0); }, []);
+
+
   // After a wrong code, put the cursor back in the first box ready for a new try.
   useEffect(() => { if (shakeKey) focus(0); }, [shakeKey]);
+
 
   // Typing one digit fills this box; a pasted or autofilled code fills from here on.
   const fill = (i, raw) => {
@@ -53,6 +64,7 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
     onChange(next);
     focus(i + incoming.length);
   };
+
 
   const onKeyDown = (i) => (e) => {
     if (e.key === 'Backspace') {
@@ -65,9 +77,12 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
     else if (e.key === 'ArrowRight') { e.preventDefault(); focus(i + 1); }
   };
 
+
+  // What is shown on the screen: one block for every item in `digits`.
   return (
     <div key={shakeKey} className={cx('flex justify-center gap-2 sm:gap-3', invalid && 'otp-shake')}
       role="group" aria-label={t('verify.code')}>
+      {/* One block for every item in `digits`. */}
       {digits.map((d, i) => (
         <input
           // eslint-disable-next-line react/no-array-index-key
@@ -104,6 +119,9 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
 
 
 
+
+
+
 // ============================================================================
 // VERIFY EMAIL PAGE
 // ============================================================================
@@ -112,9 +130,12 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
+  // Remembered while the page is open (changing one redraws it): email, password.
   const [email, setEmail] = useState(params.get('email') || '');
   const [password, setPassword] = useState(location.state?.password || '');
   const needPasswordField = !location.state?.password;
+  // Remembered while the page is open (changing one redraws it): digits, busy, resending, cooldown, failure,
+  // notice, shakeKey.
   const [digits, setDigits] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
@@ -124,6 +145,8 @@ export default function VerifyEmail() {
   const [shakeKey, setShakeKey] = useState(0);
   const code = digits.join('');
 
+
+  // Runs when the page opens and when cooldown changes. The returned function cleans up.
   useEffect(() => {
     if (!cooldown) return undefined;
     const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
@@ -132,12 +155,16 @@ export default function VerifyEmail() {
 
   const toLogin = () => navigate('/login', { replace: true, state: { email: email.trim().toLowerCase(), verified: true } });
 
+
+  // Sends POST /api/auth/verify-otp to the server.
   const verify = async (otp = code) => {
     if (!/^\d{6}$/.test(otp)) { setFailure({ message: t('verify.err.format'), code: 'FORMAT' }); return; }
     if (!password) { setFailure({ message: t('verify.err.password'), code: 'FORMAT' }); return; }
     if (busy) return;
     setBusy(true);
     setFailure(null);
+
+    // Try it; if the server refuses, show the message.
     try {
       await api('/auth/verify-otp', { method: 'POST', body: { email: email.trim().toLowerCase(), otp, password } });
       toLogin();
@@ -152,6 +179,7 @@ export default function VerifyEmail() {
     }
   };
 
+
   // Editing after a wrong code clears the red state; the sixth digit sends it when password is present.
   const onDigits = (next) => {
     setDigits(next);
@@ -159,10 +187,13 @@ export default function VerifyEmail() {
     if (next.every(Boolean) && email && password) verify(next.join(''));
   };
 
+
+  // Sends POST /api/auth/resend-otp to the server.
   const resend = async () => {
     setResending(true);
     setFailure(null);
     setNotice(null);
+
     try {
       await api('/auth/resend-otp', { method: 'POST', body: { email: email.trim().toLowerCase() } });
       setNotice(t('verify.resent'));
@@ -177,8 +208,10 @@ export default function VerifyEmail() {
     }
   };
 
+
   const invalid = failure?.code === 'OTP_INVALID' || failure?.code === 'OTP_EXPIRED';
   const left = failure?.details?.attempts_left;
+
   const inlineError = failure?.code === 'OTP_EXPIRED'
     ? t('verify.err.expired')
     : failure?.code === 'OTP_INVALID'
@@ -186,12 +219,14 @@ export default function VerifyEmail() {
         ? (left > 0 ? t('verify.wrong', { count: left, n: localDigits(left) }) : t('verify.err.locked'))
         : t('verify.err.invalid'))
       : failure?.code === 'FORMAT' ? failure.message : null;
+
   // Problems the boxes can't show (locked, no account…) stay in a banner.
   const hint = {
     OTP_LOCKED: t('verify.err.locked'),
     OTP_NOT_FOUND: t('verify.err.notFound'),
     USER_NOT_FOUND: t('verify.err.noUser'),
   }[failure?.code];
+
   const banner = failure && !invalid && failure.code !== 'FORMAT';
 
 
@@ -201,15 +236,22 @@ export default function VerifyEmail() {
   // ==========================================================================
   return (
     <AuthLayout>
+      {/* Block "Invalid code" / "Verify your email". */}
       <div className="text-center">
         <h1 className={cx('font-display text-2xl font-semibold transition-colors', invalid && 'text-danger')}>
           {invalid ? t('verify.invalidTitle') : t('verify.title')}
         </h1>
         <p className="mt-2 text-sm text-muted">
+          {/* Two versions: the first if `email`, otherwise the second. */}
           {email ? t('verify.sentTo', { email }) : t('verify.subtitleNoEmail')}
         </p>
       </div>
 
+
+
+      {/* COPY ME (form): Form. Fields: "Email", "Password". Sending it runs verify(). */}
+      {/* Also copy from this page: verify, banner, failure, hint, notice, params, email, setEmail,
+          needPasswordField, invalid, password, setPassword, …. */}
       <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-6 space-y-5" noValidate>
         {banner && <Banner title={failure.message}>{hint}</Banner>}
         {notice && <Banner tone="good" icon="check">{notice}</Banner>}
@@ -220,8 +262,10 @@ export default function VerifyEmail() {
           </Field>
         )}
 
+        {/* Field "Password". Only if `needPasswordField`. */}
         {needPasswordField && (
           <Field label={t('login.password')} htmlFor="v-password" hint={t('verify.passwordHint')} error={invalid ? ' ' : undefined}>
+            {/* Auth Password (its own component). */}
             <AuthPassword
               id="v-password"
               autoComplete="current-password"
@@ -242,15 +286,19 @@ export default function VerifyEmail() {
         </p>
 
         <Button type="submit" className="w-full" loading={busy} disabled={code.length !== LENGTH || !email || !password}>
+          {/* Two versions: the first if `invalid`, otherwise the second. */}
           {invalid ? t('verify.tryAgain') : t('verify.submit')}
         </Button>
       </form>
+      {/* END OF COPY (form) */}
 
+      {/* The part that shows "Didn't get it?". */}
       <div className="-mx-7 mt-6 border-t border-line px-7 pt-5 sm:-mx-8 sm:px-8">
         <p className="flex flex-wrap items-center justify-center gap-x-1 text-sm">
           <span className="text-muted">{t('verify.noCode')}</span>
           <button type="button" onClick={resend} disabled={!email || cooldown > 0 || resending}
             className="font-semibold text-leaf underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline">
+            {/* Two versions: the first if `cooldown > 0`, otherwise the second. */}
             {cooldown > 0 ? t('verify.resendIn', { s: localDigits(cooldown) }) : t('verify.resend')}
           </button>
         </p>

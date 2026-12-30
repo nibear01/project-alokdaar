@@ -12,6 +12,8 @@ CREATE TYPE document_kind AS ENUM (
   'birth_certificate', 'transcript', 'income_certificate', 'institution_id'
 );
 
+
+-- New type document_status: only these values are allowed.
 CREATE TYPE document_status AS ENUM (
   'processing', 'action_required', 'pending', 'verified', 'rejected'
 );
@@ -79,6 +81,8 @@ CREATE INDEX idx_documents_queue
   ON documents (status, created_at)
   WHERE superseded_at IS NULL AND deleted_at IS NULL;
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_documents_student ON documents (student_id, created_at DESC);
 
 

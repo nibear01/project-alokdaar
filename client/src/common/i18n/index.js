@@ -12,10 +12,16 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // REMEMBER THE LANGUAGE
 // ============================================================================
 const STORAGE_KEY = 'alokdaar.lang';
+
+
+
 
 function savedLanguage() {
   try {
@@ -24,6 +30,9 @@ function savedLanguage() {
     return 'en';
   }
 }
+
+
+
 
 
 
@@ -39,16 +48,26 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+
+
+
 document.documentElement.lang = i18n.language;
+
+
+
 
 i18n.on('languageChanged', (lng) => {
   document.documentElement.lang = lng;
+
   try {
     localStorage.setItem(STORAGE_KEY, lng);
   } catch {
     /* storage unavailable — language still switches for this visit */
   }
 });
+
+
+
 
 
 
@@ -60,5 +79,8 @@ export function registerLocales(namespace, enStrings, bnStrings) {
   i18n.addResourceBundle('en', namespace, enStrings, true, true);
   i18n.addResourceBundle('bn', namespace, bnStrings, true, true);
 }
+
+
+
 
 export default i18n;

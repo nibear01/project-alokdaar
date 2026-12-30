@@ -11,6 +11,9 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // BUTTON THAT SHOWS WORKING, DONE OR ERROR
 // COPY ME: a save button with feedback: use it together with the useProgressAction() hook.
@@ -30,8 +33,11 @@ export default function ProgressButton({
   className,
   type = 'button',
 }) {
+  // Remembered while the page is open (changing one redraws it): announce.
   const [announce, setAnnounce] = useState('');
 
+
+  // Runs when the page opens and when state, workingLabel, doneLabel, label changes.
   useEffect(() => {
     if (state === 'working') setAnnounce(workingLabel || label || '');
     else if (state === 'done') setAnnounce(doneLabel || label || '');
@@ -48,6 +54,7 @@ export default function ProgressButton({
     md: 'min-h-[40px] px-5 py-2.5 text-sm',
     lg: 'min-h-[44px] px-6 py-3 text-base',
   };
+
   const variants = {
     primary: 'bg-forest text-white hover:bg-forest-2',
     amber: 'bg-amber text-forest hover:bg-amber/90',
@@ -87,7 +94,9 @@ export default function ProgressButton({
           style={hasPct ? { transform: `scaleX(${clamped})` } : undefined}
         />
       )}
+
       <span className="relative z-10 inline-flex items-center gap-1.5">
+        {/* Checked from top to bottom: `done` → `busy` → otherwise the last one. */}
         {done ? (
           <>
             <Icon name="check" className="h-4 w-4" />

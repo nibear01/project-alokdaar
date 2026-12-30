@@ -11,12 +11,18 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // PAGE, TEXTS AND ROUTES
 // ============================================================================
 const NotificationCenter = lazy(() => import('./NotificationCenter.jsx'));
 
 registerLocales('notifications', en, bn);
+
+
+
 
 export default {
   student: [

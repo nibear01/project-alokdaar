@@ -6,6 +6,9 @@
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
@@ -14,6 +17,7 @@ export function isConfigured() {
   if (p === 'bulksmsbd') {
     return Boolean(process.env.BULKSMSBD_API_KEY && process.env.BULKSMSBD_SENDER_ID);
   }
+
   if (p === 'twilio') {
     return Boolean(
       process.env.TWILIO_ACCOUNT_SID &&
@@ -21,8 +25,12 @@ export function isConfigured() {
         process.env.TWILIO_FROM_NUMBER,
     );
   }
+
   return false;
 }
+
+
+
 
 
 
@@ -40,12 +48,18 @@ export function normalizePhone(raw) {
   return digits;
 }
 
+
+
+
 /** True when two raw numbers refer to the same subscriber (full normalized match). */
 export function samePhone(a, b) {
   const na = normalizePhone(a);
   const nb = normalizePhone(b);
   return na.length >= 10 && na === nb;
 }
+
+
+
 
 
 
@@ -61,19 +75,26 @@ async function sendBulkSmsBd(to, body) {
     number: to,
     message: body,
   });
+
   const res = await fetch('https://bulksmsbd.net/api/smsapi', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params,
     signal: AbortSignal.timeout(10_000),
   });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`BulkSMSBD HTTP ${res.status}`);
   return { provider: 'bulksmsbd', response: await res.text() };
 }
 
+
+
+
 async function sendTwilio(to, body) {
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
+
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',
     headers: {
@@ -87,9 +108,14 @@ async function sendTwilio(to, body) {
     }),
     signal: AbortSignal.timeout(10_000),
   });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw new Error(`Twilio HTTP ${res.status}`);
   return { provider: 'twilio', response: await res.json() };
 }
+
+
+
 
 
 
@@ -103,10 +129,12 @@ async function sendTwilio(to, body) {
 export async function send({ to, body }) {
   const number = normalizePhone(to);
   if (!number) return { skipped: true, error: 'no phone number' };
+
   if (!isConfigured()) {
     console.log(`[sms:dev] to=${number} body="${body}"`);
     return { skipped: true };
   }
+
   try {
     const p = (process.env.SMS_PROVIDER || '').toLowerCase();
     if (p === 'bulksmsbd') await sendBulkSmsBd(number, body);

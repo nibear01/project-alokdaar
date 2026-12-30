@@ -32,5 +32,8 @@ CREATE TABLE IF NOT EXISTS profile_change_requests (
 -- At most one open request per student.
 CREATE UNIQUE INDEX IF NOT EXISTS profile_change_requests_one_pending
   ON profile_change_requests (student_id) WHERE status = 'pending';
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS profile_change_requests_status
   ON profile_change_requests (status, created_at);

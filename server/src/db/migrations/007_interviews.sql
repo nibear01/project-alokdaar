@@ -25,6 +25,8 @@ CREATE TABLE interview_slots (
   CHECK (end_time > start_time)
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_interview_slots_program ON interview_slots (program_id, weekday);
 
 

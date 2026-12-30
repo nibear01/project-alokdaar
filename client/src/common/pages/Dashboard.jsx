@@ -20,29 +20,43 @@ import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, format
 
 
 
+
+
+
 // ============================================================================
 // LOAD SEVERAL THINGS TOGETHER
 // COPY ME: a page that needs many requests: one that fails does not break the others.
 // ============================================================================
 function useAll(paths) {
+  // Remembered while the page is open (changing one redraws it): tick, state.
   const [tick, setTick] = useState(0);
   const [state, setState] = useState({ loading: true, results: [], errors: [] });
   const key = paths.join('|');
+
+
+  // Runs when the page opens and when key, tick changes. The returned function cleans up.
   useEffect(() => {
     let alive = true;
+
     Promise.allSettled(paths.map((p) => api(p))).then((settled) => {
       if (!alive) return;
+
       setState({
         loading: false,
         results: settled.map((r) => (r.status === 'fulfilled' ? r.value : null)),
         errors: settled.map((r) => (r.status === 'rejected' ? r.reason : null)),
       });
     });
+
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
+
   return { ...state, reload: () => setTick((n) => n + 1) };
 }
+
+
+
 
 
 
@@ -52,7 +66,11 @@ function useAll(paths) {
 /** StatCard that never disguises a failed request as zero (UX-06). */
 function SafeStatCard({ failed, onRetry, label, icon, iconTone, to, ...rest }) {
   const { t } = useTranslation();
+
   if (failed) {
+
+
+    // What is shown on the screen: card that shows "Couldn't load".
     return (
       <Card className="flex flex-col justify-between p-5">
         <div className="flex items-start justify-between gap-3">
@@ -60,6 +78,8 @@ function SafeStatCard({ failed, onRetry, label, icon, iconTone, to, ...rest }) {
           <IconBadge name={icon} tone={iconTone} size="sm" />
         </div>
         <p className="mt-2 font-display text-lg font-semibold text-danger">{t('dashboard.loadFailed')}</p>
+
+        {/* Button "Try again": runs onRetry(). */}
         <button
           type="button"
           onClick={onRetry}
@@ -70,17 +90,25 @@ function SafeStatCard({ failed, onRetry, label, icon, iconTone, to, ...rest }) {
       </Card>
     );
   }
+
   return <StatCard to={to} label={label} icon={icon} iconTone={iconTone} {...rest} />;
 }
 
+
+
+
 function StatGrid({ loading, children }) {
   const grid = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4';
+
   return (
     <SkeletonHandoff loading={loading} skeleton={<div className={grid}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32" />)}</div>}>
       <div className={grid}>{children}</div>
     </SkeletonHandoff>
   );
 }
+
+
+
 
 
 
@@ -98,8 +126,11 @@ function nextStep(t, apps, bookmarks, docs) {
   const interview = apps
     .filter((a) => a.interview_at && new Date(a.interview_at).getTime() > now && a.status === 'shortlisted')
     .sort((a, b) => new Date(a.interview_at) - new Date(b.interview_at))[0];
+
   if (interview) {
     const days = calendarDays(interview.interview_at);
+
+    // What the other files can use.
     return {
       icon: 'video', tone: 'info',
       title: days <= 0 ? t('dashboard.next.interviewToday') : t('dashboard.next.interview', { count: days, n: formatNumber(days) }),
@@ -109,14 +140,20 @@ function nextStep(t, apps, bookmarks, docs) {
       to: interview.meet_link ? undefined : '/student/interviews',
     };
   }
+
+  // 2nd: a document was refused, so it must be uploaded again.
   const redo = (docs?.documents || []).find((d) => d.status === 'action_required' || d.status === 'rejected');
+
   if (redo) {
     const kind = t(`vault:kind.${redo.kind}`, { defaultValue: redo.kind });
     return { icon: 'alert', tone: 'bad', title: t('dashboard.next.reupload', { kind }), body: t('dashboard.next.reuploadBody'), cta: t('dashboard.next.openVault'), to: `/student/vault/${redo.id}` };
   }
+
+  // 3rd: an application that was started but not sent, soonest deadline first.
   const draft = apps
     .filter((a) => a.status === 'draft' && (!a.deadline || daysUntil(a.deadline) >= 0))
     .sort((a, b) => new Date(a.deadline || 8.64e15) - new Date(b.deadline || 8.64e15))[0];
+
   if (draft) {
     return {
       icon: 'clipboard', tone: 'warn', title: t('dashboard.next.finishDraft', { title: draft.program_title }),
@@ -124,10 +161,13 @@ function nextStep(t, apps, bookmarks, docs) {
       cta: t('dashboard.next.continue'), to: `/student/apply/${draft.program_id}`,
     };
   }
+
   const missing = docs?.missing_kinds?.[0];
   const bookmark = (bookmarks || [])
     .filter((p) => !p.application_id && p.status === 'open' && p.deadline && daysUntil(p.deadline) >= 0)
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
+
+  // 4th: a saved scholarship that closes soon.
   if (bookmark) {
     return {
       icon: 'bookmark', tone: 'good', title: t('dashboard.next.applyTo', { title: bookmark.title }),
@@ -135,16 +175,25 @@ function nextStep(t, apps, bookmarks, docs) {
       cta: t('dashboard.next.viewProgramme'), to: `/student/scholarships/${bookmark.id}`,
     };
   }
+
+  // 5th: a document that has not been uploaded yet.
   if (missing) {
     const kind = t(`vault:kind.${missing}`, { defaultValue: missing });
     return { icon: 'folder', tone: 'warn', title: t('dashboard.next.upload', { kind }), body: t('dashboard.next.uploadBody'), cta: t('dashboard.next.openVault'), to: '/student/vault' };
   }
+
   return { icon: 'search', tone: 'good', title: t('dashboard.next.browse'), body: t('dashboard.next.browseBody'), cta: t('dashboard.next.findScholarships'), to: '/student/scholarships' };
 }
+
+
+
 
 function NextStepCard({ step }) {
   const { t } = useTranslation();
   if (!step) return null;
+
+
+  // What is shown on the screen: card that shows "Your next step".
   return (
     <Card className="mb-6 flex flex-col gap-4 border-forest bg-forest p-5 text-white sm:flex-row sm:items-center">
       <IconBadge name={step.icon} tone="dark" className="shrink-0 bg-white/10 text-amber" />
@@ -162,7 +211,13 @@ function NextStepCard({ step }) {
 
 /* ── Student dashboard sections ─────────────────────────────────────────── */
 
+
+
+
 const WINDOW_DAYS = 14;
+
+
+
 
 
 
@@ -173,34 +228,49 @@ const WINDOW_DAYS = 14;
  *  document problems, which always come first because they block everything. */
 function comingUp(t, apps, bookmarks, docs) {
   const now = Date.now();
+
+  // Is this date within the next days that we show?
   const soon = (d) => d && new Date(d).getTime() >= now - 36e5 && daysUntil(d) <= WINDOW_DAYS;
   const rows = [];
+
+  // Each block below adds its own rows: refused documents, interviews, drafts and saved scholarships.
   (docs?.documents || []).filter((d) => d.status === 'action_required' || d.status === 'rejected').forEach((d) => rows.push({
     key: `doc-${d.id}`, icon: 'alert', tone: 'bad', when: null,
     title: t('dashboard.up.reupload', { kind: t(`vault:kind.${d.kind}`, { defaultValue: d.kind }) }),
     sub: t('dashboard.up.reuploadSub'), to: `/student/vault/${d.id}`,
   }));
+
   apps.filter((a) => a.status === 'shortlisted' && soon(a.interview_at)).forEach((a) => rows.push({
     key: `iv-${a.id}`, icon: 'video', tone: 'info', when: a.interview_at, time: true,
     title: t('dashboard.up.interview'), sub: a.program_title,
     to: '/student/interviews', href: a.meet_link || undefined,
   }));
+
   apps.filter((a) => a.status === 'draft' && soon(a.deadline)).forEach((a) => rows.push({
     key: `dr-${a.id}`, icon: 'clipboard', tone: 'warn', when: a.deadline,
     title: t('dashboard.up.finishDraft'), sub: a.program_title, to: `/student/apply/${a.program_id}`,
   }));
+
   (bookmarks || []).filter((p) => !p.application_id && p.status === 'open' && soon(p.deadline)).forEach((p) => rows.push({
     key: `bm-${p.id}`, icon: 'bookmark', tone: 'good', when: p.deadline,
     title: t('dashboard.up.bookmarkCloses'), sub: p.title, to: `/student/scholarships/${p.id}`,
   }));
+
+  // Earliest date first.
   return rows.sort((a, b) => (a.when ? new Date(a.when).getTime() : 0) - (b.when ? new Date(b.when).getTime() : 0)).slice(0, 5);
 }
+
+
+
 
 function WhenBadge({ when, time }) {
   const { t } = useTranslation();
   if (!when) return <span className="w-14 shrink-0 text-center text-xs font-semibold uppercase text-danger">{t('dashboard.up.now')}</span>;
   const d = new Date(when);
   const days = calendarDays(when);
+
+
+  // What is shown on the screen.
   return (
     <span className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg py-1 leading-tight', days <= 2 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-forest')}>
       <span className="text-xs font-semibold uppercase">{formatDate(d, { month: 'short', timeZone: APP_TIME_ZONE })}</span>
@@ -210,18 +280,27 @@ function WhenBadge({ when, time }) {
   );
 }
 
+
+
+
 function ComingUp({ rows }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen: card "Coming up".
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="calendar" className="h-4 w-4 text-leaf" />{t('dashboard.up.title')}</h2>
         <span className="text-xs text-muted">{t('dashboard.up.window', { n: formatNumber(WINDOW_DAYS) })}</span>
       </div>
+
+      {/* Two versions: the first if `rows.length === 0`, otherwise the second. */}
       {rows.length === 0 ? (
         <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.up.empty')}</p>
       ) : (
         <ul className="divide-y divide-line">
+          {/* One list item for every item in `rows`. */}
           {rows.map((r) => (
             <li key={r.key}>
               <Link to={r.to} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-cream">
@@ -241,7 +320,13 @@ function ComingUp({ rows }) {
   );
 }
 
+
+
+
 const TONE_TEXT = { bad: 'text-danger', warn: 'text-amber-ink', good: 'text-leaf', info: 'text-info' };
+
+
+
 
 /** Calendar days from today (local time): something at 06:55 today is "Today", not "in 1 day". */
 function calendarDays(when) {
@@ -249,10 +334,16 @@ function calendarDays(when) {
   return Math.round((day(new Date(when)) - day(new Date())) / 86400000);
 }
 
+
+
+
 function relDays(t, when) {
   const n = calendarDays(when);
   return n <= 0 ? t('dashboard.up.today') : n === 1 ? t('dashboard.up.tomorrow') : t('dashboard.up.inDays', { n: formatNumber(n) });
 }
+
+
+
 
 /** Where every submitted application currently sits, left to right. */
 const STAGES = [
@@ -261,6 +352,9 @@ const STAGES = [
   { key: 'shortlisted', statuses: ['shortlisted'], tab: 'interviews', color: 'bg-amber' },
   { key: 'decided', statuses: ['approved', 'rejected'], tab: 'decided', color: 'bg-leaf' },
 ];
+
+
+
 
 
 
@@ -273,15 +367,22 @@ function Pipeline({ apps }) {
   const total = counts.reduce((a, b) => a + b, 0);
   const approved = apps.filter((a) => a.status === 'approved').length;
   if (!total) return null;
+
+
+  // What is shown on the screen: card "Your applications".
   return (
     <Card className="p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="trendingUp" className="h-4 w-4 text-leaf" />{t('dashboard.pipe.title')}</h2>
         <Link to="/student/applications" className="-my-1 inline-flex min-h-[32px] items-center text-xs font-medium text-leaf hover:underline">{t('dashboard.pipe.all')}</Link>
       </div>
+
+      {/* One block for every item in `STAGES`. */}
       <div className="flex h-2.5 overflow-hidden rounded-full bg-cream" role="img" aria-label={t('dashboard.pipe.title')}>
         {STAGES.map((s, i) => counts[i] > 0 && <span key={s.key} className={cx(s.color, 'border-r-2 border-white last:border-0')} style={{ width: `${(counts[i] / total) * 100}%` }} />)}
       </div>
+
+      {/* One link for every item in `STAGES`. */}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {STAGES.map((s, i) => (
           <Link key={s.key} to={`/student/applications?tab=${s.tab}`} className="rounded-lg px-2 py-1.5 hover:bg-cream">
@@ -297,6 +398,9 @@ function Pipeline({ apps }) {
 
 
 
+
+
+
 // ============================================================================
 // STUDENT: PROGRAMMES THAT FIT ME
 // ============================================================================
@@ -304,20 +408,27 @@ function Pipeline({ apps }) {
 function Recommended({ programs, total }) {
   const { t } = useTranslation();
   const picks = (programs || []).filter((p) => !p.application_id).slice(0, 3);
+
+
+  // What is shown on the screen: card "Recommended for you".
   return (
     <Card className="flex flex-col p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-semibold"><Icon name="star" className="h-4 w-4 text-amber-ink" />{t('dashboard.rec.title')}</h2>
       </div>
+
+      {/* Two versions: the first if `picks.length === 0`, otherwise the second. */}
       {picks.length === 0 ? (
         <p className="rounded-xl bg-cream px-4 py-5 text-center text-sm text-muted">{t('dashboard.rec.empty')}</p>
       ) : (
         <ul className="space-y-2">
+          {/* One list item for every item in `picks`. */}
           {picks.map((p) => (
             <li key={p.id}>
               <Link to={`/student/scholarships/${p.id}`} className="block rounded-xl border border-line p-3 transition-colors hover:border-sage hover:bg-cream/60">
                 <p className="eyebrow truncate">{displayName(p.provider_name)}</p>
                 <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug">{p.title}</p>
+
                 <div className="mt-2 flex items-center justify-between text-xs">
                   <span className="font-semibold">{formatTaka(p.amount_per_student)}</span>
                   {p.days_left != null && (
@@ -340,6 +451,9 @@ function Recommended({ programs, total }) {
 
 
 
+
+
+
 // ============================================================================
 // STUDENT HOME PAGE
 // ============================================================================
@@ -351,6 +465,8 @@ function StudentDashboard({ name }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const setupPending = Boolean(me?.profile) && !me.profile.onboarded_at;
+
+
   // First visit after sign-up: go through setup once; "Do this later" leaves a banner.
   useEffect(() => {
     if (setupPending && !localStorage.getItem(skipKey(user.id))) navigate('/student/welcome', { replace: true });
@@ -358,8 +474,10 @@ function StudentDashboard({ name }) {
   const all = apps?.items || [];
   const items = all.filter((a) => a.status !== 'draft');
   const shortlisted = items.filter((a) => a.status === 'shortlisted').length;
+
   // Actual disbursed aid received from /me/payments (not committed amount_per_student, #75).
   const aid = Number(payments?.totals?.received || 0);
+
   // Deadlines that still matter: bookmarked programmes not applied to yet, and drafts.
   const upcoming = [
     ...(bookmarks?.items || []).filter((p) => !p.application_id).map((p) => ({ title: p.title, deadline: p.deadline, to: `/student/scholarships/${p.id}` })),
@@ -368,8 +486,11 @@ function StudentDashboard({ name }) {
     .filter((p) => p.deadline && daysUntil(p.deadline) >= 0)
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
+
+  // What is shown on the screen.
   return (
     <>
+      {/* Page title "Welcome back, …". */}
       <PageHeader title={t('dashboard.welcome', { name: displayName(name).split(' ')[0] })} subtitle={t('dashboard.studentSub')} />
       {setupPending && (
         <Banner tone="warn" icon="user" className="mb-6" title={t('onboarding.banner.title')}>
@@ -377,11 +498,21 @@ function StudentDashboard({ name }) {
           <Button size="sm" className="mt-3" to="/student/welcome">{t('onboarding.banner.action')}</Button>
         </Banner>
       )}
+
+      {/* One of these is shown: still loading → the real content. */}
       {loading ? <Skeleton className="mb-6 h-24" /> : <NextStepCard step={nextStep(t, all, bookmarks?.items, docs)} />}
+
+
+
+      {/* COPY ME (number cards): Number cards: "Applications", "Bookmarked", "Aid received", "Next deadline". */}
+      {/* Also copy from this page: loading, appsErr, reload, items, shortlisted, bookmarksErr, bookmarks,
+          paymentsErr, aid, upcoming. */}
       <StatGrid loading={loading}>
         <SafeStatCard failed={Boolean(appsErr)} onRetry={reload} to="/student/applications" label={t('dashboard.applications')} value={formatNumber(items.length)} hint={t('dashboard.shortlisted', { count: shortlisted, n: formatNumber(shortlisted) })} hintTone="good" icon="clipboard" />
         <SafeStatCard failed={Boolean(bookmarksErr)} onRetry={reload} to="/student/bookmarks" label={t('dashboard.bookmarks')} value={formatNumber(bookmarks?.items?.length || 0)} icon="bookmark" iconTone="warn" />
         <SafeStatCard failed={Boolean(paymentsErr)} onRetry={reload} to="/student/payments" label={t('dashboard.aidReceived')} value={formatTaka(aid)} hint={t('dashboard.allTime')} icon="wallet" iconTone="dark" />
+
+        {/* Number card "Next deadline". */}
         <SafeStatCard
           failed={Boolean(appsErr && bookmarksErr)}
           onRetry={reload}
@@ -394,6 +525,11 @@ function StudentDashboard({ name }) {
           iconTone="warn"
         />
       </StatGrid>
+      {/* END OF COPY (number cards) */}
+
+
+
+      {/* Still loading: show grey placeholders. */}
       <SkeletonHandoff className="mt-6" loading={loading} skeleton={<div className="grid gap-6 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div>}>
         {() => <div className="grid items-start gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
@@ -412,11 +548,15 @@ function StudentDashboard({ name }) {
 
 
 
+
+
+
 // ============================================================================
 // PROVIDER AND ADMIN HOME PAGE
 // ============================================================================
 function ProviderDashboard({ name, admin }) {
   const { t } = useTranslation();
+
   const basePaths = [
     admin ? '/programs?limit=100' : '/programs?mine=true&limit=100',
     '/providers/donations?limit=1',
@@ -425,6 +565,7 @@ function ProviderDashboard({ name, admin }) {
       ? ['/documents/queue?limit=1', '/tickets?limit=1', '/admin/profile-requests?status=pending&limit=1']
       : ['/me/provider-profile', '/renewals?status=pending&limit=1']),
   ];
+
   const { loading, results, errors, reload } = useAll(basePaths);
   const [programs, donations, impact, r4, r5, r6] = results;
   const [programsErr, donationsErr, impactErr, err4, err5, err6] = errors;
@@ -449,18 +590,31 @@ function ProviderDashboard({ name, admin }) {
       { key: 'review', failed: programsErr, to: `${base}/review`, icon: 'list', tone: 'good', label: t('dashboard.attn.reviewQueue'), count: open.length, sub: t('dashboard.openProgrammes', { count: open.length, n: formatNumber(open.length) }) },
     ];
 
+
+  // What is shown on the screen.
   return (
     <>
+      {/* Page title "Overview" / "Welcome back, …". */}
       <PageHeader
         title={admin ? t('nav.overview') : t('dashboard.welcome', { name: displayName(name) })}
         subtitle={admin ? t('dashboard.adminSub') : t('dashboard.providerSub')}
       />
+
+
+
+      {/* COPY ME (number cards): Number cards: "Programmes", "Seats left", "Funds raised", "students supported". */}
+      {/* Also copy from this page: loading, programsErr, reload, base, list, open, seatsLeft, donationsErr,
+          donations, impactErr, impact. */}
       <StatGrid loading={loading}>
         <SafeStatCard failed={Boolean(programsErr)} onRetry={reload} to={`${base}/programmes`} label={t('dashboard.programmes')} value={formatNumber(list.length)} hint={t('dashboard.openProgrammes', { count: open.length, n: formatNumber(open.length) })} hintTone="good" icon="layers" />
         <SafeStatCard failed={Boolean(programsErr)} onRetry={reload} to={`${base}/review`} label={t('dashboard.seatsLeft')} value={formatNumber(seatsLeft)} icon="users" iconTone="info" />
         <SafeStatCard failed={Boolean(donationsErr)} onRetry={reload} to={`${base}/donations`} label={t('dashboard.fundRaised')} value={formatTakaShort(donations?.summary?.total_raised || 0)} icon="handHeart" iconTone="dark" />
         <SafeStatCard failed={Boolean(impactErr)} onRetry={reload} to={`${base}/impact`} label={t('landing.studentsSupported')} value={formatNumber(impact?.summary?.students_supported || 0)} hint={t('dashboard.unfundedEligible', { n: formatNumber(impact?.summary?.unfunded_eligible || 0) })} hintTone="warn" icon="graduation" iconTone="warn" />
       </StatGrid>
+      {/* END OF COPY (number cards) */}
+
+
+
       {!admin && org?.profile && <ProfileCompletion variant="compact" role="provider" className="mt-6" user={user} profile={org.profile} />}
       <AttentionCard rows={attentionRows} loading={loading} onRetry={reload} />
     </>
@@ -469,15 +623,28 @@ function ProviderDashboard({ name, admin }) {
 
 
 
+
+
+
 // ============================================================================
 // LIST OF THINGS THAT NEED ATTENTION
 // ============================================================================
 function AttentionCard({ rows, loading, onRetry }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen: card "Needs your attention".
   return (
     <Card className="mt-6 p-6">
       <h2 className="text-lg font-semibold text-forest">{t('dashboard.attn.title')}</h2>
+
+      {/* Still loading: show grey placeholders. */}
       <SkeletonHandoff className="mt-4" loading={loading} skeleton={<div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>}>
+
+
+
+        {/* COPY ME (list): One list item for every item in `rows`. */}
+        {/* Also copy from this page: rows. */}
         <ul className="divide-y divide-line">
           {rows.map((r) => (
             <li key={r.key}>
@@ -485,6 +652,8 @@ function AttentionCard({ rows, loading, onRetry }) {
                 <IconBadge name={r.icon} size="sm" tone={!r.failed && r.count > 0 ? r.tone : 'neutral'} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-forest">{r.label}</p>
+
+                  {/* Two versions: the first if `r.failed`, otherwise the second. */}
                   {r.failed ? <p className="text-xs text-danger">{t('dashboard.loadFailed')}</p> : r.sub && <p className="text-xs text-muted">{r.sub}</p>}
                 </div>
                 <span className={cx('rounded-full px-2.5 py-0.5 font-display text-sm font-semibold tabular-nums', !r.failed && r.count > 0 ? 'bg-amber-soft text-amber-ink' : 'bg-cream text-muted')}>
@@ -495,6 +664,7 @@ function AttentionCard({ rows, loading, onRetry }) {
             </li>
           ))}
         </ul>
+        {/* END OF COPY (list) */}
       </SkeletonHandoff>
       {!loading && rows.some((r) => r.failed) && (
         <button type="button" onClick={onRetry} className="mt-2 text-xs font-semibold text-leaf hover:underline">{t('actions.retry')}</button>
@@ -502,6 +672,9 @@ function AttentionCard({ rows, loading, onRetry }) {
     </Card>
   );
 }
+
+
+
 
 
 

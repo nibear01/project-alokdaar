@@ -5,6 +5,7 @@ import { activeProvider } from '../src/modules/donations/service.js';
 
 
 
+
 // ============================================================================
 // TESTS FOR SHURJOPAY RESULT CODES
 // COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
@@ -21,26 +22,36 @@ test('ShurjoPay verification codes map to our outcomes', () => {
   assert.equal(outcome(null), 'pending');
 });
 
+
+
+
 test('PAYMENT_PROVIDER picks the gateway; missing credentials fall back to dev mode', () => {
   const keys = ['PAYMENT_PROVIDER', 'SHURJOPAY_USERNAME', 'SHURJOPAY_PASSWORD', 'SSLCOMMERZ_STORE_ID', 'SSLCOMMERZ_STORE_PASSWORD'];
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+
   try {
     for (const k of keys) delete process.env[k];
     assert.equal(activeProvider(), null);
 
     process.env.SHURJOPAY_USERNAME = 'u';
     process.env.SHURJOPAY_PASSWORD = 'p';
+
+    // Check the result.
     assert.equal(isConfigured(), true);
     assert.equal(activeProvider(), 'shurjopay');
 
     process.env.SSLCOMMERZ_STORE_ID = 's';
     process.env.SSLCOMMERZ_STORE_PASSWORD = 'p';
+
+    // Check the result.
     assert.equal(activeProvider(), 'sslcommerz'); // both set, nothing chosen → SSLCommerz first
 
     process.env.PAYMENT_PROVIDER = 'shurjopay';
     assert.equal(activeProvider(), 'shurjopay');
 
     delete process.env.SHURJOPAY_PASSWORD;
+
+    // Check the result.
     assert.equal(activeProvider(), null); // chosen gateway lacks credentials → no silent switch
   } finally {
     for (const k of keys) {

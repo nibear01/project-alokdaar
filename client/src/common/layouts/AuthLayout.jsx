@@ -13,18 +13,26 @@ import AuthScene from './AuthScene.jsx';
 
 
 
+
+
+
 // ============================================================================
 // FRAME OF THE LOGIN PAGES
 // ============================================================================
 /** Wrap a sign-in screen's card content. */
 export default function AuthLayout({ children, wide = false }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen.
   return (
     <div className="relative min-h-screen overflow-hidden bg-cream">
       <AuthScene />
+
       {/* Calm halo so the scene never competes with the form. */}
       <div className="pointer-events-none absolute left-1/2 top-[42%] h-[720px] w-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(246,243,234,0.95)_0%,rgba(246,243,234,0.75)_45%,rgba(246,243,234,0)_70%)]" aria-hidden="true" />
 
+      {/* The part that shows "Education aid,". */}
       <div className="relative z-10 flex min-h-screen flex-col items-center px-4 pb-40 pt-6 sm:pb-52">
         <div className="flex w-full max-w-5xl items-center justify-between">
           <Link to="/"><Logo /></Link>

@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS household_records (
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS idx_academic_student_term
   ON academic_records (student_id, term DESC);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_household_student
   ON household_records (student_id, created_at DESC);
 

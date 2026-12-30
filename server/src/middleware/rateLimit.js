@@ -17,14 +17,27 @@ import { verifyAccessToken } from '../utils/tokens.js';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
 const enabled = process.env.RATE_LIMIT_ENABLED !== 'false';
+
+
+
+
 const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
+
+
+
 
 // Never throttle the health check (Render pings it) or the payment gateway's webhook.
 const EXEMPT = new Set(['/api/health', '/api/donations/ipn']);
+
+
+
 
 
 
@@ -39,6 +52,7 @@ const EXEMPT = new Set(['/api/health', '/api/donations/ipn']);
  */
 function clientKey(req) {
   const header = req.headers.authorization || '';
+
   if (header.startsWith('Bearer ')) {
     try {
       return `user:${verifyAccessToken(header.slice(7)).sub}`;
@@ -46,8 +60,12 @@ function clientKey(req) {
       /* fall through */
     }
   }
+
   return `ip:${req.ip}`;
 }
+
+
+
 
 
 
@@ -61,12 +79,16 @@ const base = {
   skip: (req) => !enabled || req.method === 'OPTIONS' || EXEMPT.has(req.originalUrl.split('?')[0]),
 };
 
+
+
+
 export const apiLimiter = rateLimit({
   ...base,
   windowMs: 15 * 60 * 1000,
   max: num(process.env.RATE_LIMIT_API_MAX, 1500),
   message: { error: 'Too many requests, please slow down and try again shortly', code: 'RATE_LIMITED' },
 });
+
 
 
 

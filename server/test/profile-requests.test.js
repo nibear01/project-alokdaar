@@ -4,10 +4,14 @@ import { splitChanges } from '../src/modules/profiles/changeRequests.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const current = { name: 'Nusrat Jahan', phone: '+8801712345678', district: 'Kurigram', upazila: null, education_level: 'undergraduate', institution: 'BRAC University' };
+
 
 
 
@@ -24,6 +28,9 @@ test('filling an empty field applies directly', () => {
   assert.deepEqual(r.review, {});
 });
 
+
+
+
 test('changing a value on file needs review and keeps the old value', () => {
   const r = splitChanges(current, { district: 'Dhaka', name: 'Nusrat J.' });
   assert.deepEqual(r.review, { district: 'Dhaka', name: 'Nusrat J.' });
@@ -31,15 +38,24 @@ test('changing a value on file needs review and keeps the old value', () => {
   assert.deepEqual(r.direct, {});
 });
 
+
+
+
 test('unchanged values (after trimming / level casing) are ignored', () => {
   const r = splitChanges(current, { district: ' Kurigram ', education_level: 'Undergraduate' });
   assert.deepEqual(r, { direct: {}, review: {}, previous: {} });
 });
 
+
+
+
 test('clearing a value on file needs review', () => {
   const r = splitChanges(current, { institution: '' });
   assert.deepEqual(r.review, { institution: null });
 });
+
+
+
 
 test('identity fields follow the same rule (fill empty, review changes)', () => {
   const withId = { ...current, date_of_birth: '2004-03-15', father_name: null };

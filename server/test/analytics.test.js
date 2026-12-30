@@ -21,6 +21,7 @@ import {
 
 
 
+
 // ============================================================================
 // TESTS FOR FILTERS, DATE RANGES, TOTALS AND EXPORT OF THE ANALYTICS PAGE
 // COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
@@ -35,9 +36,14 @@ test('filters: comma lists become typed arrays, blanks become empty', () => {
   assert.equal(f.granularity, 'auto');
 
   const empty = filtersSchema.parse({ program_ids: '', districts: undefined });
+
+  // Check the result.
   assert.deepEqual(empty.program_ids, []);
   assert.deepEqual(empty.districts, []);
 });
+
+
+
 
 test('filters: rejects bad ids, impossible dates and reversed ranges', () => {
   assert.equal(filtersSchema.safeParse({ program_ids: 'abc' }).success, false);
@@ -48,6 +54,9 @@ test('filters: rejects bad ids, impossible dates and reversed ranges', () => {
   assert.equal(filtersSchema.safeParse({ granularity: 'day' }).success, false);
 });
 
+
+
+
 test('range: defaults to the last ~6 months, monthly buckets', () => {
   const r = resolveRange({ granularity: 'auto' }, '2026-12-12');
   assert.equal(r.to, '2026-12-12');
@@ -55,11 +64,17 @@ test('range: defaults to the last ~6 months, monthly buckets', () => {
   assert.equal(r.granularity, 'month');
 });
 
+
+
+
 test('range: short ranges use weekly buckets, explicit choice wins', () => {
   assert.equal(resolveRange({ from: '2026-11-01', to: '2026-12-12', granularity: 'auto' }).granularity, 'week');
   assert.equal(resolveRange({ from: '2026-11-01', to: '2026-12-12', granularity: 'month' }).granularity, 'month');
   assert.equal(resolveRange({ from: '2026-01-01', to: '2026-12-31', granularity: 'week' }).granularity, 'week');
 });
+
+
+
 
 test('range: more than 3 years is refused', () => {
   assert.throws(
@@ -68,11 +83,15 @@ test('range: more than 3 years is refused', () => {
   );
 });
 
+
+
+
 test('kpis: approval rate uses decisions only; utilisation uses payouts to date', () => {
   const k = computeKpis([
     { applications: 10, approved: 3, rejected: 1, disbursed: 500, disbursed_to_date: 1000, total_fund: 10000, fund_raised: 4000 },
     { applications: 5, approved: 0, rejected: 0, disbursed: 0, disbursed_to_date: 0, total_fund: 0, fund_raised: 0 },
   ]);
+
   assert.equal(k.programs, 2);
   assert.equal(k.applications, 15);
   assert.equal(k.approval_rate, 75);
@@ -80,9 +99,14 @@ test('kpis: approval rate uses decisions only; utilisation uses payouts to date'
   assert.equal(k.disbursed, 500);
 
   const none = computeKpis([]);
+
+  // Check the result.
   assert.equal(none.approval_rate, null);
   assert.equal(none.utilization, null);
 });
+
+
+
 
 test('csv: quotes cells and neutralises spreadsheet formulas', () => {
   assert.equal(csvCell('a "b"'), '"a ""b"""');
@@ -91,6 +115,9 @@ test('csv: quotes cells and neutralises spreadsheet formulas', () => {
   assert.equal(csvCell(-12.5), '"-12.5"');
   assert.equal(csvCell(null), '""');
 });
+
+
+
 
 const sample = {
   generated_at: '2026-12-12T10:00:00.000Z',
@@ -108,6 +135,9 @@ const sample = {
   by_region: [{ district: 'Kurigram', applications: 4, approved: 2, rejected: 1, approval_rate: 66.7, disbursed: 3000 }],
 };
 
+
+
+
 test('csv: one file with summary, trend, programme and region sections', () => {
   const csv = buildCsv(sample, { programLabel: 'All programmes' });
   assert.ok(csv.startsWith('﻿'), 'starts with a UTF-8 BOM for Excel');
@@ -119,6 +149,9 @@ test('csv: one file with summary, trend, programme and region sections', () => {
   assert.ok(csv.includes('"Regions","Kurigram"'));
 });
 
+
+
+
 test('pdf: renders a valid document', async () => {
   const pdf = await buildPdf(sample, { title: 'Test', programLabel: 'All programmes', generatedLabel: 'now' });
   assert.ok(Buffer.isBuffer(pdf));
@@ -126,9 +159,14 @@ test('pdf: renders a valid document', async () => {
   assert.ok(pdf.length > 1500);
 });
 
+
+
+
 test('saved reports: name and filters are validated', () => {
   assert.equal(createReportSchema.safeParse({ name: '  ', filters: {} }).success, false);
   assert.equal(createReportSchema.safeParse({ name: 'x'.repeat(81), filters: {} }).success, false);
+
+  // Run the real code: createReportSchema.parse().
   const ok = createReportSchema.parse({ name: ' Q4 Kurigram ', filters: { program_ids: ['4'], preset: '3m' } });
   assert.equal(ok.name, 'Q4 Kurigram');
   assert.deepEqual(ok.filters.program_ids, [4]);

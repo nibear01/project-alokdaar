@@ -15,6 +15,9 @@ import { formatNumber } from '../../common/lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // ALLOWED DOCUMENTS AND FILES
 // COPY ME: a new document kind: add it here, in server documents/schemas.js and services/ocr.js, in the
@@ -24,6 +27,9 @@ export const KINDS = ['birth_certificate', 'transcript', 'income_certificate', '
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 export const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+
+
 
 const TONES = {
   processing: 'info',
@@ -35,11 +41,15 @@ const TONES = {
 
 
 
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
 export function DocStatusPill({ status, className }) {
   const { t } = useTranslation();
+
   return (
     <Pill tone={TONES[status] || 'neutral'} dot className={className}>
       {t(`vault:status.${status}`, { defaultValue: status })}
@@ -47,11 +57,15 @@ export function DocStatusPill({ status, className }) {
   );
 }
 
+
+
+
 export function formatBytes(n) {
   const v = Number(n || 0);
   if (v >= 1024 * 1024) return `${formatNumber(v / (1024 * 1024), 1)} MB`;
   return `${formatNumber(Math.max(1, Math.round(v / 1024)))} KB`;
 }
+
 
 
 
@@ -63,6 +77,9 @@ export function checkFile(file) {
   if (file.size > MAX_BYTES) return 'vault:upload.errors.tooLarge';
   return null;
 }
+
+
+
 
 
 
@@ -85,10 +102,12 @@ export async function uploadDocument({ file, kind, replace = false, onStage, ref
   // DOCUMENT_EXISTS — reuse it on "Replace" instead of uploading a second copy.
   let ref = uploadedRef;
   let signed = null;
+
   if (!ref) {
     onStage?.('signing');
     signed = await api('/documents/upload-sign', { method: 'POST', body: meta });
   }
+
   if (ref) {
     // already in storage — go straight to registering
   } else if (signed.dev) {
@@ -100,15 +119,18 @@ export async function uploadDocument({ file, kind, replace = false, onStage, ref
     form.append('file', file);
     const res = await fetch(signed.uploadUrl, { method: 'POST', body: form });
     const body = await res.json().catch(() => null);
+
     if (!res.ok || !body?.public_id) {
       const err = new Error(body?.error?.message || 'Upload to storage failed');
       err.code = 'UPLOAD_FAILED';
       throw err;
     }
+
     ref = { cloudinary_public_id: body.public_id };
   }
 
   onStage?.('registering');
+
   try {
     const { document } = await api('/documents', { method: 'POST', body: { ...meta, ...ref, replace } });
     return document;
@@ -120,6 +142,7 @@ export async function uploadDocument({ file, kind, replace = false, onStage, ref
 
 
 
+
 // COPY ME: ask the server again and again until a slow job is finished.
 /** Poll a document until OCR leaves `processing` (≤ ~30 s). */
 export async function waitForOcr(id, { intervalMs = 1500, tries = 20 } = {}) {
@@ -128,10 +151,14 @@ export async function waitForOcr(id, { intervalMs = 1500, tries = 20 } = {}) {
     if (document.status !== 'processing') return document;
     await new Promise((r) => setTimeout(r, intervalMs));
   }
+
   const err = new Error('Processing is taking longer than usual');
   err.code = 'OCR_TIMEOUT';
   throw err;
 }
+
+
+
 
 
 

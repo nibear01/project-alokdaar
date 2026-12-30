@@ -23,6 +23,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPER EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -37,6 +40,9 @@ function handle(fn) {
     }
   };
 }
+
+
+
 
 
 
@@ -56,6 +62,9 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/programs — list (provider: own; admin: all; mine= query) */
 router.get(
   '/',
@@ -68,6 +77,9 @@ router.get(
   }),
 );
 
+
+
+
 /** GET /api/programs/:id */
 router.get(
   '/:id',
@@ -78,6 +90,9 @@ router.get(
     res.json({ program });
   }),
 );
+
+
+
 
 // FLOW of every request here: authJwt (401) → requireRole (403) → validate with zod (400) → service (rules) → repository (SQL).
 // handle() passes any thrown error to the error middleware, which sends { error, code, details }.
@@ -93,6 +108,9 @@ router.patch(
     res.json({ program });
   }),
 );
+
+
+
 
 
 
@@ -117,6 +135,9 @@ for (const action of ['publish', 'pause', 'resume', 'close']) {
 
 
 
+
+
+
 // ============================================================================
 // WAITLIST
 // ============================================================================
@@ -130,6 +151,9 @@ router.get(
   }),
 );
 
+
+
+
 /** PUT /api/programs/:id/waitlist/reorder — full new order (FR-RS-08) */
 router.put(
   '/:id/waitlist/reorder',
@@ -141,6 +165,9 @@ router.put(
   }),
 );
 
+
+
+
 /** POST /api/programs/:id/waitlist/:applicationId/promote — manual promote (FR-RS-08) */
 router.post(
   '/:id/waitlist/:applicationId/promote',
@@ -148,15 +175,20 @@ router.post(
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const input = validateQueue(promoteSchema, req.body ?? {});
+
     const result = await applicationService.promoteFromWaitlist(
       Number(req.params.id),
       Number(req.params.applicationId),
       req.user,
       input,
     );
+
     res.json(result);
   }),
 );
+
+
+
 
 
 
@@ -175,6 +207,9 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/programs/:id/applications — review queue (FR-RS-01) */
 router.get(
   '/:id/applications',
@@ -186,6 +221,9 @@ router.get(
     res.json(result);
   }),
 );
+
+
+
 
 
 
@@ -204,6 +242,9 @@ router.get(
   }),
 );
 
+
+
+
 /** PUT /api/programs/:id/weights — Σ=100, optional scoring config, re-ranks — FR-RS-02 */
 router.put(
   '/:id/weights',
@@ -211,12 +252,17 @@ router.put(
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const { scoring, ...weights } = validateRanking(weightsPutSchema, req.body);
+
     const result = await rankingService.saveWeightsAndRerank(Number(req.params.id), req.user, {
       weights,
       scoring,
     });
+
     res.json(result);
   }),
 );
+
+
+
 
 export default router;

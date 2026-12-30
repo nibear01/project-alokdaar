@@ -16,6 +16,9 @@ import { decisionError, evaluateRenewal } from './rules.js';
 
 
 
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
@@ -30,10 +33,19 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+
 /** "2026-spring" → "Spring 2026" for messages; terms in any other form are shown as typed. */
 export const termLabel = (t) => String(t).replace(/^(\d{4})-(spring|summer|fall)$/, (_, y, s) => `${s[0].toUpperCase()}${s.slice(1)} ${y}`);
 
+
+
+
 const fmt = (grade, scale) => (grade == null ? 'no grade' : `${gradeName(scale)} ${Number(grade).toFixed(2)}/${scale}`);
+
+
+
 
 
 
@@ -55,14 +67,19 @@ export async function recordLock(client, recordId) {
      LIMIT 1`,
     [recordId],
   );
+
   return rows[0] || null;
 }
+
+
+
 
 /** What a locked result's error says, by the state of its renewal. */
 export function lockedMessage(term, lock) {
   const what = `Your ${termLabel(term)} result`;
   const program = `"${lock.program_title}"`;
   const tail = 'It is locked, so it can’t be changed. Contact the provider if it is wrong.';
+
   switch (lock.status) {
     case 'pending': return `${what} is waiting for a renewal decision from ${program}. ${tail}`;
     case 'on_hold': return `${what} is below the renewal minimum of ${program} and is on hold for review. ${tail}`;
@@ -70,6 +87,9 @@ export function lockedMessage(term, lock) {
     default: return `${what} was reviewed by ${program}, which ended the scholarship. ${tail}`;
   }
 }
+
+
+
 
 
 
@@ -87,6 +107,7 @@ export async function openForNewTerm(client, { student, record }) {
     `SELECT 1 FROM academic_records WHERE student_id = $1 AND id <> $2 AND academic_term_key(term) > academic_term_key($3) LIMIT 1`,
     [student.id, record.id, record.term],
   );
+
   if (newer.length) return { renewals: [], notices: [] };
 
   // One renewal at a time: a newer term waits until every earlier one on an active scholarship is decided.
@@ -99,8 +120,10 @@ export async function openForNewTerm(client, { student, record }) {
      ORDER BY academic_term_key(r.term), r.id LIMIT 1`,
     [student.id, record.term],
   );
+
   if (undecided.length) {
     const u = undecided[0];
+
     throw err(
       `Your ${termLabel(u.term)} result is still waiting for a renewal decision from "${u.program_title}". You can add ${termLabel(record.term)} once they decide.`,
       'RENEWAL_PENDING', 409, { term: u.term },
@@ -120,16 +143,20 @@ export async function openForNewTerm(client, { student, record }) {
 
   const renewals = [];
   const notices = [];
+
   // One result can renew several scholarships, and each programme has its own minimum.
   for (const app of active) {
     const scale = Number(record.grade_scale) || 4;
+
     // evaluateRenewal (rules.js) only decides. Saving and holding the money happens here.
     const outcome = evaluateRenewal({ grade: record.cgpa, scale, criteria: app.criteria || {} });
+
     const { rows } = await client.query(
       `INSERT INTO renewals (application_id, academic_record_id, term, grade, grade_scale, threshold, below_threshold, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
       [app.application_id, record.id, record.term, record.cgpa, scale, outcome.threshold, outcome.below, outcome.status],
     );
+
     const renewal = rows[0];
     renewals.push(renewal);
     const result = fmt(record.cgpa, scale);
@@ -139,11 +166,13 @@ export async function openForNewTerm(client, { student, record }) {
       const held = await holdNextInstallment(client, app.application_id, renewal.id,
         `Renewal ${record.term}: ${result} is below the minimum ${Number(outcome.threshold).toFixed(2)}`);
       const what = held ? `Installment #${held.seq} (৳${Number(held.amount)}) is on hold` : 'Payments are on hold';
+
       notices.push({
         userId: app.provider_id, applicationId: app.application_id, kind: `renewal_hold:${renewal.id}`,
         title: `Renewal on hold — ${student.name} (${app.program_title})`,
         body: `${student.name}'s ${record.term} result is ${result}, below the renewal minimum of ${Number(outcome.threshold).toFixed(2)}. ${what} until you renew or end the scholarship.`,
       });
+
       notices.push({
         userId: student.id, applicationId: app.application_id, kind: `renewal_hold_student:${renewal.id}`,
         title: `Scholarship payment on hold — ${app.program_title}`,
@@ -158,9 +187,13 @@ export async function openForNewTerm(client, { student, record }) {
       });
     }
   }
+
   // The notices are returned and not sent here. If the transaction fails later, no wrong message goes out.
   return { renewals, notices };
 }
+
+
+
 
 
 
@@ -178,8 +211,10 @@ async function holdNextInstallment(client, applicationId, renewalId, reason) {
      RETURNING id, seq, amount, due_date`,
     [applicationId, renewalId, reason],
   );
+
   return rows[0] || null;
 }
+
 
 
 
@@ -195,6 +230,7 @@ export async function assertPayable(client, installment) {
   if (installment.on_hold) {
     throw err(`Installment #${installment.seq} is on hold: ${installment.hold_reason || 'renewal under review'}`, 'INSTALLMENT_ON_HOLD', 409);
   }
+
   // If both an ended and an on-hold renewal exist, "terminated" comes first because it is final.
   const { rows } = await client.query(
     `SELECT id, term, status FROM renewals
@@ -202,6 +238,8 @@ export async function assertPayable(client, installment) {
      ORDER BY (status = 'terminated') DESC, created_at DESC LIMIT 1`,
     [installment.application_id],
   );
+
+  // Checks. The function stops here with an error if one fails: SCHOLARSHIP_TERMINATED, RENEWAL_ON_HOLD.
   if (rows[0]?.status === 'terminated') {
     throw err('This scholarship was ended at renewal — no further payments', 'SCHOLARSHIP_TERMINATED', 409, { renewal_id: rows[0].id });
   }
@@ -211,6 +249,9 @@ export async function assertPayable(client, installment) {
 }
 
 // ── NGO (provider) side ─────────────────────────────────────────────────
+
+
+
 
 
 
@@ -234,6 +275,9 @@ const BASE_SELECT = `
   JOIN users u ON u.id = a.student_id
   LEFT JOIN student_profiles sp ON sp.user_id = a.student_id`;
 
+
+
+
 /**
  * If a scholarship has an active renewal hold but its installments were scheduled
  * after the hold was placed, reflect the effective hold on the next scheduled
@@ -247,17 +291,24 @@ export function normalizeRenewalInstallments(row) {
   if (!activeHold || row.scholarship_terminated || !Array.isArray(row.installments)) return row;
   const alreadyHeld = row.installments.some((i) => i.status === 'scheduled' && i.on_hold);
   if (alreadyHeld) return row;
+
   // marked makes sure that only the first scheduled installment is changed.
   let marked = false;
+
   const installments = row.installments.map((i) => {
     if (!marked && i.status === 'scheduled') {
       marked = true;
       return { ...i, on_hold: true, hold_reason: i.hold_reason || 'Renewal is on hold' };
     }
+
     return i;
   });
+
   return { ...row, installments };
 }
+
+
+
 
 // The provider's renewal list plus the counts for the tabs.
 // $1 is always the logged-in provider, so they can only ever see their own programmes.
@@ -266,27 +317,34 @@ export async function listForProvider(actor, { status, program_id: programId } =
   const params = [actor.id];
   if (status) { params.push(status); where.push(`r.status = $${params.length}`); }
   if (programId) { params.push(programId); where.push(`a.program_id = $${params.length}`); }
+
   const { rows } = await query(
     `${BASE_SELECT} WHERE ${where.join(' AND ')}
      ORDER BY (r.status = 'on_hold') DESC, (r.status = 'pending') DESC, r.created_at DESC LIMIT 200`,
     params,
   );
+
   // Counted by a separate query without the status filter, so every tab keeps its number.
   const countWhere = ['p.provider_id = $1'];
   const countParams = [actor.id];
   if (programId) { countParams.push(programId); countWhere.push(`a.program_id = $${countParams.length}`); }
+
   const { rows: counts } = await query(
     `SELECT r.status, count(*)::int AS n FROM renewals r
      JOIN applications a ON a.id = r.application_id JOIN programs p ON p.id = a.program_id
      WHERE ${countWhere.join(' AND ')} GROUP BY r.status`,
     countParams,
   );
+
   return {
     renewals: rows.map(normalizeRenewalInstallments),
     // Turns rows like {status:'pending', n:3} into one object like { pending: 3, on_hold: 1 }.
     counts: Object.fromEntries(counts.map((c) => [c.status, c.n])),
   };
 }
+
+
+
 
 
 
@@ -299,49 +357,64 @@ export async function listForProvider(actor, { status, program_id: programId } =
 // and its installments always change together.
 export async function decide(actor, id, { decision, note }) {
   const client = await getClient();
+
   try {
+    // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
+
     // Locks the renewal and the application, so two clicks at the same time cannot both decide.
     const { rows } = await client.query(`${BASE_SELECT} WHERE r.id = $1 FOR UPDATE OF r, a`, [id]);
     const r = rows[0];
+
+    // Checks. The function stops here with an error if one fails: NOT_FOUND, FORBIDDEN, APPLICATION_NOT_APPROVED,
+    // SCHOLARSHIP_TERMINATED, INVALID_TRANSITION, ….
     if (!r) throw err('Renewal not found', 'NOT_FOUND', 404);
+
     // Ownership check. Number() is used because PostgreSQL bigint ids arrive as text.
     if (Number(r.provider_id) !== Number(actor.id)) throw err('Only the programme’s provider can decide this renewal', 'FORBIDDEN', 403);
     if (r.application_status !== 'approved') {
       throw err(`Cannot decide renewal — application is ${r.application_status}`, 'APPLICATION_NOT_APPROVED', 409);
     }
+
     const { rows: terminated } = await client.query(
       `SELECT id FROM renewals WHERE application_id = $1 AND status = 'terminated' LIMIT 1`,
       [r.application_id],
     );
+
     if (terminated.length) {
       throw err('This scholarship has already been ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
     }
     const problem = decisionError(r, decision, note);
+
     // "Cannot..." means a wrong status (409). Anything else means the reason is missing (400).
     if (problem) throw err(problem, problem.startsWith('Cannot') ? 'INVALID_TRANSITION' : 'REASON_REQUIRED', problem.startsWith('Cannot') ? 409 : 400);
 
     const trimmed = note?.trim() || null;
+
     // Picks the new status from the decision, a short way of writing if / else if / else.
     const to = { renew: 'renewed', hold: 'on_hold', terminate: 'terminated' }[decision];
+
     await client.query(
       `UPDATE renewals SET status = $2, decision_note = $3, decided_by = $4, decided_at = now(), updated_at = now() WHERE id = $1`,
       [id, to, trimmed, actor.id],
     );
 
     let affected = 0;
+
     if (decision === 'renew') {
       // Lift installment holds only when NO other renewal for this application remains on_hold.
       const { rows: otherHolds } = await client.query(
         `SELECT id, term FROM renewals WHERE application_id = $1 AND status = 'on_hold' AND id <> $2 LIMIT 1`,
         [r.application_id, id],
       );
+
       if (otherHolds.length === 0) {
         const res = await client.query(
           `UPDATE installments SET on_hold = FALSE, hold_reason = NULL, held_at = NULL, hold_renewal_id = NULL, updated_at = now()
            WHERE application_id = $1 AND on_hold`,
           [r.application_id],
         );
+
         affected = res.rowCount;
       // Another renewal is still on hold, so the money stays held and only the reason is changed to that one.
       } else {
@@ -350,6 +423,7 @@ export async function decide(actor, id, { decision, note }) {
            WHERE application_id = $1 AND on_hold AND hold_renewal_id = $4`,
           [r.application_id, otherHolds[0].id, `Renewal ${otherHolds[0].term} is still on hold`, id],
         );
+
         affected = 0;
       }
     } else if (decision === 'hold') {
@@ -361,8 +435,10 @@ export async function decide(actor, id, { decision, note }) {
          WHERE application_id = $1 AND status = 'scheduled'`,
         [r.application_id, `Scholarship ended at renewal: ${trimmed}`],
       );
+
       affected = res.rowCount;
     }
+
     // After COMMIT we read it again to send back the final values.
     await client.query('COMMIT');
     const { rows: fresh } = await client.query(`${BASE_SELECT} WHERE r.id = $1`, [id]);
@@ -372,11 +448,13 @@ export async function decide(actor, id, { decision, note }) {
       hold: `Scholarship payment on hold — ${r.program_title}`,
       terminate: `Scholarship ended — ${r.program_title}`,
     }[decision];
+
     const body = {
       renew: `Your ${r.term} result was reviewed and "${r.program_title}" is renewed.${affected ? ' Held payments are released.' : ''}${trimmed ? ` Note: ${trimmed}` : ''}`,
       hold: `The provider put your next "${r.program_title}" installment on hold after reviewing your ${r.term} result. Reason: ${trimmed}`,
       terminate: `The provider ended "${r.program_title}" after reviewing your ${r.term} result. Reason: ${trimmed}. Payments already made are not affected.`,
     }[decision];
+
     // Sent only after COMMIT, so the student is never told about a decision that was not saved.
     notifyAfterCommit({ userId: r.student_id, applicationId: r.application_id, kind: `renewal_${to}:${id}`, title, body });
 
@@ -390,6 +468,9 @@ export async function decide(actor, id, { decision, note }) {
 }
 
 // ── Student side (read-only) ────────────────────────────────────────────
+
+
+
 
 /** My active scholarships with their renewal threshold and latest renewal status. */
 export async function listMine(student) {
@@ -409,6 +490,8 @@ export async function listMine(student) {
      ORDER BY a.decided_at DESC NULLS LAST`,
     [student.id],
   );
+
+  // The answer that is sent back.
   return {
     scholarships: rows.map(({ criteria, ...s }) => ({
       ...s,

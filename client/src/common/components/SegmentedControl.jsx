@@ -9,6 +9,9 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SWITCH BETWEEN A FEW OPTIONS (SLIDING PILL)
 // COPY ME: tabs or a small choice: pass options, value and onChange.
@@ -24,8 +27,10 @@ export default function SegmentedControl({
 }) {
   const wrapRef = useRef(null);
   const btnRefs = useRef([]);
+  // Remembered while the page is open (changing one redraws it): pill.
   const [pill, setPill] = useState(null);
   const mountedRef = useRef(false);
+
 
   // Measures the chosen button, so the green pill has the right place and width.
   const measure = () => {
@@ -38,14 +43,20 @@ export default function SegmentedControl({
     setPill({ x: bb.left - wb.left - wrap.clientLeft, width: bb.width });
   };
 
+
+  // Runs when the page opens and when value, options.map((o) => o.label).join('|') changes. The returned function
+  // cleans up.
   useLayoutEffect(() => {
     measure();
+
     // Skip transition on first paint.
     const id = requestAnimationFrame(() => { mountedRef.current = true; });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, options.map((o) => o.label).join('|')]);
 
+
+  // Runs when the page opens and when value changes. The returned function cleans up.
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap || typeof ResizeObserver === 'undefined') return undefined;
@@ -56,17 +67,21 @@ export default function SegmentedControl({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
+
   const onKeyDown = (e, idx) => {
     let next = null;
+
     if (e.key === 'ArrowRight') next = (idx + 1) % options.length;
     else if (e.key === 'ArrowLeft') next = (idx - 1 + options.length) % options.length;
     else if (e.key === 'Home') next = 0;
     else if (e.key === 'End') next = options.length - 1;
+
     if (next === null) return;
     e.preventDefault();
     onChange(options[next].value);
     btnRefs.current[next]?.focus();
   };
+
 
   const isTabs = mode === 'tabs';
 
@@ -97,8 +112,14 @@ export default function SegmentedControl({
           style={{ transform: `translateX(${pill.x}px)`, width: `${pill.width}px` }}
         />
       )}
+
+      {/* One button for every item in `options`. */}
       {options.map((opt, idx) => {
+        // One button for every option; the chosen one gets the other text colour.
         const active = opt.value === value;
+
+
+        // What is shown on the screen.
         return (
           <button
             key={String(opt.value)}

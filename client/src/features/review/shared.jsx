@@ -14,6 +14,9 @@ import { localDigits } from '../../common/lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // SCORE PARTS AND LINKS
 // ============================================================================
@@ -21,6 +24,9 @@ import { localDigits } from '../../common/lib/format.js';
 // LIVE-EDIT bar colours: change PART_COLORS. New part: see the steps above computeScore in server ranking/scoring.js.
 export const PART_KEYS = ['merit', 'need', 'attendance'];
 export const PART_COLORS = { merit: 'bg-leaf', need: 'bg-amber', attendance: 'bg-[#2F5A9E]' };
+
+
+
 
 /** '/provider' or '/admin' — all links inside these screens go through this. */
 export function useAreaBase() {
@@ -30,12 +36,16 @@ export function useAreaBase() {
 
 
 
+
+
+
 // ============================================================================
 // WORK WITH THE SCORE
 // ============================================================================
 /** Normalised 0–100 inputs + weighted points per part from a stored breakdown. */
 export function scoreParts(breakdown) {
   const b = breakdown || {};
+
   return PART_KEYS.map((key) => ({
     key,
     weight: Number(b[key]?.weight ?? 0),
@@ -44,10 +54,16 @@ export function scoreParts(breakdown) {
   }));
 }
 
+
+
+
 /** Re-score from stored normalised inputs with new weights (live preview, FR-RS-02). */
 export function rescore(breakdown, weights) {
   return scoreParts(breakdown).reduce((sum, p) => sum + (p.normalized * Number(weights[p.key] || 0)) / 100, 0);
 }
+
+
+
 
 
 
@@ -61,8 +77,12 @@ export function ScoreBar({ breakdown, showLegend = true, className }) {
   const parts = scoreParts(breakdown);
   const total = parts.reduce((s, p) => s + p.points, 0) || 1;
   const byKey = Object.fromEntries(parts.map((p) => [p.key, localDigits(Math.round(p.points))]));
+
+
+  // What is shown on the screen.
   return (
     <div className={className}>
+      {/* One block for every item in `parts`. */}
       <div className="flex h-2.5 w-full min-w-[120px] gap-0.5 overflow-hidden rounded-full bg-white" aria-hidden>
         {parts.map((p) => (
           <div
@@ -83,6 +103,9 @@ export function ScoreBar({ breakdown, showLegend = true, className }) {
 
 
 
+
+
+
 // ============================================================================
 // CHOOSE A PROGRAMME
 // ============================================================================
@@ -94,16 +117,22 @@ export function useProgrammes() {
 
 
 
+
 // COPY ME: a drop-down list filled from the API.
 export function ProgrammeSelect({ value, onChange, className, includeAll = false }) {
   const { t } = useTranslation();
   const { data } = useProgrammes();
   const list = data?.programs || [];
+
+
+  // What is shown on the screen: dropdown "Programme".
   return (
     <Select aria-label={t('review:common.programme')} value={value || ''} onChange={(e) => onChange(e.target.value)}
       className={cx('w-auto max-w-xs rounded-full py-2 text-xs', className)}>
       {includeAll && <option value="">{t('review:common.allProgrammes')}</option>}
       {!includeAll && !value && <option value="">{t('review:common.pickProgramme')}</option>}
+
+      {/* One option for every item in `list`. */}
       {list.map((p) => <option key={p.id} value={p.id}>{t('review:common.programmeLabel', { title: p.title })} · {t(`status.${p.status}`)}</option>)}
     </Select>
   );

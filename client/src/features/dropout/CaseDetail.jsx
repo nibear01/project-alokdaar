@@ -23,6 +23,9 @@ import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
 
 
+
+
+
 // ============================================================================
 // ONE RISK CASE
 // COPY ME: a detail page with notes, a status and an action button.
@@ -33,11 +36,15 @@ export default function CaseDetail() {
   const navigate = useNavigate();
   const toast = useToast();
   const base = useAreaBase();
+
+  // Load the data from the server: GET /api/dropout/cases/{id}
   const { data, error, loading, reload } = useApi(`/dropout/cases/${id}`);
+  // Remembered while the page is open (changing one redraws it): note, busy, sent.
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(null);
   const [sent, setSent] = useState(null);
 
+  // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <SkeletonRows rows={6} />;
 
@@ -46,9 +53,11 @@ export default function CaseDetail() {
   const hh = c.household;
   const perMember = hh ? Number(hh.monthly_income) / Math.max(1, Number(hh.family_size || 1)) : null;
 
+
   // Shared by all buttons: busy state, request, message, reload.
   const run = async (key, fn, ok) => {
     setBusy(key);
+
     try {
       const res = await fn();
       if (ok) toast(ok);
@@ -78,6 +87,8 @@ export default function CaseDetail() {
           <span className="font-display text-2xl font-bold leading-none">{formatNumber(c.score)}</span>
           <span className="text-[10px] text-muted">{t('dropout:detail.outOf')}</span>
         </div>
+
+        {/* The part that shows "scored …". */}
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold">{c.student_name}</h1>
           <p className="text-xs text-muted">{[c.district, c.upazila, c.education_level].filter(Boolean).join(' · ') || c.student_email}</p>
@@ -86,6 +97,7 @@ export default function CaseDetail() {
         <span><LevelPill level={c.level} /></span>
       </Card>
 
+      {/* The part that shows "Why this score". */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-5">
           <Card className="p-5">
@@ -94,22 +106,33 @@ export default function CaseDetail() {
             <FactorChips factors={c.factors} className="mt-3" />
           </Card>
 
+          {/* Card "CGPA & attendance by term". */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('dropout:detail.trend')}</h2>
+
+            {/* Two versions: the first if `trend.length === 0`, otherwise the second. */}
             {trend.length === 0 ? <p className="mt-2 text-sm text-muted">{t('dropout:detail.noTrend')}</p> : (
               <div className="mt-4 flex h-44 items-end gap-3">
+                {/* One block for every item in `trend`. */}
                 {trend.map((r, i) => {
                   const scale = Number(r.grade_scale || 4) === 5 ? 5 : 4;
+
+                  // Compare with the term before. A clear drop makes the bar red.
                   const prev = trend.slice(0, i).reverse().find((x) => x.cgpa != null);
                   const prevScale = prev ? (Number(prev.grade_scale || 4) === 5 ? 5 : 4) : null;
                   const drop = r.cgpa != null && prev != null && prevScale === scale
                     && (Number(prev.cgpa) - Number(r.cgpa)) * (4 / scale) >= 0.15;
+
+                  // Turn the result into the height of the bar.
                   const barHeight = r.cgpa != null
                     ? Math.max(6, Math.min(110, Math.round((Number(r.cgpa) / scale) * 110)))
                     : 6;
                   const label = r.cgpa != null
                     ? (scale === 5 ? `${formatNumber(r.cgpa, 2)}/5` : formatNumber(r.cgpa, 2))
                     : '—';
+
+
+                  // What is shown on the screen.
                   return (
                     <div key={r.term} className="flex flex-1 flex-col items-center gap-1.5">
                       <span className={cx('text-xs font-semibold', drop && 'text-danger')}>{label}</span>
@@ -123,8 +146,10 @@ export default function CaseDetail() {
             )}
           </Card>
 
+          {/* Card "Household". */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('dropout:detail.household')}</h2>
+
             {hh ? (
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 <div><dt className="label-caps">{t('dropout:detail.income')}</dt><dd className="font-semibold">{formatTaka(hh.monthly_income)}</dd></div>
@@ -136,9 +161,12 @@ export default function CaseDetail() {
           </Card>
         </div>
 
+        {/* The part that shows "Follow-up". */}
         <div className="space-y-5">
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('dropout:detail.followUp')}</h2>
+
+            {/* The same button repeated for each item of the list below. */}
             <div className="mt-3 flex flex-wrap gap-2">
               {['open', 'monitoring', 'resolved'].map((s) => (
                 <Chip key={s} active={c.status === s}
@@ -147,6 +175,11 @@ export default function CaseDetail() {
                 </Chip>
               ))}
             </div>
+
+
+
+            {/* COPY ME (list): One list item for every item in `data.notes`. */}
+            {/* Also copy from this page: data. */}
             <ol className="mt-4 space-y-3">
               {data.notes.length === 0 && <li className="text-sm text-muted">{t('dropout:detail.noNotes')}</li>}
               {data.notes.map((n) => (
@@ -156,16 +189,25 @@ export default function CaseDetail() {
                 </li>
               ))}
             </ol>
+            {/* END OF COPY (list) */}
+
+
+
             <Textarea className="mt-3 min-h-[80px]" value={note} maxLength={2000} placeholder={t('dropout:detail.notePlaceholder')} onChange={(e) => setNote(e.target.value)} />
+
+            {/* Button "Add note": runs run(). */}
             <Button className="mt-2" size="sm" disabled={note.trim().length < 2} loading={busy === 'note'}
               onClick={async () => { const r = await run('note', () => api(`/dropout/cases/${id}/notes`, { method: 'POST', body: { body: note.trim() } }), t('dropout:detail.noteSaved')); if (r) setNote(''); }}>
               {t('dropout:detail.addNote')}
             </Button>
           </Card>
 
+          {/* Card "Programmes they can still apply to". */}
           <Card className="p-5">
             <h2 className="text-lg font-semibold">{t('dropout:detail.recommend')}</h2>
             <p className="mt-1 text-xs text-muted">{t('dropout:detail.recommendSub')}</p>
+
+            {/* One block for every item in `data.recommended_programs`. */}
             <div className="mt-3 space-y-2">
               {data.recommended_programs.length === 0 && <p className="text-sm text-muted">{t('dropout:detail.noPrograms')}</p>}
               {data.recommended_programs.map((p) => (
@@ -175,6 +217,8 @@ export default function CaseDetail() {
                 </div>
               ))}
             </div>
+
+            {/* Two versions: the first if `sent.notified`, otherwise the second. Only if `sent`. */}
             {sent && (sent.notified
               ? <Banner tone="good" icon="check" className="mt-3">{t('dropout:detail.sent')}</Banner>
               : <Banner tone="info" className="mt-3">{t('dropout:detail.alreadySent')}</Banner>)}

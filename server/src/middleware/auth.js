@@ -2,6 +2,9 @@ import { verifyAccessToken } from '../utils/tokens.js';
 
 
 
+
+
+
 // ============================================================================
 // IS THE USER LOGGED IN?
 // ============================================================================
@@ -9,6 +12,7 @@ import { verifyAccessToken } from '../utils/tokens.js';
 // It reads the access token from the request header. A valid token gives req.user (id, role, name).
 // A missing or wrong token gives 401.
 export function authJwt(req, _res, next) {
+  // The token comes in the header "Authorization: Bearer <token>".
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
 
@@ -21,12 +25,15 @@ export function authJwt(req, _res, next) {
   }
 
   try {
+    // The token is real: from here on every route can use req.user (id, role, name).
     const payload = verifyAccessToken(token);
+
     req.user = {
       id: Number(payload.sub),
       role: payload.role,
       name: payload.name,
     };
+
     next();
   } catch (err) {
     next({
@@ -36,6 +43,9 @@ export function authJwt(req, _res, next) {
     });
   }
 }
+
+
+
 
 
 

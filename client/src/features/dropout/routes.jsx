@@ -11,11 +11,17 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
 const RiskCases = lazy(() => import('./RiskCases.jsx'));
 const CaseDetail = lazy(() => import('./CaseDetail.jsx'));
+
+
+
 
 
 

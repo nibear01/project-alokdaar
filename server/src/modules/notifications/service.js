@@ -6,6 +6,9 @@ import { publishUnread } from '../../realtime/publish.js';
 
 
 
+
+
+
 // ============================================================================
 // HELPER
 // ============================================================================
@@ -21,6 +24,9 @@ function err(message, code, status = 400, details) {
 
 
 
+
+
+
 // ============================================================================
 // LIST AND MARK AS READ
 // ============================================================================
@@ -28,6 +34,7 @@ function err(message, code, status = 400, details) {
 export async function listMine(user, filters) {
   const rows = await repo.listForUser(user.id, filters);
   const total = rows.length ? Number(rows[0].total_count) : 0;
+
   return {
     items: rows.map(({ total_count, ...n }) => n),
     unread: await repo.unreadCount(user.id),
@@ -38,25 +45,40 @@ export async function listMine(user, filters) {
   };
 }
 
+
+
+
 export async function markRead(user, id) {
+  // Ask the database: mark read (repo.markRead, in repository.js).
   const row = await repo.markRead(user.id, id);
   if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
   publishUnread(user.id).catch(() => {});
   return { id: row.id, read_at: row.read_at, unread: await repo.unreadCount(user.id) };
 }
 
+
+
+
 export async function markUnread(user, id) {
   const row = await repo.markUnread(user.id, id);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!row) throw err('Notification not found', 'NOT_FOUND', 404);
   publishUnread(user.id).catch(() => {});
   return { id: row.id, read_at: null, unread: await repo.unreadCount(user.id) };
 }
+
+
+
 
 export async function markAllRead(user) {
   const marked = await repo.markAllRead(user.id);
   publishUnread(user.id).catch(() => {});
   return { marked, unread: 0 };
 }
+
+
+
 
 
 
@@ -67,11 +89,17 @@ export function getPreferences(user) {
   return repo.getPreferences(user.id);
 }
 
+
+
+
 export async function updatePreferences(user, data) {
   return { preferences: await repo.upsertPreferences(user.id, data) };
 }
 
 // ------------------------------------------------- STATUS shortcode (FR-M2-03)
+
+
+
 
 
 
@@ -81,10 +109,16 @@ export async function updatePreferences(user, data) {
 // ============================================================================
 const STATUS_RE = /^\s*status\s+(\d{1,12})\s*$/i;
 
+
+
+
 export function parseShortcode(text) {
   const m = String(text || '').match(STATUS_RE);
   return m ? Number(m[1]) : null;
 }
+
+
+
 
 // The text of the SMS answer for each status.
 const STATUS_TEXT = {
@@ -96,6 +130,9 @@ const STATUS_TEXT = {
   rejected: 'not selected this cycle',
   withdrawn: 'withdrawn',
 };
+
+
+
 
 /**
  * Inbound SMS webhook: "STATUS <application_id>" → reply with the current status.
@@ -116,13 +153,16 @@ export async function handleInboundSms({ from, text }) {
 
   const reply = `Alokdaar: application #${app.id} (${app.program_title}) is ${STATUS_TEXT[app.status] || app.status}.`;
   const result = await sms.send({ to: app.student_phone, body: reply });
+
   await query(
     `INSERT INTO notifications (user_id, application_id, kind, channel, title, body, status)
      VALUES ($1, $2, 'status_shortcode', 'sms', 'STATUS reply', $3, $4)`,
     [app.student_id, app.id, reply, result.sent ? 'sent' : result.failed ? 'failed' : 'skipped'],
   );
+
   return { ok: true, handled: true, replied: Boolean(result.sent || result.skipped) };
 }
+
 
 
 
@@ -130,13 +170,18 @@ export async function handleInboundSms({ from, text }) {
 /** Shared-secret guard for the public webhook (required in production; header/body only). */
 export function assertWebhookSecret(req) {
   const expected = process.env.SMS_WEBHOOK_SECRET;
+
   if (!expected) {
+    // Checks. The function stops here with an error if one fails: WEBHOOK_NOT_CONFIGURED.
     if (process.env.NODE_ENV === 'production') {
       throw err('SMS webhook secret is not configured', 'WEBHOOK_NOT_CONFIGURED', 503);
     }
     return; // dev: open
   }
+
   const got = req.get?.('x-webhook-secret') ?? req.headers?.['x-webhook-secret'] ?? req.body?.secret;
+
+  // Checks. The function stops here with an error if one fails: UNAUTHENTICATED.
   if (typeof got !== 'string' || !got) {
     throw err('Bad webhook secret', 'UNAUTHENTICATED', 401);
   }
@@ -146,6 +191,9 @@ export function assertWebhookSecret(req) {
     throw err('Bad webhook secret', 'UNAUTHENTICATED', 401);
   }
 }
+
+
+
 
 
 

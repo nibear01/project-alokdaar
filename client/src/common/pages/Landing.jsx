@@ -30,6 +30,9 @@ import {
 
 
 
+
+
+
 // ============================================================================
 // ANIMATIONS: APPEAR ON SCROLL, COUNT UP, RING
 // COPY ME: run something only when it becomes visible on the screen.
@@ -39,12 +42,18 @@ function useInView(threshold = 0.14) {
   const ref = useRef(null);
   const [shown, setShown] = useState(false);
 
+
+  // Runs when the page opens and when threshold changes. The returned function cleans up.
   useEffect(() => {
     const el = ref.current;
+
+    // Very old browser: show everything at once.
     if (!el || typeof IntersectionObserver === 'undefined') {
       setShown(true);
       return undefined;
     }
+
+    // The browser tells us when the element scrolls into view. Then we show it and stop watching.
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -54,6 +63,7 @@ function useInView(threshold = 0.14) {
       },
       { threshold },
     );
+
     obs.observe(el);
     return () => obs.disconnect();
   }, [threshold]);
@@ -61,8 +71,12 @@ function useInView(threshold = 0.14) {
   return [ref, shown];
 }
 
+
+
+
 function Reveal({ className, children }) {
   const [ref, shown] = useInView(0.12);
+
   return (
     <div ref={ref} className={cx('reveal', shown && 'is-visible', className)}>
       {children}
@@ -72,30 +86,41 @@ function Reveal({ className, children }) {
 
 
 
+
 // COPY ME: a number that counts up: <CountUp value={total} format={formatNumber} />.
 /** Smooth 650ms ease-out count-up for numeric headline stats (respects reduced motion). */
 function CountUp({ value, format }) {
   const target = Number(value || 0);
   const [current, setCurrent] = useState(target);
 
+
+  // Runs when the page opens and when target changes. The returned function cleans up.
   useEffect(() => {
     if (!Number.isFinite(target) || target <= 0) {
       setCurrent(target);
       return undefined;
     }
+
+    // The user switched animations off: show the final number at once.
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       setCurrent(target);
       return undefined;
     }
+
     let raf = 0;
     const duration = 680;
     const start = performance.now();
+
+
+    // Runs for every frame: p goes from 0 to 1, fast at first and slower at the end.
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3);
       setCurrent(Math.round(target * eased));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
+
+
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [target]);
@@ -103,16 +128,24 @@ function CountUp({ value, format }) {
   return format(current);
 }
 
+
+
+
 /** Circular SVG funding ring that sweeps smoothly from 0% when scrolled into view. */
 function Ring({ pct = 0, active = true }) {
   const r = 21;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, Number(pct || 0)));
   const shown = active ? clamped : 0;
+
+
+  // What is shown on the screen.
   return (
     <div className="relative inline-flex h-14 w-14 shrink-0 items-center justify-center">
+      {/* Drawing (SVG). */}
       <svg viewBox="0 0 52 52" className="h-14 w-14 -rotate-90" aria-hidden>
         <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="4.5" />
+
         <circle
           cx="26"
           cy="26"
@@ -135,25 +168,36 @@ function Ring({ pct = 0, active = true }) {
 
 
 
+
+
+
 // ============================================================================
 // NUMBERS UNDER THE MAIN TITLE
 // ============================================================================
 function HeroStats() {
   const { t } = useTranslation();
+
+  // Load the data from the server: GET /api/impact/public
   const { data, loading } = useApi('/impact/public', undefined, { cache: true });
   const s = data?.summary;
+
   const stats = [
     [s ? <CountUp value={s.students_supported} format={formatNumber} /> : '—', t('landing.studentsSupported')],
     [s ? <CountUp value={s.funds_committed} format={formatTakaShort} /> : '—', t('landing.disbursed')],
     [s ? <CountUp value={s.districts_reached} format={formatNumber} /> : '—', t('landing.districts')],
   ];
+
+
+  // What is shown on the screen.
   return (
     <div className="mt-8 border-t border-line pt-5">
+      {/* One block for every item in `stats`. */}
       <dl className="grid max-w-md grid-cols-3 gap-5 sm:gap-8">
         {stats.map(([value, label]) => (
           <div key={label}>
             <dt className="sr-only">{label}</dt>
             <dd className="whitespace-nowrap font-display text-2xl font-extrabold tabular-nums text-leaf sm:text-3xl">
+              {/* One of these is shown: still loading → the real content. */}
               {loading ? <Skeleton className="h-8 w-20" /> : value}
             </dd>
             <dd className="mt-0.5 text-xs text-muted">{label}</dd>
@@ -167,25 +211,37 @@ function HeroStats() {
 
 
 
+
+
+
 // ============================================================================
 // DONATION CARDS
 // ============================================================================
 const GENERAL_AMOUNTS = [500, 1000, 5000];
 
+
+
+
 // Turns an amount into a sentence such as "books for 2 students".
 function impactCopy(t, amount, monthly) {
   const effective = monthly ? amount * 6 : amount;
+
   if (effective >= 10000) {
     const count = Math.max(1, Math.floor(effective / 10000));
     return t('landing.impactSemester', { count, n: localDigits(count) });
   }
+
   if (effective >= 2500) {
     const count = Math.max(1, Math.floor(effective / 2500));
     return t('landing.impactStipend', { count, n: localDigits(count) });
   }
+
   const count = Math.max(1, Math.floor(effective / 500));
   return t('landing.impactBooks', { count, n: localDigits(count) });
 }
+
+
+
 
 function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
   const { t } = useTranslation();
@@ -202,10 +258,12 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
   return (
     <div ref={tiltRef} style={fadeDelay == null ? undefined : { animationDelay: `${fadeDelay}ms`, animationFillMode: 'backwards' }}
       className={cx('h-full will-change-transform', fadeDelay != null && 'handoff-in', featured ? 'lg:col-span-5' : 'lg:col-span-4')}>
+      {/* Card that shows "raised". */}
       <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
         <div className="relative overflow-hidden bg-forest px-5 pb-5 pt-24 text-white">
           <img src={photo.src} alt="" width={photo.w} height={photo.h} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#111913]/90 via-[#111913]/45 to-transparent" />
+
           <div className="relative flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -226,6 +284,7 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
                 )}
               </div>
               <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-white">
+                {/* Two versions: the first if `c.location_district`, otherwise the second. */}
                 {c.location_district ? `${c.location_district} · ` : ''}{displayName(c.provider_name)}
               </p>
             </div>
@@ -233,12 +292,14 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
           </div>
         </div>
 
+        {/* The part that shows "raised". */}
         <div className="flex flex-1 flex-col p-5">
           <div>
             <Link to={`/donate/${c.id}`} className="block text-lg font-semibold leading-snug text-forest hover:underline">{c.title}</Link>
             {c.description && (
               <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
             )}
+
             <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
               {Number(c.amount_per_student) > 0 && (
                 <span>{t('landing.perStudent', { amount: formatTaka(c.amount_per_student) })}</span>
@@ -250,6 +311,7 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
             </p>
           </div>
 
+          {/* Button "Donate" and the text around it. */}
           <div className="mt-auto border-t border-line pt-4">
             <ProgressBar value={visible ? pctVal : 0} label={t('landing.funded', { pct: localDigits(Math.round(pctVal)) })} />
             <div className="mt-2 flex items-baseline justify-between text-xs tabular-nums">
@@ -266,9 +328,13 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
   );
 }
 
+
+
+
 function CampaignStrip({ campaignsData, loading }) {
   const { t } = useTranslation();
   const [stripRef, visible] = useInView(0.15);
+  // Remembered while the page is open (changing one redraws it): generalAmount, monthly, spot.
   const [generalAmount, setGeneralAmount] = useState(1000);
   const [monthly, setMonthly] = useState(false);
   const [spot, setSpot] = useState({ x: 80, y: 20 });
@@ -276,8 +342,10 @@ function CampaignStrip({ campaignsData, loading }) {
   const sawSkeleton = useRef(loading); // cached campaigns appear at once, without a fade
   const generalRaised = Number(campaignsData?.general_fund?.raised || 0);
 
+
   const onSpotMove = (e) => {
     const box = e.currentTarget.getBoundingClientRect();
+
     setSpot({
       x: Math.round(((e.clientX - box.left) / box.width) * 100),
       y: Math.round(((e.clientY - box.top) / box.height) * 100),
@@ -299,6 +367,8 @@ function CampaignStrip({ campaignsData, loading }) {
           {t('landing.noCampaigns')}
         </Card>
       )}
+
+      {/* One block for every item in `items`. */}
       {items.map((c, i) => (
         <LandingCampaignCard key={c.id} c={c} photo={CARD_PHOTOS[i % CARD_PHOTOS.length]} featured={i === 0} visible={visible} fadeDelay={sawSkeleton.current ? i * 30 : null} />
       ))}
@@ -311,11 +381,14 @@ function CampaignStrip({ campaignsData, loading }) {
           backgroundImage: `radial-gradient(240px circle at ${spot.x}% ${spot.y}%, rgba(240,180,41,0.16), transparent 65%)`,
         }}
       >
+        {/* Block "General fund". */}
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">
               {t('landing.generalEyebrow')}
             </p>
+
+            {/* Tabs. */}
             <SegmentedControl
               dark
               mode="radio"
@@ -344,6 +417,7 @@ function CampaignStrip({ campaignsData, loading }) {
                 </span>
               )}
             </div>
+
             <input
               type="range"
               min={250}
@@ -360,10 +434,15 @@ function CampaignStrip({ campaignsData, loading }) {
           </div>
         </div>
 
+        {/* The part that shows "Give …/mo to general fund" / "Give … to general fund". */}
         <div className="relative mt-4">
           <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t('landing.generalFund')}>
+            {/* One button for every item in `GENERAL_AMOUNTS`. */}
             {GENERAL_AMOUNTS.map((a) => {
               const active = generalAmount === a;
+
+
+              // What is shown on the screen.
               return (
                 <button
                   key={a}
@@ -382,11 +461,14 @@ function CampaignStrip({ campaignsData, loading }) {
               );
             })}
           </div>
+
+          {/* Button "Give …/mo to general fund" / "Give … to general fund". */}
           <Button
             variant="amber"
             className="mt-3 w-full"
             to={`/donate/general/checkout?amount=${generalAmount}${monthly ? '&frequency=monthly' : ''}`}
           >
+            {/* Two versions: the first if `monthly`, otherwise the second. */}
             {monthly
               ? t('landing.giveGeneralMonthly', { amount: formatTaka(generalAmount) })
               : t('landing.giveGeneralAmount', { amount: formatTaka(generalAmount) })}
@@ -402,6 +484,9 @@ function CampaignStrip({ campaignsData, loading }) {
 
 
 
+
+
+
 // ============================================================================
 // PUBLIC LEDGER AND AWARD LETTER CHECK
 // ============================================================================
@@ -409,16 +494,22 @@ function CampaignStrip({ campaignsData, loading }) {
 function TrustHub() {
   const { t } = useTranslation();
   const [tab, setTab] = useState('ledger');
+
+  // Load the data from the server: GET /api/ledger/public
   const { data, loading } = useApi('/ledger/public', { limit: 4 }, { cache: true });
   const rows = data?.items || [];
 
   // Real server-backed integrity verification (UX-01: never fake green ticks!)
   const [verifyState, setVerifyState] = useState({ status: 'idle', checkedAt: null, records: 0 });
+
+
   // Asks the server to check the ledger. The green tick is shown only when the server says so.
   const runRealVerify = async () => {
     setVerifyState({ status: 'checking', checkedAt: null, records: 0 });
+
     try {
       const res = await api('/ledger/public/verify');
+
       if (res && typeof res.ok === 'boolean') {
         setVerifyState({
           status: res.ok ? 'passed' : 'failed',
@@ -433,6 +524,8 @@ function TrustHub() {
     }
   };
 
+
+  // Short names for the possible results, used in the screen below.
   const verifying = verifyState.status === 'checking';
   const verifiedDone = verifyState.status === 'passed';
   const verifyFailed = verifyState.status === 'failed';
@@ -445,6 +538,8 @@ function TrustHub() {
   const [awardResult, setAwardResult] = useState(null);
   const [awardErr, setAwardErr] = useState(null);
 
+
+  // Sends GET /api/verify/award/… to the server.
   const checkAward = async (e) => {
     e.preventDefault();
     const cleaned = awardCode.trim();
@@ -452,6 +547,7 @@ function TrustHub() {
     setAwardBusy(true);
     setAwardErr(null);
     setAwardResult(null);
+
     try {
       const res = await api(`/verify/award/${encodeURIComponent(cleaned)}`);
       setAwardResult({ code: cleaned, ...res });
@@ -461,6 +557,7 @@ function TrustHub() {
       setAwardBusy(false);
     }
   };
+
 
   const labelFor = (type) => {
     if (type === 'void') return t('landing.ledgerTypeVoid');
@@ -475,8 +572,10 @@ function TrustHub() {
   // ==========================================================================
   return (
     <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-5 backdrop-blur-sm sm:p-6">
+
       {/* Header tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+        {/* Tabs: the chosen one is kept in `tab`. */}
         <SegmentedControl
           dark
           mode="tabs"
@@ -489,6 +588,9 @@ function TrustHub() {
           ]}
         />
 
+        {/* Button "Checking hashes…" / "Chain verified" / "Integrity check failed — please contact support." /
+            "Verification unavailable right now — try again…" / "Verify chain": runs runRealVerify(). Only if `tab
+            === 'ledger' && rows.length > 0`. */}
         {tab === 'ledger' && rows.length > 0 && (
           <button
             type="button"
@@ -506,6 +608,9 @@ function TrustHub() {
             )}
           >
             <Icon name={verifiedDone ? 'check' : verifyFailed ? 'alert' : 'shield'} className="h-3.5 w-3.5" />
+
+            {/* Checked from top to bottom: `verifying` → `verifiedDone` → `verifyFailed` → `verifyUnavailable` →
+                otherwise the last one. */}
             {verifying
               ? t('landing.verifyingChain')
               : verifiedDone
@@ -519,8 +624,10 @@ function TrustHub() {
         )}
       </div>
 
+      {/* Two versions: the first if `tab === 'ledger'`, otherwise the second. */}
       {tab === 'ledger' ? (
         <div key="ledger" className="panel-in">
+          {/* Checked from top to bottom: `loading` → `rows.length === 0` → otherwise the last one. */}
           {loading ? (
             <div className="mt-4 space-y-3">
               {[0, 1, 2, 3].map((i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-white/5" />)}
@@ -529,9 +636,14 @@ function TrustHub() {
             <p className="py-10 text-center text-sm text-white/60">{t('landing.ledgerEmpty')}</p>
           ) : (
             <ul className="divide-y divide-white/10">
+              {/* One list item for every item in `rows`. */}
               {rows.map((r, idx) => {
+                // Rows before the current step are checked; the row at the current step is being checked.
                 const isRowVerified = verifyStep > idx;
                 const isRowChecking = verifyStep === idx;
+
+
+                // What is shown on the screen.
                 return (
                   <li
                     key={r.id}
@@ -543,6 +655,7 @@ function TrustHub() {
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-white">{r.program_title}</p>
+
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] text-white/55">
                         <span className="inline-flex items-center gap-1 font-mono text-sage">
                           {isRowVerified && <Icon name="check" className="h-3 w-3 text-sage" strokeWidth={2.5} />}
@@ -552,6 +665,7 @@ function TrustHub() {
                         {r.month && <span className="font-mono">{localDigits(r.month)}</span>}
                       </div>
                     </div>
+
                     <div className="shrink-0 text-right">
                       <p className="font-display text-sm font-semibold tabular-nums text-white">
                         {formatTaka(r.amount)}
@@ -573,6 +687,11 @@ function TrustHub() {
       ) : (
         <div key="award" className="panel-in pt-4">
           <p className="text-xs leading-relaxed text-white/70">{t('landing.awardHint')}</p>
+
+
+
+          {/* COPY ME (form): Form. Sending it runs checkAward(). */}
+          {/* Also copy from this page: checkAward, awardCode, setAwardCode, awardBusy. */}
           <form onSubmit={checkAward} className="mt-4 flex gap-2">
             <input
               type="text"
@@ -583,9 +702,11 @@ function TrustHub() {
               className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 font-mono text-xs text-white placeholder:text-white/45 outline-none focus:border-amber"
             />
             <Button type="submit" variant="amber" size="sm" loading={awardBusy} disabled={!awardCode.trim()}>
+              {/* Two versions: the first if `awardBusy`, otherwise the second. */}
               {awardBusy ? t('landing.awardChecking') : t('landing.awardCheck')}
             </Button>
           </form>
+          {/* END OF COPY (form) */}
 
           {awardErr && (
             <p className="mt-3 rounded-xl border border-danger/40 bg-danger/15 px-3.5 py-2.5 text-xs text-danger-soft">
@@ -595,6 +716,7 @@ function TrustHub() {
 
           {awardResult && (
             <div className="panel-in mt-4 rounded-xl border border-white/15 bg-white/[0.06] p-4 text-xs">
+              {/* Two versions: the first if `!awardResult.application_status`, otherwise the second. */}
               {!awardResult.application_status ? (
                 <p className="flex items-center gap-2 font-semibold text-amber">
                   <Icon name="x" className="h-4 w-4" />
@@ -602,6 +724,7 @@ function TrustHub() {
                 </p>
               ) : (
                 <>
+                  {/* The part that shows "Genuine active award" / "Award no longer active". */}
                   <p className={cx('flex items-center gap-2 font-semibold', awardResult.valid ? 'text-sage' : 'text-amber')}>
                     <Icon name={awardResult.valid ? 'shield' : 'alert'} className="h-4 w-4" />
                     {awardResult.valid ? t('landing.awardValid') : t('landing.awardInactive')}
@@ -613,6 +736,8 @@ function TrustHub() {
                       {formatTaka(awardResult.amount_paid)} / {formatTaka(awardResult.amount_per_student)}
                     </p>
                   </div>
+
+                  {/* The part that shows "Open full verification page". */}
                   <Link
                     to={`/verify/award/${encodeURIComponent(awardResult.code)}`}
                     className="mt-3 inline-flex items-center gap-1 font-semibold text-amber hover:underline"
@@ -632,6 +757,9 @@ function TrustHub() {
 
 
 
+
+
+
 // ============================================================================
 // EXAMPLE STORIES SLIDER
 // ============================================================================
@@ -642,6 +770,7 @@ const STORIES = [
   { id: 's4', quote: 'landing.story4Quote', author: 'landing.story4Author', meta: 'landing.story4Meta', initials: 'MH', roleKey: 'landing.storyRoleScholar', tone: 'bg-forest-2 text-sage-soft' },
   { id: 's5', quote: 'landing.story5Quote', author: 'landing.story5Author', meta: 'landing.story5Meta', initials: 'SR', roleKey: 'landing.storyRoleProvider', tone: 'bg-info text-white' },
 ];
+
 
 
 
@@ -656,6 +785,8 @@ function ScholarsVoiceSlider() {
   const go = (next) => setIndex(((next % total) + total) % total);
 
   const onTouchStart = (e) => { touchStartX.current = e.touches[0].clientX; };
+
+
   const onTouchEnd = (e) => {
     if (touchStartX.current == null) return;
     const dx = e.changedTouches[0].clientX - touchStartX.current;
@@ -678,10 +809,13 @@ function ScholarsVoiceSlider() {
         if (e.key === 'ArrowRight') go(index + 1);
       }}
     >
+      {/* Block "Stories from across Bangladesh". */}
       <div className="relative overflow-hidden rounded-3xl border border-sage/45 bg-sage-soft/55 p-6 sm:p-10">
+
         {/* Header row: eyebrow + title + example badge + prev/next controls */}
         <div className="relative mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
+            {/* The part that shows "Scholars' voice". */}
             <div className="flex flex-wrap items-center gap-2">
               <p className="eyebrow">{t('landing.storyEyebrow')}</p>
               <span className="rounded-full border border-forest/20 bg-surface/80 px-2.5 py-0.5 text-xs font-medium text-forest">
@@ -690,7 +824,9 @@ function ScholarsVoiceSlider() {
             </div>
             <h2 className="mt-1 text-2xl font-semibold text-forest sm:text-3xl">{t('landing.storyTitle')}</h2>
           </div>
+
           <div className="flex items-center gap-2">
+            {/* Button "Previous story": runs go(). */}
             <button
               type="button"
               onClick={() => go(index - 1)}
@@ -699,6 +835,8 @@ function ScholarsVoiceSlider() {
             >
               <Icon name="chevronLeft" className="h-4 w-4" />
             </button>
+
+            {/* Button "Next story": runs go(). */}
             <button
               type="button"
               onClick={() => go(index + 1)}
@@ -716,6 +854,7 @@ function ScholarsVoiceSlider() {
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
+          {/* One block for every item in `STORIES`. */}
           <div
             className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ transform: `translateX(-${index * 100}%)` }}
@@ -731,6 +870,7 @@ function ScholarsVoiceSlider() {
                   <blockquote className="max-w-3xl font-display text-lg font-medium leading-relaxed text-forest sm:text-2xl">
                     {t(story.quote)}
                   </blockquote>
+
                   <figcaption className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
                     <div className="flex items-center gap-3">
                       <span className={cx('inline-flex h-10 w-10 items-center justify-center rounded-full font-display text-xs font-bold', story.tone)}>
@@ -753,8 +893,12 @@ function ScholarsVoiceSlider() {
 
         {/* Pill indicators; slides only change when the visitor asks */}
         <div className="relative mt-6 flex items-center justify-center gap-2">
+          {/* One button for every item in `STORIES`. */}
           {STORIES.map((story, i) => {
             const active = i === index;
+
+
+            // What is shown on the screen.
             return (
               <button
                 key={story.id}
@@ -776,6 +920,9 @@ function ScholarsVoiceSlider() {
     </section>
   );
 }
+
+
+
 
 
 
@@ -803,14 +950,24 @@ const ROLE_STEPS = {
   ],
 };
 
+
+
+
 const STEP_COLOURS = ['bg-[#D5E7C9]', 'bg-[#FBDF97]', 'bg-[#F6CDBF]', 'bg-[#CBDCF3]'];
 const TRUST_ICONS = ['link', 'scan', 'users', 'eyeOff'];
+
+
+
+
 const STRIP_ITEMS = [
   ['map', 'landing.stripDistricts'],
   ['scan', 'landing.stripOcr'],
   ['link', 'landing.stripLedger'],
   ['shield', 'landing.stripGateways'],
 ];
+
+
+
 
 
 
@@ -831,6 +988,8 @@ function LanternOverlay() {
     try { return localStorage.getItem('alokdaar:lantern') === 'on'; } catch { return false; }
   });
   const rootRef = useRef(null);
+
+
   const toggleLantern = () => {
     setEnabled((v) => {
       const next = !v;
@@ -839,34 +998,46 @@ function LanternOverlay() {
     });
   };
 
+
+  // Runs when the page opens and when enabled changes. The returned function cleans up.
   useEffect(() => {
     if (!enabled) return undefined;
     const node = rootRef.current;
     if (!node) return undefined;
     let raf = 0;
+
+    // Start position of the light: the middle of the window.
     let nextX = window.innerWidth * 0.5;
     let nextY = window.innerHeight * 0.38;
 
+
+    // Hands the position to the CSS (--lx, --ly in index.css).
     const flush = () => {
       raf = 0;
       node.style.setProperty('--lx', `${nextX}px`);
       node.style.setProperty('--ly', `${nextY}px`);
     };
 
+
+    // The mouse moved: remember where, and redraw at most once per frame.
     const onMove = (e) => {
       nextX = e.clientX;
       nextY = e.clientY;
       if (!raf) raf = requestAnimationFrame(flush);
     };
 
+
     flush();
     window.addEventListener('pointermove', onMove, { passive: true });
+
     return () => {
       if (raf) cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onMove);
     };
   }, [enabled]);
 
+
+  // What is shown on the screen.
   return (
     <div ref={rootRef} className="no-print">
       {enabled && (
@@ -892,6 +1063,9 @@ function LanternOverlay() {
 
 
 
+
+
+
 // ============================================================================
 // THE LANDING PAGE
 // COPY ME: a new block on the landing page: write a component above and put it between two sections below.
@@ -899,6 +1073,8 @@ function LanternOverlay() {
 export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
   const [howRole, setHowRole] = useState('student');
+
+  // Load the data from the server: GET /api/campaigns
   const campaigns = useApi('/campaigns', { limit: 2 }, { cache: true });
   const trust = [1, 2, 3, 4];
   const activeSteps = ROLE_STEPS[howRole];
@@ -917,12 +1093,18 @@ export default function Landing({ extraSections = [] }) {
       {/* Hero — calm cream page, whole classroom photo beside the text */}
       <section className="hero-wash relative overflow-hidden text-forest">
         <KanthaLotus className="-right-32 bottom-[-9rem] h-[38rem] w-[38rem] text-leaf/25 lg:-top-28 lg:bottom-auto lg:left-[calc(50%-3rem)] lg:right-auto lg:h-[50rem] lg:w-[50rem]" />
+
+        {/* Block "Every deserving student,". */}
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-12 md:px-8 lg:grid-cols-2 lg:gap-14 lg:pb-14 lg:pt-14">
           <div>
+            {/* Title "Every deserving student,". */}
             <h1 className="text-[2.125rem] font-extrabold leading-[1.15] tracking-tight sm:text-[2.75rem] lg:text-[2.25rem] xl:text-[2.75rem]">
               {t('landing.headline1')}
+
+              {/* The part that shows "lit up by your support.". */}
               <span className="relative mt-1 block w-fit text-leaf">
                 {t('landing.headline2')}
+
                 {/* Hand-drawn underline */}
                 <svg
                   className="pointer-events-none absolute -bottom-3 left-0 h-2.5 w-full text-amber"
@@ -945,6 +1127,8 @@ export default function Landing({ extraSections = [] }) {
             <p className="mt-7 max-w-lg text-base leading-relaxed text-muted sm:text-[17px]">
               {t('landing.sub')}
             </p>
+
+            {/* Buttons: "Find a scholarship", "Donate now". */}
             <div className="mt-7 flex flex-wrap gap-3">
               <span ref={magFind.outerRef} className="inline-flex">
                 <span ref={magFind.innerRef} className="inline-flex will-change-transform">
@@ -953,6 +1137,8 @@ export default function Landing({ extraSections = [] }) {
                   </Button>
                 </span>
               </span>
+
+              {/* Button "Donate now". */}
               <span ref={magDonate.outerRef} className="inline-flex">
                 <span ref={magDonate.innerRef} className="inline-flex will-change-transform">
                   <Button size="lg" variant="amber" to="/donate">{t('landing.donateNow')}</Button>
@@ -967,6 +1153,7 @@ export default function Landing({ extraSections = [] }) {
 
       {/* Slim trust & partner cue strip */}
       <div className="border-y border-line bg-[#EFEADF]">
+        {/* One block for every item in `STRIP_ITEMS`. */}
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-8 gap-y-2.5 px-4 py-4 text-xs font-medium text-forest/80 md:justify-between md:px-8">
           {STRIP_ITEMS.map(([icon, key]) => (
             <span key={key} className="inline-flex items-center gap-2">
@@ -983,9 +1170,12 @@ export default function Landing({ extraSections = [] }) {
 
         {/* How Alokdaar works — role-switched 4-step journey with flowing dashed SVG path */}
         <Reveal>
+        {/* Block "How Alokdaar works". */}
         <section className="mx-auto max-w-6xl px-4 pt-16 md:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-3xl font-semibold text-forest sm:text-4xl">{t('landing.howTitle')}</h2>
+
+            {/* Tabs: the chosen one is kept in `howRole`. */}
             <SegmentedControl
               mode="tabs"
               value={howRole}
@@ -999,7 +1189,12 @@ export default function Landing({ extraSections = [] }) {
             />
           </div>
 
+
+
+          {/* COPY ME (list): One list item for every item in `activeSteps`. */}
+          {/* Also copy from this page: howRole, activeSteps. */}
           <ol key={howRole} className="relative mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+
             {/* Flowing animated dashed SVG journey line behind step icons on desktop */}
             <svg
               aria-hidden
@@ -1019,6 +1214,7 @@ export default function Landing({ extraSections = [] }) {
                 className="dash-flow"
               />
             </svg>
+
             {activeSteps.map(([icon, tone, titleKey, bodyKey], i) => (
               <li
                 key={titleKey}
@@ -1036,11 +1232,13 @@ export default function Landing({ extraSections = [] }) {
               </li>
             ))}
           </ol>
+          {/* END OF COPY (list) */}
         </section>
       </Reveal>
 
       {/* Active Campaigns + Interactive General Fund */}
       <Reveal>
+        {/* Block "Now we need your help". */}
         <section className="mx-auto max-w-6xl px-4 py-16 md:px-8">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -1066,17 +1264,22 @@ export default function Landing({ extraSections = [] }) {
 
       {/* Atmospheric dark Trust & transparency + tabbed live ledger / award verifier */}
       <section className="relative overflow-hidden bg-forest text-white">
+        {/* Block "Trust & transparency". */}
         <div className="relative mx-auto grid max-w-6xl items-start gap-12 px-4 py-16 md:px-8 lg:grid-cols-[1.05fr_1fr] lg:py-20">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber">
               {t('landing.trustEyebrow')}
             </p>
+
+            {/* Title "Trust & transparency". */}
             <h2 className="mt-2 text-3xl font-semibold text-white sm:text-4xl">
               {t('landing.trustTitle')}
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-white/70">
               {t('landing.trustSub')}
             </p>
+
+            {/* One block for every item in `trust`. */}
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {trust.map((n) => (
                 <div

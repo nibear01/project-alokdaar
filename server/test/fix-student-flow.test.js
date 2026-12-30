@@ -23,15 +23,22 @@ import { lockedMessage, normalizeRenewalInstallments, openForNewTerm } from '../
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..', '..');
 
+
+
+
 const repeatWords = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
 
 /* ── #57: Grades, Eligibility & Renewals dual-scale + 0 = no minimum ──── */
+
 
 
 
@@ -48,18 +55,24 @@ test('#57 gradeCriteriaError checks dual-scale renewal thresholds on mixed-level
     gradeCriteriaError({ renewal_min_cgpa: 3.2 }),
     /renewal GPA \(out of 5\)/i,
   );
+
   // Mixed-level explicit list with only renewal_min_gpa
   assert.match(
     gradeCriteriaError({ renewal_min_gpa: 4.0, education_levels: ['hsc', 'undergraduate'] }),
     /renewal CGPA \(out of 4\)/i,
   );
+
   // Both set (including 0 = no minimum) → valid
   assert.equal(gradeCriteriaError({ renewal_min_cgpa: 3.2, renewal_min_gpa: 0 }), null);
   assert.equal(gradeCriteriaError({ renewal_min_cgpa: 0, renewal_min_gpa: 4.0, education_levels: ['ssc', 'diploma'] }), null);
+
   // Single-group renewal thresholds remain valid
   assert.equal(gradeCriteriaError({ renewal_min_cgpa: 3.2, education_levels: ['undergraduate'] }), null);
   assert.equal(gradeCriteriaError({ renewal_min_gpa: 4.2, education_levels: ['hsc'] }), null);
 });
+
+
+
 
 test('#57 eligibility treats 0 ("no minimum") as no threshold even when cgpa is null', () => {
   // Both 0 → no grade check at all
@@ -74,6 +87,8 @@ test('#57 eligibility treats 0 ("no minimum") as no threshold even when cgpa is 
   assert.equal(hscNoRecord.checks.length, 0);
 
   const hscWithGpa = evaluate(mixed, [], { cgpa: 3.8, grade_scale: 5, education_level: 'hsc' });
+
+  // Check the result.
   assert.equal(hscWithGpa.eligible, true);
 
   // Tertiary student still faces min_cgpa 3.0
@@ -82,8 +97,13 @@ test('#57 eligibility treats 0 ("no minimum") as no threshold even when cgpa is 
   assert.equal(ugNoRecord.checks[0].criterion, 'min_cgpa');
 
   const ugPassing = evaluate(mixed, [], { cgpa: 3.2, grade_scale: 4, education_level: 'undergraduate' });
+
+  // Check the result.
   assert.equal(ugPassing.eligible, true);
 });
+
+
+
 
 test('#57 renewals treat 0 ("no minimum") as no threshold and do not hold missing grades', () => {
   // Explicit 0 renewal threshold overrides positive eligibility min_cgpa
@@ -92,6 +112,8 @@ test('#57 renewals treat 0 ("no minimum") as no threshold and do not hold missin
   assert.deepEqual(renewalThreshold({ min_cgpa: 0 }, 4), { threshold: null, source: null });
 
   const res = evaluateRenewal({ grade: null, scale: 4, criteria: { min_cgpa: 3.0, renewal_min_cgpa: 0 } });
+
+  // Check the result.
   assert.equal(res.threshold, null);
   assert.equal(res.below, false);
   assert.equal(res.status, 'pending');
@@ -103,6 +125,9 @@ test('#57 renewals treat 0 ("no minimum") as no threshold and do not hold missin
 });
 
 /* ── #50: Post-submit statement word-count & program_status checks ────── */
+
+
+
 
 test('#50 assertEditable enforces program_status === open and deadline timestamp', () => {
   const future = new Date(Date.now() + 86_400_000).toISOString();
@@ -120,6 +145,7 @@ test('#50 assertEditable enforces program_status === open and deadline timestamp
     () => assertEditable({ status: 'submitted', program_status: 'closed', deadline: future }),
     (e) => e.code === 'PROGRAM_CLOSED' && e.status === 409,
   );
+
   assert.throws(
     () => assertEditable({ status: 'under_review', program_status: 'paused', deadline: future }),
     (e) => e.code === 'PROGRAM_CLOSED' && e.status === 409,
@@ -138,6 +164,9 @@ test('#50 assertEditable enforces program_status === open and deadline timestamp
   );
 });
 
+
+
+
 test('#50 validateStatementWords enforces 50–500 words', () => {
   assert.equal(wordCount(repeatWords(50)), 50);
   assert.equal(validateStatementWords(repeatWords(50)), 50);
@@ -147,6 +176,7 @@ test('#50 validateStatementWords enforces 50–500 words', () => {
     () => validateStatementWords(repeatWords(49)),
     (e) => e.code === 'STATEMENT_TOO_SHORT' && e.status === 400,
   );
+
   assert.throws(
     () => validateStatementWords(repeatWords(501)),
     (e) => e.code === 'STATEMENT_TOO_LONG' && e.status === 400,
@@ -155,12 +185,17 @@ test('#50 validateStatementWords enforces 50–500 words', () => {
 
 /* ── #52 & #58: openPrograms district + deadline SQL filters ──────────── */
 
+
+
+
 test('#52 & #58 buildOpenProgramsQuery excludes expired programmes and matches multi-district & nationwide', () => {
   const base = buildOpenProgramsQuery(42, {});
   assert.match(base.sql, /p\.status = 'open'/);
   assert.match(base.sql, /\(p\.deadline IS NULL OR p\.deadline > now\(\)\)/);
 
   const byDistrict = buildOpenProgramsQuery(42, { district: 'Sylhet' });
+
+  // Check the result.
   assert.deepEqual(byDistrict.params, [42, 'Sylhet']);
   assert.match(byDistrict.sql, /p\.location_district/);
   assert.match(byDistrict.sql, /p\.criteria->'districts'/);
@@ -168,19 +203,27 @@ test('#52 & #58 buildOpenProgramsQuery excludes expired programmes and matches m
   assert.match(byDistrict.sql, /p\.location_district IS NULL/);
 
   const within = buildOpenProgramsQuery(42, { deadline_within_days: 30 });
+
+  // Check the result.
   assert.deepEqual(within.params, [42, 30]);
   assert.match(within.sql, /p\.deadline IS NOT NULL AND p\.deadline > now\(\) AND p\.deadline <= now\(\)/);
 });
 
 /* ── #54: withEligibility expired vs open days_left ───────────────────── */
 
+
+
+
 test('#54 withEligibility marks past-deadline programmes as expired with null days_left', () => {
   const now = Date.parse('2026-06-15T12:00:00Z');
+
   const expired = withEligibility(
     { id: 1, criteria: {}, required_docs: [], deadline: '2026-06-14T12:00:00Z' },
     {},
     now,
   );
+
+  // Check the result.
   assert.equal(expired.expired, true);
   assert.equal(expired.days_left, null);
 
@@ -189,6 +232,8 @@ test('#54 withEligibility marks past-deadline programmes as expired with null da
     {},
     now,
   );
+
+  // Check the result.
   assert.equal(closingSoon.expired, false);
   assert.equal(closingSoon.days_left, 3);
 
@@ -197,11 +242,16 @@ test('#54 withEligibility marks past-deadline programmes as expired with null da
     {},
     now,
   );
+
+  // Check the result.
   assert.equal(openNoDeadline.expired, false);
   assert.equal(openNoDeadline.days_left, null);
 });
 
 /* ── #59: records PG 23505 mapping & term validation ──────────────────── */
+
+
+
 
 test('#59 mapDuplicateTermError converts Postgres 23505 to 409 DUPLICATE_TERM', () => {
   const dup = mapDuplicateTermError(Object.assign(new Error('duplicate key'), { code: '23505' }), '2026-spring');
@@ -210,6 +260,8 @@ test('#59 mapDuplicateTermError converts Postgres 23505 to 409 DUPLICATE_TERM', 
   assert.match(dup.message, /Spring 2026/);
 
   const other = Object.assign(new Error('other'), { code: '22P02' });
+
+  // Check the result.
   assert.equal(mapDuplicateTermError(other, '2026-spring'), other);
 
   // Future terms remain rejected by termField
@@ -218,6 +270,9 @@ test('#59 mapDuplicateTermError converts Postgres 23505 to 409 DUPLICATE_TERM', 
 });
 
 /* ── #60: Post-hold installment normalization ─────────────────────────── */
+
+
+
 
 test('#60 normalizeRenewalInstallments flags next scheduled installment when renewal is on hold', () => {
   const row = {
@@ -231,7 +286,10 @@ test('#60 normalizeRenewalInstallments flags next scheduled installment when ren
       { id: 3, seq: 3, status: 'scheduled', on_hold: false, hold_reason: null },
     ],
   };
+
   const out = normalizeRenewalInstallments(row);
+
+  // Check the result.
   assert.equal(out.installments[0].on_hold, false);
   assert.equal(out.installments[1].on_hold, true);
   assert.equal(out.installments[2].on_hold, false);
@@ -243,13 +301,20 @@ test('#60 normalizeRenewalInstallments flags next scheduled installment when ren
 
 /* ── Structural regression assertions for server & client flows ───────── */
 
+
+
+
 test('#26, #28, #50, #53, #60 server routes/services enforce critical invariants', () => {
   const recordsSrc = fs.readFileSync(path.join(rootDir, 'server/src/modules/records/routes.js'), 'utf8');
   const putBlock = recordsSrc.slice(recordsSrc.indexOf("router.put('/academic/:id'"));
+
+  // Check the result.
   assert.match(putBlock, /openForNewTerm\(/, 'PUT /api/me/academic/:id must invoke openForNewTerm');
   assert.match(putBlock, /mapDuplicateTermError\(/, 'PUT /api/me/academic/:id must map PG 23505 to 409 DUPLICATE_TERM');
 
   const renewalsSrc = fs.readFileSync(path.join(rootDir, 'server/src/modules/renewals/service.js'), 'utf8');
+
+  // Check the result.
   assert.match(renewalsSrc, /application_status !== 'approved'/, 'decide() must require approved application');
   assert.match(renewalsSrc, /SCHOLARSHIP_TERMINATED/, 'decide() must reject already-terminated scholarships');
   assert.match(renewalsSrc, /status = 'on_hold' AND id <> \$2/, 'decide(renew) must keep holds when another renewal is on_hold');
@@ -257,15 +322,20 @@ test('#26, #28, #50, #53, #60 server routes/services enforce critical invariants
   assert.match(renewalsSrc, /AND NOT EXISTS \(SELECT 1 FROM renewals r WHERE r\.application_id = a\.id AND r\.status = 'terminated'\)/, 'listMine must exclude terminated scholarships');
 
   const discoverySrc = fs.readFileSync(path.join(rootDir, 'server/src/modules/discovery/service.js'), 'utf8');
+
+  // Check the result.
   assert.match(discoverySrc, /f\.eligible === 'false'/, 'search() must filter eligible=false');
   assert.match(discoverySrc, /findOwnForUpdate\(client, user\.id, id\)/, 'submit() and saveStatement() must lock application FOR UPDATE');
 
   const discoveryRepoSrc = fs.readFileSync(path.join(rootDir, 'server/src/modules/discovery/repository.js'), 'utf8');
+
+  // Check the result.
   assert.match(
     discoveryRepoSrc,
     /\(slot_start \+ make_interval\(mins => duration_minutes\)\) AS slot_end/,
     'findOwn() must compute slot_end from slot_start + duration_minutes (interviews has no slot_end column)',
   );
+
   assert.match(
     recordsSrc,
     /recomputeDropout\(null, \{ student_id: studentId \}\)/,
@@ -273,36 +343,52 @@ test('#26, #28, #50, #53, #60 server routes/services enforce critical invariants
   );
 });
 
+
+
+
 test('#27, #51, #53, #54, #55, #56, #58, #59, #75, #110 client fixes present in source', () => {
   const findSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/discovery/FindScholarships.jsx'), 'utf8');
   assert.match(findSrc, /limit: PAGE/, 'FindScholarships must paginate with page accumulation and fixed limit <= 50');
   assert.match(findSrc, /setParam\('search'/, 'FindScholarships search must not toggle off on repeat Enter');
 
   const wizardSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/discovery/ApplyWizard.jsx'), 'utf8');
+
+  // Check the result.
   assert.match(wizardSrc, /NEEDS_APPROVAL/, 'ApplyWizard must handle 409 NEEDS_APPROVAL gracefully');
   assert.match(wizardSrc, /numChanged\(/, 'ApplyWizard Step 1 must detect null -> 0 changes');
   assert.match(wizardSrc, /if \(!ok\) return;/, 'ApplyWizard Step 3 must not advance when persist fails');
   assert.doesNotMatch(wizardSrc, /hidden text-xs text-danger hover:underline sm:block/, 'Discard draft must be reachable on mobile');
 
   const appDetailSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/discovery/ApplicationDetail.jsx'), 'utf8');
+
+  // Check the result.
   assert.doesNotMatch(appDetailSrc, /useApi\('\/discovery\/applications', \{ limit: 100 \}\)/, 'ApplicationDetail must not rely on 100-app listing lookup');
   assert.match(appDetailSrc, /\/applications\/\$\{id\}\/installments/, 'ApplicationDetail must fetch real disbursement data when approved');
   assert.match(appDetailSrc, /new Date\(deadline\)\.getTime\(\) <= Date\.now\(\)/, 'ApplicationDetail must check deadline using exact timestamp');
 
   const bookmarksSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/discovery/Bookmarks.jsx'), 'utf8');
+
+  // Check the result.
   assert.match(bookmarksSrc, /isDraft \? `\/student\/apply\/\$\{p\.id\}`/, 'Draft bookmarks must link to /student/apply/:programId');
 
   const sharedSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/discovery/shared.jsx'), 'utf8');
   assert.match(sharedSrc, /\[program\.id, program\.bookmarked\]/, 'BookmarkButton must sync state on prop change');
 
   const renewalsUiSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/renewals/RenewalsQueue.jsx'), 'utf8');
+
+  // Check the result.
   assert.match(renewalsUiSrc, /_none/, 'RenewalsQueue must avoid 0 held installments released toast copy');
 });
 
 /* ── One renewal at a time; locked-result messages follow the decision ── */
 
+
+
+
 test('openForNewTerm refuses a newer term while an earlier renewal is undecided', async () => {
   const sqls = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const client = {
     query: async (sql) => {
       sqls.push(sql);
@@ -311,10 +397,13 @@ test('openForNewTerm refuses a newer term while an earlier renewal is undecided'
       return { rows: [] };
     },
   };
+
+  // Check the result.
   await assert.rejects(
     () => openForNewTerm(client, { student: { id: 3, name: 'S' }, record: { id: 9, term: '2026-summer', cgpa: 3.5, grade_scale: 4 } }),
     (e) => e.status === 409 && e.code === 'RENEWAL_PENDING' && /Spring 2026/.test(e.message) && /Summer 2026/.test(e.message),
   );
+
   assert.ok(!sqls.some((q) => q.includes('INSERT INTO renewals')), 'no renewal opened');
 
   // Back-filling an older term never opens renewals, so it is not blocked.
@@ -322,6 +411,9 @@ test('openForNewTerm refuses a newer term while an earlier renewal is undecided'
   const out = await openForNewTerm(older, { student: { id: 3 }, record: { id: 8, term: '2025-fall' } });
   assert.deepEqual(out.renewals, []);
 });
+
+
+
 
 test('lockedMessage describes the renewal outcome instead of always "submitted"', () => {
   const lock = (status) => ({ status, program_title: 'Merit Fund' });

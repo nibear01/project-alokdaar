@@ -9,6 +9,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPERS EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -24,10 +27,14 @@ function handle(fn) {
   };
 }
 
+
+
+
 // Checks the request data against a zod schema before the service sees it.
 // Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -35,14 +42,19 @@ function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   return result.data;
 }
+
+
+
 
 
 
 // ============================================================================
 // FORM RULES
 // ============================================================================
+// Must be sent: message. May be left out: history, locale.
 const chatSchema = z.object({
   message: z.string().trim().min(2).max(2000),
   history: z.array(z.object({
@@ -51,6 +63,10 @@ const chatSchema = z.object({
   })).max(20).optional().default([]),
   locale: z.enum(['en', 'bn']).optional().default('en'),
 });
+
+
+
+
 // z.string().url() also accepts javascript: and data: links, which would become
 // clickable links in the help-desk thread — only real web links are allowed.
 // Vault files are sent as { document_id }: their file links expire, so a saved link would die.
@@ -64,7 +80,9 @@ export const attachmentSchema = z.union([
 
 
 
+
 // COPY ME: a form with a category, a title and a message.
+// Must be sent: category, subject, body. May be left out: priority, application_id, chat_transcript, attachments.
 const createSchema = z.object({
   category: z.enum(['documents', 'payments', 'applications', 'account', 'other']),
   subject: z.string().trim().min(5).max(200),
@@ -78,12 +96,22 @@ const createSchema = z.object({
   attachments: z.array(attachmentSchema)
     .max(5).optional(),
 });
+
+
+
+
+// Must be sent: body. May be left out: internal, attachments.
 const replySchema = z.object({
   body: z.string().trim().min(1).max(5000),
   internal: z.boolean().optional().default(false),
   attachments: z.array(attachmentSchema)
     .max(5).optional().default([]),
 });
+
+
+
+
+// May be left out: status, page, limit.
 const mineSchema = z.object({
   status: z.enum(['open', 'in_progress', 'resolved', 'closed']).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -94,12 +122,18 @@ const inboxSchema = mineSchema.extend({
   priority: z.enum(['low', 'normal', 'high']).optional(),
   assignee: z.enum(['unassigned', 'me']).optional(),
 });
+// Must be sent: status.
 const statusSchema = z.object({ status: z.enum(['open', 'in_progress', 'resolved', 'closed']) });
+// May be left out: assignee_id.
 const assignSchema = z.object({ assignee_id: z.coerce.number().int().positive().optional() });
+// Must be sent: rating. May be left out: comment.
 const rateSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().max(1000).optional(),
 });
+
+
+
 
 
 
@@ -110,6 +144,9 @@ const rateSchema = z.object({
 router.post('/assistant/chat', authJwt, handle(async (req, res) => {
   res.json(await assistant.chat(req.user, validate(chatSchema, req.body)));
 }));
+
+
+
 
 /** GET /api/applications/:id/ai-summary — reviewer panel (FR-AI-04, H2-7) */
 router.get('/applications/:id/ai-summary', authJwt, requireRole('provider', 'admin'),
@@ -122,6 +159,9 @@ router.get('/applications/:id/ai-summary', authJwt, requireRole('provider', 'adm
 
 
 
+
+
+
 // ============================================================================
 // TICKETS
 // ============================================================================
@@ -130,10 +170,14 @@ router.get('/tickets', authJwt, requireRole('admin'), handle(async (req, res) =>
   res.json(await service.inbox(req.user, validate(inboxSchema, req.query)));
 }));
 
+
+
+
 /** GET /api/tickets/mine — my tickets by status (H2-3) */
 router.get('/tickets/mine', authJwt, handle(async (req, res) => {
   res.json(await service.listMine(req.user, validate(mineSchema, req.query)));
 }));
+
 
 
 
@@ -144,10 +188,16 @@ router.post('/tickets', authJwt, handle(async (req, res) => {
   res.status(201).json({ ticket });
 }));
 
+
+
+
 /** GET /api/tickets/:id — thread (owner sees no internal notes) */
 router.get('/tickets/:id', authJwt, handle(async (req, res) => {
   res.json(await service.getTicket(req.user, Number(req.params.id)));
 }));
+
+
+
 
 /** POST /api/tickets/:id/messages — reply or internal note (H2-4/H2-6) */
 router.post('/tickets/:id/messages', authJwt, handle(async (req, res) => {
@@ -155,17 +205,26 @@ router.post('/tickets/:id/messages', authJwt, handle(async (req, res) => {
     validate(replySchema, req.body)));
 }));
 
+
+
+
 /** POST /api/tickets/:id/status — admin lifecycle (resolve notifies + asks rating) */
 router.post('/tickets/:id/status', authJwt, requireRole('admin'), handle(async (req, res) => {
   res.json(await service.setStatus(req.user, Number(req.params.id),
     validate(statusSchema, req.body)));
 }));
 
+
+
+
 /** POST /api/tickets/:id/assign — to someone, or to me when body empty */
 router.post('/tickets/:id/assign', authJwt, requireRole('admin'), handle(async (req, res) => {
   res.json(await service.assign(req.user, Number(req.params.id),
     validate(assignSchema, req.body ?? {})));
 }));
+
+
+
 
 /** POST /api/tickets/:id/rate — satisfaction rating after resolve (H2-4) */
 router.post('/tickets/:id/rate', authJwt, handle(async (req, res) => {

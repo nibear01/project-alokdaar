@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 
 
 
+
+
+
 // ============================================================================
 // READ THE FILE NAMES FROM THE COMMAND LINE
 // ============================================================================
@@ -29,6 +32,9 @@ if (!adm2Path || !adm3Path || !adm0Path) {
   process.exit(1);
 }
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/geo');
+
+
+
 
 
 
@@ -46,6 +52,9 @@ const RENAME = {
 
 
 
+
+
+
 // ============================================================================
 // MAKE THE SHAPES SIMPLER (SMALLER FILES)
 // ============================================================================
@@ -53,15 +62,20 @@ function sqSegDist(p, a, b) {
   let [x, y] = a;
   let dx = b[0] - x;
   let dy = b[1] - y;
+
   if (dx || dy) {
     const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
     if (t > 1) [x, y] = b;
     else if (t > 0) { x += dx * t; y += dy * t; }
   }
+
   dx = p[0] - x;
   dy = p[1] - y;
   return dx * dx + dy * dy;
 }
+
+
+
 
 /** Douglas–Peucker on one ring (keeps first/last). */
 function simplify(ring, tol) {
@@ -70,23 +84,33 @@ function simplify(ring, tol) {
   keep[0] = 1;
   keep[ring.length - 1] = 1;
   const stack = [[0, ring.length - 1]];
+
   while (stack.length) {
     const [s, e] = stack.pop();
     let max = 0;
     let idx = 0;
+
     for (let i = s + 1; i < e; i += 1) {
       const d = sqSegDist(ring[i], ring[s], ring[e]);
       if (d > max) { max = d; idx = i; }
     }
+
     if (max > sq) {
       keep[idx] = 1;
       stack.push([s, idx], [idx, e]);
     }
   }
+
   return ring.filter((_, i) => keep[i]);
 }
 
+
+
+
 const round = (v) => Math.round(v * 1e4) / 1e4; // ~11 m
+
+
+
 
 function ringArea(ring) {
   let a = 0;
@@ -96,21 +120,31 @@ function ringArea(ring) {
   return Math.abs(a / 2);
 }
 
+
+
+
 /** Simplify a Polygon/MultiPolygon; drop slivers and tiny islands. */
 function simplifyGeometry(geom, tol, minArea) {
   const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
   const out = [];
+
   for (const poly of polys) {
     const rings = [];
+
     poly.forEach((ring, i) => {
       const s = simplify(ring, tol).map(([x, y]) => [round(x), round(y)]);
       if (s.length >= 4 && ringArea(s) >= (i === 0 ? minArea : minArea * 4)) rings.push(s);
     });
+
     if (rings.length) out.push(rings);
   }
+
   if (!out.length) return null;
   return out.length === 1 ? { type: 'Polygon', coordinates: out[0] } : { type: 'MultiPolygon', coordinates: out };
 }
+
+
+
 
 
 
@@ -119,17 +153,26 @@ function simplifyGeometry(geom, tol, minArea) {
 // ============================================================================
 function pointInRing([x, y], ring) {
   let inside = false;
+
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
     const [xi, yi] = ring[i];
     const [xj, yj] = ring[j];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
+
   return inside;
 }
+
+
+
+
 function pointInGeometry(pt, geom) {
   const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
   return polys.some((poly) => pointInRing(pt, poly[0]) && !poly.slice(1).some((h) => pointInRing(pt, h)));
 }
+
+
+
 
 
 
@@ -143,16 +186,21 @@ function centroid(geom) {
   let x = 0;
   let y = 0;
   let a = 0;
+
   for (let i = 0, j = outer.length - 1; i < outer.length; j = i, i += 1) {
     const f = outer[j][0] * outer[i][1] - outer[i][0] * outer[j][1];
     x += (outer[j][0] + outer[i][0]) * f;
     y += (outer[j][1] + outer[i][1]) * f;
     a += f * 3;
   }
+
   return [round(x / a), round(y / a)];
 }
 
 /* ── build ─────────────────────────────────────────────────────────── */
+
+
+
 
 
 
@@ -169,6 +217,10 @@ const districts = adm2.features.map((f) => {
 });
 
 const upazilas = [];
+
+
+
+
 for (const f of adm3.features) {
   const geometry = simplifyGeometry(f.geometry, 0.0025, 0.00001);
   if (!geometry) continue;
@@ -176,6 +228,7 @@ for (const f of adm3.features) {
   const parent = districts.find((d) => pointInGeometry(center, d.raw))
     || districts.find((d) => pointInGeometry(centroid(f.geometry), d.raw));
   if (!parent) { console.warn('no district for upazila', f.properties.shapeName); continue; }
+
   upazilas.push({
     type: 'Feature',
     properties: { name: f.properties.shapeName, district: parent.properties.name, center },
@@ -183,13 +236,24 @@ for (const f of adm3.features) {
   });
 }
 
+
+
+
 const attribution = 'geoBoundaries (Runfola et al. 2020) · BBS / OCHA ROAP · CC BY 3.0 IGO';
 fs.mkdirSync(outDir, { recursive: true });
+
+
+
+
 const write = (file, features) => {
   const json = JSON.stringify({ type: 'FeatureCollection', attribution, features: features.map(({ raw, ...f }) => f) });
   fs.writeFileSync(path.join(outDir, file), json);
   console.log(`${file}: ${features.length} features, ${(json.length / 1024).toFixed(0)} KB`);
 };
+
+
+
+
 write('bd-districts.json', districts);
 
 const adm0 = JSON.parse(fs.readFileSync(adm0Path, 'utf8'));
@@ -200,8 +264,15 @@ const centers = upazilas.map((u) => [u.properties.district, u.properties.name, .
 fs.writeFileSync(path.join(outDir, 'bd-upazila-centers.json'), JSON.stringify({ attribution, centers }));
 console.log(`bd-upazila-centers.json: ${centers.length} points`);
 
+
+
+
 // Upazila outlines: one file per district, loaded when the user drills into it.
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+
+
+
 fs.rmSync(path.join(outDir, 'upazilas'), { recursive: true, force: true });
 fs.mkdirSync(path.join(outDir, 'upazilas'), { recursive: true });
 let biggest = 0;

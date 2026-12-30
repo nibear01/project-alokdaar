@@ -40,6 +40,9 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_award_letter_on_approval ON applications;
+
+
+-- Trigger: the database runs the function by itself when rows change.
 CREATE TRIGGER trg_award_letter_on_approval
   AFTER INSERT OR UPDATE OF status ON applications
   FOR EACH ROW EXECUTE FUNCTION issue_award_letter_on_approval();

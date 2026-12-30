@@ -8,6 +8,9 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // ON/OFF SWITCH
 // COPY ME: a setting: <Switch checked={on} onChange={setOn} label="..." />.
@@ -18,11 +21,14 @@ export default function Switch({ checked, onChange, disabled, id, labelledBy, la
   const moved = useRef(false); // no squash on first paint
   if (checked !== initial.current) moved.current = true;
 
+
   const toggle = () => {
     if (disabled) return;
     onChange?.(!checked);
   };
 
+
+  // What is shown on the screen.
   return (
     <button
       id={id}

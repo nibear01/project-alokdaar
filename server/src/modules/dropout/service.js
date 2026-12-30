@@ -5,6 +5,9 @@ import { scoreStudent } from './scoring.js';
 
 
 
+
+
+
 // ============================================================================
 // HELPER
 // ============================================================================
@@ -20,27 +23,39 @@ function err(message, code, status = 400, details) {
 
 
 
+
+
+
 // ============================================================================
 // CALCULATE THE RISK
 // ============================================================================
 /** Re-score every student (or one) — provider/admin button + future cron hook. */
 export async function recompute(user, { student_id } = {}) {
   const providerId = user?.role === 'provider' ? user.id : null;
+
   if (providerId && student_id) {
+    // Checks. The function stops here with an error if one fails: FORBIDDEN.
     if (!(await repo.isProviderScholar(providerId, student_id))) {
       throw err('Student is not one of your scholars', 'FORBIDDEN', 403);
     }
   }
+
   const inputs = await repo.scoringInputs({ studentId: student_id, providerId });
   const summary = { scored: 0, high: 0, medium: 0, low: 0 };
+
+  // Do this for every row in `inputs`.
   for (const row of inputs) {
     const result = scoreStudent(row.academic, row.household);
     await repo.upsertCase(row.student_id, result);
     summary.scored += 1;
     summary[result.level] += 1;
   }
+
   return summary;
 }
+
+
+
 
 
 
@@ -54,6 +69,8 @@ export async function recompute(user, { student_id } = {}) {
  */
 async function loadCase(user, id) {
   const c = await repo.caseDetail(id);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!c) throw err('Case not found', 'NOT_FOUND', 404);
   if (user.role === 'provider' && !(await repo.isProviderScholar(user.id, c.student_id))) {
     throw err('Case not found', 'NOT_FOUND', 404);
@@ -61,13 +78,21 @@ async function loadCase(user, id) {
   return c;
 }
 
+
+
+
 export async function listCases(user, filters) {
   const providerId = user.role === 'provider' ? user.id : null;
+
+  // Do these at the same time, because waiting for one after the other is slower.
   const [rows, counts] = await Promise.all([
     repo.listCases({ ...filters, providerId }),
     repo.levelCounts(providerId),
   ]);
+
   const total = rows.length ? Number(rows[0].total_count) : 0;
+
+  // The answer that is sent back.
   return {
     items: rows.map(({ total_count, ...c }) => c),
     counts,
@@ -77,15 +102,22 @@ export async function listCases(user, filters) {
   };
 }
 
+
+
+
 /** Case detail: factors, trend, household, notes, programme recommendations. */
 export async function getCase(user, id) {
   const c = await loadCase(user, id);
+
   return {
     case: c,
     notes: await repo.notesFor(id),
     recommended_programs: await repo.recommendedPrograms(c.student_id),
   };
 }
+
+
+
 
 
 
@@ -97,12 +129,20 @@ export async function addNote(user, id, { body }) {
   return { note: await repo.addNote(id, user.id, body) };
 }
 
+
+
+
 export async function setStatus(user, id, { status }) {
   await loadCase(user, id);
   const row = await repo.setStatus(id, status);
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!row) throw err('Case not found', 'NOT_FOUND', 404);
   return { case: row };
 }
+
+
+
 
 
 
@@ -117,6 +157,7 @@ export async function recommend(user, id) {
 
   const client = await getClient();
   let result;
+
   try {
     result = await notify(client, {
       userId: c.student_id,
@@ -130,6 +171,7 @@ export async function recommend(user, id) {
   } finally {
     client.release();
   }
+
   // notify() skips a repeat inside 72 h — say so instead of claiming it was sent again.
   if (result?.deduped) return { notified: false, reason: 'already sent in the last 72 hours', programs };
   return { notified: true, programs };

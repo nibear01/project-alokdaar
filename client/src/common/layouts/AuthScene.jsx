@@ -17,6 +17,9 @@ import { useEffect, useState } from 'react';
 
 
 
+
+
+
 // ============================================================================
 // COLOURS AND LINE STYLE
 // ============================================================================
@@ -24,8 +27,14 @@ const INK = '#1F2A22';
 const LINE = { stroke: INK, strokeOpacity: 0.28, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' };
 const PAPER = '#FBF9F3';
 
+
+
+
 /** CSS custom properties for a moving part. */
 const vars = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`--${k}`, v]));
+
+
+
 
 
 
@@ -40,7 +49,13 @@ function Cloud({ x, y, s = 1, dur, delay }) {
   );
 }
 
+
+
+
 function Birds({ x, y, dur, delay }) {
+
+
+  // What is shown on the screen.
   return (
     <g className="scene-drift" transform={`translate(${x} ${y})`} style={vars({ y: `${y}px`, dur, delay })}>
       {[[0, 0], [26, 10], [50, -4]].map(([bx, by], i) => (
@@ -51,13 +66,20 @@ function Birds({ x, y, dur, delay }) {
   );
 }
 
+
+
+
 function Kite({ x, y }) {
+
+
+  // What is shown on the screen.
   return (
     <g transform={`translate(${x} ${y})`}>
       <g className="scene-kite">
         <path d="M0 -34 L24 0 L0 40 L-24 0 Z" {...LINE} fill="#FCEFD0" />
         <path d="M0 -34 V40 M-24 0 H24" {...LINE} />
         <path className="scene-tail" d="M0 40 q-10 18 2 30 q12 14 -2 30 q-12 14 2 28" {...LINE} />
+
         {/* string down to the ground */}
         <path d="M0 40 Q 40 260 -70 440" {...LINE} strokeOpacity={0.14} strokeDasharray="4 8" />
       </g>
@@ -67,10 +89,17 @@ function Kite({ x, y }) {
 
 
 
+
+
+
 // ============================================================================
 // GROUND: TREES, SCHOOL, FIELDS, RIVER
 // ============================================================================
+// Every function below draws one thing. x and y are its place, s is its size.
 function Tree({ x, y = 700, s = 1, delay = '0s' }) {
+
+
+  // What is shown on the screen.
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <g className="scene-sway" style={{ animationDelay: delay }}>
@@ -82,7 +111,13 @@ function Tree({ x, y = 700, s = 1, delay = '0s' }) {
   );
 }
 
+
+
+
 function Palm({ x, y = 700, s = 1, delay = '0s' }) {
+
+
+  // What is shown on the screen.
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <g className="scene-sway" style={{ animationDelay: delay }}>
@@ -93,16 +128,25 @@ function Palm({ x, y = 700, s = 1, delay = '0s' }) {
   );
 }
 
+
+
+
 function School({ x, y = 700 }) {
+
+
+  // What is shown on the screen.
   return (
     <g transform={`translate(${x} ${y})`}>
       <path d="M0 0 V-110 H220 V0" {...LINE} fill={PAPER} />
       <path d="M-14 -110 L110 -170 L234 -110 Z" {...LINE} fill="#FCEFD0" fillOpacity={0.8} />
       <circle cx="110" cy="-136" r="12" {...LINE} />
       <path d="M110 -136 v-7 M110 -136 h6" {...LINE} />
+
+      {/* The same block repeated for each item of this list. */}
       {[24, 72, 136, 184].map((wx) => <rect key={wx} x={wx} y="-86" width="22" height="26" rx="3" {...LINE} />)}
       <path d="M90 0 V-46 a20 20 0 0 1 40 0 V0" {...LINE} />
       <path d="M-30 0 H250" {...LINE} />
+
       {/* flag: green field, red disc */}
       <path d="M200 -126 V-250" {...LINE} strokeOpacity={0.45} />
       <g transform="translate(201 -250)">
@@ -115,8 +159,13 @@ function School({ x, y = 700 }) {
   );
 }
 
+
+
+
+// Rice plants: 3 rows, each a little shifted.
 function Paddy({ x, y, w }) {
   const rows = [];
+
   for (let r = 0; r < 3; r += 1) {
     for (let i = 0; i < w / 26; i += 1) {
       const px = x + i * 26 + (r % 2) * 13;
@@ -124,10 +173,17 @@ function Paddy({ x, y, w }) {
       rows.push(<path key={`${r}-${i}`} d={`M${px} ${py} q-4 -10 -2 -16 M${px} ${py} q4 -10 2 -16`} {...LINE} strokeOpacity={0.2} />);
     }
   }
+
   return <g>{rows}</g>;
 }
 
+
+
+
 function River() {
+
+
+  // What is shown on the screen.
   return (
     <g>
       <path d="M1040 900 C 1120 820 1250 790 1380 770 S 1560 740 1600 736 V900 Z" fill="#E3EEDB" fillOpacity={0.55} />
@@ -136,6 +192,7 @@ function River() {
         <path key={i} className="scene-water" style={{ animationDelay: `${-i * 0.7}s` }}
           d={`M${wx} ${wy} h${ww}`} {...LINE} strokeOpacity={0.22} strokeDasharray="14 12" />
       ))}
+
       {/* nouka: drifts along the river and bobs */}
       <g transform="translate(1330 805)">
         <g className="scene-boat">
@@ -152,6 +209,9 @@ function River() {
 
 
 
+
+
+
 // ============================================================================
 // MOVING THINGS: RICKSHAW, STUDENTS, SMALL DRAWINGS
 // ============================================================================
@@ -164,17 +224,23 @@ function Rickshaw() {
       </g>
     </g>
   );
+
+
+  // What is shown on the screen.
   return (
     // Rides to the right: back wheel + passenger seat under the hood, driver up front.
     <g className="scene-ride" transform="translate(520 864)" style={vars({ y: '864px', dur: '38s', delay: '-14s' })}>
       {wheel(0, 19)}
       {wheel(118, 15)}
+
       {/* passenger seat and painted hood */}
       <path d="M-24 -40 H28 M0 -19 V-40 M-22 -40 v-14 M28 -40 L84 -46" {...LINE} />
       <path d="M-30 -40 Q -30 -104 34 -88 L 30 -42 Z" {...LINE} fill="#F0B429" fillOpacity={0.55} />
       <path d="M-14 -50 q20 -34 40 -30" {...LINE} strokeOpacity={0.2} />
+
       {/* driver's frame, fork and handlebar */}
       <path d="M84 -46 L118 -15 M110 -60 L118 -15 M104 -62 h12" {...LINE} />
+
       {/* driver leaning into the pedals */}
       <circle cx="96" cy="-96" r="8" {...LINE} fill={PAPER} />
       <path d="M90 -88 L82 -50 M88 -78 L108 -62" {...LINE} />
@@ -184,7 +250,14 @@ function Rickshaw() {
   );
 }
 
+
+
+
+// A student on a bicycle. dir 1 rides to the right, -1 to the left.
 function Student({ x, y = 852, dir = 1, dur, delay, bag = '#A9C89A' }) {
+
+
+  // What is shown on the screen.
   return (
     <g className={dir > 0 ? 'scene-ride' : 'scene-ride-back'} transform={`translate(${x} ${y})`} style={vars({ y: `${y}px`, dur, delay })}>
       <g transform={`scale(${dir} 1)`}>
@@ -199,7 +272,11 @@ function Student({ x, y = 852, dir = 1, dur, delay, bag = '#A9C89A' }) {
   );
 }
 
+
+
+
 function Doodle({ x, y, kind, delay }) {
+  // The small floating drawings: choose one with kind="book".
   const shapes = {
     plane: <path d="M0 0 L40 -14 L20 14 L16 2 Z M16 2 L40 -14" {...LINE} fill={PAPER} />,
     book: <path d="M0 0 q14 -8 28 0 q14 -8 28 0 v-30 q-14 -8 -28 0 q-14 -8 -28 0 Z M28 0 v-30" {...LINE} fill={PAPER} />,
@@ -207,12 +284,16 @@ function Doodle({ x, y, kind, delay }) {
     pencil: <path d="M0 0 L36 -36 l8 8 L8 8 Z M0 0 l-4 12 l12 -4" {...LINE} fill={PAPER} />,
     taka: <g><circle cx="16" cy="-16" r="16" {...LINE} fill="#FCEFD0" /><text x="16" y="-10" textAnchor="middle" fontSize="18" fill={INK} fillOpacity={0.4}>৳</text></g>,
   };
+
   return (
     <g transform={`translate(${x} ${y})`}>
       <g className="scene-bob" style={{ animationDelay: delay }}>{shapes[kind]}</g>
     </g>
   );
 }
+
+
+
 
 
 
@@ -225,17 +306,27 @@ function Doodle({ x, y, kind, delay }) {
 function useNarrow() {
   const query = '(max-width: 640px)';
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+
+
+  // Runs once, when this appears on the screen. The returned function cleans up.
   useEffect(() => {
     const mq = window.matchMedia(query);
     const onChange = () => setNarrow(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
+
   return narrow;
 }
 
+
+
+
 export default function AuthScene() {
   const narrow = useNarrow();
+
+
+  // What is shown on the screen.
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1600 900"
       preserveAspectRatio={narrow ? 'xMinYMax slice' : 'xMidYMax slice'} aria-hidden="true" focusable="false">

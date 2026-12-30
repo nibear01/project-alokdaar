@@ -24,6 +24,9 @@ import { checkFile, uploadDocument, waitForOcr } from '../../features/vault/vaul
 
 
 
+
+
+
 // ============================================================================
 // FIELDS AND HELPERS
 // ============================================================================
@@ -31,12 +34,21 @@ const ID_KIND = 'birth_certificate'; // the vault slot that takes an NID or a bi
 const DETAIL_FIELDS = ['name', 'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number'];
 const STUDY_FIELDS = ['district', 'upazila', 'education_level', 'institution'];
 
+
+
+
 /** "NUSRAT JAHAN" → "Nusrat Jahan"; mixed-case and Bangla names are left alone. */
 const tidyName = (s) => (s && s === s.toUpperCase() && /[A-Z]/.test(s)
   ? s.toLowerCase().replace(/(^|[\s.'-])\p{L}/gu, (m) => m.toUpperCase())
   : s);
 
+
+
+
 export const skipKey = (userId) => `alokdaar:setup-later:${userId}`;
+
+
+
 
 /** Form values from what OCR read; only fields it actually found. */
 // Changes what the OCR found into form values and skips everything it could not read.
@@ -51,8 +63,12 @@ function fromOcr(f = {}) {
     district: f.district,
     upazila: f.upazila,
   };
+
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
 }
+
+
+
 
 
 
@@ -64,27 +80,34 @@ function StepId({ existing, onRead, onNext }) {
   const { t } = useTranslation();
   const input = useRef(null);
   const existingReady = Boolean(existing && existing.status !== 'processing');
+  // Remembered while the page is open (changing one redraws it): stage, error, notice, count.
   const [stage, setStage] = useState(existingReady ? 'done' : 'idle'); // idle | uploading | reading | done
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [count, setCount] = useState(existingReady ? Object.keys(fromOcr(existing.ocr_fields)).length : 0);
+
 
   const pick = async (file) => {
     setError(null);
     setNotice(null);
     const bad = checkFile(file);
     if (bad) { setError(t(bad)); return; }
+
+    // Try it; if the server refuses, show the message.
     try {
       setStage('uploading');
       const doc = await uploadDocument({ file, kind: ID_KIND, replace: Boolean(existing) || stage === 'done' });
       setStage('reading');
       let read = doc;
+
       try {
         read = await waitForOcr(doc.id, { tries: 40 });
       } catch (e) {
+        // Checks. The function stops here with an error if one fails: OCR_TIMEOUT.
         if (e.code !== 'OCR_TIMEOUT') throw e;
         setNotice(t('onboarding.id.slow'));
       }
+
       const values = fromOcr(read.ocr_fields);
       setCount(Object.keys(values).length);
       onRead(values);
@@ -94,6 +117,7 @@ function StepId({ existing, onRead, onNext }) {
       setStage(existingReady ? 'done' : 'idle');
     }
   };
+
 
   const busy = stage === 'uploading' || stage === 'reading';
 
@@ -110,6 +134,7 @@ function StepId({ existing, onRead, onNext }) {
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only"
         aria-label={t('onboarding.id.choose')} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
 
+      {/* Button "Choose a photo or PDF". Only if `stage !== 'done'`. */}
       {stage !== 'done' && (
         <button type="button" disabled={busy} onClick={() => input.current?.click()}
           className="mt-6 flex w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-line bg-cream/60 px-6 py-10 text-center transition-colors hover:border-leaf hover:bg-sage-soft/40 disabled:cursor-wait">
@@ -121,6 +146,7 @@ function StepId({ existing, onRead, onNext }) {
         </button>
       )}
 
+      {/* Button "Upload a different file" and the text around it. Only if `stage === 'done'`. */}
       {stage === 'done' && (
         <div className="mt-6 rounded-2xl border border-leaf/30 bg-sage-soft/50 p-5">
           <p className="flex items-start gap-2 text-sm font-medium">
@@ -133,11 +159,13 @@ function StepId({ existing, onRead, onNext }) {
         </div>
       )}
 
+      {/* Message box. Only if `notice`. */}
       {notice && <Banner tone="warn" icon="clock" className="mt-4" title={notice} />}
       {error && <Banner className="mt-4" title={error} />}
 
       <p className="mt-5 flex items-center gap-2 text-xs text-muted"><Icon name="lock" className="h-3.5 w-3.5" />{t('onboarding.id.private')}</p>
 
+      {/* Buttons: "I'll type my details instead", "Continue". */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onNext} disabled={busy} className="text-sm text-muted hover:text-forest hover:underline disabled:opacity-50">
           {t('onboarding.id.manual')}
@@ -150,6 +178,9 @@ function StepId({ existing, onRead, onNext }) {
 
 
 
+
+
+
 // ============================================================================
 // STEP 2: CHECK THE DETAILS
 // ============================================================================
@@ -157,6 +188,7 @@ function StepId({ existing, onRead, onNext }) {
 function StepDetails({ form, set, fromDoc, onBack, onNext }) {
   const { t } = useTranslation();
   const [errors, setErrors] = useState({});
+
 
   const next = (e) => {
     e.preventDefault();
@@ -168,6 +200,7 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
     if (!Object.keys(errs).length) onNext();
   };
 
+
   const label = (f, text) => (
     <span className="flex items-center gap-2">
       {text}
@@ -175,10 +208,14 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
     </span>
   );
 
+
+  // What is shown on the screen: card "Check your details".
   return (
     <Card as="form" onSubmit={next} className="p-6 md:p-8" noValidate>
       <h1 className="text-2xl font-semibold">{t('onboarding.details.heading')}</h1>
       <p className="mt-2 text-sm text-muted">{t('onboarding.details.body')}</p>
+
+      {/* The part that shows "National ID (NID)". */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Field className="sm:col-span-2" htmlFor="ob-name" label={label('name', t('profile.field.name'))} error={errors.name}>
           <Input id="ob-name" autoComplete="name" value={form.name || ''} onChange={set('name')} required />
@@ -187,6 +224,7 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
           <Input id="ob-dob" type="date" max={new Date().toISOString().slice(0, 10)} value={form.date_of_birth || ''} onChange={set('date_of_birth')} />
         </Field>
         <Field htmlFor="ob-kind" label={label('id_kind', t('onboarding.details.idKind'))}>
+          {/* Dropdown. */}
           <Select id="ob-kind" value={form.id_kind || ''} onChange={set('id_kind')}>
             <option value="">—</option>
             <option value="nid">{t('onboarding.details.nid')}</option>
@@ -204,6 +242,8 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
           <Input id="ob-mother" value={form.mother_name || ''} onChange={set('mother_name')} />
         </Field>
       </div>
+
+      {/* Buttons: "Back", "Continue". */}
       <div className="mt-8 flex justify-between gap-3">
         <Button variant="outline" onClick={onBack}><Icon name="chevronLeft" className="h-4 w-4" /> {t('onboarding.back')}</Button>
         <Button type="submit">{t('onboarding.next')} <Icon name="chevronRight" className="h-4 w-4" /></Button>
@@ -214,6 +254,9 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
 
 
 
+
+
+
 // ============================================================================
 // STEP 3: HOME AND SCHOOL
 // ============================================================================
@@ -221,6 +264,8 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
 function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
   const { t, i18n } = useTranslation();
   const [errors, setErrors] = useState({});
+
+
   const submit = (e) => {
     e.preventDefault();
     const errs = {};
@@ -229,14 +274,20 @@ function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
     setErrors(errs);
     if (!Object.keys(errs).length) onSubmit();
   };
+
+
   const tag = (f) => fromDoc[f] && fromDoc[f] === form[f]
     && <Pill tone="good" className="!px-2 !py-0 text-[10px]">{t('onboarding.details.fromDoc')}</Pill>;
 
+
+  // What is shown on the screen: card "Where you live and study".
   return (
     <Card as="form" onSubmit={submit} className="p-6 md:p-8" noValidate>
       <h1 className="text-2xl font-semibold">{t('onboarding.study.heading')}</h1>
       <p className="mt-2 text-sm text-muted">{t('onboarding.study.body')}</p>
       {failure && <Banner className="mt-4" title={failure} />}
+
+      {/* Fields: "Education level", "Institution". */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <Field htmlFor="ob-district" label={<span className="flex items-center gap-2">{t('profile.field.district')}{tag('district')}</span>} error={errors.district}>
           <Select id="ob-district" value={form.district || ''} onChange={set('district')}>
@@ -247,12 +298,16 @@ function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
         <Field htmlFor="ob-upazila" label={<span className="flex items-center gap-2">{t('profile.field.upazila')}{tag('upazila')}</span>}>
           <Input id="ob-upazila" value={form.upazila || ''} onChange={set('upazila')} />
         </Field>
+
+        {/* Field "Education level". */}
         <Field htmlFor="ob-level" label={t('profile.field.education_level')} error={errors.education_level}>
           <Select id="ob-level" value={form.education_level || ''} onChange={set('education_level')}>
             <option value="">—</option>
             {EDUCATION_LEVELS.map((l) => <option key={l} value={l}>{t(`discovery:level.${l}`)}</option>)}
           </Select>
         </Field>
+
+        {/* Field "Institution". */}
         <Field htmlFor="ob-inst" label={t('profile.field.institution')}>
           <Input id="ob-inst" autoComplete="organization" value={form.institution || ''} onChange={set('institution')} />
         </Field>
@@ -267,17 +322,24 @@ function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
 
 
 
+
+
+
 // ============================================================================
 // STEP 4: FINISHED
 // ============================================================================
 /* ── Step 4 · Done ────────────────────────────────────────────────────── */
 function StepDone({ name, approval }) {
   const { t } = useTranslation();
+
   const next = [
     ['chart', 'records', '/student/records'],
     ['folder', 'vault', '/student/vault'],
     ['search', 'find', '/student/scholarships'],
   ];
+
+
+  // What is shown on the screen: card "You're all set, …".
   return (
     <Card className="p-6 text-center md:p-10">
       <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sage-soft text-leaf">
@@ -285,7 +347,14 @@ function StepDone({ name, approval }) {
       </span>
       <h1 className="mt-5 text-2xl font-semibold">{t('onboarding.done.heading', { name: name.split(' ')[0] })}</h1>
       <p className="mt-2 text-sm text-muted">{t('onboarding.done.body')}</p>
+
+      {/* Message box: "You've already applied for a scholarship, so…". Only if `approval`. */}
       {approval && <Banner tone="info" icon="info" className="mt-4 text-left" title={t('onboarding.done.approval')} />}
+
+
+
+      {/* COPY ME (list): One list item for every item in `next`. */}
+      {/* Also copy from this page: next. */}
       <ul className="mx-auto mt-6 max-w-md space-y-2 text-left">
         {next.map(([icon, key, to]) => (
           <li key={key}>
@@ -297,10 +366,17 @@ function StepDone({ name, approval }) {
           </li>
         ))}
       </ul>
+      {/* END OF COPY (list) */}
+
+
+
       <Button className="mt-8" to="/student">{t('onboarding.done.go')}</Button>
     </Card>
   );
 }
+
+
+
 
 
 
@@ -312,6 +388,8 @@ export default function Onboarding() {
   const { t } = useTranslation();
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
+  // Remembered while the page is open (changing one redraws it): step, loadError, ready, existing, form, fromDoc,
+  // busy, failure, ….
   const [step, setStep] = useState(0);
   const [loadError, setLoadError] = useState(null);
   const [ready, setReady] = useState(false);
@@ -322,15 +400,20 @@ export default function Onboarding() {
   const [failure, setFailure] = useState(null);
   const [approval, setApproval] = useState(false);
 
+
+  // Sends GET /api/me/profile, GET /api/documents, GET /api/documents/{id} to the server.
   const load = async () => {
     setLoadError(null);
+
     try {
       const [{ profile }, { documents }] = await Promise.all([api('/me/profile'), api('/documents')]);
       if (profile.onboarded_at) { navigate('/student', { replace: true }); return; }
       const idDoc = documents.find((d) => d.kind === ID_KIND);
       let ocrValues = {};
+
       if (idDoc) {
         const { document } = await api(`/documents/${idDoc.id}`);
+
         // Always record an existing active ID document (including status === 'processing')
         // so re-uploading sends replace: true instead of failing with 409 DOCUMENT_EXISTS (#38).
         setExisting(document);
@@ -338,7 +421,9 @@ export default function Onboarding() {
           ocrValues = fromOcr(document.ocr_fields);
         }
       }
+
       const onFile = Object.fromEntries([...DETAIL_FIELDS, ...STUDY_FIELDS].map((f) => [f, profile[f] || '']));
+
       // What is already on file wins over OCR, except the name typed at sign-up.
       setForm({ ...onFile, ...Object.fromEntries(Object.entries(ocrValues).filter(([f]) => f === 'name' || !onFile[f])) });
       setFromDoc(ocrValues);
@@ -347,21 +432,31 @@ export default function Onboarding() {
       setLoadError(e);
     }
   };
+
+
+  // Runs once, when this appears on the screen.
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+
   const onRead = (values) => {
     setFromDoc(values);
     setForm((f) => ({ ...f, ...values }));
   };
+
+
   const later = () => {
     localStorage.setItem(skipKey(user.id), '1');
     navigate('/student', { replace: true });
   };
 
+
+  // Sends POST /api/me/onboarding to the server.
   const submit = async () => {
     setBusy(true);
     setFailure(null);
+
     try {
       const body = Object.fromEntries([...DETAIL_FIELDS, ...STUDY_FIELDS]
         .map((f) => [f, typeof form[f] === 'string' ? form[f].trim() : form[f]])
@@ -380,7 +475,10 @@ export default function Onboarding() {
     }
   };
 
+
   if (loadError) return <div className="mx-auto max-w-xl p-6"><ErrorState error={loadError} onRetry={load} /></div>;
+
+  // Still loading: show grey placeholders.
   if (!ready) return <FullPageSpinner />;
 
   const steps = ['id', 'details', 'study', 'done'];
@@ -392,6 +490,7 @@ export default function Onboarding() {
   // ==========================================================================
   return (
     <div className="min-h-screen bg-cream">
+      {/* Top part: "Set up your profile". */}
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3">
           <Link to="/" aria-label="Alokdaar"><Logo /></Link>
@@ -402,6 +501,11 @@ export default function Onboarding() {
             <button type="button" onClick={later} className="text-sm text-muted hover:text-forest hover:underline">{t('onboarding.skip')}</button>
           )}
         </div>
+
+
+
+        {/* COPY ME (list): One list item for every item in `steps`. */}
+        {/* Also copy from this page: steps, step. */}
         <ol className="mx-auto flex max-w-3xl gap-2 px-4 pb-3" aria-label={t('onboarding.title')}>
           {steps.map((s, i) => (
             <li key={s} className="flex flex-1 flex-col gap-1.5" aria-current={i === step ? 'step' : undefined}>
@@ -410,6 +514,7 @@ export default function Onboarding() {
             </li>
           ))}
         </ol>
+        {/* END OF COPY (list) */}
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8">

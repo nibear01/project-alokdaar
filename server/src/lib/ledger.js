@@ -9,6 +9,9 @@ import crypto from 'crypto';
 
 
 
+
+
+
 // ============================================================================
 // WHICH FIELDS ARE HASHED (DO NOT CHANGE THE ORDER)
 // ============================================================================
@@ -21,6 +24,9 @@ const FIELDS = [
   'entry_type', 'disbursement_id', 'installment_id', 'application_id',
   'program_id', 'amount', 'method', 'ref', 'paid_at', 'reason',
 ];
+
+
+
 
 
 
@@ -41,11 +47,15 @@ export function canonical(payload) {
     if (f === 'amount') return Number(v).toFixed(2);
     return String(v);
   });
+
   if (values.some((v) => v.includes('|'))) {
     return `v2:${JSON.stringify(values).replace(/\|/g, '\\u007c')}`;
   }
   return values.join('|');
 }
+
+
+
 
 // hash = SHA-256 of (previous hash + this entry). Because the previous hash is inside,
 // changing one old entry changes every hash after it. This is the "chain".
@@ -53,6 +63,9 @@ export function canonical(payload) {
 export function entryHash(prevHash, payload) {
   return crypto.createHash('sha256').update(`${prevHash}||${canonical(payload)}`).digest('hex');
 }
+
+
+
 
 
 
@@ -67,6 +80,7 @@ export function entryHash(prevHash, payload) {
 // broken_at is the id of that entry. Used by verify() in disbursements/service.js.
 export function verifyChain(entries) {
   let prev = GENESIS;
+
   for (const e of entries) {
     // Someone removed an entry, or changed the order.
     if (e.prev_hash !== prev) {
@@ -78,20 +92,26 @@ export function verifyChain(entries) {
     if (e.entry_type !== undefined && e.entry_type !== e.payload.entry_type) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'entry_type column mismatch' };
     }
+
     if (
       e.disbursement_id !== undefined
       && (e.disbursement_id === null || e.payload.disbursement_id == null || Number(e.disbursement_id) !== Number(e.payload.disbursement_id))
     ) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'disbursement_id column mismatch' };
     }
+
     // Someone changed the content of this entry.
     if (entryHash(e.prev_hash, e.payload) !== e.hash) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'payload hash mismatch' };
     }
     prev = e.hash;
   }
+
   return { ok: true, entries: entries.length };
 }
+
+
+
 
 
 
@@ -100,7 +120,14 @@ export function verifyChain(entries) {
 // ============================================================================
 // Bring both sides to the same form before comparing: money with 2 decimals, dates as milliseconds.
 const money = (v) => Number(v).toFixed(2);
+
+
+
+
 const instant = (v) => (v ? new Date(v).getTime() : null);
+
+
+
 
 /**
  * Compare each payment record with the LATEST ledger entry written for it.
@@ -116,20 +143,25 @@ const instant = (v) => (v ? new Date(v).getTime() : null);
 export function crossCheck(entries, disbursements) {
   // A later entry overwrites the earlier one, so only the latest entry of each payment is left.
   const latest = new Map();
+
   for (const e of entries) {
     const colId = e.disbursement_id !== undefined ? Number(e.disbursement_id) : Number(e.payload?.disbursement_id);
     if (Number.isFinite(colId)) latest.set(colId, e);
   }
 
   const issues = [];
+
+  // Do this for every d in `disbursements`.
   for (const d of disbursements) {
     const id = Number(d.id);
     const e = latest.get(id);
+
     // A payment without any ledger entry was put directly into the database.
     if (!e) {
       issues.push({ disbursement_id: id, problem: 'missing_from_ledger' });
       continue;
     }
+
     const p = e.payload || {};
     const isVoid = (e.entry_type ?? p.entry_type) === 'void';
     const fields = [];
@@ -148,5 +180,6 @@ export function crossCheck(entries, disbursements) {
       issues.push({ disbursement_id: id, problem: 'record_differs_from_ledger', fields, ledger_entry: Number(e.id) });
     }
   }
+
   return issues;
 }

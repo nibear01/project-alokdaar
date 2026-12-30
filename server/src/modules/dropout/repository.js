@@ -2,6 +2,9 @@ import { query } from '../../config/db.js';
 
 
 
+
+
+
 // ============================================================================
 // A PROVIDER ONLY SEES THEIR OWN STUDENTS
 // ============================================================================
@@ -12,23 +15,31 @@ const OWN_SCHOLAR = (studentCol, providerParam) => `EXISTS (
 
 
 
+
+
+
 // ============================================================================
 // READ THE DATA AND SAVE THE SCORE
 // ============================================================================
 /** Scoring inputs for every student with at least one academic record (optionally scoped). */
+// Database: reads latest_household, academic_records.
 export async function scoringInputs(arg = {}) {
   const { studentId, providerId } = typeof arg === 'object' && arg !== null ? arg : { studentId: arg };
   const where = [];
   const params = [];
+
   if (studentId) {
     params.push(studentId);
     where.push(`ar.student_id = $${params.length}`);
   }
+
   if (providerId) {
     params.push(providerId);
     where.push(OWN_SCHOLAR('ar.student_id', `$${params.length}`));
   }
+
   const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
   const { rows } = await query(
     `SELECT ar.student_id,
             jsonb_agg(jsonb_build_object('term', ar.term, 'cgpa', ar.cgpa, 'grade_scale', ar.grade_scale,
@@ -41,9 +52,14 @@ export async function scoringInputs(arg = {}) {
      GROUP BY ar.student_id`,
     params,
   );
+
   return rows;
 }
 
+
+
+
+// Database: adds rows to dropout_cases.
 export async function upsertCase(studentId, { score, level, factors }) {
   const { rows } = await query(
     `INSERT INTO dropout_cases (student_id, level, score, factors)
@@ -53,8 +69,12 @@ export async function upsertCase(studentId, { score, level, factors }) {
      RETURNING *`,
     [studentId, level, score, JSON.stringify(factors)],
   );
+
   return rows[0];
 }
+
+
+
 
 export async function isProviderScholar(providerId, studentId) {
   const { rows } = await query(`SELECT ${OWN_SCHOLAR('$2', '$1')} AS ok`, [providerId, studentId]);
@@ -63,18 +83,25 @@ export async function isProviderScholar(providerId, studentId) {
 
 
 
+
+
+
 // ============================================================================
 // LISTS AND DETAILS
 // ============================================================================
 /** Unfiltered risk counts by level, scoped to a provider's scholars when providerId is set. */
+// Database: reads dropout_cases.
 export async function levelCounts(providerId) {
   const params = [];
   const where = [];
+
   if (providerId) {
     params.push(providerId);
     where.push(OWN_SCHOLAR('c.student_id', `$${params.length}`));
   }
+
   const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
   const { rows } = await query(
     `SELECT
        count(*) FILTER (WHERE c.level = 'high')::int AS high,
@@ -84,12 +111,15 @@ export async function levelCounts(providerId) {
      ${filter}`,
     params,
   );
+
   return rows[0] || { high: 0, medium: 0, low: 0 };
 }
 
 
 
+
 // COPY ME: a list where every filter is optional: push the value and its condition together.
+// Database: reads dropout_cases, users, student_profiles.
 export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
   const params = [];
@@ -97,6 +127,7 @@ export async function listCases({ level, status, page, limit, providerId }) {
   if (level) { params.push(level); where.push(`c.level = $${params.length}::dropout_level`); }
   if (status) { params.push(status); where.push(`c.status = $${params.length}::dropout_case_status`); }
   params.push(limit, (page - 1) * limit);
+
   const { rows } = await query(
     `SELECT c.*, u.name AS student_name, sp.district,
             count(*) OVER() AS total_count
@@ -109,9 +140,14 @@ export async function listCases({ level, status, page, limit, providerId }) {
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
+
   return rows;
 }
 
+
+
+
+// Database: reads academic_records, latest_household, dropout_cases, users, student_profiles.
 export async function caseDetail(id) {
   const { rows } = await query(
     `SELECT c.*, u.name AS student_name, u.email AS student_email,
@@ -126,33 +162,46 @@ export async function caseDetail(id) {
      WHERE c.id = $1`,
     [id],
   );
+
   return rows[0] || null;
 }
+
+
+
 
 
 
 // ============================================================================
 // STATUS AND NOTES
 // ============================================================================
+// Database: changes dropout_cases.
 export async function setStatus(id, status) {
   const { rows } = await query(
     `UPDATE dropout_cases SET status = $2, updated_at = now() WHERE id = $1 RETURNING *`,
     [id, status],
   );
+
   return rows[0] || null;
 }
 
 
 
+
 // COPY ME: a notes / comments table.
+// Database: adds rows to dropout_notes.
 export async function addNote(caseId, authorId, body) {
   const { rows } = await query(
     `INSERT INTO dropout_notes (case_id, author_id, body) VALUES ($1, $2, $3) RETURNING *`,
     [caseId, authorId, body],
   );
+
   return rows[0];
 }
 
+
+
+
+// Database: reads dropout_notes, users.
 export async function notesFor(caseId) {
   const { rows } = await query(
     `SELECT n.id, n.body, n.created_at, u.name AS author_name, u.role AS author_role
@@ -160,8 +209,12 @@ export async function notesFor(caseId) {
      WHERE n.case_id = $1 ORDER BY n.created_at`,
     [caseId],
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -169,6 +222,7 @@ export async function notesFor(caseId) {
 // SUGGEST PROGRAMMES
 // ============================================================================
 /** Open programmes a struggling student could still apply to (§5.8 recommend). */
+// Database: reads programs, student_profiles, applications.
 export async function recommendedPrograms(studentId, limit = 5) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.amount_per_student, p.deadline, p.location_district
@@ -185,5 +239,6 @@ export async function recommendedPrograms(studentId, limit = 5) {
      LIMIT $2`,
     [studentId, limit],
   );
+
   return rows;
 }

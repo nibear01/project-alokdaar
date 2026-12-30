@@ -28,21 +28,35 @@ import { buildPdf, computeKpis } from '../src/modules/analytics/service.js';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
+
+
+
+
 const readRepoFile = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+
+
+
 
 async function captureQueries(fn, mockRows = []) {
   const calls = [];
   const orig = pool.query;
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   pool.query = async (text, params) => {
     calls.push({ text, params });
     const rows = typeof mockRows === 'function' ? mockRows(calls.length - 1, text, params) : mockRows;
     return { rows, rowCount: rows.length };
   };
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   try {
     const result = await fn();
     return { result, calls };
@@ -52,6 +66,7 @@ async function captureQueries(fn, mockRows = []) {
 }
 
 // ── #14: Impact CSV formula neutralization, UTF-8 BOM, Cache-Control: no-store ──
+
 
 
 
@@ -74,6 +89,9 @@ test('#14: impact csvCell neutralizes leading formula triggers while preserving 
   assert.equal(csvCell(null), '""');
 });
 
+
+
+
 test('#14: buildImpactCsv prepends UTF-8 BOM and neutralizes injected district names', () => {
   const csv = buildImpactCsv([
     {
@@ -86,10 +104,14 @@ test('#14: buildImpactCsv prepends UTF-8 BOM and neutralizes injected district n
       donations: 3,
     },
   ]);
+
   assert.ok(csv.startsWith('\uFEFF'), 'prepends UTF-8 BOM');
   assert.ok(csv.includes('"\'=CMD()","2","10000","5000","8000","1","3"'));
   assert.ok(csv.endsWith('\r\n'));
 });
+
+
+
 
 test('#14: GET /impact/summary?format=csv sets Cache-Control: no-store, BOM, and formula-safe body', async () => {
   const layer = impactRouter.stack.find((l) => l.route?.path === '/impact/summary');
@@ -98,10 +120,12 @@ test('#14: GET /impact/summary?format=csv sets Cache-Control: no-store, BOM, and
 
   const headers = {};
   let sentBody = null;
+
   const req = {
     user: { id: 1, role: 'admin' },
     query: { format: 'csv' },
   };
+
   const res = {
     setHeader(k, v) { headers[k.toLowerCase()] = v; },
     send(body) { sentBody = body; return this; },
@@ -121,12 +145,16 @@ test('#14: GET /impact/summary?format=csv sets Cache-Control: no-store, BOM, and
     }],
   );
 
+  // Check the result.
   assert.equal(headers['cache-control'], 'no-store');
   assert.equal(headers['content-type'], 'text/csv; charset=utf-8');
   assert.ok(headers['content-disposition'].includes('impact-by-district.csv'));
   assert.ok(sentBody.startsWith('\uFEFF'));
   assert.ok(sentBody.includes('"\'+1+1"'));
 });
+
+
+
 
 test('#121 (server defense): impact summarySchema rejects reversed date range', () => {
   assert.equal(
@@ -136,6 +164,7 @@ test('#121 (server defense): impact summarySchema rejects reversed date range', 
     }).success,
     false,
   );
+
   assert.equal(
     summarySchema.safeParse({
       from: '2026-12-01T00:00:00+06:00',
@@ -147,19 +176,27 @@ test('#121 (server defense): impact summarySchema rejects reversed date range', 
 
 // ── #94: Analytics PDF pagination & large-bucket barChart safety ─────────
 
+
+
+
 function countPdfPages(buf) {
   const text = buf.toString('latin1');
   const matches = text.match(/\/Type\s*\/Page\b/g);
   return matches ? matches.length : 0;
 }
 
+
+
+
 test('#94: buildPdf handles 157 weekly buckets cleanly without label-wrap page explosion', async () => {
   const series = [];
   const start = Date.parse('2024-01-01T00:00:00Z');
+
   for (let i = 0; i < 157; i += 1) {
     const period = new Date(start + i * 7 * 86_400_000).toISOString().slice(0, 10);
     series.push({ period, applications: (i % 7) + 1, approved: i % 3, rejected: i % 2, disbursed: (i % 5) * 1000, payouts: i % 5 });
   }
+
   const report = {
     generated_at: '2026-12-31T10:00:00.000Z',
     filters: { program_ids: [], districts: [], from: '2024-01-01', to: '2026-12-31', granularity: 'week' },
@@ -174,15 +211,22 @@ test('#94: buildPdf handles 157 weekly buckets cleanly without label-wrap page e
   };
 
   const pdf = await buildPdf(report, { title: '3-year weekly report', programLabel: 'All programmes', generatedLabel: 'now' });
+
+  // Check the result.
   assert.ok(Buffer.isBuffer(pdf));
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+
   // Previously 157 weekly buckets caused X-axis label wrapping and spilled onto extra pages.
   assert.equal(countPdfPages(pdf), 1, '157 weekly buckets with 1 row per table fits cleanly on 1 page');
 });
 
+
+
+
 test('#94: buildPdf paginates cleanly when filter block wraps across many lines', async () => {
   const districts = Array.from({ length: 64 }, (_, i) => `District-${i + 1}`);
   const programLabel = Array.from({ length: 50 }, (_, i) => `Scholarship Programme Long Name #${i + 1}`).join(', ');
+
   const report = {
     generated_at: '2026-12-12T10:00:00.000Z',
     filters: { program_ids: [1, 2], districts, from: '2026-06-01', to: '2026-12-12', granularity: 'month' },
@@ -200,12 +244,17 @@ test('#94: buildPdf paginates cleanly when filter block wraps across many lines'
   };
 
   const pdf = await buildPdf(report, { title: 'Long filters', programLabel, generatedLabel: 'now' });
+
+  // Check the result.
   assert.ok(Buffer.isBuffer(pdf));
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.ok(countPdfPages(pdf) >= 2, 'long filter block + 15 programmes paginates cleanly across pages');
 });
 
 // ── #98, #99, #118: Impact repository SQL correctness ────────────────────
+
+
+
 
 test('#98: publicSummary filters districts_reached to approved apps, non-draft programmes, and lower(NULLIF(btrim(...)))', async () => {
   const { calls } = await captureQueries(() => impactRepo.publicSummary(), [{}]);
@@ -215,10 +264,15 @@ test('#98: publicSummary filters districts_reached to approved apps, non-draft p
   assert.match(sql, /WHERE\s+a\.status\s*=\s*'approved'[\s\S]*p\.status\s*<>\s*'draft'[\s\S]*districts_reached/i);
 });
 
+
+
+
 test('#99: byDistrict excludes draft programmes, excludes non-active apps, trims location_district, and groups case-insensitively', async () => {
   const { calls } = await captureQueries(() => impactRepo.byDistrict({}));
   assert.equal(calls.length, 1);
   const sql = calls[0].text;
+
+  // Check the result.
   assert.match(sql, /p\.status\s*<>\s*'draft'/i);
   assert.match(sql, /NULLIF\(btrim\(p\.location_district\),\s*''\)/i);
   assert.match(sql, /a\.status\s+IN\s*\('approved','submitted','under_review','shortlisted','waitlisted'\)/i);
@@ -226,10 +280,15 @@ test('#99: byDistrict excludes draft programmes, excludes non-active apps, trims
   assert.match(sql, /CASE\s+WHEN\s+ds\.dkey\s*=\s*'unknown'\s+THEN\s+'Unknown'/i);
 });
 
+
+
+
 test('#99: districtDetail excludes draft programmes, excludes non-active apps, and matches district case-insensitively', async () => {
   const { calls } = await captureQueries(() => impactRepo.districtDetail("Cox's Bazar", {}));
   assert.equal(calls.length, 2);
   const [upazilaSql, progSql] = calls.map((c) => c.text);
+
+  // Check the result.
   assert.match(upazilaSql, /p\.status\s*<>\s*'draft'/i);
   assert.match(upazilaSql, /a\.status\s+IN\s*\('approved','submitted','under_review','shortlisted','waitlisted'\)/i);
   assert.match(upazilaSql, /lower\([\s\S]*\)\s*=\s*lower\(btrim\(\$5\)\)/i);
@@ -237,10 +296,15 @@ test('#99: districtDetail excludes draft programmes, excludes non-active apps, a
   assert.match(progSql, /p\.status\s*<>\s*'draft'/i);
 });
 
+
+
+
 test('#118: overview buckets weekly donations in Asia/Dhaka and excludes draft apps and draft programmes', async () => {
   const { calls } = await captureQueries(() => impactRepo.overview(null));
   assert.equal(calls.length, 3);
   const [funnelSql, weeklySql, progSql] = calls.map((c) => c.text);
+
+  // Check the result.
   assert.match(funnelSql, /p\.status\s*<>\s*'draft'/i);
   assert.match(funnelSql, /a\.status\s*<>\s*'draft'/i);
   assert.match(weeklySql, /date_trunc\('week',\s*d\.confirmed_at\s+AT\s+TIME\s+ZONE\s+'Asia\/Dhaka'\)::date/i);
@@ -249,6 +313,9 @@ test('#118: overview buckets weekly donations in Asia/Dhaka and excludes draft a
 });
 
 // ── #100: Analytics byProgram date-filtered touched & consistent utilization ──
+
+
+
 
 test('#100: analytics byProgram date-filters touched programmes and scopes disbursed_to_date to programme level', async () => {
   const scope = {
@@ -259,7 +326,10 @@ test('#100: analytics byProgram date-filters touched programmes and scopes disbu
     to: '2026-12-01',
     granularity: 'month',
   };
+
   const { calls } = await captureQueries(() => analyticsRepo.byProgram(scope));
+
+  // Check the result.
   assert.equal(calls.length, 1);
   const sql = calls[0].text;
   assert.doesNotMatch(sql, /touched\s+AS\s*\(\s*SELECT\s+DISTINCT\s+program_id\s+FROM\s+scoped\s*\)/i);
@@ -270,12 +340,18 @@ test('#100: analytics byProgram date-filters touched programmes and scopes disbu
 
 // ── #101: Server storedFilters enforces MAX_RANGE_DAYS ─────────────────────
 
+
+
+
 test('#101: storedFilters rejects saved report ranges longer than MAX_RANGE_DAYS', () => {
   assert.equal(MAX_RANGE_DAYS, 3 * 366);
+
   const tooLong = {
     name: 'Five years',
     filters: { preset: 'custom', from: '2020-01-01', to: '2025-01-01' },
   };
+
+  // Check the result.
   assert.equal(createReportSchema.safeParse(tooLong).success, false);
   assert.equal(updateReportSchema.safeParse({ filters: tooLong.filters }).success, false);
 
@@ -283,26 +359,37 @@ test('#101: storedFilters rejects saved report ranges longer than MAX_RANGE_DAYS
     name: 'Three years exact',
     filters: { preset: 'custom', from: '2023-01-01', to: '2026-01-02' }, // 1098 days === 3*366
   };
+
+  // Check the result.
   assert.equal(createReportSchema.safeParse(exactMax).success, true);
 
   const overByOne = {
     name: 'Three years + 1 day',
     filters: { preset: 'custom', from: '2023-01-01', to: '2026-01-03' }, // 1099 days > 3*366
   };
+
+  // Check the result.
   assert.equal(createReportSchema.safeParse(overByOne).success, false);
 
   const rolledOver = {
     name: 'Impossible Feb 31',
     filters: { preset: 'custom', from: '2026-02-31', to: '2026-03-10' },
   };
+
+  // Check the result.
   assert.equal(createReportSchema.safeParse(rolledOver).success, false);
 });
 
 // ── Client regression checks (#92, #93, #95, #96, #97, #101, #102, #115, #116, #117, #120, #121) ──
 
+
+
+
 test('#92, #93, #115: LeafletMap normalizes district names, isolates stacking context, puts hotspots below tooltips, and localizes digits', () => {
   const src = readRepoFile('client/src/features/impact/LeafletMap.jsx');
   const normMatch = src.match(/export const normName = ([^\n]+);/);
+
+  // Check the result.
   assert.ok(normMatch, 'normName is exported from LeafletMap');
   const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   assert.equal(normName("Cox's Bazar"), normName('Coxs Bazar'));
@@ -310,14 +397,20 @@ test('#92, #93, #115: LeafletMap normalizes district names, isolates stacking co
 
   assert.match(src, /isolate z-0/, '#93: outer shell container isolates Leaflet z-indexes');
   const hotspotZ = src.match(/createPane\('hotspots'\)\.style\.zIndex\s*=\s*(\d+)/);
+
+  // Check the result.
   assert.ok(hotspotZ && Number(hotspotZ[1]) < 650, '#115: hotspots pane zIndex sits below tooltipPane (650)');
   assert.match(src, /localDigits\(i \+ 1\)/, '#115: hotspot pin digits use localDigits');
 });
+
+
+
 
 test('#92, #96, #97, #116, #121: ImpactMap & DistrictPanel fixes verified', () => {
   const impactSrc = readRepoFile('client/src/features/impact/ImpactMap.jsx');
   const panelSrc = readRepoFile('client/src/features/impact/DistrictPanel.jsx');
 
+  // Check the result.
   assert.match(impactSrc, /import LeafletMap,\s*\{\s*normName,\s*upazilaKey\s*\}/, '#92: ImpactMap shares normName with LeafletMap');
   assert.match(impactSrc, /!Number\(r\.funds_disbursed\)/, '#96: empty check includes funds_disbursed');
   assert.match(impactSrc, /!Number\(r\.funds_committed\)/, '#96: empty check includes funds_committed');
@@ -330,10 +423,16 @@ test('#92, #96, #97, #116, #121: ImpactMap & DistrictPanel fixes verified', () =
   assert.match(impactSrc, /disabled=\{badRange\}/, '#121: disables Export CSV button when badRange');
 });
 
+
+
+
 test('#117: LandingImpact routes Open full map based on user role', () => {
   const src = readRepoFile('client/src/features/impact/LandingImpact.jsx');
   assert.match(src, /user\?\.role === 'admin' \? '\/admin\/impact' : '\/provider\/impact'/);
 });
+
+
+
 
 test('#95, #101, #102, #120: Analytics.jsx & charts.jsx client logic', () => {
   const analyticsSrc = readRepoFile('client/src/features/analytics/Analytics.jsx');
@@ -361,6 +460,7 @@ test('#95, #101, #102, #120: Analytics.jsx & charts.jsx client logic', () => {
     .slice(analyticsSrc.indexOf('export const MAX_RANGE_DAYS'), analyticsSrc.indexOf('/** URL search params'))
     .replace(/export\s+/g, '')
     .replace(/const formatIsoDate[^\n]+\n/, '');
+
   const helpers = new Function(`${helperBlock}; return { shiftDate, presetRange, isRealDate, rangeProblem };`)();
 
   // #120: month-end clamping (no rollover into March)
@@ -383,10 +483,14 @@ test('#95, #101, #102, #120: Analytics.jsx & charts.jsx client logic', () => {
 
 // ── Interactive landing district explorer: TTL cache + coalescing ────────
 
+
+
+
 test('loadPublicImpact caches responses within TTL, coalesces concurrent callers, and never caches errors', async () => {
   clearPublicImpactCache();
   let clock = 1_000_000;
   let calls = 0;
+
 
   // 1. Concurrent cold requests coalesce into a single DB loader invocation.
   const loader = async () => {
@@ -394,11 +498,15 @@ test('loadPublicImpact caches responses within TTL, coalesces concurrent callers
     await new Promise((r) => setTimeout(r, 15));
     return { summary: { students_supported: 10 }, open_programs: [{ id: calls }] };
   };
+
+
   const [a, b, c] = await Promise.all([
     loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
     loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
     loadPublicImpact({ loader, ttlMs: 60_000, now: () => clock }),
   ]);
+
+  // Check the result.
   assert.equal(calls, 1, '3 concurrent callers share 1 DB load');
   assert.deepEqual(a, b);
   assert.deepEqual(b, c);
@@ -418,15 +526,23 @@ test('loadPublicImpact caches responses within TTL, coalesces concurrent callers
   // 4. Errors are never cached.
   clearPublicImpactCache();
   let failCalls = 0;
+
+
   const failing = async () => {
     failCalls += 1;
     throw new Error('db down');
   };
+
+
+  // Check the result.
   await assert.rejects(() => loadPublicImpact({ loader: failing, ttlMs: 60_000, now: () => clock }), /db down/);
   await assert.rejects(() => loadPublicImpact({ loader: failing, ttlMs: 60_000, now: () => clock }), /db down/);
   assert.equal(failCalls, 2);
   clearPublicImpactCache();
 });
+
+
+
 
 test('publicOpenPrograms queries only open, non-expired public programme fields', async () => {
   const { calls } = await captureQueries(() => impactRepo.publicOpenPrograms(), []);

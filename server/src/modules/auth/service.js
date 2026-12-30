@@ -13,6 +13,9 @@ import { sendOtpEmail } from '../../services/email.js';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS AND SMALL HELPERS
 // ============================================================================
@@ -24,9 +27,13 @@ export const REFRESH_GRACE_MS = 15 * 1000;
 
 const COOKIE_NAME = 'refreshToken';
 
+
+
+
 // httpOnly means JavaScript in the browser cannot read the cookie, so a script cannot steal it.
 function cookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
+
   return {
     httpOnly: true,
     secure: isProd,
@@ -37,12 +44,18 @@ function cookieOptions() {
   };
 }
 
+
+
+
 // Removes the password hash and code before the user is sent to the browser.
 function publicUser(u) {
   if (!u) return null;
   const { password_hash, otp_hash, otp_expires_at, otp_attempts, ...rest } = u;
   return rest;
 }
+
+
+
 
 // Compares in constant time, so the time taken does not tell an attacker how much was right.
 function hashesEqual(a, b) {
@@ -53,6 +66,9 @@ function hashesEqual(a, b) {
   return timingSafeEqual(bufA, bufB);
 }
 
+
+
+
 function tokenExpiresAt(rawJwt) {
   try {
     const decoded = jwt.decode(rawJwt);
@@ -62,8 +78,12 @@ function tokenExpiresAt(rawJwt) {
   } catch {
     /* fallback below */
   }
+
   return new Date(Date.now() + REFRESH_TTL_FALLBACK_MS);
 }
+
+
+
 
 // Makes the access token and the refresh token and saves the session.
 async function issueTokens(user, meta, repo = defaultRepo) {
@@ -71,6 +91,7 @@ async function issueTokens(user, meta, repo = defaultRepo) {
   // Pick the session id first so the JWT can reference it.
   const sessionId = randomUUID();
   const refreshToken = signRefreshToken(user.id, sessionId);
+
   await repo.createSession({
     id: sessionId,
     userId: user.id,
@@ -80,6 +101,7 @@ async function issueTokens(user, meta, repo = defaultRepo) {
     expiresAt: tokenExpiresAt(refreshToken),
   });
 
+  // The answer that is sent back.
   return {
     accessToken: signAccessToken(user),
     refreshToken,
@@ -92,6 +114,9 @@ async function issueTokens(user, meta, repo = defaultRepo) {
 
 
 
+
+
+
 // ============================================================================
 // REGISTER
 // ============================================================================
@@ -99,6 +124,7 @@ export async function register(input, meta, repo = defaultRepo) {
   // Pre-check: friendly error + avoids a wasted insert on the common path.
   // DB unique constraint still guards the race.
   const existing = await repo.findUserByEmail(input.email);
+
   if (existing?.email_verified) {
     const err = new Error('Email already registered');
     err.status = 409;
@@ -107,6 +133,7 @@ export async function register(input, meta, repo = defaultRepo) {
   }
 
   const passwordHash = await hashPassword(input.password);
+
   const details = {
     name: input.name,
     email: input.email,
@@ -115,11 +142,13 @@ export async function register(input, meta, repo = defaultRepo) {
     phone: input.phone,
     locale: input.locale,
   };
+
   // Unfinished signup (code never entered): start it again with these details
   // instead of locking the address forever.
   const user = existing
     ? await repo.replaceUnverifiedUser(existing.id, details)
     : await repo.insertUser(details);
+
   if (!user) {
     const err = new Error('Email already registered');
     err.status = 409;
@@ -132,6 +161,9 @@ export async function register(input, meta, repo = defaultRepo) {
 }
 
 // --- OTP ---
+
+
+
 
 
 
@@ -149,10 +181,15 @@ async function issueOtp(user, _meta, repo = defaultRepo) {
     name: user.name,
     otp,
   });
+
   return result;
 }
 
+
+
+
 export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
+  // Ask the database: with transaction (repo.withTransaction, in repository.js).
   const outcome = await repo.withTransaction(async (tx) => {
     const user = await repo.findUserByEmailForUpdate(email, tx);
 
@@ -166,6 +203,7 @@ export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
     }
 
     if (new Date(user.otp_expires_at) < new Date()) {
+      // Ask the database: clear otp (repo.clearOtp, in repository.js).
       await repo.clearOtp(user.id, tx);
       const err = new Error('OTP expired — request a new code');
       err.status = 400;
@@ -185,10 +223,13 @@ export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
     // from re-registering an unverified email with their own password/role and
     // having the victim verify the attacker's account.
     const passwordOk = Boolean(password && user.password_hash && (await verifyPassword(password, user.password_hash)));
+
     if (!passwordOk || !hashesEqual(hashOtp(otp), user.otp_hash)) {
       const attempts = await repo.incrementOtpAttempts(user.id, MAX_OTP_ATTEMPTS, tx);
+
       if (attempts == null || attempts >= MAX_OTP_ATTEMPTS) {
         await repo.clearOtp(user.id, tx);
+
         if (attempts == null) {
           const err = new Error('Too many incorrect attempts — request a new code');
           err.status = 429;
@@ -196,6 +237,7 @@ export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
           return { error: err };
         }
       }
+
       const remaining = Math.max(MAX_OTP_ATTEMPTS - attempts, 0);
       const err = new Error(
         remaining > 0 ? `Incorrect code — ${remaining} attempt(s) left` : 'Too many incorrect attempts',
@@ -206,17 +248,23 @@ export async function verifyOtp({ email, otp, password }, repo = defaultRepo) {
       return { error: err };
     }
 
+    // Ask the database: clear otp and mark verified (repo.clearOtpAndMarkVerified, in repository.js).
     await repo.clearOtpAndMarkVerified(user.id, tx);
     const refreshed = await repo.findUserById(user.id, tx);
     return { result: { user: publicUser(refreshed), alreadyVerified: false } };
   });
 
+  // Check first: stop with an error if this is wrong.
   if (outcome.error) throw outcome.error;
   return outcome.result;
 }
 
+
+
+
 export async function resendOtp({ email }, meta, repo = defaultRepo) {
   const user = await repo.findUserByEmail(email);
+
   // Always return the same response whether the email is unknown or already verified (no enumeration).
   if (!user || user.email_verified) return { sent: true };
 
@@ -228,15 +276,22 @@ export async function resendOtp({ email }, meta, repo = defaultRepo) {
 
 
 
+
+
+
 // ============================================================================
 // FORGOT AND RESET PASSWORD
 // ============================================================================
 export async function forgotPassword({ email }, meta, repo = defaultRepo) {
   const user = await repo.findUserByEmail(email);
+
   // Same answer whether or not the account exists (no enumeration).
   if (user) await issueOtp(user, meta, repo);
   return { sent: true };
 }
+
+
+
 
 export async function resetPassword({ email, otp, password }, repo = defaultRepo) {
   const fail = (message, code, status = 400, details) => {
@@ -247,28 +302,38 @@ export async function resetPassword({ email, otp, password }, repo = defaultRepo
     return err;
   };
 
+
+  // Ask the database: with transaction (repo.withTransaction, in repository.js).
   const outcome = await repo.withTransaction(async (tx) => {
     const user = await repo.findUserByEmailForUpdate(email, tx);
     if (!user || !user.otp_hash || !user.otp_expires_at) {
       return { error: fail('No reset code requested — request a new code', 'OTP_NOT_FOUND') };
     }
+
     if (new Date(user.otp_expires_at) < new Date()) {
       await repo.clearOtp(user.id, tx);
       return { error: fail('Code expired — request a new one', 'OTP_EXPIRED') };
     }
+
     if (user.otp_attempts >= MAX_OTP_ATTEMPTS) {
+      // Ask the database: clear otp (repo.clearOtp, in repository.js).
       await repo.clearOtp(user.id, tx);
       return { error: fail('Too many incorrect attempts — request a new code', 'OTP_LOCKED', 429) };
     }
+
     if (!hashesEqual(hashOtp(otp), user.otp_hash)) {
       const attempts = await repo.incrementOtpAttempts(user.id, MAX_OTP_ATTEMPTS, tx);
+
       if (attempts == null || attempts >= MAX_OTP_ATTEMPTS) {
         await repo.clearOtp(user.id, tx);
         if (attempts == null) {
           return { error: fail('Too many incorrect attempts — request a new code', 'OTP_LOCKED', 429) };
         }
       }
+
       const remaining = Math.max(MAX_OTP_ATTEMPTS - attempts, 0);
+
+      // The answer that is sent back.
       return {
         error: fail(
           remaining > 0 ? `Incorrect code — ${remaining} attempt(s) left` : 'Too many incorrect attempts',
@@ -279,17 +344,23 @@ export async function resetPassword({ email, otp, password }, repo = defaultRepo
       };
     }
 
+    // Ask the database: reset password and clear otp (repo.resetPasswordAndClearOtp, in repository.js).
     await repo.resetPasswordAndClearOtp(user.id, await hashPassword(password), tx);
+
     // Sign out every device that used the old password.
     await repo.revokeAllUserSessions(user.id, tx);
     return { result: { reset: true } };
   });
 
+  // Check first: stop with an error if this is wrong.
   if (outcome.error) throw outcome.error;
   return outcome.result;
 }
 
 // --- login ---
+
+
+
 
 
 
@@ -299,6 +370,7 @@ export async function resetPassword({ email, otp, password }, repo = defaultRepo
 export async function login({ email, password }, meta, repo = defaultRepo) {
   const user = await repo.findUserByEmail(email);
 
+
   // Same error for unknown email vs bad password — no user enumeration.
   const invalid = () => {
     const err = new Error('Invalid email or password');
@@ -306,6 +378,7 @@ export async function login({ email, password }, meta, repo = defaultRepo) {
     err.code = 'INVALID_CREDENTIALS';
     throw err;
   };
+
 
   if (!user) invalid();
 
@@ -320,6 +393,7 @@ export async function login({ email, password }, meta, repo = defaultRepo) {
   }
 
   const tokens = await issueTokens(user, meta, repo);
+
   return {
     user: publicUser(user),
     ...tokens,
@@ -327,6 +401,9 @@ export async function login({ email, password }, meta, repo = defaultRepo) {
 }
 
 // --- refresh (with row-locked rotation, multi-tab grace window & reuse detection) ---
+
+
+
 
 
 
@@ -344,6 +421,7 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
   }
 
   let payload;
+
   try {
     payload = verifyRefreshToken(rawToken);
   } catch {
@@ -355,8 +433,10 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
 
   const incomingHash = hashToken(rawToken);
 
+  // Ask the database: with transaction (repo.withTransaction, in repository.js).
   const outcome = await repo.withTransaction(async (tx) => {
     const session = await repo.findSessionByIdForUpdate(payload.sid, tx);
+
     if (!session) {
       const err = new Error('Session not found');
       err.status = 401;
@@ -375,6 +455,7 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
     }
 
     if (session.expires_at && new Date(session.expires_at) <= new Date()) {
+      // Ask the database: revoke session (repo.revokeSession, in repository.js).
       await repo.revokeSession(session.id, tx);
       const err = new Error('Invalid or expired refresh token');
       err.status = 401;
@@ -383,10 +464,12 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
     }
 
     const matchesCurrent = hashesEqual(incomingHash, session.refresh_token_hash);
+
     if (!matchesCurrent) {
       // Allow a brief grace window for the immediately previous hash so two tabs
       // refreshing in parallel don't trigger a false TOKEN_REUSE lockout (#5).
       const rotatedAtMs = session.rotated_at ? new Date(session.rotated_at).getTime() : 0;
+
       const withinGrace =
         Boolean(session.prev_refresh_token_hash) &&
         hashesEqual(incomingHash, session.prev_refresh_token_hash) &&
@@ -394,6 +477,7 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
         Date.now() - rotatedAtMs <= REFRESH_GRACE_MS;
 
       if (!withinGrace) {
+        // Ask the database: revoke session (repo.revokeSession, in repository.js).
         await repo.revokeSession(session.id, tx);
         await repo.revokeAllUserSessions(session.user_id, tx);
         const err = new Error('Refresh token reuse detected — all sessions revoked');
@@ -403,7 +487,9 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
       }
 
       const user = await repo.findUserById(session.user_id, tx);
+
       if (!user) {
+        // Ask the database: revoke session (repo.revokeSession, in repository.js).
         await repo.revokeSession(session.id, tx);
         const err = new Error('User no longer exists');
         err.status = 401;
@@ -414,6 +500,7 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
       // Do not overwrite the already-rotated refresh token or cookie during the
       // grace window so concurrent tabs never race Set-Cookie responses.
       await repo.markSessionUsed(session.id, tx);
+
       return {
         result: {
           accessToken: signAccessToken(user),
@@ -425,7 +512,9 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
       };
     }
 
+    // Ask the database: find user by id (repo.findUserById, in repository.js).
     const user = await repo.findUserById(session.user_id, tx);
+
     if (!user) {
       await repo.revokeSession(session.id, tx);
       const err = new Error('User no longer exists');
@@ -449,11 +538,15 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
     };
   });
 
+  // Check first: stop with an error if this is wrong.
   if (outcome.error) throw outcome.error;
   return outcome.result;
 }
 
 // --- logout ---
+
+
+
 
 
 
@@ -469,8 +562,12 @@ export async function logout(rawToken, repo = defaultRepo) {
   } catch {
     // Already invalid — treat as success so logout is idempotent.
   }
+
   return { revoked: 1 };
 }
+
+
+
 
 export async function logoutAll(userId, repo = defaultRepo) {
   const revoked = await repo.revokeAllUserSessions(userId);
@@ -481,6 +578,9 @@ export async function logoutAll(userId, repo = defaultRepo) {
 
 
 
+
+
+
 // ============================================================================
 // HELPERS FOR THE ROUTES
 // ============================================================================
@@ -488,26 +588,42 @@ export function setRefreshCookie(res, token) {
   res.cookie(COOKIE_NAME, token, cookieOptions());
 }
 
+
+
+
 export function clearRefreshCookie(res) {
   res.clearCookie(COOKIE_NAME, { ...cookieOptions(), maxAge: undefined });
 }
+
+
+
 
 export function getRefreshCookie(req) {
   return req.cookies?.[COOKIE_NAME];
 }
 
+
+
+
 export async function getMe(userId, repo = defaultRepo) {
+  // Ask the database: find user by id (repo.findUserById, in repository.js).
   const user = await repo.findUserById(userId);
+
   if (!user) {
     const err = new Error('User not found');
     err.status = 404;
     err.code = 'USER_NOT_FOUND';
     throw err;
   }
+
   return { user };
 }
 
+
+
+
 export async function getSessions(userId, repo = defaultRepo) {
+  // Ask the database: list active sessions (repo.listActiveSessions, in repository.js).
   const sessions = await repo.listActiveSessions(userId);
   return { sessions };
 }

@@ -19,11 +19,17 @@ import { ChangeList } from './ProfileChange.jsx';
 
 
 
+
+
+
 // ============================================================================
 // FILTERS AND COLOURS
 // ============================================================================
 const STATUSES = ['pending', 'approved', 'rejected'];
 const TONE = { pending: 'warn', approved: 'good', rejected: 'bad', cancelled: 'neutral' };
+
+
+
 
 
 
@@ -35,14 +41,19 @@ export default function ProfileRequests() {
   const { t } = useTranslation();
   const toast = useToast();
   const [status, setStatus] = useState('pending');
+
+  // Load the data from the server: GET /api/admin/profile-requests
   const { data, error, loading, reload } = useApi('/admin/profile-requests', { status });
+  // Remembered while the page is open (changing one redraws it): busyId, rejecting, note.
   const [busyId, setBusyId] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [note, setNote] = useState('');
 
+
   // Sends the decision, shows a message and loads the list again.
   const decide = async (r, decision, reason) => {
     setBusyId(r.id);
+
     try {
       await api(`/admin/profile-requests/${r.id}/decide`, { method: 'POST', body: { decision, note: reason || undefined } });
       toast(decision === 'approve' ? t('profile.admin.approvedToast', { name: displayName(r.student_name) }) : t('profile.admin.rejectedToast'));
@@ -56,6 +67,7 @@ export default function ProfileRequests() {
     }
   };
 
+
   const list = data?.requests || [];
 
 
@@ -65,6 +77,7 @@ export default function ProfileRequests() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Profile changes". */}
       <PageHeader title={t('profile.admin.title')} subtitle={t('profile.admin.subtitle')} />
       <div className="mb-4 flex flex-wrap gap-2">
         {STATUSES.map((s) => (
@@ -74,12 +87,14 @@ export default function ProfileRequests() {
         ))}
       </div>
 
+      {/* Checked from top to bottom: loading failed → `loading` → nothing to show → otherwise the last one. */}
       {error ? <ErrorState error={error} onRetry={reload} />
         : loading ? <Card className="p-6"><SkeletonRows rows={4} /></Card>
           : list.length === 0 ? (
             <EmptyState icon="checkCheck" title={t(status === 'pending' ? 'profile.admin.emptyPending' : 'profile.admin.empty')} />
           ) : (
             <div className="space-y-3">
+              {/* One card for every item in `list`. */}
               {list.map((r) => (
                 <Card key={r.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start">
                   <div className="flex min-w-0 items-start gap-3 lg:w-64 lg:shrink-0">
@@ -90,16 +105,21 @@ export default function ProfileRequests() {
                       <p className="mt-1 text-xs text-muted">{formatDateTime(r.created_at)}</p>
                     </div>
                   </div>
+
                   <div className="min-w-0 flex-1">
                     <ChangeList changes={r.changes} previous={r.previous} />
                     {r.reason && <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm"><span className="text-muted">{t('profile.admin.reason')}: </span>{r.reason}</p>}
                     {r.status !== 'pending' && (
                       <p className="mt-2 text-xs text-muted">
                         {t('profile.admin.decidedBy', { name: displayName(r.reviewer_name || '—'), when: formatDateTime(r.decided_at) })}
+
+                        {/* Two versions: the first if `r.review_note`, otherwise the second. */}
                         {r.review_note ? ` · “${r.review_note}”` : ''}
                       </p>
                     )}
                   </div>
+
+                  {/* Buttons: "Reject", "Approve". */}
                   <div className="flex shrink-0 items-center gap-2">
                     {r.status === 'pending' ? (
                       <>
@@ -113,6 +133,11 @@ export default function ProfileRequests() {
             </div>
           )}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window: "Reject …'s change?". Open when `Boolean(rejecting` is true. Buttons:
+          "Cancel", "Reject". */}
+      {/* Also copy from this page: rejecting, setRejecting, note, busyId, decide, setNote. */}
       <Dialog open={Boolean(rejecting)} onClose={() => setRejecting(null)} icon="alert" tone="bad"
         title={t('profile.admin.rejectTitle', { name: displayName(rejecting?.student_name || '') })}
         footer={(
@@ -121,10 +146,12 @@ export default function ProfileRequests() {
             <Button variant="danger" disabled={!note.trim()} loading={busyId === rejecting?.id} onClick={() => decide(rejecting, 'reject', note.trim())}>{t('profile.admin.reject')}</Button>
           </>
         )}>
+        {/* Field "Reason (sent to the student)". */}
         <Field label={t('profile.admin.noteLabel')} htmlFor="pr-note" hint={t('profile.admin.noteHint')}>
           <Textarea id="pr-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </Dialog>
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

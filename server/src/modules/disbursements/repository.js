@@ -2,6 +2,9 @@ import { query } from '../../config/db.js';
 
 
 
+
+
+
 // ============================================================================
 // INSTALLMENTS
 // COPY ME: load a row together with its owner, so the service can check permission first.
@@ -9,8 +12,10 @@ import { query } from '../../config/db.js';
 /** Application + programme + student context for installment/award operations. */
 // forUpdate adds FOR UPDATE, which locks the row until the transaction ends.
 // It is used when we are going to change something based on what we read here.
+// Database: reads renewals, applications, programs, users.
 export async function appContext(applicationId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT a.id, a.student_id, a.status, a.program_id,
             p.title AS program_title, p.provider_id, p.amount_per_student,
@@ -23,11 +28,16 @@ export async function appContext(applicationId, client, { forUpdate = false } = 
      WHERE a.id = $1${forUpdate ? ' FOR UPDATE OF a' : ''}`,
     [applicationId],
   );
+
   return rows[0] || null;
 }
 
+
+
+
 // "AND NOT d.voided" is inside the JOIN and not in the WHERE. In the WHERE it would remove
 // installments that have no payment yet. Here they stay in the list with empty payment columns.
+// Database: reads installments, disbursements.
 export async function installmentsFor(applicationId) {
   const { rows } = await query(
     `SELECT i.*, d.id AS disbursement_id, d.amount AS paid_amount, d.method, d.ref, d.paid_at,
@@ -38,26 +48,39 @@ export async function installmentsFor(applicationId) {
      ORDER BY i.seq`,
     [applicationId],
   );
+
   return rows;
 }
 
+
+
+
 // Saves the installments one by one, inside the caller's transaction.
+// Database: adds rows to installments.
 export async function insertInstallments(client, applicationId, items) {
   const out = [];
+
   for (const it of items) {
     const { rows } = await client.query(
       `INSERT INTO installments (application_id, seq, amount, due_date)
        VALUES ($1, $2, $3, $4) RETURNING *`,
       [applicationId, it.seq, it.amount, it.due_date],
     );
+
     out.push(rows[0]);
   }
+
   return out;
 }
 
+
+
+
 // One installment with its application and programme, everything disburse() needs for its checks.
+// Database: reads installments, applications, programs.
 export async function installmentContext(installmentId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT i.*, a.student_id, a.program_id, a.status AS application_status,
             p.provider_id, p.title AS program_title, p.total_fund, p.fund_disbursed,
@@ -68,8 +91,12 @@ export async function installmentContext(installmentId, client, { forUpdate = fa
      WHERE i.id = $1${forUpdate ? ' FOR UPDATE OF i' : ''}`,
     [installmentId],
   );
+
   return rows[0] || null;
 }
+
+
+
 
 
 
@@ -77,8 +104,10 @@ export async function installmentContext(installmentId, client, { forUpdate = fa
 // DISBURSEMENTS
 // ============================================================================
 // Same idea, but starting from a payment. Used by void, edit and confirm receipt.
+// Database: reads renewals, disbursements, installments, applications, programs.
 export async function disbursementContext(disbursementId, client) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT d.*, i.application_id, i.seq, i.amount AS installment_amount,
             a.student_id, a.program_id, a.status AS application_status,
@@ -92,8 +121,12 @@ export async function disbursementContext(disbursementId, client) {
      WHERE d.id = $1`,
     [disbursementId],
   );
+
   return rows[0] || null;
 }
+
+
+
 
 
 
@@ -101,17 +134,23 @@ export async function disbursementContext(disbursementId, client) {
 // LEDGER (HASH CHAIN)
 // ============================================================================
 /** Append one entry to the chain. Caller holds the advisory lock. */
+// Database: adds rows to ledger_entries.
 export async function appendLedger(client, { entryType, disbursementId, payload, prevHash, hash }) {
   const { rows } = await client.query(
     `INSERT INTO ledger_entries (entry_type, disbursement_id, payload, prev_hash, hash)
      VALUES ($1, $2, $3, $4, $5) RETURNING id, hash`,
     [entryType, disbursementId, JSON.stringify(payload), prevHash, hash],
   );
+
   return rows[0];
 }
 
+
+
+
 // The hash of the newest entry. The next entry has to continue from it.
 // null = the ledger is still empty, and then GENESIS is used.
+// Database: reads ledger_entries.
 export async function lastLedgerHash(client) {
   const { rows } = await client.query(
     `SELECT hash FROM ledger_entries ORDER BY id DESC LIMIT 1`,
@@ -119,24 +158,35 @@ export async function lastLedgerHash(client) {
   return rows[0]?.hash ?? null;
 }
 
+
+
+
 // The whole ledger, oldest first. The order matters, because each entry depends on the one before.
+// Database: reads ledger_entries.
 export async function allLedgerEntries(client) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT id, entry_type, disbursement_id, payload, prev_hash, hash, created_at
      FROM ledger_entries ORDER BY id ASC`,
   );
+
   return rows;
 }
 
+
+
+
 /** Provider/admin ledger view with business context. */
 // Provider: only own programmes. Admin: providerId is null, so that filter is not added.
+// Database: reads ledger_entries, disbursements, installments, applications, programs, users.
 export async function ledgerView({ program_id, page, limit }, providerId) {
   const where = ['TRUE'];
   const params = [];
   if (program_id) { params.push(program_id); where.push(`a.program_id = $${params.length}`); }
   if (providerId) { params.push(providerId); where.push(`p.provider_id = $${params.length}`); }
   params.push(limit, (page - 1) * limit);
+
   const { rows } = await query(
     `SELECT le.id, le.entry_type, le.payload, le.prev_hash, le.hash, le.created_at,
             p.title AS program_title, u.name AS student_name,
@@ -152,19 +202,27 @@ export async function ledgerView({ program_id, page, limit }, providerId) {
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
+
   return rows;
 }
 
+
+
+
 /** Public ledger: confirmation only, no student PII (ARCHITECTURE §8). */
 // Anyone can see this, so there are no names here: only the month, programme, district and amount.
+// Database: reads ledger_entries, disbursements, installments, applications, programs.
 export async function publicLedger({ program_id, page, limit }) {
   const where = ['TRUE'];
   const params = [];
+
   if (program_id) {
     params.push(program_id);
     where.push(`a.program_id = $${params.length}`);
   }
+
   params.push(limit, (page - 1) * limit);
+
   const { rows } = await query(
     `SELECT le.id, le.entry_type,
             left(le.hash, 12) AS hash_prefix,
@@ -182,8 +240,12 @@ export async function publicLedger({ program_id, page, limit }) {
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -191,6 +253,7 @@ export async function publicLedger({ program_id, page, limit }) {
 // STUDENT PAYMENTS
 // ============================================================================
 /** Student payment history across all their applications (M5.12). */
+// Database: reads installments, applications, programs, disbursements.
 export async function paymentsForStudent(studentId) {
   const { rows } = await query(
     `SELECT i.id AS installment_id, i.seq, i.amount, i.due_date, i.status,
@@ -204,8 +267,12 @@ export async function paymentsForStudent(studentId) {
      ORDER BY i.due_date, i.seq`,
     [studentId],
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -215,6 +282,7 @@ export async function paymentsForStudent(studentId) {
 // An application can have only one letter. If two requests come together, the second one gets the
 // existing letter back. DO UPDATE changes nothing here, it is needed because RETURNING gives
 // no row with DO NOTHING.
+// Database: adds rows to award_letters.
 export async function upsertAwardLetter(applicationId, code, issuedBy) {
   const { rows } = await query(
     `INSERT INTO award_letters (application_id, code, issued_by)
@@ -223,9 +291,14 @@ export async function upsertAwardLetter(applicationId, code, issuedBy) {
      RETURNING *`,
     [applicationId, code, issuedBy],
   );
+
   return rows[0];
 }
 
+
+
+
+// Database: reads award_letters.
 export async function awardByApplication(applicationId) {
   const { rows } = await query(
     `SELECT * FROM award_letters WHERE application_id = $1`, [applicationId],
@@ -233,7 +306,11 @@ export async function awardByApplication(applicationId) {
   return rows[0] || null;
 }
 
+
+
+
 // Finds an award from the code in the QR. Also tells if the scholarship was ended later.
+// Database: reads renewals, award_letters, applications, programs, users.
 export async function awardByCode(code) {
   const { rows } = await query(
     `SELECT al.code, al.issued_at, a.status AS application_status,
@@ -248,10 +325,14 @@ export async function awardByCode(code) {
      WHERE al.code = $1`,
     [code],
   );
+
   return rows[0] || null;
 }
 
 // ----------------------------------------------- FR-M3-01 completion (edits, verify, screens)
+
+
+
 
 
 
@@ -260,8 +341,10 @@ export async function awardByCode(code) {
 // ============================================================================
 /** Every payment row, for the integrity cross-check (optionally one provider's only). */
 // "$1::bigint IS NULL OR ..." = if no provider is given, take everything.
+// Database: reads disbursements, installments, applications, programs, users.
 export async function allDisbursements(providerId = null, client = null) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT d.id, d.installment_id, d.amount, d.method, d.ref, d.paid_at, d.voided, d.void_reason,
             p.provider_id, p.title AS program_title, u.name AS student_name, a.id AS application_id
@@ -274,10 +357,15 @@ export async function allDisbursements(providerId = null, client = null) {
      ORDER BY d.id`,
     [providerId],
   );
+
   return rows;
 }
 
+
+
+
 /** All payment records of one application — live, voided and edited — newest first. */
+// Database: reads disbursements, installments, users.
 export async function paymentsForApplication(applicationId) {
   const { rows } = await query(
     `SELECT d.id, d.installment_id, i.seq, d.amount, d.method, d.ref, d.note, d.paid_at,
@@ -291,10 +379,15 @@ export async function paymentsForApplication(applicationId) {
      ORDER BY d.paid_at DESC, d.id DESC`,
     [applicationId],
   );
+
   return rows;
 }
 
+
+
+
 /** The ledger trail (payments, edits, voids) of one application, oldest first. */
+// Database: reads ledger_entries, disbursements, installments.
 export async function ledgerForApplication(applicationId) {
   const { rows } = await query(
     `SELECT le.id, le.entry_type, le.disbursement_id, le.payload, le.hash, le.created_at
@@ -305,8 +398,10 @@ export async function ledgerForApplication(applicationId) {
      ORDER BY le.id`,
     [applicationId],
   );
+
   return rows;
 }
+
 
 
 
@@ -315,6 +410,7 @@ export async function ledgerForApplication(applicationId) {
 // FILTER (WHERE ...) counts only the matching rows, so one query gives paid, overdue, on hold together.
 // Overdue uses the Dhaka date, because the server may be running in another time zone.
 // Scholars without a schedule come first, as they are the ones that still need work.
+// Database: reads renewals, disbursements, installments, applications, programs, users, award_letters.
 export async function scholars({ program_id, q }, providerId) {
   const { rows } = await query(
     `SELECT a.id AS application_id, a.decided_at, u.name AS student_name,
@@ -345,13 +441,16 @@ export async function scholars({ program_id, q }, providerId) {
               min(i.due_date) FILTER (WHERE i.status = 'scheduled') NULLS LAST, u.name`,
     [providerId, program_id ?? null, q || null],
   );
+
   return rows;
 }
 
 
 
+
 // COPY ME: a totals query for summary cards (sum / count with FILTER).
 /** Programme funds: budget, disbursed so far, what the approved schedules still need. */
+// Database: reads installments, applications, programs.
 export async function fundSummary(providerId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.total_fund, p.fund_disbursed,
@@ -364,10 +463,15 @@ export async function fundSummary(providerId) {
      ORDER BY p.title`,
     [providerId],
   );
+
   return rows;
 }
 
+
+
+
 /** A student's scholarships (approved, or with any payment history) + award codes. */
+// Database: reads applications, programs, users, award_letters, installments.
 export async function scholarshipsForStudent(studentId) {
   const { rows } = await query(
     `SELECT a.id AS application_id, a.status, a.decided_at, p.id AS program_id, p.title AS program_title,
@@ -381,10 +485,15 @@ export async function scholarshipsForStudent(studentId) {
      ORDER BY a.decided_at DESC NULLS LAST, a.id DESC`,
     [studentId],
   );
+
   return rows;
 }
 
+
+
+
 /** Every payment record a student ever had, voided ones included (with reasons). */
+// Database: reads disbursements, installments, applications, programs.
 export async function historyForStudent(studentId) {
   const { rows } = await query(
     `SELECT d.id, i.application_id, i.seq, d.amount, d.method, d.ref, d.paid_at, d.voided,
@@ -398,10 +507,15 @@ export async function historyForStudent(studentId) {
      ORDER BY d.paid_at DESC, d.id DESC`,
     [studentId],
   );
+
   return rows;
 }
 
+
+
+
 /** Public verify page: payout progress for one award (amounts only, no PII). */
+// Database: reads disbursements, installments, award_letters.
 export async function awardProgress(code) {
   const { rows } = await query(
     `SELECT count(i.id) FILTER (WHERE i.status <> 'void')::int AS installments,
@@ -414,13 +528,19 @@ export async function awardProgress(code) {
      GROUP BY al.application_id`,
     [code],
   );
+
   return rows[0] || null;
 }
 
+
+
+
+// Database: reads users.
 export async function providerName(providerId) {
   const { rows } = await query(
     `SELECT name FROM users WHERE id = $1`,
     [providerId],
   );
+
   return rows[0]?.name || 'Alokdaar provider';
 }

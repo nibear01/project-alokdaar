@@ -13,11 +13,17 @@ import { sweepStuckProcessing } from '../modules/documents/service.js';
 
 
 
+
+
+
 // ============================================================================
 // HOW OFTEN THE JOBS RUN
 // ============================================================================
 const INTERVAL_MS = 15 * 60 * 1000;
 const STARTUP_DELAY_MS = 10 * 1000;
+
+
+
 
 
 
@@ -35,9 +41,13 @@ export async function autoClosePrograms() {
      RETURNING id, title, provider_id,
                (deadline IS NOT NULL AND deadline < now()) AS deadline_passed`,
   );
+
+  // Do this for every p in `rows`.
   for (const p of rows) {
     const client = await getClient();
+
     try {
+      // Tell the user with a notification.
       await notify(client, {
         userId: p.provider_id,
         kind: `program_auto_closed:${p.id}`,
@@ -51,8 +61,10 @@ export async function autoClosePrograms() {
       client.release();
     }
   }
+
   return rows.length;
 }
+
 
 
 
@@ -67,11 +79,16 @@ export async function programDeadlineReminders() {
        AND deadline IS NOT NULL
        AND deadline BETWEEN now() AND now() + interval '48 hours'`,
   );
+
   let sent = 0;
+
+  // Do this for every p in `rows`.
   for (const p of rows) {
     const client = await getClient();
+
     try {
       const hours = Math.max(1, Math.round((new Date(p.deadline) - Date.now()) / 36e5));
+
       const r = await notify(client, {
         userId: p.provider_id,
         kind: `program_deadline:${p.id}`,
@@ -79,13 +96,18 @@ export async function programDeadlineReminders() {
         body: `${p.seats_available} of ${p.seats} seats are still unfilled. The programme auto-closes at the deadline.`,
         dedupHours: 24,
       });
+
       if (!r.deduped) sent += 1;
     } finally {
       client.release();
     }
   }
+
   return sent;
 }
+
+
+
 
 /**
  * Nudge students who still have a rejected document 24h after the rejection
@@ -100,9 +122,13 @@ export async function rejectedDocumentReminders() {
        AND superseded_at IS NULL AND deleted_at IS NULL
        AND reviewed_at < now() - interval '24 hours'`,
   );
+
   let sent = 0;
+
+  // Do this for every d in `rows`.
   for (const d of rows) {
     const client = await getClient();
+
     try {
       const r = await notify(client, {
         userId: d.student_id,
@@ -111,13 +137,18 @@ export async function rejectedDocumentReminders() {
         body: 'One of your documents was rejected. Re-upload it from your Document Vault so your applications stay complete.',
         dedupHours: 72,
       });
+
       if (!r.deduped) sent += 1;
     } finally {
       client.release();
     }
   }
+
   return sent;
 }
+
+
+
 
 /** Monthly gifts that fell due get a "pay this month" reminder (FR-DN-06). */
 async function monthlyDonationReminders() {
@@ -125,11 +156,17 @@ async function monthlyDonationReminders() {
   return sent;
 }
 
+
+
+
 /** Reconcile pending ShurjoPay donations whose donor closed the tab before redirect (FR-DN-09). */
 async function reconcileShurjopayDonations() {
   const { confirmed } = await reconcilePendingShurjopay();
   return confirmed;
 }
+
+
+
 
 /** Recover documents stuck in 'processing' after an OCR crash or server restart (FR-DV-02). */
 async function sweepStuckDocuments() {
@@ -139,11 +176,17 @@ async function sweepStuckDocuments() {
 
 
 
+
+
+
 // ============================================================================
 // LIST OF ALL JOBS
 // ============================================================================
 // A new job only runs after its function name is added to this list.
 const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders, reconcileShurjopayDonations, sweepStuckDocuments];
+
+
+
 
 
 
@@ -163,6 +206,10 @@ const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentRemin
 const LEASE_NAME = '__scheduler_lease';
 const LEASE_MIN = 10;
 
+
+
+
+// Database: adds rows to job_runs.
 export async function claimSchedulerLease(name = LEASE_NAME) {
   const { rows } = await query(
     `INSERT INTO job_runs (name, last_run_at) VALUES ($1, now())
@@ -171,8 +218,12 @@ export async function claimSchedulerLease(name = LEASE_NAME) {
      RETURNING name`,
     [name, LEASE_MIN],
   );
+
   return rows.length === 1;
 }
+
+
+
 
 
 
@@ -187,10 +238,13 @@ async function tick() {
     console.error('[jobs] could not claim the scheduler lease:', err.message);
     return;
   }
+
+  // Do this for every job in `JOBS`.
   for (const job of JOBS) {
     try {
       const result = await job();
       if (result) console.log(`[jobs] ${job.name}: ${result}`);
+
       await query(
         `INSERT INTO job_runs (name, last_run_at) VALUES ($1, now())
          ON CONFLICT (name) DO UPDATE SET last_run_at = now()`,
@@ -203,12 +257,16 @@ async function tick() {
   }
 }
 
+
+
+
 // Called once from index.js when the server has started.
 export function startJobs() {
   if (process.env.JOBS_ENABLED === 'false') {
     console.log('[jobs] disabled (JOBS_ENABLED=false)');
     return null;
   }
+
   setTimeout(tick, STARTUP_DELAY_MS);
   const handle = setInterval(tick, INTERVAL_MS);
   handle.unref?.(); // never keep the process alive on its own

@@ -9,6 +9,9 @@ import { hashPassword } from '../utils/crypto.js';
 
 
 
+
+
+
 // ============================================================================
 // DEMO ACCOUNTS
 // ============================================================================
@@ -25,6 +28,9 @@ const USERS = [
 
 
 
+
+
+
 // ============================================================================
 // SAFETY: NEVER RUN ON THE LIVE SITE
 // ============================================================================
@@ -35,11 +41,18 @@ if (process.env.NODE_ENV === 'production') {
 
 
 
+
+
+
 // ============================================================================
 // INSERT THE ACCOUNTS
 // ============================================================================
 // ON CONFLICT DO NOTHING means the script can run many times without making copies.
 const hash = await hashPassword(PASSWORD);
+
+
+
+
 for (const u of USERS) {
   const { rows } = await pool.query(
     `INSERT INTO users (name, email, password_hash, role, phone, email_verified)
@@ -48,7 +61,12 @@ for (const u of USERS) {
      RETURNING id`,
     [u.name, u.email, hash, u.role, u.phone ?? null],
   );
+
   console.log(`[seed] ${u.role.padEnd(8)} ${u.email} ${rows.length ? `created (#${rows[0].id})` : 'already exists'}`);
 }
+
+
+
+
 console.log('[seed] password for all demo accounts: SEED_PASSWORD env (default documented in README)');
 await pool.end();

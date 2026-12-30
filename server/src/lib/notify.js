@@ -5,10 +5,16 @@ import { publishNotification } from '../realtime/publish.js';
 
 
 
+
+
+
 // ============================================================================
 // WAIT UNTIL THE DATABASE ROW IS SAVED
 // ============================================================================
 const DEFAULT_COMMIT_WAIT_MS = [0, 50, 150, 400];
+
+
+
 
 function sleep(ms) {
   return new Promise((resolve) => {
@@ -17,12 +23,17 @@ function sleep(ms) {
   });
 }
 
+
+
+
 // The email is sent only if the notification row really exists. If the transaction was rolled
 // back the row never appears, and no wrong email goes out.
 async function waitForCommittedRow(dbQuery, inAppId, delays) {
   if (!inAppId) return true;
+
   for (const ms of delays) {
     if (ms > 0) await sleep(ms);
+
     try {
       const { rows } = await dbQuery('SELECT 1 FROM notifications WHERE id = $1', [inAppId]);
       if (rows?.length) return true;
@@ -30,8 +41,12 @@ async function waitForCommittedRow(dbQuery, inAppId, delays) {
       return false;
     }
   }
+
   return false;
 }
+
+
+
 
 
 
@@ -55,7 +70,9 @@ async function dispatchExternal({
   const committed = await waitForCommittedRow(dbQuery, inAppId, commitWaitMs);
   if (!committed) return { skippedRollback: true };
 
+  // Email: try to send it and save whether it worked. A failure never stops the app.
   let emailStatus = 'skipped';
+
   if (wantEmail) {
     try {
       const r = await emailSender({
@@ -64,16 +81,20 @@ async function dispatchExternal({
         subject: title || 'Alokdaar update',
         text: body || title || '',
       });
+
       emailStatus = r?.status || 'failed';
     } catch {
       emailStatus = 'failed';
     }
+
     if (emailRowId) {
       await dbQuery('UPDATE notifications SET status = $2 WHERE id = $1', [emailRowId, emailStatus]).catch(() => {});
     }
   }
 
+  // SMS: the same.
   let smsStatus = 'skipped';
+
   if (wantSms) {
     try {
       const r = await smsSender({ to: user.phone, body: `${title ? `${title}: ` : ''}${body || ''}`.slice(0, 320) });
@@ -81,6 +102,7 @@ async function dispatchExternal({
     } catch {
       smsStatus = 'failed';
     }
+
     if (smsRowId) {
       await dbQuery('UPDATE notifications SET status = $2 WHERE id = $1', [smsRowId, smsStatus]).catch(() => {});
     }
@@ -88,6 +110,9 @@ async function dispatchExternal({
 
   return { email: emailStatus, sms: smsStatus };
 }
+
+
+
 
 
 
@@ -121,9 +146,11 @@ export async function notify(
        LIMIT 1`,
       [userId, kind, dedupHours],
     );
+
     if (rows.length) return { deduped: true };
   }
 
+  // Database: reads users, notification_preferences.
   const { rows: users } = await client.query(
     `SELECT u.email, u.phone, u.name,
             COALESCE(p.email_enabled, TRUE) AS email_enabled,
@@ -133,8 +160,10 @@ export async function notify(
      WHERE u.id = $1`,
     [userId],
   );
+
   const user = users[0];
   if (!user) return { skipped: true, error: 'user not found' };
+
 
   const insert = (channel, status) =>
     client.query(
@@ -144,11 +173,14 @@ export async function notify(
       [userId, applicationId, interviewId, kind, channel, title ?? null, body ?? null, status],
     );
 
+
   const { rows: [inApp] } = await insert('in_app', 'sent');
+
   // Live push: reaches the user's open tabs when the caller's transaction
   // commits, never if it rolls back (payload is clipped well under pg's 8 KB cap).
   await publishNotification(client, inApp);
 
+  // Does the user want an email or an SMS, and do we have an address or number?
   const wantEmail = Boolean(user.email_enabled && user.email);
   const wantSms = Boolean(user.sms_enabled && user.phone);
 
@@ -159,7 +191,9 @@ export async function notify(
   const { rows: [smsRow] } = await insert('sms', smsInitial);
 
   if (wantEmail || wantSms) {
+    // Send them after this request is finished, so the user does not have to wait.
     const schedule = _deps.schedule || ((fn) => setImmediate(fn));
+
     schedule(() => {
       dispatchExternal({
         inAppId: inApp?.id,
@@ -183,6 +217,9 @@ export async function notify(
 
 
 
+
+
+
 // ============================================================================
 // NOTIFY EVERY ADMIN
 // ============================================================================
@@ -195,6 +232,9 @@ export async function notifyAdmins(client, payload) {
   for (const { id } of rows) await notify(client, { ...payload, userId: id });
   return rows.length;
 }
+
+
+
 
 
 
@@ -211,9 +251,11 @@ export async function notifyAdmins(client, payload) {
 export function notifyAfterCommit(items) {
   const list = (Array.isArray(items) ? items : [items]).filter(Boolean);
   if (!list.length) return Promise.resolve();
+
   return (async () => {
     const { getClient } = await import('../config/db.js');
     const client = await getClient();
+
     try {
       for (const { toAdmins, ...payload } of list) {
         try {

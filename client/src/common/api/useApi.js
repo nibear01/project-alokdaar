@@ -8,6 +8,9 @@ import { api } from './client.js';
 
 
 
+
+
+
 // ============================================================================
 // SMALL CACHE FOR PUBLIC PAGES
 // ============================================================================
@@ -15,13 +18,24 @@ import { api } from './client.js';
 // { cache: true }). Kept in sessionStorage so a reload paints instantly too.
 const STORE = 'alokdaar.apiCache';
 const memory = new Map(Object.entries(readStore()));
+
+
+
+
 function readStore() {
   try { return JSON.parse(sessionStorage.getItem(STORE) || '{}'); } catch { return {}; }
 }
+
+
+
+
 function remember(key, value) {
   memory.set(key, value);
   try { sessionStorage.setItem(STORE, JSON.stringify(Object.fromEntries(memory))); } catch { /* quota / private mode */ }
 }
+
+
+
 
 
 
@@ -41,13 +55,16 @@ export function useApi(path, query, options) {
   const requestKey = path ? `${path}?${queryKey}` : null;
   const cacheKey = options?.cache && requestKey ? requestKey : null;
   const cached = cacheKey ? memory.get(cacheKey) : undefined;
+  // Remembered while the page is open (changing one redraws it): data, error, loading.
   const [data, setData] = useState(cached ?? null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(Boolean(path) && cached === undefined);
+
   // Counts the requests. An answer from an older request is ignored, so a slow old answer cannot
   // replace a newer one.
   const reqId = useRef(0);
   const prevKey = useRef(requestKey);
+
 
   // Invalidate any in-flight request when unmounting.
   useEffect(() => () => { reqId.current += 1; }, []);
@@ -74,6 +91,7 @@ export function useApi(path, query, options) {
     else setLoading(false);
     setError(null);
 
+    // Try it; if the server refuses, show the message.
     try {
       const result = await api(path, { query: JSON.parse(queryKey) });
       if (cacheKey) remember(cacheKey, result);
@@ -85,6 +103,8 @@ export function useApi(path, query, options) {
     }
   }, [path, queryKey, requestKey, cacheKey]);
 
+
+  // Runs when the page opens and when load changes.
   useEffect(() => {
     load();
   }, [load]);

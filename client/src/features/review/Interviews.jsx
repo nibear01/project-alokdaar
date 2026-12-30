@@ -25,6 +25,9 @@ import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 
 
 
+
+
+
 // ============================================================================
 // TABS AND SMALL CHECKS
 // ============================================================================
@@ -33,8 +36,18 @@ import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 const BUCKETS = ['upcoming', 'reschedule_requested', 'past', 'no_show'];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
+
+
+
 const isLive = (iv) => ['scheduled', 'reschedule_requested'].includes(iv.status);
+
+
+
+
 const hasStarted = (iv) => new Date(iv.slot_start) <= new Date();
+
+
+
 
 
 
@@ -48,31 +61,48 @@ const hasStarted = (iv) => new Date(iv.slot_start) <= new Date();
 function SlotTemplates({ programId }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+
+  // Load the data from the server: GET /api/programs/{programId}/slots
   const { data, reload } = useApi(`/programs/${programId}/slots`);
+  // Remembered while the page is open (changing one redraws it): form, failure, adding.
   const [form, setForm] = useState({ weekday: 0, start_time: '10:00', duration_minutes: 30 });
   const [failure, setFailure] = useState(null);
   const [adding, setAdding] = useState(false);
   const dayName = (d) => new Date(2024, 0, 7 + d).toLocaleDateString(i18n.language === 'bn' ? 'bn-BD' : 'en-GB', { weekday: 'long' });
+
   // One slot = one interview; the end time follows from start + minutes.
   const endPreview = form.start_time && validLength(form.duration_minutes) ? endTime(form.start_time, form.duration_minutes) : null;
 
+
+  // Sends POST /api/programs/{programId}/slots to the server, then loads the list again.
   const add = async (e) => {
     e.preventDefault();
     setFailure(null);
+
     try {
       await api(`/programs/${programId}/slots`, { method: 'POST', body: { weekday: Number(form.weekday), start_time: form.start_time, duration_minutes: Number(form.duration_minutes) } });
       toast(t('review:interviews.slotAdded'));
       reload();
     } catch (err) { setFailure(err); }
   };
+
+
+  // Sends DELETE /api/slots/{id} to the server, then loads the list again.
   const remove = async (id) => {
     try { await api(`/slots/${id}`, { method: 'DELETE' }); reload(); } catch (err) { toast(err.message, 'bad'); }
   };
 
+
+  // What is shown on the screen: card "Weekly times (optional)".
   return (
     <Card className="p-5">
       <h2 className="text-lg font-semibold">{t('review:interviews.weekly')}</h2>
       <p className="text-xs text-muted">{t('review:interviews.weeklySub')}</p>
+
+
+
+      {/* COPY ME (list): One list item for every item in `data.slots || []`. */}
+      {/* Also copy from this page: data, dayName, remove. */}
       <ul className="mt-3 divide-y divide-line text-sm">
         {(data?.slots || []).map((s) => (
           <li key={s.id} className="flex items-center justify-between py-2">
@@ -82,7 +112,16 @@ function SlotTemplates({ programId }) {
         ))}
         {data && !data.slots?.length && <li className="py-2 text-muted">{t('review:interviews.noTemplates')}</li>}
       </ul>
+      {/* END OF COPY (list) */}
+
+
+
       {!adding && <Button variant="outline" className="mt-3 w-full" onClick={() => setAdding(true)}>{t('review:interviews.addWeekly')}</Button>}
+
+
+
+      {/* COPY ME (form): Form. Fields: "Day". Sending it runs add(). Only if `adding`. */}
+      {/* Also copy from this page: adding, add, failure, form, setForm, dayName, endPreview. */}
       {adding && <form onSubmit={add} className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
         {failure && <Banner className="col-span-2" title={failure.message} />}
         <Field label={t('review:interviews.day')} htmlFor="s-day" className="col-span-2">
@@ -91,6 +130,7 @@ function SlotTemplates({ programId }) {
           </Select>
         </Field>
         <Field label={<span id="s-from-label">{t('review:interviews.from')}</span>} htmlFor="s-from" className="col-span-2">
+          {/* Time Picker (its own component). */}
           <TimePicker id="s-from" value={form.start_time} onChange={(v) => setForm((f) => ({ ...f, start_time: v }))}
             labels={{ hour: t('review:interviews.hour'), minute: t('review:interviews.minute'), ampm: 'AM / PM' }} />
         </Field>
@@ -102,9 +142,13 @@ function SlotTemplates({ programId }) {
         </p>
         <Button type="submit" variant="outline" className="col-span-2" disabled={!endPreview}>{t('review:interviews.addSlot')}</Button>
       </form>}
+      {/* END OF COPY (form) */}
     </Card>
   );
 }
+
+
+
 
 
 
@@ -118,11 +162,19 @@ export function InterviewsIndex() {
   const { data, error, loading, reload } = useProgrammes();
   const list = data?.programs || [];
   const first = list.find((p) => p.status === 'open') || list[0];
+
+
+  // Runs when the page opens and when first.id, base, navigate changes.
   useEffect(() => { if (first) navigate(`${base}/interviews/${first.id}`, { replace: true }); }, [first?.id, base, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <ErrorState error={error} onRetry={reload} />;
+
+  // Still loading: show grey placeholders.
   if (loading || first) return <SkeletonRows rows={5} />;
   return <EmptyState icon="calendar" title={t('review:queue.noProgrammes')} action={<Button to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />;
 }
+
+
+
 
 
 
@@ -135,27 +187,43 @@ export default function Interviews() {
   const toast = useToast();
   const base = useAreaBase();
   const navigate = useNavigate();
+  // Remembered while the page is open (changing one redraws it): bucket, scheduleFor.
   const [bucket, setBucket] = useState('upcoming');
   const [scheduleFor, setScheduleFor] = useState(null); // { application } | { interview }
+
+  // Load the data from the server: GET /api/programs/{programId}/interviews
   const { data, error, loading, reload } = useApi(`/programs/${programId}/interviews`, { bucket });
+
+  // Load the data from the server: GET /api/programs/{programId}/applications
   const shortlisted = useApi(`/programs/${programId}/applications`, { status: 'shortlisted', limit: 100 });
+
+  // Load the data from the server: GET /api/programs/{programId}/interviews
   const upcoming = useApi(`/programs/${programId}/interviews`, { bucket: 'upcoming' });
+
+  // Load the data from the server: GET /api/programs/{programId}/interviews
   const rescheduleRequests = useApi(`/programs/${programId}/interviews`, { bucket: 'reschedule_requested' });
+
+  // Load the data from the server: GET /api/programs/{programId}/interviews
   const pastInterviews = useApi(`/programs/${programId}/interviews`, { bucket: 'past' });
+
   const liveInterviews = [
     ...(upcoming.data?.interviews || []),
     ...(rescheduleRequests.data?.interviews || []),
     ...(pastInterviews.data?.interviews || []).filter((i) => ['scheduled', 'reschedule_requested'].includes(i.status)),
   ];
+
   const scheduledIds = new Set(liveInterviews.map((i) => String(i.application_id)));
   const waiting = (shortlisted.data?.applications || []).filter((a) => !scheduledIds.has(String(a.id)));
+  // Remembered while the page is open (changing one redraws it): pick, cancelling, saving.
   const [pick, setPick] = useState('');
   const [cancelling, setCancelling] = useState(null); // the interview being cancelled
   const [saving, setSaving] = useState(false);
 
+
   // Marks the interview as completed, no-show or cancelled.
   const outcome = async (iv, status) => {
     setSaving(true);
+
     try {
       await api(`/interviews/${iv.id}/status`, { method: 'POST', body: { status } });
       toast(t('review:interviews.marked', { status: t(`status.${status}`) }));
@@ -163,6 +231,8 @@ export default function Interviews() {
       reloadAll();
     } catch (err) { toast(err.message, 'bad'); } finally { setSaving(false); }
   };
+
+
   const reloadAll = () => { reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload(); shortlisted.reload(); };
   const list = data?.interviews || [];
 
@@ -173,10 +243,14 @@ export default function Interviews() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Interviews". */}
       <PageHeader title={t('nav.interviews')} subtitle={t('review:interviews.subtitle')}
         actions={<ProgrammeSelect value={programId} onChange={(id) => id && navigate(`${base}/interviews/${id}`)} />} />
+
+      {/* The part that shows "Choose an applicant…" / "Everyone shortlisted already has an interview". */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div>
+          {/* Card that shows "Choose an applicant…" / "Everyone shortlisted already has an interview". */}
           <Card className="mb-5 flex flex-wrap items-end gap-3 p-5">
             <Field label={t('review:interviews.newFor')} htmlFor="iv-app" className="min-w-0 basis-60 flex-1">
               <Select id="iv-app" value={pick} onChange={(e) => setPick(e.target.value)}>
@@ -184,6 +258,8 @@ export default function Interviews() {
                 {waiting.map((a) => <option key={a.id} value={a.id}>#{a.rank} · {displayName(a.student.name)}</option>)}
               </Select>
             </Field>
+
+            {/* Button "New interview": runs String(). */}
             <Button disabled={!pick} onClick={() => {
               const chosen = waiting.find((a) => String(a.id) === pick);
               setScheduleFor({ application: { id: pick, name: chosen?.student.name, student_id: chosen?.student.id } });
@@ -192,10 +268,18 @@ export default function Interviews() {
             </Button>
           </Card>
 
+          {/* Tabs: the chosen one is kept in `bucket`. */}
           <Tabs className="mb-4" value={bucket} onChange={setBucket} tabs={BUCKETS.map((b) => ({ value: b, label: t(`review:interviews.bucket.${b}`) }))} />
           {error && <ErrorState error={error} onRetry={reload} />}
+
+          {/* Still loading: show grey placeholders. */}
           {!error && loading && <SkeletonRows rows={4} />}
           {!error && !loading && list.length === 0 && <EmptyState icon="calendar" title={t('review:interviews.empty')} body={t('review:interviews.emptyBody')} action={<Button variant="outline" to={programId ? `${base}/review/${programId}` : `${base}/review`}>{t('nav.reviewQueue')}</Button>} />}
+
+
+
+          {/* COPY ME (list): One card for every item in `list`. */}
+          {/* Also copy from this page: list, setScheduleFor, saving, outcome, base, setCancelling. */}
           <div className="space-y-3">
             {list.map((iv) => (
               <Card key={iv.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
@@ -209,6 +293,8 @@ export default function Interviews() {
                   {iv.proposed_slot_start && <Pill tone="warn" className="mt-1">{t('review:interviews.proposed', { when: formatDateTime(iv.proposed_slot_start) })}</Pill>}
                 </div>
                 <StatusPill status={iv.status} />
+
+                {/* Buttons: "Join Meet", "Answer request", "Completed", "No-show". */}
                 <div className="flex flex-wrap items-center gap-2">
                   {iv.meet_link && isLive(iv) && <Button size="sm" href={iv.meet_link} target="_blank" rel="noreferrer"><Icon name="video" /> {t('review:interviews.join')}</Button>}
                   {iv.status === 'reschedule_requested' && <Button size="sm" variant="outline" onClick={() => setScheduleFor({ interview: iv })}>{t('review:interviews.answerRequest')}</Button>}
@@ -218,6 +304,8 @@ export default function Interviews() {
                       <Button size="sm" variant="danger-outline" disabled={saving} onClick={() => outcome(iv, 'no_show')}>{t('review:interviews.markNoShow')}</Button>
                     </>
                   )}
+
+                  {/* More Menu (its own component). */}
                   <MoreMenu items={[
                     isLive(iv) && { label: t('review:interviews.reschedule'), icon: 'calendar', onClick: () => setScheduleFor({ interview: iv }) },
                     { label: t('review:interviews.openApplicant'), icon: 'user', to: `${base}/applicants/${iv.application_id}` },
@@ -227,12 +315,20 @@ export default function Interviews() {
               </Card>
             ))}
           </div>
+          {/* END OF COPY (list) */}
         </div>
         <SlotTemplates programId={programId} />
       </div>
 
+      {/* Pop-up window. Open when `Boolean(scheduleFor` is true. */}
       <ScheduleInterviewDialog open={Boolean(scheduleFor)} onClose={() => { setScheduleFor(null); setPick(''); }} programId={programId}
         application={scheduleFor?.application} interview={scheduleFor?.interview} onDone={reloadAll} />
+
+
+
+      {/* COPY ME (pop-up): Pop-up window: "Cancel this interview?". Open when `Boolean(cancelling` is true.
+          Buttons: "Keep interview", "Cancel interview". */}
+      {/* Also copy from this page: cancelling, setCancelling, saving, outcome. */}
       <Dialog open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={t('review:interviews.cancelTitle')} icon="calendar" tone="bad"
         footer={(
           <>
@@ -242,6 +338,7 @@ export default function Interviews() {
         )}>
         {cancelling && t('review:interviews.cancelBody', { name: displayName(cancelling.student_name), when: formatDateTime(cancelling.slot_start) })}
       </Dialog>
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

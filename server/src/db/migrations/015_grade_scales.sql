@@ -11,6 +11,9 @@
 --    (no values are converted or invented).
 ALTER TABLE academic_records
   ADD COLUMN IF NOT EXISTS grade_scale SMALLINT NOT NULL DEFAULT 4;
+
+
+-- Change the existing table academic_records.
 ALTER TABLE academic_records DROP CONSTRAINT IF EXISTS academic_records_grade_scale_check;
 ALTER TABLE academic_records
   ADD CONSTRAINT academic_records_grade_scale_check CHECK (grade_scale IN (4, 5));

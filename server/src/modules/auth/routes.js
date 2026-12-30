@@ -17,6 +17,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // LIMITS AGAINST GUESSING PASSWORDS AND CODES
 // ============================================================================
@@ -29,6 +32,9 @@ const authLimiter = rateLimit({
   message: { error: 'Too many attempts, try again later', code: 'RATE_LIMITED' },
 });
 
+
+
+
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -36,6 +42,9 @@ const otpLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many OTP requests, try again later', code: 'RATE_LIMITED' },
 });
+
+
+
 
 
 
@@ -51,12 +60,16 @@ function allowedOrigins() {
   );
 }
 
+
+
+
 function extractRequestOrigin(req) {
   const origin = req.headers?.origin;
   if (typeof origin === 'string' && origin.trim()) {
     return origin.trim().replace(/\/+$/, '');
   }
   const referer = req.headers?.referer;
+
   if (typeof referer === 'string' && referer.trim()) {
     try {
       return new URL(referer).origin;
@@ -64,8 +77,12 @@ function extractRequestOrigin(req) {
       return 'invalid';
     }
   }
+
   return null;
 }
+
+
+
 
 /**
  * CSRF protection for cookie-authenticated endpoints (POST /refresh, POST /logout):
@@ -76,6 +93,7 @@ export function requireAllowedOrigin(req, res, next) {
   const origin = extractRequestOrigin(req);
   const allowed = allowedOrigins();
   const host = req.headers?.host;
+
   if (host) {
     allowed.add(`http://${host}`);
     allowed.add(`https://${host}`);
@@ -96,6 +114,9 @@ export function requireAllowedOrigin(req, res, next) {
 
 
 
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
@@ -106,6 +127,9 @@ function requestMeta(req) {
     ip: req.ip || null,
   };
 }
+
+
+
 
 // Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
 // so without this a failed request would hang. next(err) sends the error to middleware/error.js.
@@ -118,6 +142,9 @@ function handle(serviceFn) {
     }
   };
 }
+
+
+
 
 
 
@@ -136,12 +163,16 @@ router.post(
   handle(async (req, res) => {
     const data = validate(registerSchema, req.body);
     const result = await authService.register(data, requestMeta(req));
+
     res.status(201).json({
       message: 'Registered — check your email for the verification code',
       ...result,
     });
   }),
 );
+
+
+
 
 /** POST /api/auth/verify-otp — { email, otp } */
 router.post(
@@ -150,12 +181,16 @@ router.post(
   handle(async (req, res) => {
     const data = validate(verifyOtpSchema, req.body);
     const result = await authService.verifyOtp(data);
+
     res.json({
       message: 'Email verified',
       ...result,
     });
   }),
 );
+
+
+
 
 /** POST /api/auth/resend-otp — { email } */
 router.post(
@@ -167,6 +202,9 @@ router.post(
     res.json({ message: 'If an unverified account exists, a code was sent', ...result });
   }),
 );
+
+
+
 
 
 
@@ -184,6 +222,9 @@ router.post(
   }),
 );
 
+
+
+
 /** POST /api/auth/reset-password — { email, otp, password } */
 router.post(
   '/reset-password',
@@ -193,6 +234,9 @@ router.post(
     res.json({ message: 'Password updated — sign in with your new password', ...(await authService.resetPassword(data)) });
   }),
 );
+
+
+
 
 
 
@@ -209,14 +253,19 @@ router.post(
   authLimiter,
   handle(async (req, res) => {
     const data = validate(loginSchema, req.body);
+
     const { user, accessToken, refreshToken, expiresInSeconds } = await authService.login(
       data,
       requestMeta(req),
     );
+
     authService.setRefreshCookie(res, refreshToken);
     res.json({ user, accessToken, expiresInSeconds });
   }),
 );
+
+
+
 
 /** GET /api/auth/me — requires Bearer access token */
 router.get(
@@ -228,6 +277,9 @@ router.get(
   }),
 );
 
+
+
+
 /**
  * POST /api/auth/refresh
  * Reads refresh token from httpOnly cookie, rotates it, returns new access token.
@@ -237,14 +289,19 @@ router.post(
   requireAllowedOrigin,
   handle(async (req, res) => {
     const raw = authService.getRefreshCookie(req);
+
     const { accessToken, refreshToken, user, expiresInSeconds } = await authService.refresh(
       raw,
       requestMeta(req),
     );
+
     if (refreshToken) authService.setRefreshCookie(res, refreshToken);
     res.json({ accessToken, user, expiresInSeconds });
   }),
 );
+
+
+
 
 
 
@@ -263,6 +320,9 @@ router.post(
   }),
 );
 
+
+
+
 /** POST /api/auth/logout-all — revokes every session for this user */
 router.post(
   '/logout-all',
@@ -274,6 +334,9 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/auth/sessions — list active sessions (devices) */
 router.get(
   '/sessions',
@@ -283,5 +346,8 @@ router.get(
     res.json(result);
   }),
 );
+
+
+
 
 export default router;

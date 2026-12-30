@@ -13,6 +13,9 @@ import { APP_TIME_ZONE } from '../../lib/time.js';
 
 
 
+
+
+
 // ============================================================================
 // SHARED FILTERS
 // ============================================================================
@@ -26,9 +29,19 @@ const PROGRAM_SCOPE = `
 const REGION = `COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.location_district), ''), 'Unknown')`;
 const REGION_SCOPE = `(cardinality($3::text[]) = 0 OR ${REGION} = ANY($3::text[]))`;
 
+
+
+
 const inRange = (col) => `${col} >= ($4::date::timestamp AT TIME ZONE '${TZ}')
   AND ${col} < (($5::date + 1)::timestamp AT TIME ZONE '${TZ}')`;
+
+
+
+
 const bucket = (col) => `date_trunc($6::text, ${col} AT TIME ZONE '${TZ}')`;
+
+
+
 
 /** Applications in scope (not drafts), with their region. */
 // A piece of SQL that several queries below reuse.
@@ -39,8 +52,14 @@ const APPS = `
   LEFT JOIN student_profiles sp ON sp.user_id = a.student_id
   WHERE ${PROGRAM_SCOPE} AND ${REGION_SCOPE} AND a.status <> 'draft'`;
 
+
+
+
 // Always the same six values in the same order ($1 to $6), so all queries can share the filters.
 const params = (s) => [s.providerId, s.programIds, s.districts, s.from, s.to, s.granularity];
+
+
+
 
 
 
@@ -51,6 +70,7 @@ const params = (s) => [s.providerId, s.programIds, s.districts, s.from, s.to, s.
 // generate_series makes every week/month in the range, so a period with no activity shows as 0 instead of being missing.
 // LIVE-EDIT new line on the time charts: add a WITH block grouped by bucket(…), LEFT JOIN it to buckets, and COALESCE it to 0.
 /** Counts per period: submitted applications, approvals, rejections, payouts. */
+// Database: reads application_events, disbursements, installments.
 export async function series(s) {
   const { rows } = await query(
     `WITH scoped AS (${APPS}),
@@ -93,8 +113,12 @@ export async function series(s) {
      ORDER BY bk.b`,
     params(s),
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -108,6 +132,7 @@ export async function series(s) {
  *     so utilization = disbursed_to_date / total_fund stays consistent even when a region filter is active.
  *   - Under a region filter, only programmes located in the region OR with in-range activity there are returned.
  */
+// Database: reads application_events, disbursements, installments, applications, programs, users.
 export async function byProgram(s) {
   const { rows } = await query(
     `WITH scoped AS (${APPS}),
@@ -172,10 +197,15 @@ export async function byProgram(s) {
      ORDER BY COALESCE(subs.n, 0) DESC, p.created_at DESC`,
     params(s),
   );
+
   return rows;
 }
 
+
+
+
 /** One row per region (student district): activity in range. */
+// Database: reads application_events, disbursements, installments.
 export async function byRegion(s) {
   const { rows } = await query(
     `WITH scoped AS (${APPS}),
@@ -213,8 +243,12 @@ export async function byRegion(s) {
      ORDER BY COALESCE(subs.n, 0) DESC, r.region`,
     params(s),
   );
+
   return rows;
 }
+
+
+
 
 
 
@@ -222,6 +256,7 @@ export async function byRegion(s) {
 // FILTER CHOICES AND PERMISSION CHECK
 // ============================================================================
 /** Filter choices: programmes and regions the caller can see. */
+// Database: reads programs, applications, student_profiles.
 export async function options(providerId) {
   const [programs, districts] = await Promise.all([
     query(
@@ -246,21 +281,31 @@ export async function options(providerId) {
       [providerId],
     ),
   ]);
+
   return { programs: programs.rows, districts: districts.rows.map((r) => r.d) };
 }
 
+
+
+
 /** Programme ids among `ids` that the provider does NOT own (admins: none). */
+// Database: reads programs.
 export async function foreignProgramIds(providerId, ids) {
   if (!providerId || ids.length === 0) return [];
+
   const { rows } = await query(
     `SELECT x AS id FROM unnest($2::bigint[]) x
      WHERE NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = x AND p.provider_id = $1)`,
     [providerId, ids],
   );
+
   return rows.map((r) => Number(r.id));
 }
 
 // ── Saved report configurations ──────────────────────────────────────────
+
+
+
 
 
 
@@ -269,34 +314,51 @@ export async function foreignProgramIds(providerId, ids) {
 // ============================================================================
 const REPORT_COLS = 'id, name, filters, created_at, updated_at';
 
+
+
+
+// Database: reads report_configs.
 export async function listReports(ownerId) {
   const { rows } = await query(
     `SELECT ${REPORT_COLS} FROM report_configs WHERE owner_id = $1 ORDER BY updated_at DESC`,
     [ownerId],
   );
+
   return rows;
 }
 
+
+
+
+// Database: reads report_configs.
 export async function getReport(ownerId, id) {
   const { rows } = await query(
     `SELECT ${REPORT_COLS} FROM report_configs WHERE id = $1 AND owner_id = $2`,
     [id, ownerId],
   );
+
   return rows[0] || null;
 }
 
 
 
+
 // COPY ME: save something for one user only: owner_id is in every WHERE.
+// Database: adds rows to report_configs.
 export async function createReport(ownerId, name, filters) {
   const { rows } = await query(
     `INSERT INTO report_configs (owner_id, name, filters) VALUES ($1, $2, $3)
      RETURNING ${REPORT_COLS}`,
     [ownerId, name, JSON.stringify(filters)],
   );
+
   return rows[0];
 }
 
+
+
+
+// Database: changes report_configs.
 export async function updateReport(ownerId, id, { name, filters }) {
   const { rows } = await query(
     `UPDATE report_configs
@@ -307,13 +369,19 @@ export async function updateReport(ownerId, id, { name, filters }) {
      RETURNING ${REPORT_COLS}`,
     [id, ownerId, name ?? null, filters ? JSON.stringify(filters) : null],
   );
+
   return rows[0] || null;
 }
 
+
+
+
+// Database: deletes from report_configs.
 export async function deleteReport(ownerId, id) {
   const { rowCount } = await query(
     'DELETE FROM report_configs WHERE id = $1 AND owner_id = $2',
     [id, ownerId],
   );
+
   return rowCount > 0;
 }

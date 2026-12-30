@@ -12,6 +12,9 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
@@ -19,6 +22,9 @@ const Disbursements = lazy(() => import('./Disbursements.jsx'));
 const MyScholarships = lazy(() => import('./MyScholarships.jsx'));
 const ScholarPayments = lazy(() => import('./ScholarPayments.jsx'));
 const VerifyAward = lazy(() => import('./VerifyAward.jsx'));
+
+
+
 
 
 
@@ -32,6 +38,9 @@ const manage = [
   { path: 'disbursements', element: <Disbursements /> },
   { path: 'disbursements/:applicationId', element: <ScholarPayments /> },
 ];
+
+
+
 
 export default {
   public: [{ path: 'verify/award/:code', element: <VerifyAward /> }],

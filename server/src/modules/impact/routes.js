@@ -8,6 +8,9 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // HELPERS EVERY ROUTE FILE NEEDS
 // ============================================================================
@@ -23,10 +26,14 @@ function handle(fn) {
   };
 }
 
+
+
+
 // Checks the request data against a zod schema before the service sees it.
 // Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -34,8 +41,12 @@ function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   return result.data;
 }
+
+
+
 
 
 
@@ -45,6 +56,7 @@ function validate(schema, data) {
 // ============================================================================
 // LIVE-EDIT new map filter: add it here, pass it on in BOTH routes below (summary and districts/:district), use it in SCOPE
 // or filterParams in repository.js, then add the control and the query key in ImpactMap.jsx.
+// May be left out: program_id, provider_id, from, to, format.
 export const summarySchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   provider_id: z.coerce.number().int().positive().optional(),
@@ -58,6 +70,9 @@ export const summarySchema = z.object({
 
 
 
+
+
+
 // ============================================================================
 // CSV
 // ============================================================================
@@ -67,6 +82,9 @@ export function csvCell(v) {
   if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }
+
+
+
 
 // The headings and the values must stay in the same order. The \uFEFF at the start makes Excel read Bangla correctly.
 // First the header line, then one line per district.
@@ -78,8 +96,12 @@ export function buildImpactCsv(rows) {
       r.funds_raised, r.unfunded_eligible, r.donations,
     ].map(csvCell).join(',')),
   ];
+
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
+
+
+
 
 
 
@@ -89,6 +111,9 @@ export function buildImpactCsv(rows) {
 const PUBLIC_CACHE_TTL_MS = Math.max(0, Number(process.env.IMPACT_PUBLIC_CACHE_MS || 5 * 60 * 1000));
 let publicCache = null; // { data, expiresAt }
 let publicInFlight = null;
+
+
+
 
 /**
  * In-memory TTL cache + in-flight request coalescing for GET /api/impact/public.
@@ -107,9 +132,13 @@ export async function loadPublicImpact({
   now = () => Date.now(),
 } = {}) {
   const ts = now();
+
+  // Still fresh: use the saved answer and leave the database alone.
   if (ttlMs > 0 && publicCache && ts < publicCache.expiresAt) {
     return publicCache.data;
   }
+
+  // Someone else is already loading it: wait for that answer.
   if (publicInFlight) return publicInFlight;
 
   publicInFlight = Promise.resolve()
@@ -125,10 +154,16 @@ export async function loadPublicImpact({
   return publicInFlight;
 }
 
+
+
+
 export function clearPublicImpactCache() {
   publicCache = null;
   publicInFlight = null;
 }
+
+
+
 
 
 
@@ -147,6 +182,9 @@ router.get('/impact/public', handle(async (_req, res) => {
 
 
 
+
+
+
 // ============================================================================
 // MAP DATA FOR PROVIDERS AND ADMINS
 // ============================================================================
@@ -157,23 +195,30 @@ router.get(
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const f = validate(summarySchema, req.query);
+
     // providers see their own slice unless they ask for a programme they own
     const providerId = req.user.role === 'provider' ? req.user.id : f.provider_id ?? null;
+
     const rows = await repo.byDistrict({
       program_id: f.program_id ?? null,
       provider_id: providerId,
       from: f.from ?? null,
       to: f.to ?? null,
     });
+
     if (f.format === 'csv') {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="impact-by-district.csv"');
       res.setHeader('Cache-Control', 'no-store');
       return res.send(buildImpactCsv(rows));
     }
+
     res.json({ by_district: rows });
   }),
 );
+
+
+
 
 /**
  * GET /api/impact/districts/:district — panel + upazila drill-down (FR-IM-03/04).
@@ -187,6 +232,7 @@ router.get(
     const f = validate(summarySchema, req.query);
     const district = String(req.params.district).slice(0, 100);
     const providerId = req.user.role === 'provider' ? req.user.id : f.provider_id ?? null;
+
     res.json({
       district,
       ...(await repo.districtDetail(district, {
@@ -198,6 +244,9 @@ router.get(
     });
   }),
 );
+
+
+
 
 
 
@@ -214,6 +263,9 @@ router.get(
   }),
 );
 
+
+
+
 /** GET /api/analytics/overview — funnel, weekly donations, programme progress (M6.8) */
 router.get(
   '/analytics/overview',
@@ -224,5 +276,8 @@ router.get(
     res.json(await repo.overview(providerId));
   }),
 );
+
+
+
 
 export default router;

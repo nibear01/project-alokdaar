@@ -6,10 +6,16 @@ import { publicVerify, __resetPublicVerifyCache } from '../src/modules/disbursem
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const PAID_AT = '2026-12-01T10:00:00.000Z';
+
+
+
 
 function makeEntries(tamperAmount = false) {
   const payload = {
@@ -24,7 +30,9 @@ function makeEntries(tamperAmount = false) {
     paid_at: PAID_AT,
     reason: null,
   };
+
   const hash = entryHash(GENESIS, payload);
+
   return [
     {
       id: 1,
@@ -36,6 +44,9 @@ function makeEntries(tamperAmount = false) {
     },
   ];
 }
+
+
+
 
 function makeRows() {
   return [
@@ -55,10 +66,14 @@ function makeRows() {
   ];
 }
 
+
+
+
 async function withMockConnect(connectFn, fn) {
   const orig = pool.connect;
   pool.connect = connectFn;
   __resetPublicVerifyCache();
+
   try {
     return await fn();
   } finally {
@@ -66,6 +81,9 @@ async function withMockConnect(connectFn, fn) {
     __resetPublicVerifyCache();
   }
 }
+
+
+
 
 function makeClient({ entries, rows, onQuery }) {
   return {
@@ -78,6 +96,7 @@ function makeClient({ entries, rows, onQuery }) {
     release() {},
   };
 }
+
 
 
 
@@ -101,8 +120,12 @@ test('publicVerify: returns only { ok, checked_at, records_checked } with no PII
   );
 });
 
+
+
+
 test('publicVerify: caches result for TTL and coalesces concurrent calls', async () => {
   let connects = 0;
+
   await withMockConnect(
     async () => {
       connects += 1;
@@ -118,6 +141,9 @@ test('publicVerify: caches result for TTL and coalesces concurrent calls', async
     },
   );
 });
+
+
+
 
 test('publicVerify: reports ok=false on tampered ledger without leaking mismatched rows', async () => {
   await withMockConnect(

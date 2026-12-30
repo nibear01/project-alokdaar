@@ -13,6 +13,9 @@ import { formatNumber } from '../lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // WHAT MUST BE FILLED IN
 // ============================================================================
@@ -20,11 +23,14 @@ const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'ins
 
 
 
+
 // COPY ME: a new item in the checklist: add one object { key, done, to } and its text in the locale files.
 /** [{ key, done, to, label params }] in the order a student should fix them. */
 export function completionItems({ role = 'student', user, profile, docs }) {
+  // Provider: what still has to be filled in, and the page where that is done.
   if (role === 'provider') {
     const edit = '/provider/profile?edit=1';
+
     return [
       { key: 'email', done: Boolean(user?.email_verified), to: '/provider/profile' },
       { key: 'phone', done: Boolean(profile?.phone || user?.phone), to: edit },
@@ -37,8 +43,11 @@ export function completionItems({ role = 'student', user, profile, docs }) {
       { key: 'published', done: Boolean(profile?.has_published), to: '/provider/programmes' },
     ];
   }
+
+  // Student: the same list, plus one item for every document.
   const byKind = Object.fromEntries((docs?.documents || []).map((d) => [d.kind, d]));
   const docOk = (k) => byKind[k] && !['rejected', 'action_required'].includes(byKind[k].status);
+
   return [
     { key: 'email', done: Boolean(user?.email_verified), to: '/student/profile' },
     { key: 'phone', done: Boolean(profile?.phone || user?.phone), to: '/student/profile?edit=1' },
@@ -54,18 +63,28 @@ export function completionItems({ role = 'student', user, profile, docs }) {
   ];
 }
 
+
+
+
 // Finished items divided by all items, as a percentage.
 export function completionPercent(items) {
   return items.length ? Math.round((items.filter((i) => i.done).length / items.length) * 100) : 0;
 }
 
+
+
+
 function itemLabel(t, it) {
   if (it.key !== 'doc') return t(`profile.done.item.${it.key}`);
   const raw = t(`vault:kind.${it.kind}`, { defaultValue: it.kind });
+
   // "Upload your transcript", not "Upload your Transcript" (Bangla has no case).
   const kind = raw.charAt(0).toLowerCase() + raw.slice(1);
   return it.fix ? t('profile.done.item.docFix', { kind }) : t('profile.done.item.doc', { kind });
 }
+
+
+
 
 
 
@@ -77,8 +96,12 @@ function itemLabel(t, it) {
 export function CompletionRing({ percent, size = 56 }) {
   const r = 22;
   const c = 2 * Math.PI * r;
+
+
+  // What is shown on the screen.
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      {/* Drawing (SVG). */}
       <svg viewBox="0 0 52 52" className="h-full w-full -rotate-90" aria-hidden>
         <circle cx="26" cy="26" r={r} fill="none" strokeWidth="5" className="stroke-cream" />
         <circle cx="26" cy="26" r={r} fill="none" strokeWidth="5" strokeLinecap="round"
@@ -89,6 +112,9 @@ export function CompletionRing({ percent, size = 56 }) {
     </span>
   );
 }
+
+
+
 
 
 
@@ -109,9 +135,14 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
 
   if (variant === 'compact') {
     const next = missing[0];
+
+
+    // What is shown on the screen: card that shows "Profile …% complete".
     return (
       <Card className={cx('flex items-center gap-4 p-5', className)}>
         <CompletionRing percent={percent} />
+
+        {/* The part that shows "Profile …% complete". */}
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{t('profile.done.title', { n: formatNumber(percent) })}</p>
           <Link to={next.to} className="mt-0.5 inline-flex items-center gap-1 text-sm text-leaf hover:underline">
@@ -122,8 +153,11 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
     );
   }
 
+
+  // What is shown on the screen: card "Profile …% complete".
   return (
     <Card className={cx('p-6', className)}>
+      {/* Block "Profile …% complete". */}
       <div className="flex items-center gap-4">
         <CompletionRing percent={percent} size={64} />
         <div className="min-w-0 flex-1">
@@ -131,8 +165,10 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
           <p className="text-sm text-muted">{t(role === 'provider' ? 'profile.done.bodyProvider' : 'profile.done.body', { count: missing.length, n: formatNumber(missing.length) })}</p>
         </div>
       </div>
+
       {/* Only what's left is shown; finished items fold away so the card stays short. */}
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        {/* One list item for every item in `missing`. */}
         {missing.map((it, i) => (
           <li key={`${it.key}-${it.kind || i}`}>
               <Link to={it.to} className={cx('flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-cream',
@@ -144,9 +180,16 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
           </li>
         ))}
       </ul>
+
+      {/* The part that shows "Show what’s done (…)". Only if `done.length > 0`. */}
       {done.length > 0 && (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-xs text-muted">{t('profile.done.showDone', { n: formatNumber(done.length) })}</summary>
+
+
+
+          {/* COPY ME (list): One list item for every item in `done`. */}
+          {/* Also copy from this page: done. */}
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
             {done.map((it, i) => (
               <li key={`${it.key}-${it.kind || i}`} className="flex items-center gap-2 px-3 py-1 text-muted">
@@ -154,6 +197,7 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
               </li>
             ))}
           </ul>
+          {/* END OF COPY (list) */}
         </details>
       )}
     </Card>

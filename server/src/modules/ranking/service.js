@@ -3,6 +3,9 @@ import { computeScore, DEFAULT_SCORING, resolveScoringConfig } from './scoring.j
 
 
 
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
@@ -15,19 +18,28 @@ function err(message, code, status = 400) {
   return e;
 }
 
+
+
+
 // A provider can only rank applicants of their own programme.
 async function assertOwnership(programId, actor) {
   const { query } = await import('../../config/db.js');
+
   const { rows } = await query(
     `SELECT id, provider_id FROM programs WHERE id = $1`,
     [programId],
   );
+
+  // Checks. The function stops here with an error if one fails: PROGRAM_NOT_FOUND, FORBIDDEN.
   if (!rows[0]) throw err('Program not found', 'PROGRAM_NOT_FOUND', 404);
   if (actor.role !== 'admin' && Number(rows[0].provider_id) !== actor.id) {
     throw err('Not your program', 'FORBIDDEN', 403);
   }
   return rows[0];
 }
+
+
+
 
 
 
@@ -42,26 +54,34 @@ async function computeRanking(programId) {
   const config = resolveScoringConfig(storedConfig);
 
   const apps = await repo.getApplicationsWithInputs(programId);
+
   const computed = apps.map((a) => {
     const household =
       a.monthly_income !== null || a.family_size !== null
         ? { family_size: a.family_size, earners: a.earners, monthly_income: a.monthly_income }
         : null;
+
     const { score, breakdown } = computeScore(
       { cgpa: a.cgpa, grade_scale: a.grade_scale, attendance_pct: a.attendance_pct, household },
       weights,
       config,
     );
+
     return { id: a.id, score, breakdown };
   });
 
   computed.sort((x, y) => y.score - x.score || x.id - y.id);
   const ranked = computed.map((c, i) => ({ ...c, rank: i + 1 }));
+
+  // Ask the database: save ranked scores (repo.saveRankedScores, in repository.js).
   const count = await repo.saveRankedScores(programId, ranked);
   await repo.refreshDuplicateAidFlags(apps.map((a) => a.id));
 
   return { weights, config, ranked, count };
 }
+
+
+
 
 
 
@@ -75,6 +95,9 @@ export async function getProgramWeights(programId) {
   return { weights, scoring: resolveScoringConfig(stored) };
 }
 
+
+
+
 /**
  * PUT — weights (Σ=100) + optional per-program scoring config → re-rank.
  * Scoring keys not provided stay as-is; omitted config leaves defaults.
@@ -82,6 +105,7 @@ export async function getProgramWeights(programId) {
 export async function saveWeightsAndRerank(programId, actor, { weights, scoring }) {
   await assertOwnership(programId, actor);
 
+  // Checks. The function stops here with an error if one fails: WEIGHTS_SUM.
   if (weights.merit + weights.need + weights.attendance !== 100) {
     throw err('Weights must sum to 100%', 'WEIGHTS_SUM');
   }
@@ -89,6 +113,7 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
   const savedWeights = await repo.upsertWeights(programId, weights);
 
   let savedScoring;
+
   if (scoring) {
     // merge over current stored config so partial updates work
     const current = await repo.getScoringConfig(programId);
@@ -99,6 +124,7 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
 
   const { ranked, count } = await computeRanking(programId);
 
+  // The answer that is sent back.
   return {
     weights: savedWeights,
     scoring: resolveScoringConfig(savedScoring),
@@ -111,6 +137,9 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
     })),
   };
 }
+
+
+
 
 
 
@@ -132,10 +161,16 @@ export async function refreshRanking({ programIds = [], studentIds = [] } = {}) 
   }
 }
 
+
+
+
 /** Recompute ranks for a program (manual refresh / after new submissions). */
 export async function rerankProgram(programId) {
   const { weights, config, count } = await computeRanking(programId);
   return { weights, scoring: config, applications_ranked: count };
 }
+
+
+
 
 export { DEFAULT_SCORING };

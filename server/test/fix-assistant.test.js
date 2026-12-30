@@ -9,10 +9,14 @@ import {
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
 const index = buildIndex(loadBundle());
+
 
 
 
@@ -31,6 +35,9 @@ test('hybrid OKF search handles Banglish and everyday domain synonyms', () => {
   assert.equal(search(index, 'marksheet reading wrong cgpa', { lang: 'en', role: 'student' })[0]?.id, 'en/check-what-we-read');
 });
 
+
+
+
 test('typo-tolerant fallback recovers misspelled domain words without matching off-topic queries', () => {
   const hits = search(index, 'intervew reschdul', { lang: 'en', role: 'student' });
   assert.equal(hits[0]?.id, 'en/interviews');
@@ -41,20 +48,31 @@ test('typo-tolerant fallback recovers misspelled domain words without matching o
   assert.deepEqual(search(index, 'capital of france', { lang: 'en' }), []);
 });
 
+
+
+
 test('resolveFollowUp expands short pronoun follow-ups from the previous user turn only', () => {
   const history = [
     { role: 'user', content: 'My transcript document was rejected' },
     { role: 'assistant', content: 'Re-upload it from your vault.' },
   ];
+
   const fu = resolveFollowUp('how do I fix it?', history);
+
+  // Check the result.
   assert.equal(fu.expanded, true);
   assert.match(fu.query, /transcript/);
   assert.match(fu.query, /document/);
 
   const standalone = resolveFollowUp('When will my stipend arrive?', history);
+
+  // Check the result.
   assert.equal(standalone.expanded, false);
   assert.equal(standalone.query, 'When will my stipend arrive?');
 });
+
+
+
 
 test('extractProgramTerms keeps 3-letter domain acronyms (HSC, SSC, GPA, NID, CSE) and drops stopwords', () => {
   const terms = extractProgramTerms('Are there any open HSC scholarships in Kurigram for CSE?');
@@ -65,6 +83,9 @@ test('extractProgramTerms keeps 3-letter domain acronyms (HSC, SSC, GPA, NID, CS
   assert.ok(!terms.includes('any'));
   assert.ok(!terms.includes('for'));
 });
+
+
+
 
 test('devAnswer evaluates live eligibility and returns exact failure reasons, actions & suggestions', () => {
   const programs = [
@@ -85,6 +106,7 @@ test('devAnswer evaluates live eligibility and returns exact failure reasons, ac
       required_docs: ['transcript'],
     },
   ];
+
   const snapshot = {
     cgpa: 4.8,
     grade_scale: 5,
@@ -93,7 +115,9 @@ test('devAnswer evaluates live eligibility and returns exact failure reasons, ac
     education_level: 'hsc',
     verified_kinds: [],
   };
+
   const eligibility = summarizeEligibility(programs, snapshot);
+
   const ctx = {
     programs,
     programsMatched: false,
@@ -104,7 +128,10 @@ test('devAnswer evaluates live eligibility and returns exact failure reasons, ac
     snapshot,
     eligibility,
   };
+
   const ans = devAnswer('Which scholarships am I eligible for?', ctx, 'en', null, { id: 7, role: 'student' });
+
+  // Check the result.
   assert.match(ans.reply, /eligible for 1 of 2/);
   assert.match(ans.reply, /Kurigram STEM Grant/);
   assert.equal(ans.listedPrograms, true);
@@ -115,6 +142,8 @@ test('devAnswer evaluates live eligibility and returns exact failure reasons, ac
   const lowSnap = { ...snapshot, cgpa: 3.8, district: 'Sylhet' };
   const missCtx = { ...ctx, snapshot: lowSnap, eligibility: summarizeEligibility(programs, lowSnap) };
   const missAns = devAnswer('Am I eligible for any scholarship?', missCtx, 'en', null, { id: 7, role: 'student' });
+
+  // Check the result.
   assert.match(missAns.reply, /GPA 3\.8 < 4\.5/);
   assert.match(missAns.reply, /Sylhet is not an eligible district/);
 
@@ -122,6 +151,9 @@ test('devAnswer evaluates live eligibility and returns exact failure reasons, ac
   const sys = buildSystemPrompt({ locale: 'en', help: '(none)', ctx });
   assert.match(sys, /ELIGIBILITY SUMMARY:.*"eligible_count":1/);
 });
+
+
+
 
 test('devAnswer attaches deep-link actions for documents, payments, and Banglish queries', () => {
   const ctx = {
@@ -131,12 +163,17 @@ test('devAnswer attaches deep-link actions for documents, payments, and Banglish
     payments: [],
     interviews: [],
   };
+
   const docKb = answerQuestion(index, 'kagoj batil hoyeche', { lang: 'en', role: 'student' });
   const docAns = devAnswer('kagoj batil hoyeche', ctx, 'en', docKb, { id: 7, role: 'student' });
+
+  // Check the result.
   assert.match(docAns.reply, /Blurry corner/);
   assert.ok(docAns.actions.some((a) => a.to === '/student/vault'));
   assert.ok(docAns.suggestions.length >= 1);
 
   const payAns = devAnswer('amar kisti kobe', ctx, 'bn', null, { id: 7, role: 'student' });
+
+  // Check the result.
   assert.ok(payAns.actions.some((a) => a.to === '/student/payments'));
 });

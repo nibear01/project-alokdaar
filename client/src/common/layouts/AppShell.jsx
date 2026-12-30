@@ -25,6 +25,9 @@ import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // â‘
 
 
 
+
+
+
 // ============================================================================
 // SIDE MENU FOR EACH ROLE
 // COPY ME: a new page in the menu: add one line to the right role here, an icon in NAV_ICONS and the text in
@@ -32,6 +35,7 @@ import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // â‘
 // ============================================================================
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */
 const NAV = {
+  // Student menu. `section` starts a new group with a small title.
   student: [
     { to: '/student', key: 'dashboard', end: true },
     { to: '/student/scholarships', key: 'findScholarships', section: 'scholarships' },
@@ -45,6 +49,7 @@ const NAV = {
     { to: '/student/notifications', key: 'notifications' },
     { to: '/student/assistant', key: 'aiAssistant' },
   ],
+  // Provider menu.
   provider: [
     { to: '/provider', key: 'dashboard', end: true },
     { to: '/provider/programmes', key: 'programmes', section: 'selection' },
@@ -59,12 +64,14 @@ const NAV = {
     { to: '/provider/my-giving', key: 'myGiving', section: 'more' },
     { to: '/provider/notifications', key: 'notifications' },
   ],
+  // Donor menu.
   donor: [
     { to: '/donor/donations', key: 'myDonations' },
     { to: '/donor/my-impact', key: 'myImpact' },
     { to: '/donate', key: 'donateNow', section: 'giving' },
     { to: '/donor/notifications', key: 'notifications', section: 'more' },
   ],
+  // Admin menu.
   admin: [
     { to: '/admin', key: 'overview', end: true },
     { to: '/admin/documents', key: 'documentVerification', section: 'queues' },
@@ -82,6 +89,9 @@ const NAV = {
     { to: '/admin/notifications', key: 'notifications' },
   ],
 };
+
+
+
 
 /** One icon per nav key (common/components/Icon.jsx) so each destination is recognisable at a glance. */
 const NAV_ICONS = {
@@ -118,12 +128,18 @@ const NAV_ICONS = {
 
 
 
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
 /** Desktop sidebar open/closed preference remembered per browser. */
 const SIDEBAR_KEY = 'alokdaar:sidebar-open';
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+
+
+
 
 function roleSuffix(role, t) {
   if (role === 'provider') return t('shell.roleProvider');
@@ -134,6 +150,9 @@ function roleSuffix(role, t) {
 
 
 
+
+
+
 // ============================================================================
 // THE SIDE MENU
 // ============================================================================
@@ -141,12 +160,17 @@ function Sidebar({ role, onNavigate, onClose }) {
   const { t } = useTranslation();
   const suffix = roleSuffix(role, t);
   const { unread } = useLiveNotifications(); // same live count as the header bell
+
+
+  // What is shown on the screen.
   return (
     <div className="flex h-full flex-col bg-forest px-4 py-5 text-white">
       <div className="flex items-center justify-between gap-2 px-2">
         <Link to="/" onClick={onNavigate} aria-label="Alokdaar">
           <Logo dark suffix={suffix} />
         </Link>
+
+        {/* Button "Close menu": runs onClose(). Only on small screens (phones). Only if `onClose`. */}
         {onClose && (
           <button
             type="button"
@@ -158,6 +182,8 @@ function Sidebar({ role, onNavigate, onClose }) {
           </button>
         )}
       </div>
+
+      {/* Navigation links. */}
       <nav className="sidebar-scroll -mr-2 mt-5 flex flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-2 [@media(min-height:860px)]:mt-7" aria-label={t('nav.mainAria')}>
         {NAV[role].map((item) => (
           <Fragment key={item.to}>
@@ -166,6 +192,8 @@ function Sidebar({ role, onNavigate, onClose }) {
                 {t(`nav.section.${item.section}`)}
               </p>
             )}
+
+            {/* Nav Link (its own component). */}
             <NavLink
               to={item.to}
               end={item.end}
@@ -179,6 +207,7 @@ function Sidebar({ role, onNavigate, onClose }) {
                 <>
                   <Icon name={NAV_ICONS[item.key] || 'grid'} className={cx('h-[18px] w-[18px] shrink-0', isActive ? 'text-leaf' : 'text-amber/90')} />
                   <span className="flex-1">{t(`nav.${item.key}`)}</span>
+
                   {item.key === 'notifications' && unread > 0 && (
                     <span
                       className={cx(
@@ -187,6 +216,7 @@ function Sidebar({ role, onNavigate, onClose }) {
                       )}
                       aria-label={t('live.bellUnread', { count: unread })}
                     >
+                      {/* Two versions: the first if `unread > 99`, otherwise the second. */}
                       {unread > 99 ? '99+' : unread}
                     </span>
                   )}
@@ -196,11 +226,15 @@ function Sidebar({ role, onNavigate, onClose }) {
           </Fragment>
         ))}
       </nav>
+
       {/* No room for this in the top bar on phones. */}
       {onClose && <LangToggle dark className="mt-3 self-start sm:hidden" />}
     </div>
   );
 }
+
+
+
 
 
 
@@ -213,6 +247,7 @@ export default function AppShell({ role }) {
   const navigate = useNavigate();
   const location = useLocation();
   const suffix = roleSuffix(role, t);
+  // Remembered while the page is open (changing one redraws it): drawer, menu, isDesktop, sidebarOpen.
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() => (
@@ -222,18 +257,27 @@ export default function AppShell({ role }) {
     try { return localStorage.getItem(SIDEBAR_KEY) !== '0'; } catch { return true; }
   });
 
+
+  // Runs once, when this appears on the screen. The returned function cleans up.
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
+
+
     const onChange = (e) => {
       setIsDesktop(e.matches);
       if (e.matches) setDrawer(false);
     };
+
+
     setIsDesktop(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
   const navOpen = isDesktop ? sidebarOpen : drawer;
+
+
+  // On a computer: hide or show the side menu and remember the choice. On a phone: slide it in or out.
   const toggleNav = () => {
     if (isDesktop) {
       setSidebarOpen((open) => {
@@ -246,7 +290,10 @@ export default function AppShell({ role }) {
     }
   };
 
+
+  // Runs when the page opens and when location.pathname changes.
   useEffect(() => { setDrawer(false); setMenu(false); }, [location.pathname]);
+
 
   // Mobile drawer closes on Escape.
   useEffect(() => {
@@ -259,14 +306,19 @@ export default function AppShell({ role }) {
   // Account menu closes on a click/tap anywhere outside it, or Escape (same as the bell
   // and the "â€¦" menus).
   const menuBox = useRef(null);
+
+
+  // Runs when the page opens and when menu changes. The returned function cleans up.
   useEffect(() => {
     if (!menu) return undefined;
     const onDoc = (e) => { if (menuBox.current && !menuBox.current.contains(e.target)) setMenu(false); };
     document.addEventListener('pointerdown', onDoc);
     return () => document.removeEventListener('pointerdown', onDoc);
   }, [menu]);
+
   const menuPanel = useRef(null);
   const menuPresence = usePresence(menu);
+
   useMenuKeys(menu, menuPanel, (restoreFocus) => {
     setMenu(false);
     if (restoreFocus) menuBox.current?.querySelector('button')?.focus();
@@ -283,6 +335,7 @@ export default function AppShell({ role }) {
       'min-h-screen transition-[grid-template-columns] duration-200 ease-out lg:grid',
       sidebarOpen ? 'lg:grid-cols-[232px_1fr]' : 'lg:grid-cols-[0px_1fr]',
     )}>
+      {/* Side column. Only on bigger screens. */}
       <aside
         id="app-sidebar"
         aria-hidden={!sidebarOpen}
@@ -296,6 +349,7 @@ export default function AppShell({ role }) {
         </div>
       </aside>
 
+      {/* Shown: only on small screens (phones). */}
       <div
         id="app-sidebar-drawer"
         className={cx(
@@ -314,6 +368,7 @@ export default function AppShell({ role }) {
           )}
           onClick={() => setDrawer(false)}
         />
+
         <div
           className={cx(
             'absolute inset-y-0 left-0 w-64 shadow-xl transition-transform duration-200 ease-out',
@@ -325,6 +380,7 @@ export default function AppShell({ role }) {
       </div>
 
       <div className="flex min-w-0 flex-col">
+        {/* Top part. */}
         <header className="no-print sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
           <button
             type="button"
@@ -337,6 +393,8 @@ export default function AppShell({ role }) {
           >
             <Icon name="menu" className="h-5 w-5" />
           </button>
+
+          {/* Shown: only on small screens (phones). */}
           <Link
             to="/"
             aria-label={t('nav.homeAria')}
@@ -347,9 +405,12 @@ export default function AppShell({ role }) {
           {location.pathname !== '/student/scholarships' && (
             <GlobalSearch role={role} nav={NAV[role]} navIcons={NAV_ICONS} />
           )}
+
           <div className="ml-auto flex items-center gap-3">
+            {/* Shown: only on bigger screens. */}
             <LangToggle className="hidden sm:inline-flex" />
             <NotificationBell role={role} />
+
             <div className="relative" ref={menuBox}>
               <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2" aria-haspopup="menu" aria-expanded={menu} title={user?.email}>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage text-xs font-semibold">{initials(user?.name)}</span>
@@ -358,12 +419,16 @@ export default function AppShell({ role }) {
                   <span className="text-muted">{t(`shell.role_${user?.role}`, { defaultValue: '' })}</span>
                 </span>
               </button>
+
+              {/* Button "Sign out" and the text around it. Only if `menuPresence.mounted`. */}
               {menuPresence.mounted && (
                 <div role="menu" ref={menuPanel} className={cx('card absolute right-0 mt-2 w-56 origin-top-right p-1 shadow-lg', menuPresence.closing ? 'menu-out' : 'menu-in')}>
                   <p className="truncate border-b border-line px-3 pb-2 pt-1.5 text-xs text-muted">{user?.email}</p>
                   <Link role="menuitem" to={`/${role}/profile`} onClick={() => setMenu(false)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
                     <Icon name="user" /> {t('nav.myProfile')}
                   </Link>
+
+                  {/* Button "Sign out": runs logout(). */}
                   <button type="button" role="menuitem" onClick={async () => { await logout(); navigate('/'); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream">
                     <Icon name="logout" /> {t('nav.signOut')}
                   </button>
@@ -373,6 +438,7 @@ export default function AppShell({ role }) {
           </div>
         </header>
         <main id="main-content" tabIndex={-1} className={cx('flex-1 px-4 py-6 md:px-8 md:py-8', role === 'student' && 'pb-24 md:pb-24')}>
+          {/* Error Boundary (its own component). */}
           <ErrorBoundary resetKey={location.pathname}>
             <Suspense fallback={<PageSpinner />}>
               <Outlet />

@@ -17,10 +17,16 @@ import { formatDate, formatTaka } from '../../common/lib/format.js';
 
 
 
+
+
+
 // ============================================================================
 // ONE LINE OF THE RESULT
 // ============================================================================
 function Row({ label, children }) {
+
+
+  // What is shown on the screen.
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-b border-line py-3 text-sm last:border-0">
       <dt className="text-muted">{label}</dt>
@@ -31,6 +37,9 @@ function Row({ label, children }) {
 
 
 
+
+
+
 // ============================================================================
 // PUBLIC CHECK PAGE
 // COPY ME: a public page that checks a code from the URL.
@@ -38,25 +47,35 @@ function Row({ label, children }) {
 export default function VerifyAward() {
   const { t } = useTranslation();
   const { code } = useParams();
+
+  // Load the data from the server: GET /api/verify/award/…
   const { data, error, loading, reload } = useApi(`/verify/award/${encodeURIComponent(code)}`);
 
   const state = !data ? null : !data.application_status ? 'invalid' : data.valid ? 'valid' : 'inactive';
+
   const look = {
     valid: { icon: 'shield', ring: 'bg-sage-soft text-leaf', title: t('disbursements:verify.validTitle'), body: t('disbursements:verify.validBody') },
     inactive: { icon: 'alert', ring: 'bg-amber-soft text-amber-ink', title: t('disbursements:verify.inactiveTitle'), body: t('disbursements:verify.inactiveBody', { status: t(`status.${data?.application_status}`, { defaultValue: data?.application_status }).toLowerCase() }) },
     invalid: { icon: 'x', ring: 'bg-danger-soft text-danger', title: t('disbursements:verify.invalidTitle'), body: t('disbursements:verify.invalidBody') },
   }[state];
 
+
+  // What is shown on the screen.
   return (
     <section className="mx-auto max-w-xl px-4 py-12 md:py-16">
       <p className="eyebrow mb-2 text-center">{t('disbursements:verify.title')}</p>
+
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && (
         <Card className="p-8 text-center" aria-busy="true">
+          {/* Still loading: show grey placeholders. */}
           <Skeleton className="mx-auto h-14 w-14 rounded-full" />
           <p className="mt-4 text-sm text-muted">{t('disbursements:verify.checking')}</p>
         </Card>
       )}
+
+      {/* Card that shows "Alokdaar never charges a fee to issue, verify or…". Only if `look`. */}
       {look && (
         <Card className="overflow-hidden">
           <div className="flex flex-col items-center px-6 pb-6 pt-8 text-center">
@@ -64,6 +83,7 @@ export default function VerifyAward() {
             <h1 className="mt-4 text-2xl font-semibold">{look.title}</h1>
             <p className="mt-1 max-w-sm text-sm text-muted">{look.body}</p>
           </div>
+
           {state !== 'invalid' && (
             <dl className="border-t border-line bg-cream/40 px-6 py-2">
               <Row label={t('disbursements:verify.student')}>{data.student}</Row>
@@ -76,6 +96,8 @@ export default function VerifyAward() {
               </Row>
             </dl>
           )}
+
+          {/* The part that shows "Alokdaar never charges a fee to issue, verify or…". */}
           <div className="space-y-1 border-t border-line px-6 py-4 text-xs text-muted">
             {state !== 'invalid' && <p>{t('disbursements:verify.privacy')}</p>}
             <p className="flex items-center gap-1"><Icon name="shield" className="h-3.5 w-3.5" />{t('disbursements:verify.fees')}</p>

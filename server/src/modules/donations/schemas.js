@@ -2,12 +2,17 @@ import { z } from 'zod';
 
 
 
+
+
+
 // ============================================================================
 // DONATION ORDER
 // COPY ME: a form with an amount: z.coerce.number() with min/max stops zero, negative and huge values.
 // ============================================================================
 /** POST /api/donations/order — presets ৳500/1,000/5,000 or custom (Figma R2-3) */
 // What the checkout page may send. amount is only the donation, tip_amount is extra for Alokdaar.
+// Must be sent: amount. May be left out: program_id, tip_amount, recurring, anonymous, donor_name, donor_email,
+// donor_phone, provider, ….
 export const orderSchema = z.object({
   program_id: z.coerce.number().int().positive().nullable().optional().default(null),
   amount: z.number().min(10).max(10_000_000),
@@ -28,21 +33,30 @@ export const orderSchema = z.object({
 
 
 
+
+
+
 // ============================================================================
 // QUERY STRINGS AND GATEWAY MESSAGES
 // ============================================================================
 // tran_id lets a guest (who has no account) open their own receipt.
+// May be left out: format, tran_id.
 export const receiptQuerySchema = z.object({
   format: z.enum(['json', 'pdf']).optional().default('json'),
   tran_id: z.string().trim().max(80).optional(),
 });
 
+// May be left out: t.
 export const renewalQuerySchema = z.object({
   t: z.string().trim().max(80).optional(),
 });
 
+
+
+
 /** POST /api/donations/ipn — gateway field names (extra keys ignored) */
 // The gateway sends many more fields than we need. passthrough() keeps them and does not refuse them.
+// Must be sent: tran_id. May be left out: val_id, status, amount.
 export const ipnSchema = z
   .object({
     tran_id: z.string().trim().min(1).max(64),
@@ -52,6 +66,10 @@ export const ipnSchema = z
   })
   .passthrough();
 
+
+
+
+// May be left out: closing_soon, page, limit.
 export const listCampaignsQuerySchema = z.object({
   closing_soon: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -61,12 +79,17 @@ export const listCampaignsQuerySchema = z.object({
 
 
 // COPY ME: page + limit rules for any list.
+// May be left out: page, limit.
 export const mineQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+
+
+
 /** GET /api/providers/donations */
+// May be left out: program_id, from, to, format, page, limit.
 export const providerQuerySchema = z.object({
   program_id: z.coerce.number().int().positive().optional(),
   from: z.string().datetime({ offset: true }).optional(),
@@ -78,12 +101,16 @@ export const providerQuerySchema = z.object({
 
 
 
+
+
+
 // ============================================================================
 // RUN A SCHEMA
 // ============================================================================
 // Checks the data with zod. Wrong data gives 400 with the exact fields, before any service code runs.
 export function validate(schema, data) {
   const result = schema.safeParse(data);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -91,5 +118,6 @@ export function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   return result.data;
 }

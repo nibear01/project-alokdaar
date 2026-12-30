@@ -22,6 +22,9 @@ import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 
 
 
+
+
+
 // ============================================================================
 // APPROVE, REJECT AND WAITLIST POP-UPS
 // ============================================================================
@@ -30,6 +33,9 @@ import { holdDecision, isDecisionPending } from './pendingDecisions.js';
  *  student is notified the moment the server records one. */
 export const UNDO_MS = 6000;
 
+
+
+
 /**
  * @param mode 'approve' | 'reject' | 'waitlist' | null
  * @param app  { id, name, program: { amount_per_student, seats, seats_available } }
@@ -37,6 +43,8 @@ export const UNDO_MS = 6000;
 export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, onDone, onPendingChange }) {
   const { t } = useTranslation();
   const toast = useToast();
+  // Remembered while the page is open (changing one redraws it): check, step, message, forceReason, remarks,
+  // position, busy, failure.
   const [check, setCheck] = useState(null);
   const [step, setStep] = useState(null); // conflict | approve | reject | waitlist
   const [message, setMessage] = useState('');
@@ -46,11 +54,15 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
 
+
+  // Runs when the page opens and when mode, app.id changes: POST /api/applications/{id}/pre-approve-check. The
+  // returned function cleans up.
   useEffect(() => {
     let cancelled = false;
     setFailure(null); setCheck(null); setMessage(''); setForceReason(''); setRemarks(''); setPosition('');
     if (mode !== 'approve') { setStep(mode); return; }
     setStep(null);
+
     api(`/applications/${app.id}/pre-approve-check`, { method: 'POST' })
       .then((c) => {
         if (cancelled) return;
@@ -63,6 +75,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         setFailure(err);
         setStep('approve');
       });
+
     return () => { cancelled = true; };
   }, [mode, app.id]);
 
@@ -81,10 +94,15 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
     setBusy(true);
     onPendingChange?.(true, appKey);
     close();
+
+
     const clearPending = () => {
       setBusy(false);
       onPendingChange?.(false, appKey);
     };
+
+
+    // Sends POST /api/applications/{id}/decide to the server.
     const send = async () => {
       try {
         const res = await api(`/applications/${app.id}/decide`, { method: 'POST', body });
@@ -94,7 +112,11 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         toast(err.message, 'bad', { title: t('review:decide.undo.failed', { name: who }) });
       }
     };
+
+
+    // The decision is sent after a short wait, so the provider can still press "undo".
     const cancel = holdDecision(appKey, UNDO_MS, send, clearPending);
+
     toast(t('review:decide.undo.body'), body.decision === 'reject' ? 'warn' : 'good', {
       title: t(`review:decide.undo.${body.decision}`, { name: who }),
       duration: UNDO_MS,
@@ -106,6 +128,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
       },
     });
   };
+
 
   const name = displayName(app.name);
   const amount = check?.amount_per_student ?? app.program?.amount_per_student;
@@ -129,8 +152,11 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
           </>
         )}>
         <Pill tone="warn" icon="alert">{t('review:queue.duplicate')}</Pill>
+
+        {/* The same block repeated for each item of the list below. Only if `check.existing`. */}
         {check?.existing && (
           <dl className="mt-4 space-y-2 rounded-xl border border-amber/30 bg-amber-soft/50 p-4">
+            {/* The same block repeated for each item of this list. */}
             {[
               [t('review:decide.c.programme'), check.existing.program_title],
               [t('review:decide.c.amount'), formatTaka(check.existing.amount_per_student)],
@@ -140,6 +166,8 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
           </dl>
         )}
         <p className="mt-4 text-muted">{t('review:decide.conflictPolicy')}</p>
+
+        {/* Field "Reason for approving anyway". */}
         <Field label={t('review:decide.forceReason')} htmlFor="force-reason" className="mt-4">
           <Input id="force-reason" value={forceReason} onChange={(e) => setForceReason(e.target.value)} placeholder={t('review:decide.forcePlaceholder')} />
         </Field>
@@ -150,6 +178,8 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         footer={(
           <>
             <Button variant="outline" onClick={close}>{t('actions.cancel')}</Button>
+
+            {/* Button "Approve": runs decide(). */}
             <Button loading={busy} disabled={busy || appPending} onClick={() => decide({ decision: 'approve', ...(message.trim() ? { message: message.trim() } : {}), ...(forceReason.trim() ? { force_reason: forceReason.trim() } : {}) })}>
               {t('review:decide.approve')}
             </Button>
@@ -158,11 +188,15 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         <Pill tone="good">{t('review:decide.approve')}</Pill>
         {failureBanner}
         <p className="mt-3 text-muted">{t('review:decide.approveBody', { amount: formatTaka(amount) })}</p>
+
+        {/* The part that shows "Seats after approval". */}
         <dl className="mt-4 space-y-2 rounded-xl border border-leaf/20 bg-sage-soft p-4">
           <div className="flex justify-between"><dt className="text-leaf">{t('review:decide.seatsAfter')}</dt><dd className="font-semibold">{seatsLeft != null ? t('review:decide.seatsLeft', { n: formatNumber(Math.max(0, seatsLeft - 1)) }) : '—'}</dd></div>
           <div className="flex justify-between"><dt className="text-leaf">{t('review:decide.committed')}</dt><dd className="font-semibold">{formatTaka(amount)}</dd></div>
         </dl>
         {forceReason && <p className="mt-3 text-xs text-amber-ink">{t('review:decide.forceNote', { reason: forceReason })}</p>}
+
+        {/* Field "Message to the student (optional)". */}
         <Field label={t('review:decide.message')} htmlFor="approve-msg" className="mt-4">
           <Input id="approve-msg" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('review:decide.messagePlaceholder')} />
         </Field>
@@ -183,6 +217,8 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
           error={remarks.trim().length < 3 ? t('review:decide.remarksRequired') : null}>
           <Textarea id="reject-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="min-h-[90px]" />
         </Field>
+
+        {/* One button for every item in `REJECT_CHIPS`. */}
         <div className="mt-3 flex flex-wrap gap-2">
           {REJECT_CHIPS.map((c) => <Chip key={c} onClick={() => setRemarks(t(`review:decide.chip.${c}`))}>{t(`review:decide.chipLabel.${c}`)}</Chip>)}
         </div>
@@ -199,6 +235,8 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
         <Pill>{t('status.waitlisted')}</Pill>
         {failureBanner}
         <p className="mt-3 text-muted">{t('review:decide.waitlistBody')}</p>
+
+        {/* Field "Waitlist position". */}
         <Field label={t('review:decide.position')} htmlFor="wl-pos" className="mt-4">
           <Select id="wl-pos" value={position} onChange={(e) => setPosition(e.target.value)}>
             <option value="">{t('review:decide.nextPosition', { n: formatNumber(waitlistSize + 1) })}</option>

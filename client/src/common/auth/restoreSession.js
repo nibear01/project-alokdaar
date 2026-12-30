@@ -9,6 +9,9 @@
  */
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
+
+
+
 /** @returns {Promise<{ status: 'signedIn', user } | { status: 'signedOut' | 'unavailable' }>} */
 export async function restoreSession(refresh, isAuthFailure, { delays = [1000, 3000], sleep = wait } = {}) {
   for (let attempt = 0; ; attempt += 1) {
@@ -19,6 +22,7 @@ export async function restoreSession(refresh, isAuthFailure, { delays = [1000, 3
     } catch (err) {
       if (isAuthFailure(err)) return { status: 'signedOut' };
       if (attempt >= delays.length) return { status: 'unavailable' };
+
       // eslint-disable-next-line no-await-in-loop
       await sleep(delays[attempt]);
     }

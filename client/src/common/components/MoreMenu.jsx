@@ -18,12 +18,16 @@ import { usePresence } from '../hooks/usePresence.js';
 
 
 
+
+
+
 // ============================================================================
 // THE THREE-DOTS MENU OF A ROW
 // COPY ME: extra actions in a table row: <MoreMenu items={[{ label: 'Edit', onClick }]} />.
 // ============================================================================
 export default function MoreMenu({ items, label, className }) {
   const { t } = useTranslation();
+  // Remembered while the page is open (changing one redraws it): open, pos.
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const box = useRef(null);
@@ -32,30 +36,40 @@ export default function MoreMenu({ items, label, className }) {
   const visible = items.filter(Boolean);
   const { mounted, closing } = usePresence(open);
 
+
   const closeMenu = (restoreFocus = false) => {
     setOpen(false);
     if (restoreFocus) trigger.current?.focus();
   };
 
+
   useMenuKeys(open, menu, closeMenu);
 
+
+  // Runs when the page opens and when open changes. The returned function cleans up.
   useEffect(() => {
     if (!open) return undefined;
     const inside = (e) => box.current?.contains(e.target) || menu.current?.contains(e.target);
     const onDoc = (e) => { if (!inside(e)) closeMenu(false); };
+
+
     const onScroll = (e) => {
       if (!(e.target instanceof Node) || !menu.current?.contains(e.target)) closeMenu(false);
     };
+
+
     const onResize = () => closeMenu(false);
     document.addEventListener('mousedown', onDoc);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
+
     return () => {
       document.removeEventListener('mousedown', onDoc);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
   }, [open]);
+
 
   // Place the menu under the button, right-aligned; flip above when there's no room below (MI-07 origin-aware).
   useLayoutEffect(() => {
@@ -89,6 +103,7 @@ export default function MoreMenu({ items, label, className }) {
         className={cx('flex h-9 w-9 items-center justify-center rounded-full border border-control text-forest hover:bg-cream', open && 'bg-cream')}>
         <Icon name="moreH" className="h-4 w-4" strokeWidth={3} />
       </button>
+
       {mounted && createPortal(
         <div role="menu" ref={menu}
           style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
@@ -96,8 +111,10 @@ export default function MoreMenu({ items, label, className }) {
             'card fixed z-[60] w-48 p-1 shadow-lg', closing ? 'menu-out' : 'menu-in',
             pos?.above ? 'origin-bottom-right' : 'origin-top-right',
           )}>
+          {/* One block for every item in `visible`. */}
           {visible.map((it, i) => (
             <div key={it.label} className={cx(it.danger && i > 0 && 'mt-1 border-t border-line pt-1')}>
+              {/* Two versions: the first if `it.to`, otherwise the second. */}
               {it.to ? (
                 <Link role="menuitem" to={it.to} className={cls(it.danger)} onClick={() => closeMenu(false)}>
                   {it.icon && <Icon name={it.icon} className="h-4 w-4" />} {it.label}

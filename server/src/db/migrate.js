@@ -5,12 +5,18 @@ import { pool } from '../config/db.js';
 
 
 
+
+
+
 // ============================================================================
 // LOCK SO TWO SERVERS DO NOT MIGRATE TOGETHER
 // ============================================================================
 // Arbitrary fixed key for the session-level migration advisory lock so two
 // instances booting concurrently serialize migrations instead of racing.
 export const MIGRATE_LOCK_ID = 94102348;
+
+
+
 
 
 
@@ -36,6 +42,7 @@ export async function runMigrations({
   const applied = [];
 
   try {
+    // Lock: when two servers start together, only one runs the migrations.
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATE_LOCK_ID]);
     locked = true;
 
@@ -46,7 +53,9 @@ export async function runMigrations({
       )
     `);
 
+    // All .sql files, in the order of their number.
     let files = [];
+
     try {
       files = (await fsModule.readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
     } catch (err) {
@@ -57,14 +66,19 @@ export async function runMigrations({
       }
     }
 
+    // Do this for every file in `files`.
     for (const file of files) {
       const { rows } = await client.query('SELECT 1 FROM schema_migrations WHERE id = $1', [file]);
       if (rows.length) continue;
       const sql = await fsModule.readFile(path.join(migrationsDir, file), 'utf8');
+
       try {
+        // Start a transaction: everything until COMMIT is saved together, or not at all.
         await client.query('BEGIN');
         await client.query(sql);
         await client.query('INSERT INTO schema_migrations (id) VALUES ($1)', [file]);
+
+        // Everything worked: save it.
         await client.query('COMMIT');
         applied.push(file);
         console.log(`[migrate] applied ${file}`);
@@ -91,11 +105,18 @@ export async function runMigrations({
 
 
 
+
+
+
 // ============================================================================
 // RUN FROM THE COMMAND LINE
 // ============================================================================
 // This part runs only when the file is started directly, not when another file imports it.
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+
+
+
 if (isMain) {
   runMigrations().catch((err) => {
     console.error(err);

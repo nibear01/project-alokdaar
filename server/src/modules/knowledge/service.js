@@ -9,6 +9,9 @@ import { conceptFromArticle, extractAnswer, knowledge, search, sections, setExtr
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS AND HELPER
 // ============================================================================
@@ -16,6 +19,9 @@ const COLS = 'id, lang, title, description, tags, audience, body, published, cre
 const SYNC_MS = 60_000;
 let syncedAt = 0;
 let syncing = null;
+
+
+
 
 // Builds an error with an HTTP status and a short code. The service throws it, the error handler
 // turns it into the JSON reply, and the client can translate the code into a message.
@@ -28,6 +34,9 @@ function err(message, code, status = 400) {
 
 
 
+
+
+
 // ============================================================================
 // KEEP THE CHATBOT SEARCH UP TO DATE
 // ============================================================================
@@ -37,6 +46,9 @@ export async function syncArticles() {
   setExtraConcepts(rows.map(conceptFromArticle));
   syncedAt = Date.now();
 }
+
+
+
 
 /**
  * Called before each assistant search. Re-reads the table at most once a minute,
@@ -53,6 +65,9 @@ export async function ensureFresh() {
 
 
 
+
+
+
 // ============================================================================
 // ARTICLES: LIST, ADD, EDIT, DELETE
 // ============================================================================
@@ -61,30 +76,43 @@ function assertBody(body) {
   if (!sections(body).some((s) => s.text.trim())) throw err('The article needs some text, not only headings', 'VALIDATION_ERROR');
 }
 
+
+
+
+// Database: reads knowledge_articles.
 export async function list({ lang } = {}) {
   const { rows } = await query(
     `SELECT ${COLS} FROM knowledge_articles WHERE ($1::text IS NULL OR lang = $1) ORDER BY updated_at DESC`,
     [lang || null],
   );
+
   return { items: rows };
 }
+
 
 
 
 // COPY ME: a simple create function. update() and remove() below complete the set.
 export async function create(actor, data) {
   assertBody(data.body);
+
   const { rows } = await query(
     `INSERT INTO knowledge_articles (lang, title, description, tags, audience, body, published, created_by, updated_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING ${COLS}`,
     [data.lang, data.title, data.description, data.tags, data.audience, data.body, data.published, actor.id],
   );
+
   await syncArticles();
   return rows[0];
 }
 
+
+
+
+// Database: changes knowledge_articles.
 export async function update(actor, id, data) {
   assertBody(data.body);
+
   const { rows } = await query(
     `UPDATE knowledge_articles
      SET lang = $2, title = $3, description = $4, tags = $5, audience = $6, body = $7, published = $8,
@@ -92,17 +120,26 @@ export async function update(actor, id, data) {
      WHERE id = $1 RETURNING ${COLS}`,
     [id, data.lang, data.title, data.description, data.tags, data.audience, data.body, data.published, actor.id],
   );
+
+  // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!rows[0]) throw err('Article not found', 'NOT_FOUND', 404);
   await syncArticles();
   return rows[0];
 }
 
+
+
+
+// Database: deletes from knowledge_articles.
 export async function remove(id) {
   const { rowCount } = await query('DELETE FROM knowledge_articles WHERE id = $1', [id]);
   if (!rowCount) throw err('Article not found', 'NOT_FOUND', 404);
   await syncArticles();
   return { ok: true };
 }
+
+
+
 
 
 
@@ -117,11 +154,14 @@ export async function testSearch({ q, lang = 'en', role }) {
   await ensureFresh();
   const index = knowledge();
   const hits = search(index, q, { lang, role: role || undefined, k: 5 });
+
   const results = hits.map((hit) => {
     const id = hit.id;
     const concept = index.concepts.find((c) => c.id === id);
     const extracted = extractAnswer(index, q, id, { maxSummary: 2, maxSupport: 2 });
     const isAdmin = String(id).startsWith('admin/');
+
+    // The answer that is sent back.
     return {
       id,
       article_id: isAdmin ? Number(String(id).split('/').pop()) || null : null,
@@ -134,5 +174,6 @@ export async function testSearch({ q, lang = 'en', role }) {
       excerpt: extracted?.text || concept?.description || '',
     };
   });
+
   return { q, lang, role: role || null, total: results.length, results };
 }

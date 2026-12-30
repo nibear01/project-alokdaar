@@ -19,21 +19,29 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SIGN-UP FORM
 // COPY ME: a new sign-up field: add it to form in useState, to validate(), and copy one field in the JSX.
 // ============================================================================
 const ROLES = ['student', 'provider', 'donor'];
 
+
+
+
 export default function Register() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  // Remembered while the page is open (changing one redraws it): form, errors, failure, busy, shake.
   const [form, setForm] = useState({ role: 'student', name: '', email: '', phone: '', password: '' });
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(0);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
 
   // Quick check in the browser. The server checks everything again, because this can be skipped.
   const validate = () => {
@@ -45,6 +53,8 @@ export default function Register() {
     return e;
   };
 
+
+  // Sends POST /api/auth/register to the server.
   const onSubmit = async (ev) => {
     ev.preventDefault();
     const e = validate();
@@ -52,8 +62,11 @@ export default function Register() {
     if (Object.keys(e).length) { setShake((k) => k + 1); return; }
     setBusy(true);
     setFailure(null);
+
+    // Try it; if the server refuses, show the message.
     try {
       const email = form.email.trim().toLowerCase();
+
       await api('/auth/register', {
         method: 'POST',
         body: {
@@ -65,6 +78,7 @@ export default function Register() {
           ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
         },
       });
+
       navigate(`/verify-email?email=${encodeURIComponent(email)}`, {
         replace: true,
         state: { password: form.password },
@@ -79,8 +93,11 @@ export default function Register() {
     }
   };
 
+
   const taken = failure?.code === 'EMAIL_TAKEN';
   const invalid = taken || Object.values(errors).some(Boolean);
+
+
   // Editing a field clears its red state.
   const edit = (k) => (e) => {
     set(k)(e);
@@ -97,6 +114,11 @@ export default function Register() {
     <AuthLayout>
       <AuthHeader title={t('register.title')} subtitle={t('register.subtitle')} />
 
+
+
+      {/* COPY ME (form): Form. Fields: "Organisation name" / "Full name", "Email", "Phone (optional)",
+          "Password". Sending it runs onSubmit(). */}
+      {/* Also copy from this page: onSubmit, failure, taken, form, set, shake, invalid, errors, edit, busy. */}
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         {failure && !taken && (
           <Banner title={failure.message}>{failure.code === 'RATE_LIMITED' && t('register.rateLimited')}</Banner>
@@ -104,6 +126,8 @@ export default function Register() {
 
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium">{t('register.iam')}</legend>
+
+          {/* One block for every item in `ROLES`. */}
           <div className="grid grid-cols-3 gap-2">
             {ROLES.map((r) => (
               <label key={r} className={cx('cursor-pointer rounded-2xl border-2 p-3 text-sm transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-leaf/15',
@@ -116,10 +140,13 @@ export default function Register() {
           </div>
         </fieldset>
 
+        {/* Fields: "Organisation name" / "Full name", "Email", "Phone (optional)", "Password". */}
         <div key={shake} className={cx('space-y-4', invalid && shake && 'otp-shake')}>
           <AuthField label={form.role === 'provider' ? t('register.orgName') : t('register.name')} htmlFor="r-name" error={errors.name}>
             <AuthInput id="r-name" autoComplete={form.role === 'provider' ? 'organization' : 'name'} invalid={Boolean(errors.name)} value={form.name} onChange={edit('name')} />
           </AuthField>
+
+          {/* Field "Email". */}
           <AuthField label={t('login.email')} htmlFor="r-email" hint={t('register.emailHint')}
             error={taken ? (
               <span>
@@ -129,12 +156,16 @@ export default function Register() {
             ) : errors.email}>
             <AuthInput id="r-email" type="email" autoComplete="email" invalid={taken || Boolean(errors.email)} value={form.email} onChange={edit('email')} />
           </AuthField>
+
+          {/* Field "Phone (optional)". */}
           <AuthField label={t('register.phone')} htmlFor="r-phone" error={errors.phone} hint={t('register.phoneHint')}>
             <AuthInput id="r-phone" type="tel" autoComplete="tel" placeholder="+8801XXXXXXXXX" invalid={Boolean(errors.phone)} value={form.phone} onChange={edit('phone')} />
           </AuthField>
           <AuthField label={t('login.password')} htmlFor="r-pass" error={errors.password} hint={form.password.length >= 8 ? undefined : t('register.passwordHint')}>
             <AuthPassword id="r-pass" autoComplete="new-password" invalid={Boolean(errors.password)} value={form.password} onChange={edit('password')} />
           </AuthField>
+
+          {/* The part that shows "Length requirement met (8+ characters)". Only if `form.password.length >= 8`. */}
           {form.password.length >= 8 && (
             <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-leaf" role="status">
               <Icon name="check" className="h-3.5 w-3.5" />
@@ -145,7 +176,9 @@ export default function Register() {
 
         <Button type="submit" className="w-full" loading={busy}>{t('register.submit')}</Button>
       </form>
+      {/* END OF COPY (form) */}
 
+      {/* Auth Footer (its own component). */}
       <AuthFooter>
         <span className="text-muted">{t('register.haveAccount')}</span>{' '}
         <Link to="/login" className="font-semibold text-leaf underline-offset-2 hover:underline">{t('login.submit')}</Link>

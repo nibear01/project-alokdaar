@@ -17,6 +17,9 @@ import { notificationLook } from './targets.js';
 
 
 
+
+
+
 // ============================================================================
 // COLOURS AND FILTER NAMES
 // ============================================================================
@@ -27,6 +30,9 @@ export const TONES = {
   info: 'bg-info-soft text-info',
 };
 
+
+
+
 /** Filter chips, in display order (server categories). */
 export const CATEGORIES = [
   ['applications', 'clipboard'],
@@ -36,8 +42,18 @@ export const CATEGORIES = [
   ['support', 'lifebuoy'],
 ];
 
+
+
+
 const locale = () => (i18n.language === 'bn' ? 'bn-BD' : 'en-GB');
+
+
+
+
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+
+
+
 
 
 
@@ -61,6 +77,9 @@ export function formatRelative(value) {
   return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+
+
+
 /** today | yesterday | week | earlier */
 export function dayBucket(value) {
   const days = Math.round((startOfDay(Date.now()) - startOfDay(value)) / 86400000);
@@ -72,12 +91,18 @@ export function dayBucket(value) {
 
 
 
+
+
+
 // ============================================================================
 // CLEAN THE MESSAGE TEXT
 // ============================================================================
 const URL_RE = /(?:\s*(?:Join|Link|Meet)\s*:\s*|:\s+)?(https?:\/\/\S+?)([.,)]?)(?=\s|$)/i;
 const ISO_RE = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::\d{2})?\s*UTC(?:\s*\(UTC\))?/g;
 const MEETING_HOST_RE = /^https?:\/\/(?:meet\.google\.com|(?:[\w-]+\.)?zoom\.us|teams\.microsoft\.com|meet\.jit\.si)\b/i;
+
+
+
 
 /** True only for actual video-meeting links or interview notifications (N15). */
 export function isMeetingLink(url, kind) {
@@ -86,6 +111,9 @@ export function isMeetingLink(url, kind) {
   const k = String(kind || '').split(':')[0];
   return k.startsWith('interview');
 }
+
+
+
 
 /** Server text → { text, link, isMeeting }: UTC stamps become local time, a URL becomes a button. */
 export function cleanBody(body, kind) {
@@ -99,6 +127,9 @@ export function cleanBody(body, kind) {
 
 
 
+
+
+
 // ============================================================================
 // GROUP THE LIST
 // ============================================================================
@@ -108,8 +139,10 @@ export function cleanBody(body, kind) {
  */
 export function collapse(items) {
   const out = [];
+
   for (const n of items) {
     const prev = out[out.length - 1];
+
     if (prev && prev.title === n.title && startOfDay(prev.created_at) === startOfDay(n.created_at)) {
       prev.ids.push(n.id);
       prev.count += 1;
@@ -118,8 +151,12 @@ export function collapse(items) {
       out.push({ ...n, ids: [n.id], count: 1 });
     }
   }
+
   return out;
 }
+
+
+
 
 /** [[bucket, rows], …] in order, empty buckets dropped. */
 export function groupByDay(rows) {
@@ -128,6 +165,9 @@ export function groupByDay(rows) {
   rows.forEach((r) => map[dayBucket(r.created_at)].push(r));
   return order.filter((k) => map[k].length).map((k) => [k, map[k]]);
 }
+
+
+
 
 
 
@@ -146,10 +186,13 @@ export default function NotificationItem({ n, compact = false, onOpen, onToggleR
   const unread = !n.read_at;
   const { text, link, isMeeting } = cleanBody(n.body, n.kind);
 
+
+  // What is shown on the screen.
   return (
     <li className={cx('group relative flex items-start gap-3 transition-colors',
       compact ? 'px-4 py-3' : 'px-5 py-4',
       unread ? 'bg-sage-soft/45 hover:bg-sage-soft/70' : 'hover:bg-cream/70')}>
+
       {/* Whole row opens the notification; inner controls sit above this button. */}
       <button type="button" onClick={() => onOpen(n)} className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-leaf"
         aria-label={`${n.title}${unread ? ` — ${t('notifications:unread')}` : ''}`} />
@@ -166,10 +209,13 @@ export default function NotificationItem({ n, compact = false, onOpen, onToggleR
           {n.count > 1 && <span className="ml-1.5 rounded-full bg-forest/10 px-1.5 py-px align-middle text-[10px] font-bold text-forest/70">×{localDigits(n.count)}</span>}
         </p>
         {text && <p className={cx('mt-0.5 text-xs leading-relaxed text-muted', compact ? 'line-clamp-1' : 'line-clamp-2')}>{text}</p>}
+
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <time dateTime={n.created_at} title={formatDateTime(n.created_at)} className={cx('text-[11px]', unread ? 'font-medium text-leaf' : 'text-muted')}>
             {formatRelative(n.created_at)}
           </time>
+
+          {/* The part that shows "Join meeting" / "Open". Only if `link`. */}
           {link && (
             <a href={link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
               className={cx(
@@ -183,9 +229,12 @@ export default function NotificationItem({ n, compact = false, onOpen, onToggleR
       </div>
 
       <div className="relative z-10 flex shrink-0 flex-col items-end gap-2">
+        {/* Two versions: the first if `unread`, otherwise the second. */}
         {unread
           ? <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-amber ring-4 ring-amber/20 group-hover:hidden" aria-hidden />
           : <span className="h-2.5 w-2.5 group-hover:hidden" aria-hidden />}
+
+        {/* Button "Mark as read" / "Mark as unread": runs onToggleRead(). Only if `onToggleRead`. */}
         {onToggleRead && (
           <button type="button" onClick={(e) => { e.stopPropagation(); onToggleRead(n); }}
             title={unread ? t('notifications:markRead') : t('notifications:markUnread')}

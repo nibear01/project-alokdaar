@@ -25,6 +25,9 @@ import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } fro
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
@@ -32,6 +35,10 @@ import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } fro
 // LIVE-EDIT new tab: add [key, { filter }] to TABS; its label comes from status.<key> in the locales.
 // LIVE-EDIT new quick reject reason: add a key to REJECT_CHIPS and to review:decide.chip.* and chipLabel.* in both locales.
 const PAGE = 25;
+
+
+
+
 const TABS = [
   ['all', {}],
   ['submitted', { status: 'submitted' }],
@@ -42,7 +49,14 @@ const TABS = [
   ['rejected', { status: 'rejected' }],
   ['conflicts', { duplicate: 'true' }],
 ];
+
+
+
+
 export const REJECT_CHIPS = ['income', 'catchment', 'cgpa', 'documents'];
+
+
+
 
 
 
@@ -57,13 +71,21 @@ export function ReviewQueueIndex() {
   const { data, error, loading, reload } = useProgrammes();
   const list = (data?.programs || []).filter((p) => p.status !== 'draft');
   const firstId = (list.find((p) => p.status === 'open') || list[0])?.id;
+
+
+  // Runs when the page opens and when firstId, base, navigate changes.
   useEffect(() => {
     if (firstId) navigate(`${base}/review/${firstId}`, { replace: true });
   }, [firstId, base, navigate]);
+
+  // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || list.length) return <SkeletonRows rows={6} />;
   return <EmptyState title={t('review:queue.noProgrammes')} action={<Button to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />;
 }
+
+
+
 
 
 
@@ -82,6 +104,8 @@ export default function ReviewQueue() {
   const urlQ = params.get('q') || '';
   const urlPage = Math.max(1, Number(params.get('page')) || 1);
 
+  // Remembered while the page is open (changing one redraws it): tab, search, query, page, selected, rejectOpen,
+  // shortlistOpen, remarks, ….
   const [tab, setTabState] = useState(validTab);
   const [search, setSearch] = useState(urlQ);
   const [query, setQueryState] = useState(urlQ);
@@ -100,6 +124,7 @@ export default function ReviewQueue() {
   // ==========================================================================
   // TAB, SEARCH AND PAGE (KEPT IN THE URL)
   // ==========================================================================
+  // Keeps the tab, search and page in the address bar, so the back button and shared links work.
   const syncUrl = (nextTab, nextQ, nextPage) => {
     const next = new URLSearchParams();
     if (nextTab && nextTab !== 'all') next.set('tab', nextTab);
@@ -108,26 +133,39 @@ export default function ReviewQueue() {
     setParams(next, { replace: true });
   };
 
+
+  // A new tab or search always starts again at page 1.
   const setTab = (nextTab) => {
     setTabState(nextTab);
     setPageState(1);
     syncUrl(nextTab, query, 1);
   };
+
+
   const setQuery = (nextQ) => {
     setQueryState(nextQ);
     setPageState(1);
     syncUrl(tab, nextQ, 1);
   };
+
+
   const setPage = (next) => {
     setPageState(next);
     syncUrl(tab, query, next);
   };
 
+
   const filters = TABS.find(([k]) => k === tab)[1];
+
+  // Load the data from the server: GET /api/programs/{programId}/applications
   const { data, error, loading, reload } = useApi(`/programs/${programId}/applications`, { ...filters, search: query || undefined, page, limit: PAGE, sort: 'rank' });
+
+  // Load the data from the server: GET /api/programs/{programId}
   const program = useApi(`/programs/${programId}`);
   const p = program.data?.program ?? program.data;
 
+
+  // Runs when the page opens and when tab, query, programId, page changes.
   useEffect(() => { setSelected([]); }, [tab, query, programId, page]);
 
 
@@ -155,18 +193,22 @@ export default function ReviewQueue() {
   // The server handles each applicant separately, so some can be skipped: res.counts has updated and skipped.
   const bulk = async (decision, ids = selected) => {
     setBusy(true);
+
     try {
       const res = await api(`/programs/${programId}/bulk-decide`, {
         method: 'POST',
         body: { application_ids: ids, decision, ...(decision === 'reject' ? { remarks: remarks.trim() } : {}) },
       });
+
       setResult(res);
       toast(t('review:queue.bulkDone', { updated: formatNumber(res.counts.updated), skipped: formatNumber(res.counts.skipped) }));
+
       if (decision === 'reject') {
         setSelected([]);
         setRejectOpen(false);
         setRemarks('');
       }
+
       reload();
     } catch (err) {
       toast(errorText(err, t), 'bad');
@@ -175,6 +217,7 @@ export default function ReviewQueue() {
     }
   };
 
+
   // UX-20: Bulk shortlist confirmation + 6s Undo window matching other decisions.
   const queueBulkShortlist = () => {
     const ids = [...selected];
@@ -182,6 +225,7 @@ export default function ReviewQueue() {
     setShortlistOpen(false);
     setSelected([]);
     const cancel = holdDecision(ids, 6000, () => bulk('shortlist', ids));
+
     toast(
       t('review:queue.bulkUndoShortlist', { count, n: formatNumber(count) }),
       'good',
@@ -214,16 +258,21 @@ export default function ReviewQueue() {
     if (exportState === 'working') return;
     setExportState('working');
     setExportProgress(0);
+
+    // Try it; if the server refuses, show the message.
     try {
       const all = [];
       let pNum = 1;
       let total = Infinity;
       let estPages = 1;
+
       while (all.length < total && pNum <= 50) {
         // eslint-disable-next-line no-await-in-loop
         const res = await api(`/programs/${programId}/applications`, {
           query: { status: 'shortlisted', page: pNum, limit: 100, sort: 'rank' },
         });
+
+        // Load page after page until everything is here.
         const batch = res.applications || [];
         all.push(...batch);
         total = Number(res.total ?? all.length);
@@ -232,6 +281,8 @@ export default function ReviewQueue() {
         if (batch.length < 100) break;
         pNum += 1;
       }
+
+      // Build the CSV file: the titles first, then one line for every student.
       const lines = [['rank', 'name', 'email', 'score', 'merit', 'need', 'attendance'].join(',')].concat(
         all.map((a) => {
           const [m, n, at] = scoreParts(a.breakdown);
@@ -240,6 +291,8 @@ export default function ReviewQueue() {
             .join(',');
         }),
       );
+
+      // Let the browser download the text as a file.
       const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' }));
       const link = document.createElement('a');
       link.href = url;
@@ -262,6 +315,7 @@ export default function ReviewQueue() {
   // ==========================================================================
   return (
     <>
+      {/* Page title "Review queue", with the button "Ranking weights", "Waitlist" beside it. */}
       <PageHeader
         title={t('nav.reviewQueue')}
         subtitle={data && p ? t('review:queue.subtitle', { total: formatNumber(data.total), seats: formatNumber(p.seats_available ?? p.seats) }) : ' '}
@@ -270,6 +324,7 @@ export default function ReviewQueue() {
             <ProgrammeSelect value={programId} onChange={(id) => id && navigate(`${base}/review/${id}`)} />
             <Button variant="outline" size="sm" to={`${base}/review/${programId}/weights`}><Icon name="sliders" /> {t('review:queue.weights')}</Button>
             <Button variant="outline" size="sm" to={`${base}/review/${programId}/waitlist`}>{t('review:queue.waitlist')}</Button>
+
             <ProgressButton
               size="sm"
               icon="download"
@@ -282,14 +337,18 @@ export default function ReviewQueue() {
         )}
       />
 
+      {/* Tabs: the chosen one is kept in `tab`. */}
       <Tabs className="mb-4" value={tab} onChange={setTab}
         tabs={TABS.map(([k]) => ({ value: k, label: k === 'conflicts' ? `⚠ ${t('review:queue.conflicts')}` : k === 'all' ? t('review:common.all') : t(`status.${k}`), count: k === tab && data ? formatNumber(data.total) : undefined }))} />
 
+      {/* Buttons: "Bulk shortlist", "Bulk reject". */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <form onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); }} className="w-full max-w-xs">
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('review:queue.search')} aria-label={t('review:queue.search')} />
         </form>
         {query && <Chip active onClick={() => { setSearch(''); setQuery(''); }}>{query} <Icon name="x" className="h-3 w-3" /></Chip>}
+
+        {/* Buttons: "Bulk shortlist", "Bulk reject". Only if `selected.length > 0`. */}
         {selected.length > 0 && (
         <div className="ml-auto flex animate-[pop-in_140ms_ease-out] items-center gap-2 rounded-full bg-sage-soft py-1 pl-4 pr-1">
           <span className="text-sm font-medium">{t('review:queue.selected', { n: formatNumber(selected.length) })}</span>
@@ -299,6 +358,7 @@ export default function ReviewQueue() {
         )}
       </div>
 
+      {/* Message box: "… applicants were skipped". Only if `result.skipped.length > 0`. */}
       {result?.skipped?.length > 0 && (
         <Banner tone="warn" className="mb-4" title={t('review:queue.skippedTitle', { n: formatNumber(result.skipped.length) })}
           actionInline action={<button type="button" onClick={() => setResult(null)} aria-label={t('actions.close')}><Icon name="x" /></button>}>
@@ -306,15 +366,25 @@ export default function ReviewQueue() {
         </Banner>
       )}
 
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && !loading && data && rows.length === 0 && <EmptyState icon="user" title={t('review:queue.empty')} body={t('review:queue.emptyBody')} action={<Button variant="outline" to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />}
 
+
+
+      {/* COPY ME (table): Still loading: show grey placeholders. */}
+      {/* Also copy from this page: error, rows, loading, data, selected, toggleAll, toggle, base, page, setPage,
+          pages. */}
       {!error && (rows.length > 0 || (loading && !data)) && (
         <SkeletonHandoff loading={loading && !data} skeleton={<SkeletonRows rows={6} />}>
+
           {/* Desktop table */}
           <Card className="relative hidden overflow-x-auto lg:block">
+            {/* Table with the columns "Rank", "Applicant", "CGPA / GPA", "Attendance", "Need", "Score breakdown",
+                "Total", "Status", "Actions". */}
             <table className="w-full min-w-[900px] text-sm">
               <caption className="sr-only">{t('nav.reviewQueue')}</caption>
+
               <thead className="bg-sage-soft/70">
                 <tr className="label-caps text-left">
                   <th scope="col" className="w-10 py-3 pl-4"><input type="checkbox" aria-label={t('review:queue.selectAll')} checked={rows.length > 0 && selected.length === rows.length} onChange={toggleAll} className="h-4 w-4 accent-leaf" /></th>
@@ -323,12 +393,17 @@ export default function ReviewQueue() {
                   <th scope="col">{t('review:queue.col.total')}</th><th scope="col">{t('review:queue.col.status')}</th><th scope="col"><span className="sr-only">{t('review:queue.actionsCol')}</span></th>
                 </tr>
               </thead>
+
+              {/* One table row for every item in `rows`. */}
               <tbody className="divide-y divide-line">
                 {rows.map((a) => {
                   const [merit, need, att] = scoreParts(a.breakdown);
                   const rawAtt = a.breakdown?.attendance;
                   const hasAtt = rawAtt?.attendance_pct != null || (rawAtt?.attendance_pct === undefined && rawAtt?.normalized != null);
                   const id = Number(a.id);
+
+
+                  // What is shown on the screen.
                   return (
                     <tr key={a.id} className={cx(selected.includes(id) && 'bg-cream/60')}>
                       <td className="py-3 pl-4"><input type="checkbox" checked={selected.includes(id)} onChange={() => toggle(id)} aria-label={displayName(a.student.name)} className="h-4 w-4 accent-leaf" /></td>
@@ -354,8 +429,12 @@ export default function ReviewQueue() {
 
           {/* Mobile stacked cards (N1-1 mobile) */}
           <div className="space-y-3 lg:hidden">
+            {/* One card for every item in `rows`. */}
             {rows.map((a) => {
               const id = Number(a.id);
+
+
+              // What is shown on the screen: card that shows "Open".
               return (
                 <Card key={a.id} className="p-4">
                   <div className="flex items-start gap-3">
@@ -375,6 +454,7 @@ export default function ReviewQueue() {
             })}
           </div>
 
+          {/* The part that shows "Showing … of …". */}
           <div className="mt-4 flex items-center justify-between text-sm text-muted">
             <span>{t('review:queue.showing', { n: formatNumber(rows.length), total: formatNumber(data?.total ?? 0) })}</span>
             <div className="flex gap-2">
@@ -385,7 +465,12 @@ export default function ReviewQueue() {
           </div>
         </SkeletonHandoff>
       )}
+      {/* END OF COPY (table) */}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window. Open when `shortlistOpen` is true. Buttons: "Cancel", "Bulk shortlist". */}
+      {/* Also copy from this page: shortlistOpen, setShortlistOpen, selected, queueBulkShortlist, selectedNames. */}
       <Dialog open={shortlistOpen} onClose={() => setShortlistOpen(false)} icon="check" tone="good"
         title={t('review:queue.bulkShortlistTitle', { count: selected.length, n: formatNumber(selected.length) })}
         footer={(
@@ -395,6 +480,8 @@ export default function ReviewQueue() {
           </>
         )}>
         <p className="text-sm text-muted">{t('review:queue.bulkShortlistBody')}</p>
+
+        {/* One list item for every item in `selectedNames.slice(0, 4`. Only if `selectedNames.length > 0`. */}
         {selectedNames.length > 0 && (
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-forest">
             {selectedNames.slice(0, 4).map((nm) => <li key={nm}>{nm}</li>)}
@@ -404,7 +491,13 @@ export default function ReviewQueue() {
           </ul>
         )}
       </Dialog>
+      {/* END OF COPY (pop-up) */}
 
+
+
+      {/* COPY ME (pop-up): Pop-up window: "Reject … applicants?". Open when `rejectOpen` is true. Buttons:
+          "Cancel", "Bulk reject". */}
+      {/* Also copy from this page: rejectOpen, setRejectOpen, remarks, selected, busy, bulk, setRemarks. */}
       <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} dirty={remarks.trim().length > 0} dismissible={remarks.trim().length === 0} icon="alert" tone="bad"
         title={t('review:queue.bulkRejectTitle', { count: selected.length, n: formatNumber(selected.length) })}
         footer={(
@@ -417,10 +510,13 @@ export default function ReviewQueue() {
           error={remarks && remarks.trim().length < 3 ? t('review:decide.remarksRequired') : null}>
           <Textarea id="bulk-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="min-h-[90px]" />
         </Field>
+
+        {/* One button for every item in `REJECT_CHIPS`. */}
         <div className="mt-3 flex flex-wrap gap-2">
           {REJECT_CHIPS.map((c) => <Chip key={c} onClick={() => setRemarks(t(`review:decide.chip.${c}`))}>{t(`review:decide.chipLabel.${c}`)}</Chip>)}
         </div>
       </Dialog>
+      {/* END OF COPY (pop-up) */}
     </>
   );
 }

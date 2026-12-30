@@ -17,6 +17,8 @@ CREATE TABLE student_profiles (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_student_profiles_district ON student_profiles (district);
 
 
@@ -25,6 +27,9 @@ CREATE INDEX idx_student_profiles_district ON student_profiles (district);
 -- DROPOUT RISK CASES
 -- ============================================================================
 CREATE TYPE dropout_level AS ENUM ('low', 'medium', 'high');
+
+
+-- New type dropout_case_status: only these values are allowed.
 CREATE TYPE dropout_case_status AS ENUM ('open', 'monitoring', 'resolved');
 
 -- One case per student, re-scored in place by the recompute endpoint.
@@ -40,6 +45,8 @@ CREATE TABLE dropout_cases (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_dropout_cases_level ON dropout_cases (level, status);
 
 

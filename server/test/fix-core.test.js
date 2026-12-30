@@ -7,6 +7,9 @@ import jwt from 'jsonwebtoken';
 
 
 
+
+
+
 // ============================================================================
 // TEST HELPERS AND SAMPLE DATA
 // ============================================================================
@@ -28,6 +31,9 @@ import { planProfileUpdate } from '../src/modules/profiles/routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+
+
+
 function makeTxRepo(overrides = {}) {
   return {
     withTransaction: async (fn) => fn({}),
@@ -36,6 +42,7 @@ function makeTxRepo(overrides = {}) {
 }
 
 // ── #4: Auth OTP PII disclosure & enumeration ──────────────────────────────
+
 
 
 
@@ -51,11 +58,14 @@ test('#4: verifyOtp returns generic error for unknown and already-verified email
     findUserByEmailForUpdate: async () => null,
   });
   let unknownErr;
+
   try {
     await authService.verifyOtp({ email: 'nobody@example.com', otp: '123456' }, unknownRepo);
   } catch (e) {
     unknownErr = e;
   }
+
+  // Check the result.
   assert.equal(unknownErr?.status, 400);
   assert.equal(unknownErr?.code, 'OTP_INVALID');
   assert.equal(unknownErr?.details, undefined);
@@ -73,31 +83,46 @@ test('#4: verifyOtp returns generic error for unknown and already-verified email
       otp_attempts: 0,
     }),
   });
+
   let verifiedErr;
+
   try {
     await authService.verifyOtp({ email: 'verified@example.com', otp: '000000' }, verifiedRepo);
   } catch (e) {
     verifiedErr = e;
   }
+
+  // Check the result.
   assert.equal(verifiedErr?.status, 400);
   assert.equal(verifiedErr?.code, 'OTP_INVALID');
   assert.equal(verifiedErr?.message, unknownErr.message);
   assert.equal(verifiedErr?.details, undefined);
 });
 
+
+
+
 test('#4: resendOtp returns identical { sent: true } for non-existent and already-verified accounts', async () => {
+  // Run the real code: authService.resendOtp().
   const r1 = await authService.resendOtp({ email: 'nobody@example.com' }, {}, {
     findUserByEmail: async () => null,
   });
+
+  // Run the real code: authService.resendOtp().
   const r2 = await authService.resendOtp({ email: 'verified@example.com' }, {}, {
     findUserByEmail: async () => ({ id: 1, email: 'verified@example.com', email_verified: true }),
     setOtp: async () => { throw new Error('must not issue OTP for already-verified user'); },
   });
+
+  // Check the result.
   assert.deepEqual(r1, { sent: true });
   assert.deepEqual(r2, { sent: true });
 });
 
 // ── #5: Refresh token jti + row-locked grace window + real TOKEN_REUSE ─────
+
+
+
 
 test('#5: signRefreshToken emits unique jti values on same-millisecond calls', () => {
   const t1 = signRefreshToken(42, '11111111-1111-4111-8111-111111111111');
@@ -108,6 +133,9 @@ test('#5: signRefreshToken emits unique jti values on same-millisecond calls', (
   assert.ok(p1.jti && p2.jti);
   assert.notEqual(p1.jti, p2.jti);
 });
+
+
+
 
 test('#5: refresh rotates token, permits previous hash within 15s grace window, and revokes all on late reuse', async () => {
   const sid = '22222222-2222-4222-8222-222222222222';
@@ -123,6 +151,7 @@ test('#5: refresh rotates token, permits previous hash within 15s grace window, 
     revoked_at: null,
     expires_at: new Date(Date.now() + 7 * 86400_000),
   };
+
   let revokedAllCount = 0;
 
   const repo = makeTxRepo({
@@ -157,19 +186,26 @@ test('#5: refresh rotates token, permits previous hash within 15s grace window, 
 
   // Replay of T0 AFTER the 15s grace window → triggers TOKEN_REUSE and revokes all sessions
   session.rotated_at = new Date(Date.now() - authService.REFRESH_GRACE_MS - 1000);
+
   await assert.rejects(
     authService.refresh(t0, {}, repo),
     (e) => e.status === 401 && e.code === 'TOKEN_REUSE',
   );
+
   assert.equal(revokedAllCount, 1);
   assert.ok(session.revoked_at);
 });
 
 // ── #32: Partial PUT /api/me/provider-profile preserves omitted fields ─────
 
+
+
+
 test('#32: providerProfileSchema partial payload never turns omitted fields into null', () => {
   const raw = { about: 'Helping students in Kurigram' };
   const parsed = providerProfileSchema.safeParse(raw);
+
+  // Check the result.
   assert.equal(parsed.success, true);
   assert.equal(parsed.data.about, 'Helping students in Kurigram');
   assert.equal(parsed.data.district, undefined);
@@ -189,23 +225,30 @@ test('#32: providerProfileSchema partial payload never turns omitted fields into
 
 // ── #33: CSRF Origin validation on /refresh and /logout ────────────────────
 
+
+
+
 test('#33: requireAllowedOrigin allows configured origins and blocks foreign origins', () => {
   const prevUrl = process.env.CLIENT_URL;
   const prevEnv = process.env.NODE_ENV;
   process.env.CLIENT_URL = 'https://alokdaar.vercel.app, http://localhost:5173';
+
 
   const runMw = (headers, cookies = {}) => {
     let calledNext = false;
     let statusCode = 200;
     let body = null;
     const req = { headers, cookies };
+
     const res = {
       status(code) { statusCode = code; return this; },
       json(payload) { body = payload; return this; },
     };
+
     requireAllowedOrigin(req, res, () => { calledNext = true; });
     return { calledNext, statusCode, body };
   };
+
 
   try {
     process.env.NODE_ENV = 'production';
@@ -213,15 +256,21 @@ test('#33: requireAllowedOrigin allows configured origins and blocks foreign ori
     assert.equal(runMw({ referer: 'https://alokdaar.vercel.app/login' }, { refreshToken: 'x' }).calledNext, true);
 
     const evilOrigin = runMw({ origin: 'https://evil.example' }, { refreshToken: 'x' });
+
+    // Check the result.
     assert.equal(evilOrigin.calledNext, false);
     assert.equal(evilOrigin.statusCode, 403);
     assert.equal(evilOrigin.body.code, 'CSRF_ORIGIN_DENIED');
 
     const evilReferer = runMw({ referer: 'https://evil.example/csrf' }, { refreshToken: 'x' });
+
+    // Check the result.
     assert.equal(evilReferer.calledNext, false);
     assert.equal(evilReferer.statusCode, 403);
 
     const missingInProd = runMw({}, { refreshToken: 'x' });
+
+    // Check the result.
     assert.equal(missingInProd.calledNext, false);
     assert.equal(missingInProd.statusCode, 403);
   } finally {
@@ -232,6 +281,9 @@ test('#33: requireAllowedOrigin allows configured origins and blocks foreign ori
 
 // ── #34: Atomic otp_attempts increment & lockout ───────────────────────────
 
+
+
+
 test('#34: verifyOtp atomically increments otp_attempts and locks out at 5', async () => {
   const row = {
     id: 5,
@@ -241,7 +293,9 @@ test('#34: verifyOtp atomically increments otp_attempts and locks out at 5', asy
     otp_expires_at: new Date(Date.now() + 60_000),
     otp_attempts: 4,
   };
+
   let cleared = false;
+
   const repo = makeTxRepo({
     findUserByEmailForUpdate: async () => ({ ...row }),
     incrementOtpAttempts: async (_id, max) => {
@@ -262,6 +316,7 @@ test('#34: verifyOtp atomically increments otp_attempts and locks out at 5', asy
     authService.verifyOtp({ email: 'stu@example.com', otp: '999999' }, repo),
     (e) => e.status === 400 && e.code === 'OTP_INVALID' && e.details?.attempts_left === 0,
   );
+
   assert.equal(cleared, true);
 
   // If concurrent cap already hit (incrementOtpAttempts returns null), returns 429 OTP_LOCKED
@@ -277,6 +332,8 @@ test('#34: verifyOtp atomically increments otp_attempts and locks out at 5', asy
     incrementOtpAttempts: async () => null,
     clearOtp: async () => {},
   });
+
+  // Check the result.
   await assert.rejects(
     authService.verifyOtp({ email: 'stu2@example.com', otp: '999999' }, cappedRepo),
     (e) => e.status === 429 && e.code === 'OTP_LOCKED',
@@ -285,6 +342,9 @@ test('#34: verifyOtp atomically increments otp_attempts and locks out at 5', asy
 
 // ── #35: Clear id_kind and strip spaces from id_number ─────────────────────
 
+
+
+
 test('#35: requestSchema allows clearing id_kind and strips spaces from id_number', () => {
   const r = requestSchema.safeParse({ id_kind: '', id_number: '1234 5678 90' });
   assert.equal(r.success, true);
@@ -292,11 +352,16 @@ test('#35: requestSchema allows clearing id_kind and strips spaces from id_numbe
   assert.equal(r.data.id_number, '1234567890');
 
   const split = splitChanges({ id_kind: 'nid', id_number: '1234567890' }, { id_kind: r.data.id_kind });
+
+  // Check the result.
   assert.deepEqual(split.review, { id_kind: null });
   assert.deepEqual(split.previous, { id_kind: 'nid' });
 });
 
 // ── #36: Calendar-invalid dates & PG 22008 mapping ─────────────────────────
+
+
+
 
 test('#36: rejects calendar-invalid dates like 2020-02-31 and maps PG 22008 to 400', () => {
   assert.equal(isValidCalendarDate('2020-02-31'), false);
@@ -309,19 +374,28 @@ test('#36: rejects calendar-invalid dates like 2020-02-31 and maps PG 22008 to 4
 
   let status = null;
   let body = null;
+
   const res = {
     status(c) { status = c; return this; },
     json(b) { body = b; return this; },
   };
+
   errorHandler({ code: '22008', message: 'date/time field value out of range' }, {}, res, () => {});
+
+  // Check the result.
   assert.equal(status, 400);
   assert.equal(body.code, 'INVALID_INPUT');
 });
 
 // ── #37: Onboarding lock + pending change request refusal ──────────────────
 
+
+
+
 test('#37: runOnboarding locks users row and refuses instead of discarding edits when a change request is pending', async () => {
   const queries = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const fakeClient = {
     query: async (sql) => {
       queries.push(sql);
@@ -333,6 +407,7 @@ test('#37: runOnboarding locks users row and refuses instead of discarding edits
     release: () => {},
   };
 
+  // Check the result.
   await assert.rejects(
     runOnboarding(
       42,
@@ -356,35 +431,45 @@ test('#37: runOnboarding locks users row and refuses instead of discarding edits
 
 // ── #46: notify() keeps DB tx fast & skips external I/O on rollback ────────
 
+
+
+
 test('#46: notify() does not await Email/SMS inside transaction and skips delivery if tx rolled back', async () => {
   const scheduled = [];
   let emailCalls = 0;
   let smsCalls = 0;
   const statusUpdates = [];
 
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const mockTxClient = {
     query: async (sql, params) => {
       if (sql.includes('FROM users u')) {
         return { rows: [{ email: 'u@example.com', phone: '+8801711111111', name: 'Test', email_enabled: true, sms_enabled: true }] };
       }
+
       if (sql.includes('INSERT INTO notifications')) {
         const channel = params[4];
         const id = channel === 'in_app' ? 101 : channel === 'email' ? 102 : 103;
         return { rows: [{ id, user_id: 1, kind: params[3], title: params[5], body: params[6], created_at: new Date().toISOString() }] };
       }
+
       return { rows: [] };
     },
   };
+
 
   // Slow email sender (would block if awaited inside notify)
   const slowEmail = async () => {
     emailCalls += 1;
     return { status: 'sent' };
   };
+
+
   const slowSms = async () => {
     smsCalls += 1;
     return { sent: true };
   };
+
 
   // Case 1: Transaction commits → external dispatch runs asynchronously and updates statuses
   const res = await notify(
@@ -411,6 +496,7 @@ test('#46: notify() does not await Email/SMS inside transaction and skips delive
 
   // Now execute the scheduled background task
   await scheduled[0]();
+
   // Wait a tick for internal promises
   await new Promise((r) => setImmediate(r));
   assert.equal(emailCalls, 1);
@@ -421,6 +507,7 @@ test('#46: notify() does not await Email/SMS inside transaction and skips delive
   const scheduledRb = [];
   emailCalls = 0;
   smsCalls = 0;
+
   await notify(
     mockTxClient,
     { userId: 1, kind: 'test:2', title: 'Hi', body: 'Rolled back' },
@@ -432,16 +519,24 @@ test('#46: notify() does not await Email/SMS inside transaction and skips delive
       commitWaitMs: [0],
     },
   );
+
   await scheduledRb[0]();
   await new Promise((r) => setImmediate(r));
+
+  // Check the result.
   assert.equal(emailCalls, 0);
   assert.equal(smsCalls, 0);
 });
 
 // ── #103: migrate.js advisory lock & non-ENOENT error handling ─────────────
 
+
+
+
 test('#103: runMigrations acquires/releases pg_advisory_lock and rethrows non-ENOENT readdir errors', async () => {
   const queries = [];
+
+  // Pretend database: it gives fixed answers, so no real database is needed.
   const fakePool = {
     connect: async () => ({
       query: async (sql, params) => {
@@ -455,11 +550,14 @@ test('#103: runMigrations acquires/releases pg_advisory_lock and rethrows non-EN
 
   // ENOENT is ignored gracefully while still acquiring and releasing the advisory lock
   const enoent = Object.assign(new Error('missing dir'), { code: 'ENOENT' });
+
   const r = await runMigrations({
     dbPool: fakePool,
     fsModule: { readdir: async () => { throw enoent; } },
     endPool: false,
   });
+
+  // Check the result.
   assert.deepEqual(r, { applied: [], failed: false });
   assert.equal(queries[0].sql, 'SELECT pg_advisory_lock($1)');
   assert.deepEqual(queries[0].params, [MIGRATE_LOCK_ID]);
@@ -467,6 +565,7 @@ test('#103: runMigrations acquires/releases pg_advisory_lock and rethrows non-EN
 
   // Non-ENOENT errors (e.g. EACCES) MUST propagate instead of being swallowed
   const eacces = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+
   await assert.rejects(
     runMigrations({
       dbPool: fakePool,
@@ -479,6 +578,9 @@ test('#103: runMigrations acquires/releases pg_advisory_lock and rethrows non-EN
 
 // ── #106: PUT /api/me/profile triggers 409 NEEDS_APPROVAL on clearing ──────
 
+
+
+
 test('#106: planProfileUpdate throws 409 NEEDS_APPROVAL when clearing a populated field', () => {
   const current = { district: 'Dhaka', upazila: null, education_level: 'undergraduate', institution: 'DU' };
 
@@ -486,10 +588,12 @@ test('#106: planProfileUpdate throws 409 NEEDS_APPROVAL when clearing a populate
     () => planProfileUpdate(current, { district: null }),
     (e) => e.status === 409 && e.code === 'NEEDS_APPROVAL' && e.details?.fields?.includes('district'),
   );
+
   assert.throws(
     () => planProfileUpdate(current, { institution: '' }),
     (e) => e.status === 409 && e.code === 'NEEDS_APPROVAL' && e.details?.fields?.includes('institution'),
   );
+
   assert.throws(
     () => planProfileUpdate(current, { education_level: '' }),
     (e) => e.status === 409 && e.code === 'NEEDS_APPROVAL' && e.details?.fields?.includes('education_level'),
@@ -501,6 +605,9 @@ test('#106: planProfileUpdate throws 409 NEEDS_APPROVAL when clearing a populate
 });
 
 // ── #25, #108, #119: Migration 024 & session expiry filter ─────────────────
+
+
+
 
 test('#25, #108, #119: migration 024 contains required constraint & trigger fixes, and listActiveSessions filters expired rows', async () => {
   const sql = await fs.readFile(path.join(__dirname, '../src/db/migrations/024_bugfix_constraints.sql'), 'utf8');
@@ -518,5 +625,7 @@ test('#25, #108, #119: migration 024 contains required constraint & trigger fixe
   await listActiveSessions(7, {
     query: async (q) => { capturedSql = q; return { rows: [] }; },
   });
+
+  // Check the result.
   assert.match(capturedSql, /expires_at.*>\s*now\(\)/i);
 });

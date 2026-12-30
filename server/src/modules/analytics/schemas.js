@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 
 
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
@@ -12,6 +15,9 @@ export const MAX_RANGE_DAYS = 3 * 366;
 export const MAX_PROGRAMS = 50;
 export const MAX_DISTRICTS = 64;
 
+
+
+
 /** "1,2,3" | ["1","2"] | 4 → [1,2,3] ; blank → [] */
 // A URL can send ids as "1,2,3" or as a list. This always gives back a list.
 function toList(v) {
@@ -20,13 +26,22 @@ function toList(v) {
   return parts.map((s) => String(s).trim()).filter(Boolean);
 }
 
+
+
+
 // Catches dates like 2026-02-31, which look right but do not exist.
 const isRealDate = (s) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
 
+
+
+
 const dateStr = z.string().regex(DATE, 'Use YYYY-MM-DD').refine(isRealDate, 'Not a real date');
+
+
+
 
 
 
@@ -40,6 +55,7 @@ const dateStr = z.string().regex(DATE, 'Use YYYY-MM-DD').refine(isRealDate, 'Not
  * Report filters. Shared by the dashboard, the CSV/PDF export and saved
  * report configurations, so a saved report always regenerates the same way.
  */
+// Must be sent: program_ids, districts. May be left out: from, to, granularity.
 export const filtersSchema = z
   .object({
     program_ids: z.preprocess(
@@ -59,7 +75,14 @@ export const filtersSchema = z
     path: ['from'],
   });
 
+
+
+
+// May be left out: format.
 export const exportSchema = z.object({ format: z.enum(['csv', 'pdf']).default('csv') });
+
+
+
 
 
 
@@ -68,12 +91,22 @@ export const exportSchema = z.object({ format: z.enum(['csv', 'pdf']).default('c
 // ============================================================================
 const reportName = z.string().trim().min(1, 'Name is required').max(80);
 
+
+
+
 const daysBetween = (a, b) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
+
+
+
 const withinMaxRange = (f) => !f.from || !f.to || f.from > f.to || daysBetween(f.from, f.to) + 1 <= MAX_RANGE_DAYS;
 
+
+
+
 /** Stored filters: same rules, but dates stay optional (a preset like "last 6 months" stays relative). */
+// May be left out: program_ids, districts, from, to, preset, granularity.
 const storedFilters = z.object({
   program_ids: z.array(z.coerce.number().int().positive()).max(MAX_PROGRAMS).default([]),
   districts: z.array(z.string().trim().min(1).max(100)).max(MAX_DISTRICTS).default([]),
@@ -89,7 +122,12 @@ const storedFilters = z.object({
   path: ['from'],
 });
 
+
+
+
+// Must be sent: name, filters.
 export const createReportSchema = z.object({ name: reportName, filters: storedFilters });
+// May be left out: name, filters.
 export const updateReportSchema = z
   .object({ name: reportName.optional(), filters: storedFilters.optional() })
   .refine((v) => v.name !== undefined || v.filters !== undefined, 'Nothing to update');

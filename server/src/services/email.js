@@ -21,14 +21,32 @@ import nodemailer from 'nodemailer';
 
 
 
+
+
+
 // ============================================================================
 // WHICH EMAIL SERVICE IS USED
 // ============================================================================
 const TIMEOUT_MS = 10_000;
+
+
+
+
 const smtpReady = () => Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+
+
+
+
 const gmailToken = () => process.env.GMAIL_REFRESH_TOKEN || '';
+
+
+
+
 const gmailReady = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
   && (gmailToken() || process.env.GOOGLE_REFRESH_TOKEN));
+
+
+
 
 export function provider() {
   const p = (process.env.EMAIL_PROVIDER || '').trim().toLowerCase();
@@ -39,6 +57,9 @@ export function provider() {
   return 'console';
 }
 
+
+
+
 function sender() {
   return {
     address: process.env.EMAIL_FROM || process.env.SMTP_USER || '',
@@ -48,14 +69,22 @@ function sender() {
 
 
 
+
+
+
 // ============================================================================
 // SEND WITH SMTP
 // ============================================================================
 // One pooled SMTP connection per process (created on first send).
 let smtp = null;
+
+
+
+
 function smtpTransport() {
   if (!smtp) {
     const port = Number(process.env.SMTP_PORT || 465);
+
     smtp = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port,
@@ -67,8 +96,12 @@ function smtpTransport() {
       socketTimeout: TIMEOUT_MS,
     });
   }
+
   return smtp;
 }
+
+
+
 
 
 
@@ -79,8 +112,13 @@ function smtpTransport() {
 const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
 
 let accessToken = null; // { value, expiresAt }
+
+
+
+
 async function gmailAccessToken() {
   if (accessToken && accessToken.expiresAt > Date.now() + 60_000) return accessToken.value;
+
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -92,26 +130,38 @@ async function gmailAccessToken() {
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+
   const body = await res.json().catch(() => ({}));
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok || !body.access_token) throw new Error(`Google token refresh failed (${body.error || res.status})`);
   accessToken = { value: body.access_token, expiresAt: Date.now() + (body.expires_in || 3600) * 1000 };
   return accessToken.value;
 }
 
+
+
+
 async function sendViaGmail(message) {
   const { message: raw } = await composer.sendMail(message);
+
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     headers: { Authorization: `Bearer ${await gmailAccessToken()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ raw: raw.toString('base64url') }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+
   if (res.status === 401) accessToken = null; // refreshed on the next send
+
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
     throw new Error(`Gmail API HTTP ${res.status}${detail.error?.message ? `: ${detail.error.message}` : ''}`);
   }
 }
+
+
+
 
 
 
@@ -122,6 +172,7 @@ async function sendViaGmail(message) {
 export function isUndeliverable(email) {
   return !email || /@(?:[^@]+\.)?(?:local|localhost|test|invalid|example)$|@example\.(?:com|org|net)$/i.test(email);
 }
+
 
 
 
@@ -145,6 +196,7 @@ export async function sendEmail({ to, name, subject, text, html }) {
     text,
     ...(html ? { html } : {}),
   };
+
   try {
     if (via === 'gmail') await sendViaGmail(message);
     else await smtpTransport().sendMail(message);
@@ -154,6 +206,9 @@ export async function sendEmail({ to, name, subject, text, html }) {
     return { status: 'failed', provider: via, error: e.message };
   }
 }
+
+
+
 
 
 
@@ -172,6 +227,7 @@ export function escapeHtml(value) {
 
 
 
+
 // COPY ME: a new email design: copy this object and change subject, text and html.
 export const OTP_TEMPLATE = (otp, name) => ({
   subject: 'Your Alokdaar verification code',
@@ -187,19 +243,26 @@ export const OTP_TEMPLATE = (otp, name) => ({
     </div>`,
 });
 
+
+
+
 /** Send the sign-up OTP. Without an email provider the code is logged to the server console. */
 export async function sendOtpEmail({ to, name, otp }) {
   // Codes are only ever printed outside production: anyone reading production
   // logs could otherwise verify any account.
   const showCode = process.env.NODE_ENV !== 'production' ? `: ${otp}` : ' (not shown in production)';
+
   if (provider() === 'console' || isUndeliverable(to)) {
     console.log(`[email] not sent (${provider() === 'console' ? 'no email provider configured' : 'demo address'}) — OTP for ${to}${showCode}`);
     return { delivered: false, mode: 'console' };
   }
+
   const r = await sendEmail({ to, name, ...OTP_TEMPLATE(otp, name) });
+
   if (r.status !== 'sent') {
     console.log(`[email] ${r.provider} failed (${r.error}) — OTP for ${to}${showCode}`);
     return { delivered: false, mode: r.provider };
   }
+
   return { delivered: true, mode: r.provider };
 }

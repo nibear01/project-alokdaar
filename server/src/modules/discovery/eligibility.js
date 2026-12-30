@@ -14,12 +14,18 @@ import { gradeName, scaleForLevel } from '../../lib/grades.js';
 
 
 
+
+
+
 // ============================================================================
 // HELPER: COMPARE TEXT SAFELY
 // ============================================================================
 // Makes text safe to compare: "Dhaka ", "dhaka" and "DHAKA" all become "dhaka".
 // (s ?? '') means "use '' if s is null or undefined", so a missing value never crashes here.
 const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+
+
 
 
 
@@ -35,6 +41,7 @@ const norm = (s) => String(s ?? '').trim().toLowerCase();
 // out fresh every time, so it can never be out of date.
 export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   const checks = [];
+
   // Small helper so that every rule below adds its result in the same shape.
   const add = (criterion, required, actual, pass, reason = null, extra = {}) =>
     checks.push({ criterion, required, actual, pass, reason, ...extra });
@@ -45,9 +52,11 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
     4: criteria.min_cgpa != null ? Number(criteria.min_cgpa) : null,
     5: criteria.min_gpa != null ? Number(criteria.min_gpa) : null,
   };
+
   // We only enter this block if at least one of the two rules is a real (above 0) minimum.
   if ((rawMin[4] != null && rawMin[4] > 0) || (rawMin[5] != null && rawMin[5] > 0)) {
     const have = student.cgpa != null ? Number(student.cgpa) : null;
+
     // Scale of the latest record; without a record, the scale the student's level would use.
     const scale = student.grade_scale != null ? Number(student.grade_scale) : scaleForLevel(student.education_level);
     const other = scale === 5 ? 4 : 5;
@@ -78,6 +87,7 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   if (criteria.max_household_income != null) {
     const have = student.monthly_income != null ? Number(student.monthly_income) : null;
     const pass = have != null && have <= Number(criteria.max_household_income);
+
     add('max_household_income', Number(criteria.max_household_income), have, pass,
       pass ? null : have == null
         ? 'Add your household record to check this'
@@ -88,6 +98,7 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   if (Array.isArray(criteria.districts) && criteria.districts.length) {
     const have = student.district ?? null;
     const pass = have != null && criteria.districts.map(norm).includes(norm(have));
+
     add('districts', criteria.districts, have, pass,
       pass ? null : have == null
         ? 'Set your district in your profile'
@@ -98,6 +109,7 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   if (Array.isArray(criteria.education_levels) && criteria.education_levels.length) {
     const have = student.education_level ?? null;
     const pass = have != null && criteria.education_levels.map(norm).includes(norm(have));
+
     add('education_levels', criteria.education_levels, have, pass,
       pass ? null : have == null
         ? 'Set your education level in your profile'
@@ -111,6 +123,7 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
     in_vault: (student.verified_kinds || []).includes(kind),
   }));
 
+  // The answer that is sent back.
   return {
     // every() is true only if ALL checks passed. With no checks at all it is also true (open to everyone).
     eligible: checks.every((c) => c.pass),

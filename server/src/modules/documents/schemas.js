@@ -3,6 +3,9 @@ import { isSafeHttpUrl } from '../../services/ocr.js';
 
 
 
+
+
+
 // ============================================================================
 // ALLOWED DOCUMENTS AND FILES
 // ============================================================================
@@ -12,6 +15,9 @@ export const DOCUMENT_KINDS = [
   'income_certificate',
   'institution_id',
 ];
+
+
+
 
 const kind = z.enum(DOCUMENT_KINDS);
 
@@ -23,10 +29,14 @@ const fileSize = z.number().int().positive().max(MAX_FILE_BYTES);
 
 
 
+
+
+
 // ============================================================================
 // RULES FOR EVERY REQUEST
 // ============================================================================
 /** POST /api/documents/upload-sign */
+// Must be sent: kind, file_name, mime_type, file_size_bytes.
 export const uploadSignSchema = z.object({
   kind,
   file_name: fileName,
@@ -34,7 +44,12 @@ export const uploadSignSchema = z.object({
   file_size_bytes: fileSize,
 });
 
+
+
+
 /** POST /api/documents — register after the client-side Cloudinary upload */
+// Must be sent: kind, file_name, mime_type, file_size_bytes. May be left out: cloudinary_public_id, file_url,
+// replace.
 export const registerSchema = z
   .object({
     kind,
@@ -57,7 +72,11 @@ export const registerSchema = z
     path: ['cloudinary_public_id'],
   });
 
+
+
+
 /** POST /api/documents/:id/confirm — resolve OCR mismatches (H1-4) */
+// Must be sent: resolutions.
 export const confirmSchema = z.object({
   resolutions: z
     // zod 4: z.record(enum, …) demands EVERY key; a student resolves only the fields that
@@ -71,13 +90,19 @@ export const confirmSchema = z.object({
 
 
 
+
 // COPY ME: a required reason text with a minimum length.
 /** POST /api/documents/:id/reject — remarks required (RULES §2 Documents) */
+// Must be sent: reason.
 export const rejectSchema = z.object({
   reason: z.string().trim().min(5).max(1000),
 });
 
+
+
+
 /** GET /api/documents/queue — admin verification queue (FR-DV-05) */
+// May be left out: status, kind, mismatch, search, sort, page, limit.
 export const queueQuerySchema = z.object({
   status: z.enum(['processing', 'action_required', 'pending', 'verified', 'rejected']).optional(),
   kind: kind.optional(),
@@ -90,11 +115,15 @@ export const queueQuerySchema = z.object({
 
 
 
+
+
+
 // ============================================================================
 // RUN A SCHEMA
 // ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -102,5 +131,6 @@ export function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   return result.data;
 }

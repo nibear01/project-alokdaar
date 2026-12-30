@@ -18,12 +18,18 @@ import { normName } from './LeafletMap.jsx';
 
 
 
+
+
+
 // ============================================================================
 // WHAT CAN BE SHOWN
 // ============================================================================
 // LIVE-EDIT measures in the upazila table: each must be returned by districtDetail (server) and named in impact:panel.m.*.
 const MEASURES = ['funds_disbursed', 'funds_committed', 'unfunded_eligible'];
 const MONEY = new Set(['funds_disbursed', 'funds_committed']);
+
+
+
 
 
 
@@ -54,6 +60,8 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
         <button type="button" onClick={onClose} className="ml-auto rounded-full p-1 hover:bg-cream" aria-label={t('actions.close')}><Icon name="x" /></button>
       </nav>
       <h2 className="mt-2 text-2xl font-semibold">{name}</h2>
+
+      {/* The same block repeated for each item of the list below. */}
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
         {[
           [t('impact:metric.funds_disbursed'), formatTaka(row?.funds_disbursed)],
@@ -63,17 +71,27 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
         ].map(([k, v]) => <div key={k} className="rounded-xl bg-cream p-3"><p className="text-[11px] text-muted">{k}</p><p className="font-display text-lg font-semibold">{v}</p></div>)}
       </div>
 
+      {/* Block "Upazila breakdown". */}
       <div className="mt-5 flex items-center justify-between">
         <h3 className="font-semibold">{t('impact:panel.upazilas')}</h3>
         <div className="flex flex-wrap gap-1">
           {MEASURES.map((m) => <Chip key={m} active={measure === m} onClick={() => setMeasure(m)}>{t(`impact:panel.m.${m}`)}</Chip>)}
         </div>
       </div>
+
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} className="mt-3 py-6" />}
       {loading && !data && <Skeleton className="mt-3 h-32" />}
+
+
+
+      {/* COPY ME (table): Table with the columns "Upazila". Only if `data && !error`. */}
+      {/* Also copy from this page: data, error, measure, upazilas, max, fmt. */}
       {data && !error && (
         <table className="mt-3 w-full text-sm">
           <thead><tr className="label-caps text-left"><th className="py-1.5">{t('impact:panel.upazila')}</th><th className="w-1/2" /><th className="text-right">{t(`impact:panel.m.${measure}`)}</th></tr></thead>
+
+          {/* One table row for every item in `upazilas`. */}
           <tbody>
             {upazilas.map((u) => (
               <tr key={u.upazila}>
@@ -86,10 +104,17 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
           </tbody>
         </table>
       )}
+      {/* END OF COPY (table) */}
 
+      {/* One list item for every item in `data.programs.slice(0, 5`. Only if `data.programs.length > 0`. */}
       {data?.programs?.length > 0 && (
         <>
           <h3 className="mt-5 font-semibold">{t('impact:panel.programmes')}</h3>
+
+
+
+          {/* COPY ME (list): One list item for every item in `data.programs.slice(0, 5`. */}
+          {/* Also copy from this page: data. */}
           <ul className="mt-2 divide-y divide-line text-sm">
             {data.programs.slice(0, 5).map((p) => (
               <li key={p.id} className="flex items-center gap-2 py-2">
@@ -99,6 +124,7 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
               </li>
             ))}
           </ul>
+          {/* END OF COPY (list) */}
         </>
       )}
       {canCreate && !isUnknown && (

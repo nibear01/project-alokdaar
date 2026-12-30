@@ -75,12 +75,18 @@ const PATHS = {
 
 
 
+
+
+
 // ============================================================================
 // DRAW ONE ICON
 // ============================================================================
 export default function Icon({ name, className = 'h-4 w-4', strokeWidth = 2, title }) {
   const d = PATHS[name];
   if (!d) return null;
+
+
+  // What is shown on the screen.
   return (
     <svg
       viewBox="0 0 24 24"

@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS record_history (
   actor_id     BIGINT REFERENCES users(id) ON DELETE SET NULL,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_record_history_student ON record_history (student_id, created_at DESC);
 
 
@@ -37,6 +40,9 @@ SELECT student_id, 'academic', id, 'create',
                           'attendance_pct', attendance_pct, 'institution', institution),
        student_id, created_at
 FROM academic_records;
+
+
+-- Add starting rows to record_history.
 INSERT INTO record_history (student_id, record_type, record_id, action, after, actor_id, created_at)
 SELECT student_id, 'household', id, 'create',
        jsonb_build_object('family_size', family_size, 'earners', earners,
@@ -67,6 +73,9 @@ CREATE TABLE IF NOT EXISTS renewals (
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (application_id, term)
 );
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_renewals_status ON renewals (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_renewals_record ON renewals (academic_record_id);
 

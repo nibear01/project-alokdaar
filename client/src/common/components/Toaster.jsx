@@ -30,6 +30,9 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
@@ -43,6 +46,9 @@ const LEAVE_MS = 220;
 // How long each kind of message stays, in milliseconds.
 const DURATION = { good: 4000, info: 6000, warn: 7000, bad: 8000 };
 
+
+
+
 const TONE = {
   good: { icon: 'check', chip: 'bg-sage-soft text-leaf', bar: 'bg-leaf' },
   info: { icon: 'bell', chip: 'bg-info-soft text-info', bar: 'bg-info' },
@@ -50,7 +56,13 @@ const TONE = {
   bad: { icon: 'alert', chip: 'bg-danger-soft text-danger', bar: 'bg-danger' },
 };
 
+
+
+
 let seq = 0;
+
+
+
 
 
 
@@ -65,7 +77,10 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
   const left = useRef(toast.duration);
   const started = useRef(0);
 
+
+  // Runs once, when this appears on the screen. The returned function cleans up.
   useEffect(() => { const id = requestAnimationFrame(() => setEntered(true)); return () => cancelAnimationFrame(id); }, []);
+
 
   // Report the natural height so the stack can lay cards out.
   useEffect(() => {
@@ -76,8 +91,10 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
     return () => ro.disconnect();
   }, [toast.id, onHeight]);
 
+
   // A repeat of the same toast restarts its time.
   useEffect(() => { left.current = toast.duration; }, [toast.bump, toast.duration]);
+
 
   // Countdown that pauses with the stack.
   useEffect(() => {
@@ -90,6 +107,7 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
   const hidden = !expanded && index >= PEEK;
   const y = expanded ? -offset : -index * PEEK_OFFSET;
   const scale = expanded ? 1 : 1 - index * 0.05;
+
   const style = {
     transform: toast.leaving
       ? `translate3d(110%, ${y}px, 0) scale(${scale})`
@@ -126,6 +144,7 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
         <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full', tone.chip)} aria-hidden>
           <Icon name={toast.icon || tone.icon} className="h-4 w-4" strokeWidth={2.25} />
         </span>
+
         <div
           className={cx('min-w-0 flex-1 pt-0.5', clickable && 'cursor-pointer rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-leaf')}
           {...(clickable ? {
@@ -145,6 +164,7 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
               {!toast.title && toast.count > 1 && <> <Counter n={toast.count} /></>}
             </p>
           )}
+
           {(toast.action || toast.link) && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               {toast.action && (
@@ -164,6 +184,8 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
           )}
         </div>
       </div>
+
+      {/* Button "Close": runs onDismiss(). */}
       <button type="button" onClick={() => onDismiss(toast.id)} aria-label={t('actions.close', { defaultValue: 'Close' })}
         className="absolute right-2 top-2 rounded-full p-1.5 text-muted transition-colors hover:bg-cream hover:text-forest">
         <Icon name="x" className="h-3.5 w-3.5" />
@@ -178,9 +200,15 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
   );
 }
 
+
+
+
 function Counter({ n }) {
   return <span className="shrink-0 rounded-full bg-cream px-1.5 py-px text-[11px] font-semibold tabular-nums text-muted">×{n}</span>;
 }
+
+
+
 
 
 
@@ -189,12 +217,15 @@ function Counter({ n }) {
 // ============================================================================
 export function ToastProvider({ children }) {
   const { t } = useTranslation();
+  // Remembered while the page is open (changing one redraws it): toasts, heights, hovered, focused, tabHidden.
   const [toasts, setToasts] = useState([]); // newest first
   const [heights, setHeights] = useState({});
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tabHidden, setTabHidden] = useState(typeof document !== 'undefined' && document.visibilityState === 'hidden');
 
+
+  // Runs once, when this appears on the screen. The returned function cleans up.
   useEffect(() => {
     const onVis = () => setTabHidden(document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', onVis);
@@ -215,27 +246,38 @@ export function ToastProvider({ children }) {
   const push = useCallback((message, tone = 'good', opts = {}) => {
     const safeTone = TONE[tone] ? tone : 'good';
     const key = opts.key ?? `${safeTone}|${opts.title || ''}|${message}`;
+
+    // Everything the message needs to be shown.
     const base = {
       key, message, tone: safeTone, title: opts.title, icon: opts.icon,
       duration: opts.duration ?? DURATION[safeTone],
       action: opts.action, link: opts.link, onClick: opts.onClick,
     };
+
     let id;
+
     setToasts((ts) => {
+      // The same message is already on the screen: count it (×2) instead of showing it twice.
       const same = ts.find((x) => x.key === key && !x.leaving);
+
       if (same) {
         id = same.id;
         const repeat = same.message === message && same.title === opts.title;
         const merged = { ...same, ...base, count: repeat ? same.count + 1 : same.count, bump: same.bump + 1 };
         return [merged, ...ts.filter((x) => x.id !== same.id)];
       }
+
       seq += 1;
       id = `t${seq}`;
+
+      // A new message goes on top; the oldest ones disappear when there are too many.
       const next = [{ ...base, id, count: 1, bump: 0 }, ...ts];
       return next.slice(0, MAX);
     });
+
     return id;
   }, []);
+
 
   // Dev only: window.__toast('Hello', 'info', { title: 'Try me' }) from the console.
   useEffect(() => {
@@ -246,11 +288,13 @@ export function ToastProvider({ children }) {
 
   const onHeight = useCallback((id, h) => setHeights((prev) => (prev[id] === h ? prev : { ...prev, [id]: h })), []);
 
+
   // Esc closes the newest toast (only while focus is inside the stack, so it
   // never fights with dialogs).
   const onKeyDown = (e) => {
     if (e.key === 'Escape' && toasts[0]) { e.stopPropagation(); dismiss(toasts[0].id); }
   };
+
 
   const live = toasts.filter((x) => !x.leaving);
   const expanded = (hovered || focused) && live.length > 1;
@@ -265,6 +309,7 @@ export function ToastProvider({ children }) {
     ? acc - GAP
     : frontHeight + Math.max(0, Math.min(live.length, PEEK) - 1) * PEEK_OFFSET;
 
+  // Calculated again only when push changes.
   const value = useMemo(() => push, [push]);
 
 
@@ -275,6 +320,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
+
       {createPortal(
         <section
           aria-label={t('live.region', { defaultValue: 'Notifications' })}
@@ -290,6 +336,7 @@ export function ToastProvider({ children }) {
           )}
           style={{ height: toasts.length ? stackHeight : 0, transition: 'height 300ms cubic-bezier(0.22,1,0.36,1)' }}
         >
+          {/* One block for every item in `toasts`. */}
           {toasts.map((toast, i) => (
             <ToastCard
               key={toast.id}
@@ -310,6 +357,9 @@ export function ToastProvider({ children }) {
     </ToastContext.Provider>
   );
 }
+
+
+
 
 
 

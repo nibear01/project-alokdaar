@@ -14,10 +14,16 @@ const router = Router();
 
 
 
+
+
+
 // ============================================================================
 // FORM RULES
 // ============================================================================
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
+
+
+
 
 // Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
 // so without this a failed request would hang. next(err) sends the error to middleware/error.js.
@@ -31,10 +37,17 @@ function handle(fn) {
   };
 }
 
+
+
+
 // A text field that may also be emptied: "" and null are both allowed.
 const clearableText = (max) =>
   z.union([z.string().trim().min(2).max(max), z.literal('')]).nullable().optional();
 
+
+
+
+// Must be sent: district, upazila, education_level, institution.
 export const profileSchema = z
   .object({
     district: clearableText(100),
@@ -46,6 +59,9 @@ export const profileSchema = z
 
 
 
+
+
+
 // ============================================================================
 // WHAT CAN BE SAVED NOW AND WHAT NEEDS APPROVAL
 // ============================================================================
@@ -54,7 +70,9 @@ export const profileSchema = z
  * so clearing populated fields properly triggers 409 NEEDS_APPROVAL (#106).
  */
 export function planProfileUpdate(current, rawBody) {
+  // 1. Check the form.
   const result = profileSchema.safeParse(rawBody);
+
   if (!result.success) {
     const err = new Error('Validation failed');
     err.status = 400;
@@ -62,10 +80,13 @@ export function planProfileUpdate(current, rawBody) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
   const d = { ...result.data };
 
+  // 2. Only known education levels are allowed.
   if (typeof d.education_level === 'string' && d.education_level.trim() !== '') {
     d.education_level = d.education_level.trim().toLowerCase();
+
     if (!LEVELS.includes(d.education_level)) {
       const err = new Error('Unknown education level');
       err.status = 400;
@@ -75,8 +96,10 @@ export function planProfileUpdate(current, rawBody) {
     }
   }
 
+  // 3. Empty fields may be filled in directly. Changing something that is already there needs the admin.
   const wanted = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
   const { direct, review } = splitChanges(current, wanted);
+
   if (Object.keys(review).length) {
     const err = new Error('Changing information already on file needs admin approval. Send a change request from My profile.');
     err.status = 409;
@@ -84,8 +107,12 @@ export function planProfileUpdate(current, rawBody) {
     err.details = { fields: Object.keys(review) };
     throw err;
   }
+
   return { direct, review };
 }
+
+
+
 
 
 
@@ -115,9 +142,13 @@ router.get(
        WHERE u.id = $1`,
       [req.user.id],
     );
+
     res.json({ profile: rows[0] });
   }),
 );
+
+
+
 
 /** PUT /api/me/profile — upsert district/upazila/level/institution */
 router.put(
@@ -132,5 +163,8 @@ router.put(
     res.json({ profile: rows[0] });
   }),
 );
+
+
+
 
 export default router;

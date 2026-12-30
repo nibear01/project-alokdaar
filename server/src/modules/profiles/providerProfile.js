@@ -13,6 +13,9 @@ import { authJwt, requireRole } from '../../middleware/auth.js';
 
 
 
+
+
+
 // ============================================================================
 // FORM RULES
 // ============================================================================
@@ -24,10 +27,18 @@ export const ORG_TYPES = ['ngo', 'trust', 'university', 'company', 'government',
 //          common/pages/ProviderOrg.jsx.
 export const ORG_FIELDS = ['org_type', 'registration_no', 'district', 'address', 'website', 'about', 'contact_name'];
 
+
+
+
 const text = (max) =>
   z.string().trim().max(max).nullable().optional()
     .transform((v) => (v === undefined ? undefined : (v ? v : null)));
 
+
+
+
+// Must be sent: registration_no, district, address, about, contact_name. May be left out: name, phone, org_type,
+// website.
 export const providerProfileSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().regex(/^\+?[0-9\s\-()]{7,20}$/, 'Invalid phone number').optional().or(z.literal('')),
@@ -44,6 +55,9 @@ export const providerProfileSchema = z.object({
 
 
 
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
@@ -53,10 +67,20 @@ export function pickOrgUpdateKeys(rawBody, parsed) {
   return ORG_FIELDS.filter((k) => Object.prototype.hasOwnProperty.call(raw, k) && parsed[k] !== undefined);
 }
 
+
+
+
 // Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
 // so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+
+
+
+
 const provider = [authJwt, requireRole('provider')];
+
+
+
 
 // Reads the user and the organisation details together. EXISTS gives true/false for the progress bar.
 async function load(userId) {
@@ -70,8 +94,12 @@ async function load(userId) {
      WHERE u.id = $1`,
     [userId],
   );
+
   return rows[0];
 }
+
+
+
 
 
 
@@ -81,18 +109,30 @@ async function load(userId) {
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 export const router = Router();
 
+
+
+
+// GET /api/me/provider-profile.
 router.get('/provider-profile', ...provider, handle(async (req, res) => {
   res.json({ profile: await load(req.user.id) });
 }));
 
+
+
+
+// PUT /api/me/provider-profile.
 router.put('/provider-profile', ...provider, handle(async (req, res) => {
   const r = providerProfileSchema.safeParse(req.body);
+
   if (!r.success) {
     const e = new Error('Validation failed');
     e.status = 400; e.code = 'VALIDATION_ERROR'; e.details = r.error.flatten().fieldErrors;
     throw e;
   }
+
   const d = r.data;
+
+  // Name and phone are in the users table ...
   if (d.name !== undefined || d.phone !== undefined) {
     await query(
       `UPDATE users SET name = COALESCE($2, name), phone = CASE WHEN $3::boolean THEN $4 ELSE phone END, updated_at = now()
@@ -100,7 +140,10 @@ router.put('/provider-profile', ...provider, handle(async (req, res) => {
       [req.user.id, d.name ?? null, d.phone !== undefined, d.phone || null],
     );
   }
+
+  // ... and everything about the organisation is in provider_profiles. Only the sent fields are changed.
   const keys = pickOrgUpdateKeys(req.body, d);
+
   if (keys.length) {
     await query(
       `INSERT INTO provider_profiles (user_id, ${keys.join(', ')}) VALUES ($1, ${keys.map((_, i) => `$${i + 2}`).join(', ')})
@@ -108,5 +151,6 @@ router.put('/provider-profile', ...provider, handle(async (req, res) => {
       [req.user.id, ...keys.map((k) => d[k])],
     );
   }
+
   res.json({ profile: await load(req.user.id) });
 }));

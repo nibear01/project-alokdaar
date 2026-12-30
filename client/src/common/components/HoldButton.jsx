@@ -10,6 +10,9 @@ import { cx } from './ui.jsx';
 
 
 
+
+
+
 // ============================================================================
 // BUTTON YOU MUST HOLD DOWN (FOR DELETE)
 // COPY ME: any dangerous action: <HoldButton onConfirm={remove}>Delete</HoldButton>.
@@ -23,6 +26,7 @@ export default function HoldButton({
   className,
 }) {
   const { t } = useTranslation();
+  // Remembered while the page is open (changing one redraws it): holding, armed, progress.
   const [holding, setHolding] = useState(false);
   const [armed, setArmed] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -37,6 +41,7 @@ export default function HoldButton({
   const reducedMotion = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+
   // Stops the timer and the animation when the finger or mouse is lifted too early.
   const stopHold = () => {
     clearTimeout(holdTimer.current);
@@ -45,12 +50,16 @@ export default function HoldButton({
     setProgress(0);
   };
 
+
+  // Runs once, when this appears on the screen.
   useEffect(() => () => {
     stopHold();
     clearTimeout(armTimer.current);
   }, []);
 
+
   // Runs the action once. firedRef stops it from running twice.
+  // Really does the action, but only once.
   const fire = () => {
     if (firedRef.current || disabled || loading) return;
     firedRef.current = true;
@@ -62,6 +71,8 @@ export default function HoldButton({
     });
   };
 
+
+  // The button is pressed: fill the bar, and do the action when it is full.
   const startHold = () => {
     suppressClickRef.current = false;
     if (disabled || loading || reducedMotion) return;
@@ -69,22 +80,32 @@ export default function HoldButton({
     firedRef.current = false;
     startRef.current = performance.now();
     setHolding(true);
+
+
+    // Moves the bar for every frame.
     const tick = () => {
       const pct = Math.min(1, (performance.now() - startRef.current) / holdMs);
       setProgress(pct);
       if (pct < 1) rafRef.current = requestAnimationFrame(tick);
     };
+
+
     rafRef.current = requestAnimationFrame(tick);
     holdTimer.current = setTimeout(() => { suppressClickRef.current = true; fire(); }, holdMs);
   };
 
+
+  // A normal click, for the keyboard and for people without animations.
   const onClick = (e) => {
     e?.preventDefault();
+
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
+
     if (disabled || loading) return;
+
     // Two-click fallback for mouse quick-clicks, screen readers, and reduced motion.
     if (armed) {
       fire();
@@ -134,8 +155,12 @@ export default function HoldButton({
           style={{ transform: `scaleX(${progress})`, transition: holding ? 'none' : 'transform 200ms ease-out' }}
         />
       )}
+
+      {/* The part that shows "Click again to confirm" / "Keep holding…". */}
       <span className="relative z-10 inline-flex items-center gap-2">
         {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden />}
+
+        {/* Checked from top to bottom: `armed` → `holding` → otherwise the last one. */}
         {armed ? t('actions.clickAgainConfirm') : (holding ? t('actions.keepHolding') : label)}
       </span>
     </button>

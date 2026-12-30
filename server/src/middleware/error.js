@@ -10,6 +10,9 @@ export function notFound(req, res, _next) {
 
 
 
+
+
+
 // ============================================================================
 // TURN EVERY ERROR INTO A JSON ANSWER
 // ============================================================================
@@ -24,6 +27,9 @@ export function notFound(req, res, _next) {
  */
 const PG_BAD_INPUT = new Set(['22P02', '22003', '22007', '22008']);
 
+
+
+
 // eslint-disable-next-line no-unused-vars
 // Express knows this is the error handler because it has FOUR parameters. Do not delete _next.
 export function errorHandler(err, _req, res, _next) {
@@ -32,6 +38,7 @@ export function errorHandler(err, _req, res, _next) {
   }
   console.error('[error]', err);
   const status = err.status || 500;
+
   res.status(status).json({
     error: status === 500 ? 'Internal server error' : err.message,
     // Never leak driver/DB error codes on unexpected failures.

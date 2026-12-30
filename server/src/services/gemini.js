@@ -12,6 +12,9 @@
 
 
 
+
+
+
 // ============================================================================
 // SETTINGS
 // ============================================================================
@@ -20,13 +23,22 @@ const DEFAULT_MODEL = 'gemini-flash-latest';
 
 let activeModel = null; // resolved model id, cached for the process
 
+
+
+
 export function isConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+
+
+
 export function currentModel() {
   return activeModel || process.env.GEMINI_MODEL || DEFAULT_MODEL;
 }
+
+
+
 
 
 
@@ -44,6 +56,9 @@ async function httpError(res, what) {
 
 
 
+
+
+
 // ============================================================================
 // CHOOSE A MODEL
 // ============================================================================
@@ -57,14 +72,19 @@ export function pickFlashModel(models) {
     .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
     .map((m) => m.name.replace(/^models\//, ''))
     .filter((id) => /flash/.test(id) && !/image|tts|audio|live|embed|thinking|exp/.test(id));
+
   if (!usable.length) return null;
   const version = (id) => Number(id.match(/(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+
+
   const rank = (id) => [
     /latest/.test(id) ? 0 : 1, // a rolling alias, when offered, is the safest
     /preview/.test(id) ? 1 : 0,
     /lite/.test(id) ? 1 : 0,
     -version(id),
   ];
+
+
   return usable.sort((a, b) => {
     const ra = rank(a); const rb = rank(b);
     for (let i = 0; i < ra.length; i += 1) if (ra[i] !== rb[i]) return ra[i] - rb[i];
@@ -72,14 +92,22 @@ export function pickFlashModel(models) {
   })[0];
 }
 
+
+
+
 async function listModels() {
   const res = await fetch(`${API}/models?pageSize=200`, {
     headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY },
     signal: AbortSignal.timeout(10_000),
   });
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw await httpError(res, 'list models');
   return (await res.json()).models || [];
 }
+
+
+
 
 
 
@@ -93,7 +121,9 @@ async function callModel(model, prompt, system, history = []) {
       .slice(-8)
       .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 2000) }] }))
     : [];
+
   const contents = [...turns, { role: 'user', parts: [{ text: prompt }] }];
+
   return fetch(`${API}/models/${model}:generateContent`, {
     method: 'POST',
     headers: {
@@ -112,6 +142,7 @@ async function callModel(model, prompt, system, history = []) {
 
 
 
+
 // COPY ME: use AI for something new: const text = await generate('prompt'); always inside try/catch, and
 //          keep an answer without AI for when it fails.
 /** One-shot or multi-turn text generation. Throws on HTTP/parse errors — callers catch and log. */
@@ -121,11 +152,15 @@ export async function generate(prompt, { system, history } = {}) {
 
   if (res.status === 404) {
     const replacement = pickFlashModel(await listModels());
+
+    // Check first: stop with an error if this is wrong.
     if (!replacement || replacement === model) throw await httpError(res, `model "${model}"`);
     console.warn(`[gemini] model "${model}" is not available; using "${replacement}" instead. Set GEMINI_MODEL to pin one.`);
     model = replacement;
     res = await callModel(model, prompt, system, history);
   }
+
+  // Check first: stop with an error if this is wrong.
   if (!res.ok) throw await httpError(res, `model "${model}"`);
 
   activeModel = model;
