@@ -23,6 +23,11 @@ import { LengthField, TimePicker, endTime, validLength } from './InterviewTime.j
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { ProgrammeSelect, useAreaBase, useProgrammes } from './shared.jsx';
 
+
+
+// ============================================================================
+// TABS AND SMALL CHECKS
+// ============================================================================
 // The tabs. LIVE-EDIT new tab: add it here, to bucketQuerySchema and listByProgram on the server, and to
 // review:interviews.bucket.* in the locales.
 const BUCKETS = ['upcoming', 'reschedule_requested', 'past', 'no_show'];
@@ -31,6 +36,12 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const isLive = (iv) => ['scheduled', 'reschedule_requested'].includes(iv.status);
 const hasStarted = (iv) => new Date(iv.slot_start) <= new Date();
 
+
+
+// ============================================================================
+// WEEKLY FREE TIMES
+// COPY ME: a card with a list, a delete button on each row and a small "add" form.
+// ============================================================================
 // Optional: without weekly times the booking dialog offers office hours by itself (server availableSlots).
 // Weekly slot form. Only day, start and length are sent; the server works out the end time (interviews/service.js addSlot).
 // LIVE-EDIT default start or length: change the useState values below.
@@ -95,6 +106,11 @@ function SlotTemplates({ programId }) {
   );
 }
 
+
+
+// ============================================================================
+// OPEN THE FIRST PROGRAMME
+// ============================================================================
 export function InterviewsIndex() {
   const { t } = useTranslation();
   const base = useAreaBase();
@@ -108,6 +124,11 @@ export function InterviewsIndex() {
   return <EmptyState icon="calendar" title={t('review:queue.noProgrammes')} action={<Button to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />;
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function Interviews() {
   const { programId } = useParams();
   const { t } = useTranslation();
@@ -132,6 +153,7 @@ export default function Interviews() {
   const [cancelling, setCancelling] = useState(null); // the interview being cancelled
   const [saving, setSaving] = useState(false);
 
+  // Marks the interview as completed, no-show or cancelled.
   const outcome = async (iv, status) => {
     setSaving(true);
     try {
@@ -144,6 +166,11 @@ export default function Interviews() {
   const reloadAll = () => { reload(); upcoming.reload(); rescheduleRequests.reload(); pastInterviews.reload(); shortlisted.reload(); };
   const list = data?.interviews || [];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('nav.interviews')} subtitle={t('review:interviews.subtitle')}

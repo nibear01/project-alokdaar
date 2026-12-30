@@ -6,8 +6,17 @@
  *          (the suffix is the related id, also used for de-duplication).
  */
 
+
+
+// ============================================================================
+// WHICH PAGE AND WHICH ICON BELONGS TO A NOTIFICATION
+// ============================================================================
+// "application_approved:42" is the kind plus an id. This takes the 42 out of it.
 const idFrom = (kind, index = 1) => String(kind || '').split(':')[index] || null;
 
+
+
+// COPY ME: a new notification type: add one if-line for its role, so a click opens the right page.
 export function notificationTarget(n, role = 'student') {
   const kind = String(n?.kind || '');
   const name = kind.split(':')[0];

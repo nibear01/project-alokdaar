@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// DONATION ORDER
+// COPY ME: a form with an amount: z.coerce.number() with min/max stops zero, negative and huge values.
+// ============================================================================
 /** POST /api/donations/order — presets ৳500/1,000/5,000 or custom (Figma R2-3) */
+// What the checkout page may send. amount is only the donation, tip_amount is extra for Alokdaar.
 export const orderSchema = z.object({
   program_id: z.coerce.number().int().positive().nullable().optional().default(null),
   amount: z.number().min(10).max(10_000_000),
@@ -19,6 +26,12 @@ export const orderSchema = z.object({
   renew_token: z.string().trim().max(80).optional(),
 });
 
+
+
+// ============================================================================
+// QUERY STRINGS AND GATEWAY MESSAGES
+// ============================================================================
+// tran_id lets a guest (who has no account) open their own receipt.
 export const receiptQuerySchema = z.object({
   format: z.enum(['json', 'pdf']).optional().default('json'),
   tran_id: z.string().trim().max(80).optional(),
@@ -29,6 +42,7 @@ export const renewalQuerySchema = z.object({
 });
 
 /** POST /api/donations/ipn — gateway field names (extra keys ignored) */
+// The gateway sends many more fields than we need. passthrough() keeps them and does not refuse them.
 export const ipnSchema = z
   .object({
     tran_id: z.string().trim().min(1).max(64),
@@ -44,6 +58,9 @@ export const listCampaignsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(12),
 });
 
+
+
+// COPY ME: page + limit rules for any list.
 export const mineQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -59,6 +76,12 @@ export const providerQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
+// Checks the data with zod. Wrong data gives 400 with the exact fields, before any service code runs.
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

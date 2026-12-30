@@ -1,10 +1,20 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// A PROVIDER ONLY SEES THEIR OWN STUDENTS
+// ============================================================================
 /** A provider only follows up their own scholars: students approved on one of their programmes. */
 const OWN_SCHOLAR = (studentCol, providerParam) => `EXISTS (
   SELECT 1 FROM applications a JOIN programs p ON p.id = a.program_id
   WHERE a.student_id = ${studentCol} AND p.provider_id = ${providerParam} AND a.status = 'approved')`;
 
+
+
+// ============================================================================
+// READ THE DATA AND SAVE THE SCORE
+// ============================================================================
 /** Scoring inputs for every student with at least one academic record (optionally scoped). */
 export async function scoringInputs(arg = {}) {
   const { studentId, providerId } = typeof arg === 'object' && arg !== null ? arg : { studentId: arg };
@@ -51,6 +61,11 @@ export async function isProviderScholar(providerId, studentId) {
   return rows[0].ok;
 }
 
+
+
+// ============================================================================
+// LISTS AND DETAILS
+// ============================================================================
 /** Unfiltered risk counts by level, scoped to a provider's scholars when providerId is set. */
 export async function levelCounts(providerId) {
   const params = [];
@@ -72,6 +87,9 @@ export async function levelCounts(providerId) {
   return rows[0] || { high: 0, medium: 0, low: 0 };
 }
 
+
+
+// COPY ME: a list where every filter is optional: push the value and its condition together.
 export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
   const params = [];
@@ -111,6 +129,11 @@ export async function caseDetail(id) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// STATUS AND NOTES
+// ============================================================================
 export async function setStatus(id, status) {
   const { rows } = await query(
     `UPDATE dropout_cases SET status = $2, updated_at = now() WHERE id = $1 RETURNING *`,
@@ -119,6 +142,9 @@ export async function setStatus(id, status) {
   return rows[0] || null;
 }
 
+
+
+// COPY ME: a notes / comments table.
 export async function addNote(caseId, authorId, body) {
   const { rows } = await query(
     `INSERT INTO dropout_notes (case_id, author_id, body) VALUES ($1, $2, $3) RETURNING *`,
@@ -137,6 +163,11 @@ export async function notesFor(caseId) {
   return rows;
 }
 
+
+
+// ============================================================================
+// SUGGEST PROGRAMMES
+// ============================================================================
 /** Open programmes a struggling student could still apply to (§5.8 recommend). */
 export async function recommendedPrograms(studentId, limit = 5) {
   const { rows } = await query(

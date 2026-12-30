@@ -4,6 +4,13 @@ import * as sms from '../../services/sms.js';
 import * as repo from './repository.js';
 import { publishUnread } from '../../realtime/publish.js';
 
+
+
+// ============================================================================
+// HELPER
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -12,6 +19,11 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+// ============================================================================
+// LIST AND MARK AS READ
+// ============================================================================
 /** Notification center list + unread badge (FR-M2-03). */
 export async function listMine(user, filters) {
   const rows = await repo.listForUser(user.id, filters);
@@ -46,6 +58,11 @@ export async function markAllRead(user) {
   return { marked, unread: 0 };
 }
 
+
+
+// ============================================================================
+// EMAIL AND SMS SETTINGS
+// ============================================================================
 export function getPreferences(user) {
   return repo.getPreferences(user.id);
 }
@@ -56,6 +73,12 @@ export async function updatePreferences(user, data) {
 
 // ------------------------------------------------- STATUS shortcode (FR-M2-03)
 
+
+
+// ============================================================================
+// ANSWER AN SMS LIKE "STATUS 42"
+// COPY ME: a new SMS command: add another pattern like this one and a branch in handleInboundSms().
+// ============================================================================
 const STATUS_RE = /^\s*status\s+(\d{1,12})\s*$/i;
 
 export function parseShortcode(text) {
@@ -63,6 +86,7 @@ export function parseShortcode(text) {
   return m ? Number(m[1]) : null;
 }
 
+// The text of the SMS answer for each status.
 const STATUS_TEXT = {
   submitted: 'submitted and waiting for review',
   under_review: 'under review',
@@ -100,6 +124,9 @@ export async function handleInboundSms({ from, text }) {
   return { ok: true, handled: true, replied: Boolean(result.sent || result.skipped) };
 }
 
+
+
+// COPY ME: protect a URL that another company's server calls: compare a shared secret.
 /** Shared-secret guard for the public webhook (required in production; header/body only). */
 export function assertWebhookSecret(req) {
   const expected = process.env.SMS_WEBHOOK_SECRET;
@@ -120,6 +147,11 @@ export function assertWebhookSecret(req) {
   }
 }
 
+
+
+// ============================================================================
+// LIVE UPDATES
+// ============================================================================
 /**
  * Live poll for the header bell + top-of-screen pop-ups. Without `after` it only
  * returns the cursor (so a fresh page never replays old notifications as pop-ups).

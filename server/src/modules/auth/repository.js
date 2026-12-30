@@ -1,5 +1,10 @@
 import { getClient, query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// SETUP
+// ============================================================================
 const defaultDb = { query };
 
 const PUBLIC_USER_COLS = `
@@ -7,6 +12,9 @@ const PUBLIC_USER_COLS = `
   email_verified, created_at, updated_at
 `;
 
+
+
+// COPY ME: run several queries together: await withTransaction(async (tx) => { ... }).
 export async function withTransaction(fn) {
   const client = await getClient();
   try {
@@ -22,6 +30,11 @@ export async function withTransaction(fn) {
   }
 }
 
+
+
+// ============================================================================
+// FIND A USER
+// ============================================================================
 export async function findUserByEmail(email, db = defaultDb) {
   const { rows } = await db.query(
     `SELECT ${PUBLIC_USER_COLS}, password_hash, otp_hash, otp_expires_at, otp_attempts
@@ -31,6 +44,7 @@ export async function findUserByEmail(email, db = defaultDb) {
   return rows[0] || null;
 }
 
+// FOR UPDATE locks the row, so two requests cannot use the same code at the same moment.
 export async function findUserByEmailForUpdate(email, db = defaultDb) {
   const { rows } = await db.query(
     `SELECT ${PUBLIC_USER_COLS}, password_hash, otp_hash, otp_expires_at, otp_attempts
@@ -49,6 +63,11 @@ export async function findUserById(id, db = defaultDb) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// CREATE AN ACCOUNT
+// ============================================================================
 /**
  * Insert user. Unique-constraint violation (email) is rethrown as a
  * friendly error — pre-check in service handles the common race, this
@@ -91,6 +110,11 @@ export async function replaceUnverifiedUser(id, { name, passwordHash, role, phon
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// EMAIL CODES AND PASSWORD RESET
+// ============================================================================
 export async function setOtp(userId, otpHash, expiresAt, db = defaultDb) {
   await db.query(
     `UPDATE users
@@ -147,6 +171,12 @@ export async function resetPasswordAndClearOtp(userId, passwordHash, db = defaul
 
 // --- sessions ---
 
+
+
+// ============================================================================
+// LOGIN SESSIONS
+// ============================================================================
+// One row per login (device). The refresh token is saved only as a hash.
 export async function createSession({ id, userId, refreshTokenHash, userAgent, ip, expiresAt }, db = defaultDb) {
   const { rows } = await db.query(
     `INSERT INTO auth_sessions (id, user_id, refresh_token_hash, user_agent, ip, expires_at)
@@ -178,6 +208,7 @@ export async function findSessionByIdForUpdate(sessionId, db = defaultDb) {
   return rows[0] || null;
 }
 
+// Saves the new token hash and keeps the old one for a short time (see REFRESH_GRACE_MS).
 export async function touchSession(sessionId, refreshTokenHash, expiresAt = null, db = defaultDb) {
   await db.query(
     `UPDATE auth_sessions
@@ -200,6 +231,7 @@ export async function markSessionUsed(sessionId, db = defaultDb) {
   );
 }
 
+// Logging out marks the session as revoked, so its refresh token stops working.
 export async function revokeSession(sessionId, db = defaultDb) {
   await db.query(
     `UPDATE auth_sessions SET revoked_at = now()

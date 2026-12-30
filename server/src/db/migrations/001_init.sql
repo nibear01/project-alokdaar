@@ -1,5 +1,11 @@
 -- 001_init.sql — core identity & programs (expand per ARCHITECTURE.md)
 
+
+
+-- ============================================================================
+-- USERS
+-- COPY ME: another fixed list of values: CREATE TYPE my_status AS ENUM ('a', 'b');
+-- ============================================================================
 CREATE TYPE user_role AS ENUM ('student', 'provider', 'admin');
 
 CREATE TABLE users (
@@ -14,6 +20,11 @@ CREATE TABLE users (
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+
+-- ============================================================================
+-- PROGRAMMES
+-- ============================================================================
 CREATE TYPE program_status AS ENUM ('draft', 'open', 'paused', 'closed');
 
 CREATE TABLE programs (
@@ -32,6 +43,11 @@ CREATE TABLE programs (
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+
+-- ============================================================================
+-- RANKING WEIGHTS OF A PROGRAMME
+-- ============================================================================
 CREATE TABLE program_weights (
   program_id BIGINT PRIMARY KEY REFERENCES programs(id) ON DELETE CASCADE,
   merit      INT NOT NULL DEFAULT 40,
@@ -40,5 +56,10 @@ CREATE TABLE program_weights (
   CONSTRAINT weights_sum_100 CHECK (merit + need + attendance = 100)
 );
 
+
+
+-- ============================================================================
+-- INDEXES (MAKE COMMON SEARCHES FASTER)
+-- ============================================================================
 CREATE INDEX idx_programs_status_deadline ON programs (status, deadline);
 CREATE INDEX idx_programs_provider ON programs (provider_id);

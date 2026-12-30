@@ -10,11 +10,21 @@
  */
 import { query } from '../config/db.js';
 
+
+
+// ============================================================================
+// CHANNEL NAME AND TEXT LIMIT
+// ============================================================================
 export const CHANNEL = 'alokdaar_notifications';
 
 // NOTIFY payloads are capped at 8000 bytes; keep well under it.
 const clip = (s, n) => (s == null ? null : String(s).slice(0, n));
 
+
+
+// ============================================================================
+// NEW NOTIFICATION
+// ============================================================================
 /** A new in-app notification row → its owner's open tabs. */
 export function publishNotification(client, row) {
   const payload = {
@@ -34,6 +44,11 @@ export function publishNotification(client, row) {
   return (client || { query }).query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(payload)]);
 }
 
+
+
+// ============================================================================
+// THE UNREAD NUMBER CHANGED
+// ============================================================================
 /** Read / unread / read-all changed → refresh the badge in the user's other tabs. */
 export function publishUnread(userId) {
   return query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify({ type: 'unread', user_id: Number(userId) })]);

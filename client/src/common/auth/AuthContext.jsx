@@ -17,6 +17,11 @@ import {
 } from '../api/client.js';
 import { restoreSession } from './restoreSession.js';
 
+
+
+// ============================================================================
+// LOGIN STATE FOR THE WHOLE APP
+// ============================================================================
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -26,6 +31,7 @@ export function AuthProvider({ children }) {
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const restoreId = useRef(0); // login / logout / a newer restore cancels an older one
 
+  // Asks the server if this browser is still logged in (the cookie is sent by itself).
   const retrySession = useCallback(async () => {
     restoreId.current += 1;
     const id = restoreId.current;
@@ -56,6 +62,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('online', retrySession);
   }, [sessionUnavailable, retrySession]);
 
+  // Sends email and password, keeps the token and saves the user in state.
   const login = useCallback(async (email, password) => {
     const data = await api('/auth/login', { method: 'POST', body: { email, password } });
     endRestore();
@@ -64,6 +71,7 @@ export function AuthProvider({ children }) {
     return data.user;
   }, [endRestore]);
 
+  // Tells the server, then clears the user here even if the server did not answer.
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
@@ -86,12 +94,24 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+
+
+// ============================================================================
+// HOOK: WHO IS LOGGED IN?
+// COPY ME: use the current user in any component: const { user } = useAuth();
+// ============================================================================
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
 }
 
+
+
+// ============================================================================
+// FIRST PAGE FOR EACH ROLE
+// COPY ME: a new role: add one line here.
+// ============================================================================
 /** Where each role lands after sign-in. */
 export function homeFor(role) {
   if (role === 'provider') return '/provider';

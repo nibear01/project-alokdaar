@@ -28,6 +28,12 @@ import {
   displayName, formatDate, formatNumber, formatTaka, formatTakaShort, localDigits,
 } from '../lib/format.js';
 
+
+
+// ============================================================================
+// ANIMATIONS: APPEAR ON SCROLL, COUNT UP, RING
+// COPY ME: run something only when it becomes visible on the screen.
+// ============================================================================
 /** Scroll-reveal wrapper that also exposes `visible` to children when needed. */
 function useInView(threshold = 0.14) {
   const ref = useRef(null);
@@ -64,6 +70,9 @@ function Reveal({ className, children }) {
   );
 }
 
+
+
+// COPY ME: a number that counts up: <CountUp value={total} format={formatNumber} />.
 /** Smooth 650ms ease-out count-up for numeric headline stats (respects reduced motion). */
 function CountUp({ value, format }) {
   const target = Number(value || 0);
@@ -124,6 +133,11 @@ function Ring({ pct = 0, active = true }) {
   );
 }
 
+
+
+// ============================================================================
+// NUMBERS UNDER THE MAIN TITLE
+// ============================================================================
 function HeroStats() {
   const { t } = useTranslation();
   const { data, loading } = useApi('/impact/public', undefined, { cache: true });
@@ -151,8 +165,14 @@ function HeroStats() {
   );
 }
 
+
+
+// ============================================================================
+// DONATION CARDS
+// ============================================================================
 const GENERAL_AMOUNTS = [500, 1000, 5000];
 
+// Turns an amount into a sentence such as "books for 2 students".
 function impactCopy(t, amount, monthly) {
   const effective = monthly ? amount * 6 : amount;
   if (effective >= 10000) {
@@ -173,6 +193,12 @@ function LandingCampaignCard({ c, photo, featured, visible, fadeDelay }) {
   const pctVal = c.progress?.pct ?? 0;
   const daysLeft = c.progress?.days_left;
   const donors = Number(c.donor_count || 0);
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={tiltRef} style={fadeDelay == null ? undefined : { animationDelay: `${fadeDelay}ms`, animationFillMode: 'backwards' }}
       className={cx('h-full will-change-transform', fadeDelay != null && 'handoff-in', featured ? 'lg:col-span-5' : 'lg:col-span-4')}>
@@ -258,6 +284,11 @@ function CampaignStrip({ campaignsData, loading }) {
     });
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={stripRef} className="grid gap-6 lg:grid-cols-12">
       {loading && [0, 1].map((i) => (
@@ -369,6 +400,11 @@ function CampaignStrip({ campaignsData, loading }) {
   );
 }
 
+
+
+// ============================================================================
+// PUBLIC LEDGER AND AWARD LETTER CHECK
+// ============================================================================
 /** Tabbed interactive Trust Hub: live Public Ledger (real /api/ledger/public/verify) + inline Award Letter Verifier. */
 function TrustHub() {
   const { t } = useTranslation();
@@ -378,6 +414,7 @@ function TrustHub() {
 
   // Real server-backed integrity verification (UX-01: never fake green ticks!)
   const [verifyState, setVerifyState] = useState({ status: 'idle', checkedAt: null, records: 0 });
+  // Asks the server to check the ledger. The green tick is shown only when the server says so.
   const runRealVerify = async () => {
     setVerifyState({ status: 'checking', checkedAt: null, records: 0 });
     try {
@@ -431,6 +468,11 @@ function TrustHub() {
     return t('landing.ledgerTypeDisbursement');
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-5 backdrop-blur-sm sm:p-6">
       {/* Header tabs */}
@@ -588,6 +630,11 @@ function TrustHub() {
   );
 }
 
+
+
+// ============================================================================
+// EXAMPLE STORIES SLIDER
+// ============================================================================
 const STORIES = [
   { id: 's1', quote: 'landing.storyQuote', author: 'landing.storyAuthor', meta: 'landing.storyMeta', initials: 'NJ', roleKey: 'landing.storyRoleScholar', tone: 'bg-forest text-amber' },
   { id: 's2', quote: 'landing.story2Quote', author: 'landing.story2Author', meta: 'landing.story2Meta', initials: 'TA', roleKey: 'landing.storyRoleScholar', tone: 'bg-leaf text-white' },
@@ -596,6 +643,9 @@ const STORIES = [
   { id: 's5', quote: 'landing.story5Quote', author: 'landing.story5Author', meta: 'landing.story5Meta', initials: 'SR', roleKey: 'landing.storyRoleProvider', tone: 'bg-info text-white' },
 ];
 
+
+
+// COPY ME: a slider with next / previous buttons and swipe.
 /** Illustrative example stories carousel (manual controls only — UX-09 & UX-38). */
 function ScholarsVoiceSlider() {
   const { t } = useTranslation();
@@ -613,6 +663,11 @@ function ScholarsVoiceSlider() {
     if (Math.abs(dx) > 40) go(dx < 0 ? index + 1 : index - 1);
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <section
       className="mx-auto max-w-6xl px-4 pb-16 md:px-8"
@@ -722,6 +777,11 @@ function ScholarsVoiceSlider() {
   );
 }
 
+
+
+// ============================================================================
+// TEXTS AND ICONS FOR "HOW IT WORKS"
+// ============================================================================
 const ROLE_STEPS = {
   student: [
     ['search', 'good', 'landing.how1', 'landing.how1Body'],
@@ -752,6 +812,11 @@ const STRIP_ITEMS = [
   ['shield', 'landing.stripGateways'],
 ];
 
+
+
+// ============================================================================
+// LIGHT THAT FOLLOWS THE MOUSE (ONLY DECORATION)
+// ============================================================================
 /**
  * Landing-page-only "Alokdaar Lantern" spotlight overlay.
  * Dims the page gently into dusk while turning the user's cursor into a warm
@@ -825,6 +890,12 @@ function LanternOverlay() {
   );
 }
 
+
+
+// ============================================================================
+// THE LANDING PAGE
+// COPY ME: a new block on the landing page: write a component above and put it between two sections below.
+// ============================================================================
 export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
   const [howRole, setHowRole] = useState('student');
@@ -834,6 +905,11 @@ export default function Landing({ extraSections = [] }) {
   const magFind = useMagnetic();
   const magDonate = useMagnetic();
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <LanternOverlay />

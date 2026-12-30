@@ -28,6 +28,11 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const ToastContext = createContext(() => {});
 
 const MAX = 5;        // kept in the stack
@@ -35,6 +40,7 @@ const PEEK = 3;       // visible when collapsed (front + 2 behind)
 const GAP = 10;       // px between cards when expanded
 const PEEK_OFFSET = 14;
 const LEAVE_MS = 220;
+// How long each kind of message stays, in milliseconds.
 const DURATION = { good: 4000, info: 6000, warn: 7000, bad: 8000 };
 
 const TONE = {
@@ -46,6 +52,11 @@ const TONE = {
 
 let seq = 0;
 
+
+
+// ============================================================================
+// ONE MESSAGE CARD
+// ============================================================================
 function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset, onHeight, onDismiss }) {
   const { t } = useTranslation();
   const tone = TONE[toast.tone] || TONE.good;
@@ -93,6 +104,11 @@ function ToastCard({ toast, index, count, expanded, paused, frontHeight, offset,
   const clickable = Boolean(toast.onClick);
   const open = () => { toast.onClick?.(); onDismiss(toast.id); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div
       role={toast.tone === 'bad' ? 'alert' : 'status'}
@@ -166,6 +182,11 @@ function Counter({ n }) {
   return <span className="shrink-0 rounded-full bg-cream px-1.5 py-px text-[11px] font-semibold tabular-nums text-muted">×{n}</span>;
 }
 
+
+
+// ============================================================================
+// LIST OF MESSAGES
+// ============================================================================
 export function ToastProvider({ children }) {
   const { t } = useTranslation();
   const [toasts, setToasts] = useState([]); // newest first
@@ -190,6 +211,7 @@ export function ToastProvider({ children }) {
     setTimeout(() => remove(id), LEAVE_MS);
   }, [remove]);
 
+  // Adds a message. The same message again only raises the counter.
   const push = useCallback((message, tone = 'good', opts = {}) => {
     const safeTone = TONE[tone] ? tone : 'good';
     const key = opts.key ?? `${safeTone}|${opts.title || ''}|${message}`;
@@ -245,6 +267,11 @@ export function ToastProvider({ children }) {
 
   const value = useMemo(() => push, [push]);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -284,6 +311,12 @@ export function ToastProvider({ children }) {
   );
 }
 
+
+
+// ============================================================================
+// HOOK USED BY EVERY PAGE
+// COPY ME: show a message: const toast = useToast(); toast('Saved'); or toast('Failed', 'bad');
+// ============================================================================
 export function useToast() {
   return useContext(ToastContext);
 }

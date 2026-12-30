@@ -17,9 +17,23 @@ import { gradeCriteriaError, scaleForLevel } from '../src/lib/grades.js';
 
 /* ── Eligibility (FR-DA-02) ───────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const criteria = { min_cgpa: 3.0, max_household_income: 15000, districts: ['Kurigram', 'Rangpur'], education_levels: ['undergraduate'] };
 const student = { cgpa: 3.78, monthly_income: 7000, district: 'Kurigram', education_level: 'undergraduate', verified_kinds: ['transcript'] };
 
+
+
+// ============================================================================
+// TESTS FOR ELIGIBILITY, GRADE SCALES, RANKING AND DROPOUT SCORES
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('eligibility: passes every rule and reports missing documents separately', () => {
   const r = evaluate(criteria, ['transcript', 'income_certificate'], student);
   assert.equal(r.eligible, true);

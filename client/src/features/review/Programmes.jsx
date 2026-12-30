@@ -23,6 +23,11 @@ import { DISTRICTS, EDUCATION_LEVELS } from '../../common/lib/districts.js';
 import { admittedGroups } from '../../common/lib/grades.js';
 import { useAreaBase } from './shared.jsx';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
 /** YYYY-MM-DD in Bangladesh time (Asia/Dhaka) — avoids UTC off-by-one shifts west of UTC. */
 function dhakaDateString(value) {
   if (!value) return '';
@@ -30,6 +35,7 @@ function dhakaDateString(value) {
 }
 
 /** amount per student × seats, or '' while either is empty. */
+// Total fund = amount per student x seats. Empty when one of them is empty.
 function calcTotal(amount, seats) {
   if (amount === '' || amount == null || seats === '' || seats == null) return '';
   return Math.round(Number(amount) * Number(seats) * 100) / 100;
@@ -40,6 +46,12 @@ const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'ins
 const ACTIONS = { draft: ['publish'], open: ['pause', 'close'], paused: ['resume', 'close'], closed: [] };
 const ACTION_ICONS = { pause: 'pause', resume: 'play', close: 'lock' };
 
+
+
+// ============================================================================
+// LIST OF PROGRAMMES
+// COPY ME: a list where each row has one main button and a three-dots menu.
+// ============================================================================
 // useApi(path, query) loads data and reloads when the query changes; api(path, { method, body }) is for changes.
 // LIVE-EDIT show another field on the card: use {p.<column>} below (the column must be in COLS in repository.js).
 export function ProgrammeList() {
@@ -67,6 +79,12 @@ export function ProgrammeList() {
   };
 
   const list = data?.programs || [];
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('nav.programmes')} subtitle={t('review:programmes.subtitle')}
@@ -139,6 +157,13 @@ export function ProgrammeList() {
   );
 }
 
+
+
+// ============================================================================
+// CREATE AND EDIT FORM
+// COPY ME: a new programme field: add it to EMPTY, to the form filling below, to save() and as an input, then
+//          on the server: programs/schemas.js, programs/repository.js and a migration.
+// ============================================================================
 // LIVE-EDIT new form field: add it here, in the useEffect that fills the form, in body inside save(), and as a <Field> in the JSX.
 const EMPTY = {
   title: '', description: '', total_fund: '', amount_per_student: '', seats: '', deadline: '',
@@ -194,6 +219,11 @@ export function ProgrammeForm() {
     setOrigDeadline(dl);
   }, [existing.data]);
 
+
+
+  // ==========================================================================
+  // CHANGE THE FORM
+  // ==========================================================================
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   // Grade thresholds follow the eligible levels: CGPA (out of 4) for diploma/undergraduate/
   // postgraduate, GPA (out of 5) for SSC/HSC, both when both groups (or "any level") are admitted.
@@ -211,6 +241,11 @@ export function ProgrammeForm() {
   const toggle = (k, v) => setForm((f) => ({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] }));
   const num = (v) => (v === '' || v === null ? undefined : Number(v));
 
+
+
+  // ==========================================================================
+  // CHECK AND SAVE
+  // ==========================================================================
   // Order: browser checks → POST (new) or PATCH (existing) → optional publish → toast and go back to the list.
   // The browser checks are for convenience only; the server repeats the important ones because a client can be bypassed.
   const save = async (publish) => {
@@ -277,6 +312,11 @@ export function ProgrammeForm() {
   const details = failure?.details || {};
   const ruleError = (code) => (failure?.code === code ? failure.message : null);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

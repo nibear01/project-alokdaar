@@ -10,11 +10,19 @@ import { useTranslation } from 'react-i18next';
 import { Field, Input, Select } from '../../common/components/ui.jsx';
 import { APP_TIME_ZONE, formatNumber, localDigits } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// INTERVIEW LENGTH
+// ============================================================================
 /** An interview can be any whole number of minutes in this range (the database allows the same). */
 export const MIN_MINUTES = 5;
 export const MAX_MINUTES = 480;
 export const validLength = (n) => n !== '' && Number.isInteger(Number(n)) && Number(n) >= MIN_MINUTES && Number(n) <= MAX_MINUTES;
 
+
+
+// COPY ME: a number box that shows an error when the number is too small or too big.
 /** Free-typed interview length. value/onChange use the typed text, so check it with validLength. */
 export function LengthField({ id, value, onChange, className }) {
   const { t } = useTranslation();
@@ -26,9 +34,17 @@ export function LengthField({ id, value, onChange, className }) {
   );
 }
 
+
+
+// ============================================================================
+// BANGLADESH DATE AND TIME HELPERS
+// ============================================================================
 /** 'YYYY-MM-DD' of an instant in Bangladesh, whatever zone the device uses. */
 export const dhakaDay = (value) => new Date(value).toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE });
 
+
+
+// COPY ME: turning a typed date and time into the format the API needs.
 /** 'YYYY-MM-DD' + 'HH:MM' in Bangladesh → ISO string for the API, or null if incomplete. */
 export function dhakaToIso(day, time) {
   const at = new Date(`${day}T${time}:00+06:00`);
@@ -43,6 +59,12 @@ export function endTime(start, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+
+
+// ============================================================================
+// TIME PICKER (HOUR, MINUTE, AM / PM)
+// COPY ME: a time input: <TimePicker id="x" value={time} onChange={setTime} labels={{ hour, minute, ampm }} />.
+// ============================================================================
 /**
  * Start time as Hour / Minute / AM-PM dropdowns. The browser's own time box shows 24-hour
  * or AM/PM depending on the computer's settings, which made 4:30 PM easy to enter as AM.

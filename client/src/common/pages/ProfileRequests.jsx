@@ -17,9 +17,20 @@ import Icon from '../components/Icon.jsx';
 import { displayName, formatDateTime, initials } from '../lib/format.js';
 import { ChangeList } from './ProfileChange.jsx';
 
+
+
+// ============================================================================
+// FILTERS AND COLOURS
+// ============================================================================
 const STATUSES = ['pending', 'approved', 'rejected'];
 const TONE = { pending: 'warn', approved: 'good', rejected: 'bad', cancelled: 'neutral' };
 
+
+
+// ============================================================================
+// ADMIN PAGE: APPROVE OR REJECT CHANGES
+// COPY ME: any approve / reject page: list, filter by status, two buttons and a reason pop-up.
+// ============================================================================
 export default function ProfileRequests() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -29,6 +40,7 @@ export default function ProfileRequests() {
   const [rejecting, setRejecting] = useState(null);
   const [note, setNote] = useState('');
 
+  // Sends the decision, shows a message and loads the list again.
   const decide = async (r, decision, reason) => {
     setBusyId(r.id);
     try {
@@ -46,6 +58,11 @@ export default function ProfileRequests() {
 
   const list = data?.requests || [];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('profile.admin.title')} subtitle={t('profile.admin.subtitle')} />

@@ -1,6 +1,13 @@
 import * as repo from './repository.js';
 import { computeScore, DEFAULT_SCORING, resolveScoringConfig } from './scoring.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400) {
   const e = new Error(message);
   e.status = status;
@@ -8,6 +15,7 @@ function err(message, code, status = 400) {
   return e;
 }
 
+// A provider can only rank applicants of their own programme.
 async function assertOwnership(programId, actor) {
   const { query } = await import('../../config/db.js');
   const { rows } = await query(
@@ -21,6 +29,11 @@ async function assertOwnership(programId, actor) {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// SCORE AND SORT ALL APPLICANTS
+// ============================================================================
 // Load weights + inputs → score each application → sort high to low → save score and rank.
 // LIVE-EDIT change the tie-break: edit computed.sort below (now: the lower application id, i.e. the earlier one, wins).
 async function computeRanking(programId) {
@@ -50,6 +63,11 @@ async function computeRanking(programId) {
   return { weights, config, ranked, count };
 }
 
+
+
+// ============================================================================
+// WEIGHTS: READ AND SAVE
+// ============================================================================
 /** GET — weights + resolved scoring config (FR-RS-02). */
 export async function getProgramWeights(programId) {
   const weights = await repo.getWeights(programId);
@@ -94,6 +112,11 @@ export async function saveWeightsAndRerank(programId, actor, { weights, scoring 
   };
 }
 
+
+
+// ============================================================================
+// RANK AGAIN AFTER A CHANGE
+// ============================================================================
 /**
  * Keep the review queue current without anyone pressing "save weights": re-rank the
  * given programmes (new submission, withdrawal, record change) and re-check the

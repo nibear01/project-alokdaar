@@ -15,6 +15,11 @@ import Icon from '../../common/components/Icon.jsx';
 import { formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
 import { useGivingPaths } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// ONE BAR
+// ============================================================================
 function CgpaBar({ label, value }) {
   const v = Number(value || 0);
   return (
@@ -25,6 +30,11 @@ function CgpaBar({ label, value }) {
   );
 }
 
+
+
+// ============================================================================
+// WHAT MY DONATIONS DID
+// ============================================================================
 export default function MyImpact() {
   const paths = useGivingPaths();
   const { t } = useTranslation();

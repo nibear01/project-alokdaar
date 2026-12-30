@@ -23,6 +23,13 @@ import { LiveNotificationsProvider, NotificationBell, useLiveNotifications } fro
 import { displayName, initials } from '../lib/format.js';
 import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // ⑥ floating assistant (students)
 
+
+
+// ============================================================================
+// SIDE MENU FOR EACH ROLE
+// COPY ME: a new page in the menu: add one line to the right role here, an icon in NAV_ICONS and the text in
+//          nav.* of the common locale files.
+// ============================================================================
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */
 const NAV = {
   student: [
@@ -109,6 +116,11 @@ const NAV_ICONS = {
   myGiving: 'heart',
 };
 
+
+
+// ============================================================================
+// SMALL HELPERS
+// ============================================================================
 /** Desktop sidebar open/closed preference remembered per browser. */
 const SIDEBAR_KEY = 'alokdaar:sidebar-open';
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
@@ -120,6 +132,11 @@ function roleSuffix(role, t) {
   return undefined;
 }
 
+
+
+// ============================================================================
+// THE SIDE MENU
+// ============================================================================
 function Sidebar({ role, onNavigate, onClose }) {
   const { t } = useTranslation();
   const suffix = roleSuffix(role, t);
@@ -185,6 +202,11 @@ function Sidebar({ role, onNavigate, onClose }) {
   );
 }
 
+
+
+// ============================================================================
+// PAGE FRAME: HEADER, SIDE MENU, CONTENT
+// ============================================================================
 export default function AppShell({ role }) {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
@@ -250,6 +272,11 @@ export default function AppShell({ role }) {
     if (restoreFocus) menuBox.current?.querySelector('button')?.focus();
   });
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <LiveNotificationsProvider role={role}>
     <div className={cx(

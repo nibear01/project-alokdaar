@@ -17,6 +17,12 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
 import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 
+
+
+// ============================================================================
+// SAVED PROGRAMMES
+// COPY ME: a small "my saved items" page with a remove button.
+// ============================================================================
 export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -40,6 +46,11 @@ export default function Bookmarks() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

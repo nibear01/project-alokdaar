@@ -8,6 +8,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GENESIS, crossCheck, entryHash, verifyChain } from '../src/lib/ledger.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const PAID_AT = '2026-12-01T10:00:00.000Z';
 const base = { disbursement_id: 7, installment_id: 70, application_id: 5, program_id: 2, method: 'bkash', ref: 'TX-1', paid_at: PAID_AT };
 
@@ -26,6 +31,15 @@ const row = (extra = {}) => ({
   paid_at: new Date(PAID_AT), voided: false, void_reason: null, ...extra,
 });
 
+
+
+// ============================================================================
+// TESTS FOR FINDING CHANGED PAYMENTS WITH THE LEDGER
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('cross-check: a payment that matches its ledger entry is clean', () => {
   assert.deepEqual(crossCheck(chain([['disbursement']]), [row()]), []);
 });

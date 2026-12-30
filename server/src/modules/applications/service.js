@@ -3,6 +3,13 @@ import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import { refreshRanking } from '../ranking/service.js';
 import * as calendar from '../../services/calendar.js';
 
+
+
+// ============================================================================
+// DECISION RULES
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -16,6 +23,7 @@ function err(message, code, status = 400, details) {
 // DECISION_TO: the status a decision leads to. DECISION_FROM: the statuses it is allowed from (otherwise 409 INVALID_TRANSITION).
 // LIVE-EDIT change when a decision is allowed: edit DECISION_FROM, and the button conditions in ApplicantDetail.jsx.
 // New decision: also decideSchema, decisionNotice() below, DecisionDialogs.jsx and the locales.
+// The new status after each decision.
 const DECISION_TO = {
   shortlist: 'shortlisted',
   approve: 'approved',
@@ -23,6 +31,11 @@ const DECISION_TO = {
   waitlist: 'waitlisted',
 };
 
+
+
+// COPY ME: a new decision or status: add it to DECISION_TO, DECISION_FROM, decideSchema, decisionNotice(),
+//          the DB enum application_status and the client status texts.
+// From which status each decision is allowed. Anything else is refused.
 const DECISION_FROM = {
   shortlist: ['submitted', 'under_review'],
   approve: ['submitted', 'under_review', 'shortlisted', 'waitlisted'],
@@ -30,6 +43,7 @@ const DECISION_FROM = {
   waitlist: ['submitted', 'under_review', 'shortlisted'],
 };
 
+// A provider can only touch applications for their own programmes.
 function assertOwnership(detail, actor) {
   if (!['provider', 'admin'].includes(actor.role)) throw err('Providers and admins only', 'FORBIDDEN', 403);
   if (actor.role === 'provider' && Number(detail.provider_id) !== actor.id) {
@@ -37,6 +51,7 @@ function assertOwnership(detail, actor) {
   }
 }
 
+// Changes a database row into the shape the review table expects.
 function rowToQueueItem(row) {
   const { total_count, student_id, student_name, student_email, score_breakdown, ...app } = row;
   return {
@@ -46,6 +61,11 @@ function rowToQueueItem(row) {
   };
 }
 
+
+
+// ============================================================================
+// REVIEW QUEUE AND APPLICANT DETAILS
+// ============================================================================
 /**
  * Review queue for a program (FR-RS-01).
  * Access: owning provider or admin.
@@ -178,6 +198,11 @@ export async function getDetail(applicationId, actor) {
 
 // --- pre-approve duplicate-aid check (FR-RS-04, Sequence 1) ---
 
+
+
+// ============================================================================
+// WARN BEFORE GIVING TWO SCHOLARSHIPS
+// ============================================================================
 export async function preApproveCheck(applicationId, actor) {
   const row = await repo.findForDecision(applicationId);
   if (!row) throw err('Application not found', 'APPLICATION_NOT_FOUND', 404);
@@ -195,6 +220,12 @@ export async function preApproveCheck(applicationId, actor) {
 
 // --- decide (FR-RS-05) ---
 
+
+
+// ============================================================================
+// DECIDE: SHORTLIST, APPROVE, REJECT, WAITLIST
+// COPY ME: the message a student gets after a decision. Change the texts here.
+// ============================================================================
 // LIVE-EDIT change what the student is told: edit the title/body of that case.
 /** What the student is told about a decision (sent once the decision has committed). */
 export function decisionNotice(row, decision, { remarks, message, waitlistPosition } = {}) {
@@ -218,6 +249,7 @@ export function decisionNotice(row, decision, { remarks, message, waitlistPositi
   }
 }
 
+// Google is called only after COMMIT, so a slow Google never holds the database.
 function cancelCalendarEventsAfterCommit(cancelledRows, contextLabel) {
   for (const iv of cancelledRows || []) {
     if (iv.calendar_event_id && calendar.isConfigured()) {
@@ -230,6 +262,8 @@ function cancelCalendarEventsAfterCommit(cancelledRows, contextLabel) {
 // Runs inside the transaction opened by the caller, so seats, waitlist, status and history change together or not at all.
 // Error codes: INVALID_TRANSITION, DUPLICATE_AID, SEATS_EXHAUSTED, CONFLICT (409) · REMARKS_REQUIRED (400).
 // LIVE-EDIT new rule for a decision: add an if + throw err(…) before repo.updateDecision.
+// The real work of a decision. decide(), bulkDecide() and promote all use this one function, so
+// the rules (seats, duplicate aid, waitlist, history) are always the same.
 async function applyDecision(client, row, input, actor) {
   const toStatus = DECISION_TO[input.decision];
   const allowedFrom = DECISION_FROM[input.decision];
@@ -364,6 +398,9 @@ export async function decide(applicationId, actor, input) {
   }
 }
 
+
+
+// COPY ME: one action for many selected rows: each row is tried alone, so one failure does not stop the rest.
 /** FR-RS-01: bulk shortlist/reject — per-item validation, partial success reported. */
 export async function bulkDecide(programId, actor, input) {
   const { query } = await import('../../config/db.js');
@@ -432,6 +469,11 @@ export async function bulkDecide(programId, actor, input) {
 
 // --- withdraw + auto-promote (FR-DA-05, FR-RS-08) ---
 
+
+
+// ============================================================================
+// WITHDRAW AND GIVE THE SEAT TO THE WAITLIST
+// ============================================================================
 /**
  * Student withdraws own application.
  * Deadline lock applies to pre-decision states only (RULES: edit-locked after
@@ -592,6 +634,11 @@ export async function withdraw(applicationId, actor, input) {
 
 // --- waitlist view / reorder / manual promote (FR-RS-08) ---
 
+
+
+// ============================================================================
+// WAITLIST: SHOW, REORDER, PROMOTE
+// ============================================================================
 async function assertProgramOwned(programId, actor) {
   const { query } = await import('../../config/db.js');
   const { rows } = await query(`SELECT provider_id FROM programs WHERE id = $1`, [programId]);
@@ -607,6 +654,9 @@ export async function listWaitlist(programId, actor) {
   return { waitlist, total: waitlist.length };
 }
 
+
+
+// COPY ME: drag and drop order: the client sends all ids in the new order.
 // The client must send every waitlisted id exactly once; otherwise 409 WAITLIST_MISMATCH (someone else changed the list).
 export async function reorderWaitlist(programId, actor, applicationIds) {
   await assertProgramOwned(programId, actor);

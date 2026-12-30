@@ -7,6 +7,11 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { homeFor, useAuth } from './AuthContext.jsx';
 import { ErrorState, FullPageSpinner } from '../components/Feedback.jsx';
 
+
+
+// ============================================================================
+// SERVER CANNOT BE REACHED
+// ============================================================================
 /** The session couldn't be checked (offline / server down): offer a retry, not the login page. */
 export function SessionUnavailable() {
   const { retrySession } = useAuth();
@@ -17,6 +22,12 @@ export function SessionUnavailable() {
   );
 }
 
+
+
+// ============================================================================
+// PROTECT PAGES BY ROLE
+// ============================================================================
+// This only hides pages. The real protection is requireRole() on the server.
 export default function RequireRole({ roles }) {
   const { user, booting, sessionUnavailable } = useAuth();
   const location = useLocation();

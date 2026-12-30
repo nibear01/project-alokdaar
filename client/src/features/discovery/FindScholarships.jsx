@@ -21,9 +21,17 @@ import { formatNumber, formatTaka } from '../../common/lib/format.js';
 import { DISTRICTS, districtLabel } from '../../common/lib/districts.js';
 import { ProgrammeCard } from './shared.jsx';
 
+
+
+// ============================================================================
+// SEARCH PAGE WITH FILTERS
+// ============================================================================
 const PAGE = 12;
 const LEVELS = ['hsc', 'diploma', 'undergraduate'];
 
+
+
+// COPY ME: a search page: filters live in the URL, useApi loads again when they change.
 export default function FindScholarships() {
   const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -40,6 +48,10 @@ export default function FindScholarships() {
     setSearchText(urlSearch);
   }, [urlSearch]);
 
+
+
+  // COPY ME: a new filter: read it from the URL here, add an input below, then the zod schema and
+  //          buildOpenProgramsQuery() on the server.
   const filters = {
     search: params.get('search') || undefined,
     eligible: params.get('eligible') || undefined,
@@ -63,6 +75,11 @@ export default function FindScholarships() {
     });
   }, [data, page, filterKey]);
 
+
+
+  // ==========================================================================
+  // CHANGE A FILTER
+  // ==========================================================================
   const setParam = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === undefined || value === null || value === '') next.delete(key);
@@ -89,6 +106,11 @@ export default function FindScholarships() {
   const [providers, setProviders] = useState([]);
   useEffect(() => { if (data?.providers) setProviders(data.providers); }, [data]);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

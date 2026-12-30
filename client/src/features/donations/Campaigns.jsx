@@ -17,8 +17,16 @@ import SkeletonHandoff from '../../common/components/SkeletonHandoff.jsx';
 import { formatNumber, formatTaka, formatTakaShort } from '../../common/lib/format.js';
 import { AmountChips, CampaignCard, FundingRing } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// CAMPAIGN LIST
+// ============================================================================
 const PAGE_SIZE = 12;
 
+
+
+// COPY ME: a list with a "Load more" button: new pages are added to the ones already shown.
 export default function Campaigns() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -54,6 +62,11 @@ export default function Campaigns() {
   const featured = [...items].filter((c) => c.progress.pct < 100).sort((a, b) => b.progress.pct - a.progress.pct)[0];
   const top = items[0];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <section className="bg-sage">

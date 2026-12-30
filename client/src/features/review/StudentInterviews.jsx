@@ -18,12 +18,21 @@ import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, localDigits } from '../../common/lib/format.js';
 import { TimePicker, dhakaDay, dhakaToIso } from './InterviewTime.jsx';
 
+
+
+// ============================================================================
+// COUNTDOWN
+// COPY ME: anything that must update by itself: a new time every 30 seconds.
+// ============================================================================
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
   return now;
 }
 
+
+
+// COPY ME: time left until a date: <Countdown at={date} />.
 function Countdown({ at }) {
   const { t } = useTranslation();
   const now = useNow();
@@ -43,6 +52,11 @@ function Countdown({ at }) {
   );
 }
 
+
+
+// ============================================================================
+// STUDENT: MY INTERVIEWS
+// ============================================================================
 export default function StudentInterviews() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -65,6 +79,12 @@ export default function StudentInterviews() {
   const laterUpcoming = upcoming.slice(1);
   const past = list.filter((i) => !upcoming.includes(i)).reverse();
 
+
+
+  // ==========================================================================
+  // ASK FOR ANOTHER TIME
+  // COPY ME: a pop-up form with a date and time and a note.
+  // ==========================================================================
   const openRequest = (iv) => {
     setDay('');
     setTime('10:00');
@@ -93,6 +113,12 @@ export default function StudentInterviews() {
   };
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('nav.interviews')} subtitle={t('review:student.subtitle')} />

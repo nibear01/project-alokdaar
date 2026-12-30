@@ -18,6 +18,11 @@ import { displayName, formatDate, formatNumber, formatTaka, pct } from '../../co
 import { districtLabel } from '../../common/lib/districts.js';
 import { BookmarkButton, failReason } from './shared.jsx';
 
+
+
+// ============================================================================
+// TEXTS OF THE ELIGIBILITY RULES
+// ============================================================================
 function checkValue(check, t, lang) {
   const a = check.actual;
   if (a == null) return null;
@@ -29,6 +34,9 @@ function checkValue(check, t, lang) {
   return String(a);
 }
 
+
+
+// COPY ME: a new eligibility rule: add one case here and its text in the discovery locale files.
 function ruleLabel(check, t, lang) {
   const r = check.required;
   switch (check.criterion) {
@@ -42,6 +50,11 @@ function ruleLabel(check, t, lang) {
   }
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function ProgrammeDetail() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
@@ -84,6 +97,11 @@ export default function ProgrammeDetail() {
     [t('discovery:detail.tl.disbursement'), t('discovery:detail.tl.disbursementWhen')],
   ];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       {/* Breadcrumb bar */}

@@ -22,6 +22,11 @@ import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../lib/districts.js'
 import { formatNumber } from '../lib/format.js';
 import { checkFile, uploadDocument, waitForOcr } from '../../features/vault/vaultUi.jsx';
 
+
+
+// ============================================================================
+// FIELDS AND HELPERS
+// ============================================================================
 const ID_KIND = 'birth_certificate'; // the vault slot that takes an NID or a birth certificate
 const DETAIL_FIELDS = ['name', 'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number'];
 const STUDY_FIELDS = ['district', 'upazila', 'education_level', 'institution'];
@@ -34,6 +39,7 @@ const tidyName = (s) => (s && s === s.toUpperCase() && /[A-Z]/.test(s)
 export const skipKey = (userId) => `alokdaar:setup-later:${userId}`;
 
 /** Form values from what OCR read; only fields it actually found. */
+// Changes what the OCR found into form values and skips everything it could not read.
 function fromOcr(f = {}) {
   const out = {
     name: tidyName(f.full_name),
@@ -48,6 +54,11 @@ function fromOcr(f = {}) {
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
 }
 
+
+
+// ============================================================================
+// STEP 1: UPLOAD THE ID
+// ============================================================================
 /* ── Step 1 · Upload the ID ───────────────────────────────────────────── */
 function StepId({ existing, onRead, onNext }) {
   const { t } = useTranslation();
@@ -85,6 +96,12 @@ function StepId({ existing, onRead, onNext }) {
   };
 
   const busy = stage === 'uploading' || stage === 'reading';
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="p-6 md:p-8">
       <h1 className="text-2xl font-semibold">{t('onboarding.id.heading')}</h1>
@@ -131,6 +148,11 @@ function StepId({ existing, onRead, onNext }) {
   );
 }
 
+
+
+// ============================================================================
+// STEP 2: CHECK THE DETAILS
+// ============================================================================
 /* ── Step 2 · Check the details ───────────────────────────────────────── */
 function StepDetails({ form, set, fromDoc, onBack, onNext }) {
   const { t } = useTranslation();
@@ -190,6 +212,11 @@ function StepDetails({ form, set, fromDoc, onBack, onNext }) {
   );
 }
 
+
+
+// ============================================================================
+// STEP 3: HOME AND SCHOOL
+// ============================================================================
 /* ── Step 3 · Where you live and study ────────────────────────────────── */
 function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
   const { t, i18n } = useTranslation();
@@ -238,6 +265,11 @@ function StepStudy({ form, set, fromDoc, onBack, onSubmit, busy, failure }) {
   );
 }
 
+
+
+// ============================================================================
+// STEP 4: FINISHED
+// ============================================================================
 /* ── Step 4 · Done ────────────────────────────────────────────────────── */
 function StepDone({ name, approval }) {
   const { t } = useTranslation();
@@ -270,6 +302,12 @@ function StepDone({ name, approval }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE THAT SHOWS ONE STEP AT A TIME
+// COPY ME: a form with several steps: one `step` value in state, one component per step, onNext and onBack.
+// ============================================================================
 export default function Onboarding() {
   const { t } = useTranslation();
   const { user, refreshUser } = useAuth();
@@ -346,6 +384,12 @@ export default function Onboarding() {
   if (!ready) return <FullPageSpinner />;
 
   const steps = ['id', 'details', 'study', 'done'];
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="min-h-screen bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">

@@ -1,3 +1,6 @@
+// ============================================================================
+// SHAPES OF THE 64 DISTRICTS
+// ============================================================================
 /**
  * OWNER: Naved Abrar Nibir (22201025)
  * FEATURE: ④ Regional Impact Map (FR-IM-01, FR-IM-08)
@@ -13,6 +16,7 @@
  *   District names were mapped to the app's spellings (Barisal→Barishal, Bogra→Bogura,
  *   Chittagong→Chattogram, Comilla→Cumilla, Jessore→Jashore, Nawabganj→Chapainawabganj …).
  */
+// Made by a tool from map data. Do not edit the numbers by hand.
 export const VIEWBOX = '0 0 612 859';
 /** [district name, code, svg path, label x, label y] */
 export const DISTRICT_SHAPES = [

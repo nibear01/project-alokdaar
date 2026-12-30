@@ -6,8 +6,15 @@
  */
 import i18n from '../i18n/index.js';
 import { localDigits } from './format.js';
+
+
+
+// ============================================================================
+// SORT TERMS BY TIME
+// ============================================================================
 export const SEASONS = ['spring', 'summer', 'fall'];
 
+// "2026-fall" becomes a number (year * 10 + season), so terms can be compared like numbers.
 export function termKey(term) {
   const t = String(term || '');
   const year = Number((t.match(/(\d{4})/) || [])[1] || 0);
@@ -18,12 +25,20 @@ export function termKey(term) {
   return year * 10 + season;
 }
 
+
+
+// COPY ME: sort any list of results: rows.sort(compareTerms).
 /** Oldest first (use `-compareTerms` / reverse for newest first). Ties fall back to created_at. */
 export function compareTerms(a, b) {
   return termKey(a.term) - termKey(b.term)
     || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 }
 
+
+
+// ============================================================================
+// READ AND SHOW A TERM
+// ============================================================================
 /** Split "2026-fall" → { year: '2026', season: 'fall' } for the term picker. */
 export function splitTerm(term) {
   const t = String(term || '');

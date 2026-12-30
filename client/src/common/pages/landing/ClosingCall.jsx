@@ -7,6 +7,12 @@ import { Button } from '../../components/ui.jsx';
 import KanthaLotus from './KanthaLotus.jsx';
 import { HERO_PHOTOS } from './photos.js';
 
+
+
+// ============================================================================
+// LAST BLOCK OF THE LANDING PAGE: GIVE OR APPLY
+// COPY ME: a wide coloured block with a title and buttons.
+// ============================================================================
 export default function ClosingCall() {
   const { t } = useTranslation();
   const photo = HERO_PHOTOS.find((p) => p.id === 'boysClass');

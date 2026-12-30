@@ -6,6 +6,11 @@
  */
 import { useEffect, useRef } from 'react';
 
+
+
+// ============================================================================
+// BUTTON THAT MOVES A LITTLE TOWARDS THE MOUSE (ONLY DECORATION)
+// ============================================================================
 const MAX_SHIFT = 10;
 const RADIUS = 60;
 

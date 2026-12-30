@@ -19,6 +19,11 @@
  */
 import nodemailer from 'nodemailer';
 
+
+
+// ============================================================================
+// WHICH EMAIL SERVICE IS USED
+// ============================================================================
 const TIMEOUT_MS = 10_000;
 const smtpReady = () => Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
 const gmailToken = () => process.env.GMAIL_REFRESH_TOKEN || '';
@@ -41,6 +46,11 @@ function sender() {
   };
 }
 
+
+
+// ============================================================================
+// SEND WITH SMTP
+// ============================================================================
 // One pooled SMTP connection per process (created on first send).
 let smtp = null;
 function smtpTransport() {
@@ -60,6 +70,11 @@ function smtpTransport() {
   return smtp;
 }
 
+
+
+// ============================================================================
+// SEND WITH THE GMAIL API
+// ============================================================================
 // nodemailer only composes the MIME message here; the Gmail API delivers it.
 const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
 
@@ -98,11 +113,19 @@ async function sendViaGmail(message) {
   }
 }
 
+
+
+// ============================================================================
+// SEND ANY EMAIL
+// ============================================================================
 /** Reserved/demo domains (seeded accounts): never deliver — bounces hurt the sender's reputation. */
 export function isUndeliverable(email) {
   return !email || /@(?:[^@]+\.)?(?:local|localhost|test|invalid|example)$|@example\.(?:com|org|net)$/i.test(email);
 }
 
+
+
+// COPY ME: send a new kind of email: await sendEmail({ to, name, subject, text, html }).
 /**
  * Send one email. Never throws.
  * @returns {Promise<{ status: 'sent'|'failed'|'skipped', provider: string, error?: string }>}
@@ -132,6 +155,12 @@ export async function sendEmail({ to, name, subject, text, html }) {
   }
 }
 
+
+
+// ============================================================================
+// EMAIL TEXTS
+// ============================================================================
+// Text typed by users must go through this before it is put in HTML, or it could add its own tags.
 export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -141,6 +170,9 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+
+
+// COPY ME: a new email design: copy this object and change subject, text and html.
 export const OTP_TEMPLATE = (otp, name) => ({
   subject: 'Your Alokdaar verification code',
   text: `Hi ${name || ''},\n\nYour verification code is: ${otp}\n\nIt expires in 10 minutes. If you did not request this, ignore this email.\n\n— Alokdaar`,

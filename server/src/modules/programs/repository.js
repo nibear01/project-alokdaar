@@ -1,5 +1,11 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// COLUMNS EVERY QUERY RETURNS
+// COPY ME: a new programme field: add it to COLS, insertProgram(), updateProgram(), schemas.js and a migration.
+// ============================================================================
 // Every query returns these columns, so a new column must be added here or the client never receives it.
 // Values always go in as $1, $2 … (never joined into the SQL text): this prevents SQL injection.
 const COLS = `
@@ -9,6 +15,11 @@ const COLS = `
   created_at, updated_at
 `;
 
+
+
+// ============================================================================
+// CREATE AND READ
+// ============================================================================
 // LIVE-EDIT new column: add it to the column list, add the next $n, and add its value in the same position of the array.
 export async function insertProgram(providerId, data) {
   const { rows } = await query(
@@ -45,8 +56,14 @@ export async function findProgramByIdForUpdate(client, id) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// UPDATE
+// ============================================================================
 // Builds the SET list from only the fields that were sent, so a PATCH never wipes the others.
 // LIVE-EDIT new column: copy one of the has('…') blocks below.
+// Builds "SET a = $1, b = $2" only from the fields that were sent, so other fields stay as they are.
 export async function updateProgram(id, data, client = null) {
   const exec = client ? client.query.bind(client) : query;
   const sets = [];
@@ -113,6 +130,11 @@ export async function updateProgram(id, data, client = null) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// CHANGE STATUS
+// ============================================================================
 /**
  * Atomic status transition — only flips when current status matches expected.
  * Returns the updated row, or null if the transition was illegal (stale state).
@@ -127,6 +149,11 @@ export async function transitionStatus(id, expectedStatuses, newStatus) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// LIST WITH FILTERS AND PAGES
+// ============================================================================
 // count(*) OVER() returns the total along with the page, so pagination needs only one query.
 // LIVE-EDIT new filter: add it to listProgramsQuerySchema, pass it on in service.js listPrograms, then copy the status block below.
 export async function listPrograms({ providerId, status, page, limit }) {

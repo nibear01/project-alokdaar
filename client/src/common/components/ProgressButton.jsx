@@ -9,6 +9,12 @@ import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// BUTTON THAT SHOWS WORKING, DONE OR ERROR
+// COPY ME: a save button with feedback: use it together with the useProgressAction() hook.
+// ============================================================================
 export default function ProgressButton({
   state = 'idle',
   progress = null,
@@ -48,6 +54,11 @@ export default function ProgressButton({
     outline: 'border border-control bg-surface text-forest hover:bg-cream',
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <button
       type={type}

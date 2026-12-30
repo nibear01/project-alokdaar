@@ -4,6 +4,11 @@ import { pool } from '../src/config/db.js';
 import { GENESIS, entryHash } from '../src/lib/ledger.js';
 import { publicVerify, __resetPublicVerifyCache } from '../src/modules/disbursements/service.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const PAID_AT = '2026-12-01T10:00:00.000Z';
 
 function makeEntries(tamperAmount = false) {
@@ -74,6 +79,15 @@ function makeClient({ entries, rows, onQuery }) {
   };
 }
 
+
+
+// ============================================================================
+// TESTS FOR THE PUBLIC LEDGER CHECK
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('publicVerify: returns only { ok, checked_at, records_checked } with no PII or internal IDs', async () => {
   await withMockConnect(
     async () => makeClient({ entries: makeEntries(false), rows: makeRows() }),

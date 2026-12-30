@@ -20,12 +20,18 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
+
+
+// ============================================================================
+// SETTINGS AND HELPERS
+// ============================================================================
 const API = process.env.SEED_API_URL || 'http://localhost:4000/api';
 const PASSWORD = process.env.SEED_PASSWORD || 'Alokdaar123!dev';
 const DAY = 86400000;
 const inDays = (n) => new Date(Date.now() + n * DAY).toISOString();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Uses the real API instead of direct SQL, so the demo data follows the same rules as a real user.
 async function call(token, method, path, body, attempt = 1) {
   let res;
   try {
@@ -53,6 +59,7 @@ async function call(token, method, path, body, attempt = 1) {
 }
 
 /** Insert (or reuse) a verified user and mint an access token for it. */
+// Makes a user who can log in at once, without the email code.
 async function ensureUser({ name, email, role, phone }) {
   const hash = await hashPassword(PASSWORD);
   await pool.query(
@@ -72,10 +79,18 @@ const STATEMENT = (name, goal) =>
   `I want to become ${goal} and come back to my district to help other students from families like mine. ` +
   `I keep my attendance high and I tutor younger students in my village on weekends.`;
 
+
+
+// ============================================================================
+// DEMO PROGRAMMES
+// ============================================================================
 // ── Programmes ─────────────────────────────────────────────────────────────
 const RANGPUR_DIV = ['Rangpur', 'Kurigram', 'Nilphamari', 'Lalmonirhat', 'Gaibandha', 'Dinajpur', 'Thakurgaon', 'Panchagarh'];
 const ALL_DOCS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 
+
+
+// COPY ME: more demo data: copy one entry and give it a new key.
 const PROGRAMS = [
   {
     key: 'stem', owner: 'shikkha',
@@ -127,6 +142,11 @@ const PROGRAMS = [
   },
 ];
 
+
+
+// ============================================================================
+// DEMO STUDENTS AND DONORS
+// ============================================================================
 // ── Students ───────────────────────────────────────────────────────────────
 // docs: kinds uploaded to the vault. apply: programme keys to submit to.
 const STUDENTS = [
@@ -157,6 +177,11 @@ const DONORS = [
   ['Rina Begum', 'rina@example.com', 1500],
 ];
 
+
+
+// ============================================================================
+// CREATE EVERYTHING, STEP BY STEP
+// ============================================================================
 async function main() {
   const marker = await pool.query("SELECT 1 FROM donations WHERE donor_email = 'kamal@example.com' LIMIT 1");
   if (marker.rows.length) {

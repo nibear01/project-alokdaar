@@ -15,12 +15,24 @@ import Dialog from '../../common/components/Dialog.jsx';
 import { Banner } from '../../common/components/Feedback.jsx';
 import { Button, Chip, Field, Input, Pill, Select, Textarea } from '../../common/components/ui.jsx';
 
+
+
+// ============================================================================
+// LISTS AND COLOURS
+// COPY ME: a new ticket category: add it here, in the zod enums in server tickets/routes.js and in the
+//          helpdesk locale files. Check that the tickets table allows the new value.
+// ============================================================================
 export const CATEGORIES = ['documents', 'payments', 'applications', 'account', 'other'];
 export const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 
 const STATUS_TONE = { open: 'warn', in_progress: 'info', resolved: 'good', closed: 'neutral' };
 const PRIORITY_TONE = { low: 'neutral', normal: 'neutral', high: 'bad' };
 
+
+
+// ============================================================================
+// LABELS
+// ============================================================================
 export function TicketStatusPill({ status }) {
   const { t } = useTranslation();
   return <Pill tone={STATUS_TONE[status] || 'neutral'} dot>{t(`helpdesk:status.${status}`, { defaultValue: status })}</Pill>;
@@ -33,6 +45,12 @@ export function PriorityPill({ priority }) {
 
 export const ticketCode = (id, date) => `TKT-${new Date(date || Date.now()).getFullYear()}-${String(id).padStart(5, '0')}`;
 
+
+
+// ============================================================================
+// POP-UP: NEW TICKET
+// COPY ME: a pop-up form with a drop-down, a title, a text and attachments.
+// ============================================================================
 export function CreateTicketDialog({ open, onClose, transcript, defaultSubject = '', onCreated }) {
   const { t } = useTranslation();
   const [category, setCategory] = useState('documents');
@@ -75,6 +93,11 @@ export function CreateTicketDialog({ open, onClose, transcript, defaultSubject =
 
   const valid = subject.trim().length >= 5 && body.trim().length >= 10;
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog open={open} onClose={onClose} title={t('helpdesk:create.title')} icon="info" size="lg"
       footer={<>

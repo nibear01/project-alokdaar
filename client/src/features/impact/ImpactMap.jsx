@@ -30,6 +30,13 @@ import { DISTRICT_SHAPES } from './DistrictMap.jsx';
 import DistrictPanel from './DistrictPanel.jsx';
 import LeafletMap, { normName, upazilaKey } from './LeafletMap.jsx';
 
+
+
+// ============================================================================
+// WHAT CAN BE SHOWN ON THE MAP
+// COPY ME: a new number on the map: return it from byDistrict() on the server, then add its key here and
+//          its text in the impact locale files.
+// ============================================================================
 // Tabs above the map; each name is a column returned by server impact/repository.js byDistrict.
 // LIVE-EDIT tab order: reorder this list. First tab shown: useState('students_supported') below.
 const METRICS = ['funds_disbursed', 'funds_committed', 'students_supported', 'unfunded_eligible', 'funds_raised'];
@@ -39,6 +46,11 @@ const toIso = (d, end) => (d ? `${d}T${end ? '23:59:59' : '00:00:00'}+06:00` : u
 // LIVE-EDIT how many of the neediest districts get a pulsing ring.
 const HOTSPOTS = 3;
 
+
+
+// ============================================================================
+// THE PAGE: FILTERS AND DATA
+// ============================================================================
 export default function ImpactMap() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -67,6 +79,11 @@ export default function ImpactMap() {
   const programOptions = (programs.data?.programs || []).filter((p) => !providerId || String(p.provider_id) === String(providerId));
   const select = useCallback((d) => setSelected(d || null), []);
 
+
+
+  // ==========================================================================
+  // NUMBERS WORKED OUT FROM THE DATA
+  // ==========================================================================
   const rows = data?.by_district || [];
   const known = rows.filter((r) => r.district && normName(r.district) !== 'unknown');
   const fmt = (v) => (MONEY.has(metric) ? formatTaka(v) : formatNumber(v));
@@ -113,6 +130,11 @@ export default function ImpactMap() {
   const selectedRow = rows.find((r) => normName(r.district) === normName(selected));
   const unmapped = rows.filter((r) => !DISTRICT_SHAPES.some(([name]) => normName(name) === normName(r.district)));
 
+
+
+  // ==========================================================================
+  // BUTTONS
+  // ==========================================================================
   const csv = useProgressAction();
   const exportCsv = () => {
     if (badRange) return;
@@ -123,6 +145,11 @@ export default function ImpactMap() {
   };
   const resetFilters = () => { setProgramId(''); setProviderId(''); setFrom(''); setTo(''); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('impact:title')} subtitle={t('impact:subtitle')}

@@ -14,12 +14,18 @@ import Dialog from '../components/Dialog.jsx';
 import { formatDate } from '../lib/format.js';
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../lib/districts.js';
 
+
+
+// ============================================================================
+// FIELDS THAT CAN BE CHANGED
+// ============================================================================
 export const FIELDS = [
   'name', 'phone', 'date_of_birth', 'father_name', 'mother_name', 'id_kind', 'id_number',
   'district', 'upazila', 'education_level', 'institution',
 ];
 
 /** Human-readable value for a profile field. */
+// Changes a stored value into the text the user reads (date, district name, level).
 export function fieldValue(t, lang, field, value) {
   if (value == null || value === '') return '—';
   if (field === 'district') return districtLabel(value, lang);
@@ -29,6 +35,12 @@ export function fieldValue(t, lang, field, value) {
   return value;
 }
 
+
+
+// ============================================================================
+// SHOW OLD AND NEW VALUES
+// COPY ME: a before / after list.
+// ============================================================================
 /** Old → new list used on the pending card and in the admin queue. */
 export function ChangeList({ changes, previous, className }) {
   const { t, i18n } = useTranslation();
@@ -48,6 +60,11 @@ export function ChangeList({ changes, previous, className }) {
   );
 }
 
+
+
+// ============================================================================
+// STATUS OF MY REQUEST
+// ============================================================================
 /** Status of the latest request: pending card with Cancel, or the last decision. */
 export function RequestStatus({ data, onChanged }) {
   const { t } = useTranslation();
@@ -93,6 +110,12 @@ export function RequestStatus({ data, onChanged }) {
   return null;
 }
 
+
+
+// ============================================================================
+// EDIT FORM
+// COPY ME: an edit pop-up: fill the form when it opens, send only the fields that changed.
+// ============================================================================
 /** Edit dialog. `profile` = current values for every field. */
 export function EditProfileDialog({ open, onClose, profile, onSaved }) {
   const { t, i18n } = useTranslation();
@@ -146,6 +169,11 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
     </Field>
   );
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog open={open} onClose={onClose} size="lg" icon="user" title={t('profile.req.editTitle')}
       footer={(

@@ -13,6 +13,11 @@ import en from './locales/en.json';
 import bn from './locales/bn.json';
 import LandingImpact from './LandingImpact.jsx';
 
+
+
+// ============================================================================
+// TEXTS, PAGE AND ROUTES
+// ============================================================================
 registerLocales('impact', en, bn);
 
 // Loaded on demand: Leaflet + the heatmap are only downloaded by people who open the map.

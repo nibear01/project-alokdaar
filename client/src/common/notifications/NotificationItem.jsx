@@ -15,6 +15,11 @@ import { formatDateTime, formatTime, localDigits } from '../lib/format.js';
 import i18n from '../i18n/index.js';
 import { notificationLook } from './targets.js';
 
+
+
+// ============================================================================
+// COLOURS AND FILTER NAMES
+// ============================================================================
 export const TONES = {
   good: 'bg-leaf/15 text-leaf',
   bad: 'bg-danger/10 text-danger',
@@ -34,6 +39,12 @@ export const CATEGORIES = [
 const locale = () => (i18n.language === 'bn' ? 'bn-BD' : 'en-GB');
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
 
+
+
+// ============================================================================
+// TIME TEXT ("5 MIN AGO")
+// COPY ME: show "2 hours ago" anywhere.
+// ============================================================================
 /** "just now" · "5 min ago" · "3 hours ago" · "Yesterday, 14:02" · "Mon, 09:15" · "3 Dec 2026". */
 export function formatRelative(value) {
   if (!value) return '';
@@ -59,6 +70,11 @@ export function dayBucket(value) {
   return 'earlier';
 }
 
+
+
+// ============================================================================
+// CLEAN THE MESSAGE TEXT
+// ============================================================================
 const URL_RE = /(?:\s*(?:Join|Link|Meet)\s*:\s*|:\s+)?(https?:\/\/\S+?)([.,)]?)(?=\s|$)/i;
 const ISO_RE = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::\d{2})?\s*UTC(?:\s*\(UTC\))?/g;
 const MEETING_HOST_RE = /^https?:\/\/(?:meet\.google\.com|(?:[\w-]+\.)?zoom\.us|teams\.microsoft\.com|meet\.jit\.si)\b/i;
@@ -81,6 +97,11 @@ export function cleanBody(body, kind) {
   return { text, link, isMeeting: isMeetingLink(link, kind) };
 }
 
+
+
+// ============================================================================
+// GROUP THE LIST
+// ============================================================================
 /**
  * Newest-first list → [{ ...latest, ids, count }]: the same title on the same
  * day collapses into one row ("×2"). Unread if any copy is unread.
@@ -108,6 +129,11 @@ export function groupByDay(rows) {
   return order.filter((k) => map[k].length).map((k) => [k, map[k]]);
 }
 
+
+
+// ============================================================================
+// ONE ROW
+// ============================================================================
 /**
  * @param n           a (possibly collapsed) notification
  * @param compact     bell panel: one-line message, smaller icon

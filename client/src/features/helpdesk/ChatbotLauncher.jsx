@@ -16,6 +16,12 @@ import { cx } from '../../common/components/ui.jsx';
 import { Chat } from './Assistant.jsx';
 import { CreateTicketDialog, ticketCode } from './helpdeskUi.jsx';
 
+
+
+// ============================================================================
+// ROUND CHAT BUTTON ON EVERY PAGE
+// COPY ME: a floating button that opens a panel.
+// ============================================================================
 export default function ChatbotLauncher() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -53,6 +59,11 @@ export default function ChatbotLauncher() {
 
   const toggle = () => { setOpened(true); setOpen((o) => !o); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="no-print">
       {opened && (

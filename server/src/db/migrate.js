@@ -3,15 +3,27 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from '../config/db.js';
 
+
+
+// ============================================================================
+// LOCK SO TWO SERVERS DO NOT MIGRATE TOGETHER
+// ============================================================================
 // Arbitrary fixed key for the session-level migration advisory lock so two
 // instances booting concurrently serialize migrations instead of racing.
 export const MIGRATE_LOCK_ID = 94102348;
 
+
+
+// ============================================================================
+// RUN EVERY NEW .SQL FILE ONCE
+// ============================================================================
 /**
  * Minimal migration runner.
  * Add SQL files in server/src/db/migrations/ named 001_init.sql, 002_....sql
  * They run once each, tracked in schema_migrations.
  */
+// To change the database: never edit an old migration, it will not run again. Add a new file with
+// the next number (026_my_change.sql) in the migrations folder and run the migrate script.
 export async function runMigrations({
   dbPool = pool,
   migrationsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations'),
@@ -77,6 +89,12 @@ export async function runMigrations({
   return { applied, failed };
 }
 
+
+
+// ============================================================================
+// RUN FROM THE COMMAND LINE
+// ============================================================================
+// This part runs only when the file is started directly, not when another file imports it.
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   runMigrations().catch((err) => {

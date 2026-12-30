@@ -19,16 +19,31 @@ import * as repo from '../modules/notifications/repository.js';
 import { createHub } from './hub.js';
 import { CHANNEL } from './publish.js';
 
+
+
+// ============================================================================
+// STATE OF THIS SERVER
+// ============================================================================
 let hub = null;
 let listener = null;
 let retryMs = 1000;
 let stopped = false;
 
+
+
+// ============================================================================
+// DATABASE ADDRESS FOR LISTEN
+// ============================================================================
 export function directDatabaseUrl(url = process.env.DATABASE_URL || '') {
   if (process.env.DATABASE_URL_DIRECT) return process.env.DATABASE_URL_DIRECT;
   return url.replace(/(@[^/]*?)-pooler(\.)/, '$1$2');
 }
 
+
+
+// ============================================================================
+// SEND ONE EVENT TO THE OPEN TABS OF A USER
+// ============================================================================
 async function deliver(evt) {
   if (!hub || !evt?.user_id || !hub.isOnline(evt.user_id)) return;
   const unread = await repo.unreadCount(evt.user_id);
@@ -36,6 +51,12 @@ async function deliver(evt) {
   else if (evt.type === 'unread') hub.send(evt.user_id, { type: 'unread', unread });
 }
 
+
+
+// ============================================================================
+// LISTEN TO POSTGRES AND RECONNECT WHEN NEEDED
+// ============================================================================
+// If the connection breaks, retry() waits a little longer each time and connects again.
 async function listen() {
   if (stopped) return;
   const url = directDatabaseUrl();
@@ -73,6 +94,11 @@ async function listen() {
   }
 }
 
+
+
+// ============================================================================
+// START, STATUS AND STOP
+// ============================================================================
 /** Call once with the http.Server returned by app.listen(). */
 export function startRealtime(server) {
   if (process.env.REALTIME_ENABLED === 'false') return null;

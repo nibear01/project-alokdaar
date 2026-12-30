@@ -3,6 +3,13 @@ import { notify } from '../../lib/notify.js';
 import * as repo from './repository.js';
 import { scoreStudent } from './scoring.js';
 
+
+
+// ============================================================================
+// HELPER
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -11,6 +18,11 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+// ============================================================================
+// CALCULATE THE RISK
+// ============================================================================
 /** Re-score every student (or one) — provider/admin button + future cron hook. */
 export async function recompute(user, { student_id } = {}) {
   const providerId = user?.role === 'provider' ? user.id : null;
@@ -30,6 +42,11 @@ export async function recompute(user, { student_id } = {}) {
   return summary;
 }
 
+
+
+// ============================================================================
+// LISTS AND DETAILS
+// ============================================================================
 /**
  * Load a case the caller may see. Admins see every case; a provider only sees
  * students approved on one of their own programmes (404, not 403, so case ids
@@ -70,6 +87,11 @@ export async function getCase(user, id) {
   };
 }
 
+
+
+// ============================================================================
+// NOTES AND STATUS
+// ============================================================================
 export async function addNote(user, id, { body }) {
   await loadCase(user, id);
   return { note: await repo.addNote(id, user.id, body) };
@@ -82,6 +104,11 @@ export async function setStatus(user, id, { status }) {
   return { case: row };
 }
 
+
+
+// ============================================================================
+// SEND SUGGESTIONS TO THE STUDENT
+// ============================================================================
 /** Send the student their top open-programme matches (in-app/email/SMS). */
 export async function recommend(user, id) {
   const c = await loadCase(user, id);

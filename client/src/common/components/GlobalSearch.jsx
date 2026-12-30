@@ -15,6 +15,11 @@ import Icon from './Icon.jsx';
 import { cx } from './ui.jsx';
 import { displayName, formatTaka } from '../lib/format.js';
 
+
+
+// ============================================================================
+// SEARCH BOX IN THE HEADER
+// ============================================================================
 const MAX_PAGES = 4;
 const MAX_ITEMS = 5;
 
@@ -33,6 +38,7 @@ export default function GlobalSearch({ role, nav, navIcons }) {
   const [active, setActive] = useState(-1);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  // Loaded once and then filtered here, so typing does not send a request each time.
   const programmes = useRef(null); // provider/admin: fetched once, filtered locally
   const base = role === 'admin' ? '/admin' : '/provider';
 
@@ -43,6 +49,12 @@ export default function GlobalSearch({ role, nav, navIcons }) {
     : [];
   const results = [...pages, ...items];
 
+
+
+  // ==========================================================================
+  // SEARCH WHILE TYPING
+  // COPY ME: a live search: wait a moment after the last key (debounce) before asking the server.
+  // ==========================================================================
   // Fetch matching scholarships / programmes, debounced.
   useEffect(() => {
     if (term.length < 2) { setItems([]); setLoading(false); return undefined; }
@@ -92,6 +104,11 @@ export default function GlobalSearch({ role, nav, navIcons }) {
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
+
+
+  // ==========================================================================
+  // OPEN A RESULT, KEYBOARD, PHONE VIEW
+  // ==========================================================================
   const go = (to) => {
     setOpen(false);
     setMobileOpen(false);
@@ -143,6 +160,11 @@ export default function GlobalSearch({ role, nav, navIcons }) {
     };
   }, [mobileOpen]);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <button

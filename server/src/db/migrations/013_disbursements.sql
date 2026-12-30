@@ -3,13 +3,33 @@
 -- Ledger rows are append-only: voids/adjusts are NEW entries with a reason;
 -- nothing is ever deleted or rewritten (RULES §3 Database).
 
+
+
+-- ============================================================================
+-- ALLOWED VALUES
+-- ============================================================================
 CREATE TYPE installment_status AS ENUM ('scheduled', 'paid', 'void');
+
+
+
+-- COPY ME: a new payment method: do NOT edit this line. Write a new migration with
+--          ALTER TYPE payout_method ADD VALUE IF NOT EXISTS 'rocket';
 CREATE TYPE payout_method AS ENUM ('bkash', 'nagad', 'bank', 'cash');
 CREATE TYPE ledger_entry_type AS ENUM ('disbursement', 'void');
 
+
+
+-- ============================================================================
+-- MONEY PAID OUT SO FAR
+-- ============================================================================
 ALTER TABLE programs
   ADD COLUMN IF NOT EXISTS fund_disbursed NUMERIC(14, 2) NOT NULL DEFAULT 0;
 
+
+
+-- ============================================================================
+-- INSTALLMENTS (THE PLAN)
+-- ============================================================================
 CREATE TABLE installments (
   id             BIGSERIAL PRIMARY KEY,
   application_id BIGINT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
@@ -24,6 +44,11 @@ CREATE TABLE installments (
 
 CREATE INDEX idx_installments_due ON installments (status, due_date);
 
+
+
+-- ============================================================================
+-- DISBURSEMENTS (THE REAL PAYMENTS)
+-- ============================================================================
 CREATE TABLE disbursements (
   id                   BIGSERIAL PRIMARY KEY,
   installment_id       BIGINT NOT NULL REFERENCES installments(id) ON DELETE RESTRICT,
@@ -42,10 +67,20 @@ CREATE TABLE disbursements (
   CONSTRAINT void_requires_reason CHECK (NOT voided OR void_reason IS NOT NULL)
 );
 
+
+
+-- ============================================================================
+-- ONLY ONE VALID PAYMENT PER INSTALLMENT
+-- ============================================================================
 -- one live (non-voided) payment per installment
 CREATE UNIQUE INDEX uniq_disbursement_live
   ON disbursements (installment_id) WHERE NOT voided;
 
+
+
+-- ============================================================================
+-- LEDGER (ROWS ARE ADDED, NEVER CHANGED)
+-- ============================================================================
 -- the tamper-evident chain: hash = sha256(prev_hash || canonical(payload))
 CREATE TABLE ledger_entries (
   id              BIGSERIAL PRIMARY KEY,
@@ -59,6 +94,11 @@ CREATE TABLE ledger_entries (
 
 CREATE INDEX idx_ledger_order ON ledger_entries (id);
 
+
+
+-- ============================================================================
+-- AWARD LETTERS
+-- ============================================================================
 CREATE TABLE award_letters (
   id             BIGSERIAL PRIMARY KEY,
   application_id BIGINT NOT NULL UNIQUE REFERENCES applications(id) ON DELETE CASCADE,

@@ -1,3 +1,6 @@
+// ============================================================================
+// TIME ZONE HELPERS USED IN THIS FILE
+// ============================================================================
 /**
  * Wall-clock time in the app's time zone (APP_TIMEZONE, default Asia/Dhaka).
  *
@@ -23,6 +26,11 @@ function offsetMs(ms, tz) {
   return Date.parse(`${date}T${time}Z`) - Math.floor(ms / 1000) * 1000;
 }
 
+
+
+// ============================================================================
+// CONVERT BETWEEN DHAKA TIME AND REAL TIME
+// ============================================================================
 // Rule: times are stored in UTC and converted only here, using Asia/Dhaka (+6 h). 16:30 in Dhaka is saved as 10:30Z.
 /** 'YYYY-MM-DD' + 'HH:MM[:SS]' in `tz` → Date (the real instant). DST-safe. */
 export function zonedToDate(date, time, tz = APP_TIME_ZONE) {
@@ -38,11 +46,19 @@ export function zonedDate(ms, tz = APP_TIME_ZONE) {
   return zoneParts(ms, tz).date;
 }
 
+
+
+// ============================================================================
+// DATE MATHS
+// ============================================================================
 /** Weekday (0 = Sunday) of a 'YYYY-MM-DD' calendar date. */
 export function weekdayOf(date) {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
+
+
+// COPY ME: "7 days later" or a due date.
 /** 'YYYY-MM-DD' plus n days. */
 export function addDays(date, n) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -58,6 +74,12 @@ export function addMinutesToTime(time, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+
+
+// ============================================================================
+// DATE TEXT FOR MESSAGES
+// COPY ME: show a date in an email or notification.
+// ============================================================================
 /** Human time for messages, e.g. "Sun, 14 Dec 2026, 4:30 PM (Dhaka time)" — 12-hour, AM/PM. */
 export function formatInAppZone(value, tz = APP_TIME_ZONE) {
   const text = new Date(value).toLocaleString('en-GB', {

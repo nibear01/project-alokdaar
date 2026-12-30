@@ -1,3 +1,7 @@
+// ============================================================================
+// ALL 64 DISTRICTS
+// COPY ME: any fixed list with an English and a Bangla name.
+// ============================================================================
 /**
  * The 64 districts of Bangladesh as [English, Bangla] — server copy of
  * client/src/common/lib/districts.js, used to spot the district in an address

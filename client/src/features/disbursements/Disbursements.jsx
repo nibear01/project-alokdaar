@@ -19,11 +19,20 @@ import { Button, Card, PageHeader, Pill, ProgressBar, SearchInput, Select, StatC
 import { formatDate, formatDateTime, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 import { MethodLabel } from './shared.jsx';
 
+
+
+// ============================================================================
+// SMALL PIECES
+// ============================================================================
+// Admin and provider use the same pages. This gives the right start of the link for each.
 export function useBase() {
   const { pathname } = useLocation();
   return pathname.startsWith('/admin') ? '/admin' : '/provider';
 }
 
+
+
+// COPY ME: a money card with used / left and a progress bar.
 function FundCard({ fund }) {
   const { t } = useTranslation();
   const hasBudget = fund.total_fund > 0;
@@ -58,6 +67,12 @@ function ScholarBadges({ s }) {
   );
 }
 
+
+
+// ============================================================================
+// TAB 1: SCHOLARS
+// COPY ME: a list page with a search box and a drop-down filter.
+// ============================================================================
 function ScholarsTab() {
   const { t } = useTranslation();
   const base = useBase();
@@ -73,6 +88,12 @@ function ScholarsTab() {
   }, [data, q]);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,6 +169,11 @@ function ScholarsTab() {
   );
 }
 
+
+
+// ============================================================================
+// RESULT OF THE LEDGER CHECK
+// ============================================================================
 export function VerifyResult({ result }) {
   const { t } = useTranslation();
   if (!result) return null;
@@ -185,8 +211,16 @@ export function VerifyResult({ result }) {
   );
 }
 
+
+
+// ============================================================================
+// TAB 2: LEDGER
+// ============================================================================
 const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
 
+
+
+// COPY ME: a table with next / previous page buttons.
 function LedgerTab() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -208,6 +242,11 @@ function LedgerTab() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <Card className="p-5">
@@ -268,6 +307,12 @@ function LedgerTab() {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE WITH TWO TABS
+// COPY ME: a page with tabs that stay after a refresh: the tab is kept in the URL.
+// ============================================================================
 export default function Disbursements() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();

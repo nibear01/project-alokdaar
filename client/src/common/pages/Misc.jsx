@@ -6,6 +6,11 @@
 import { useTranslation } from 'react-i18next';
 import { Button, Card, PageHeader } from '../components/ui.jsx';
 
+
+
+// ============================================================================
+// PAGE NOT FOUND (404)
+// ============================================================================
 export function NotFound() {
   const { t } = useTranslation();
   return (
@@ -18,6 +23,12 @@ export function NotFound() {
   );
 }
 
+
+
+// ============================================================================
+// PAGE THAT IS NOT BUILT YET
+// COPY ME: show something for a new menu item before its real page is ready.
+// ============================================================================
 /** <Placeholder title="Document vault" owner="Hemel Uddin Chowdhury (22299367)" /> */
 export function Placeholder({ titleKey, owner }) {
   const { t } = useTranslation();

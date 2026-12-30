@@ -1,3 +1,7 @@
+// ============================================================================
+// ICON SHAPES
+// COPY ME: a new icon: add name: 'SVG path' to this list and use <Icon name="name" />.
+// ============================================================================
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: Small inline-SVG icon set (stroke icons, 24×24 grid) so no icon
@@ -69,6 +73,11 @@ const PATHS = {
   star: 'm12 2 3 7h7l-5.5 4.5L18.5 21 12 16.5 5.5 21l2-7.5L2 9h7l3-7Z',
 };
 
+
+
+// ============================================================================
+// DRAW ONE ICON
+// ============================================================================
 export default function Icon({ name, className = 'h-4 w-4', strokeWidth = 2, title }) {
   const d = PATHS[name];
   if (!d) return null;

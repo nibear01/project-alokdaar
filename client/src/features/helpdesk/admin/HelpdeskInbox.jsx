@@ -16,6 +16,12 @@ import { Button, Card, Chip, PageHeader, Pill, StatCard } from '../../../common/
 import { formatDateTime, formatNumber } from '../../../common/lib/format.js';
 import { CATEGORIES, PriorityPill, STATUSES, TicketStatusPill, ticketCode } from '../helpdeskUi.jsx';
 
+
+
+// ============================================================================
+// ADMIN INBOX
+// COPY ME: an admin list with count cards, several filters and links to a detail page.
+// ============================================================================
 export default function HelpdeskInbox() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
@@ -26,6 +32,11 @@ export default function HelpdeskInbox() {
   const c = data?.counts || {};
   const items = data?.items || [];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('helpdesk:inbox.title')} subtitle={t('helpdesk:inbox.subtitle')}

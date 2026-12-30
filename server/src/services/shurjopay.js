@@ -13,18 +13,26 @@
  * SHURJOPAY_SANDBOX=false and your own merchant credentials.
  */
 
+
+
+// ============================================================================
+// SETTINGS FROM .ENV
+// ============================================================================
 const TIMEOUT_MS = 15_000;
 
+// true only if both keys are in the .env file, same as in sslcommerz.js.
 export function isConfigured() {
   return Boolean(process.env.SHURJOPAY_USERNAME && process.env.SHURJOPAY_PASSWORD);
 }
 
+// Sandbox (test, no real money) unless it is switched off on purpose.
 function baseUrl() {
   return process.env.SHURJOPAY_SANDBOX === 'false'
     ? 'https://engine.shurjopayment.com'
     : 'https://sandbox.shurjopayment.com';
 }
 
+// Every ShurjoPay shop has its own prefix. NOK is the one of the public test shop.
 function prefix() {
   return process.env.SHURJOPAY_PREFIX || 'NOK';
 }
@@ -32,10 +40,20 @@ function prefix() {
 // Tokens live 15 minutes; reuse one until shortly before it expires.
 let cached = null;
 
+
+
+// ============================================================================
+// LOGIN TOKEN (KEPT AND REUSED)
+// ============================================================================
 export function clearTokenCache() {
   cached = null;
 }
 
+
+
+// COPY ME: any API that needs a login token first: keep it until it expires.
+// ShurjoPay needs a token before every request. We keep it in memory and use it again.
+// + 60_000 = get a new one a minute early, so it does not expire in the middle of a payment.
 async function token(force = false) {
   if (!force && cached && cached.expiresAt > Date.now() + 60_000) return cached;
   cached = null;
@@ -61,6 +79,8 @@ async function token(force = false) {
 }
 
 /** Run an authenticated ShurjoPay request; on HTTP 401 refresh the cached token once. */
+// requestFn is a function we receive and call here. This way the retry is written once
+// and works for both createSession and verify.
 async function withAuth(requestFn) {
   let t = await token(false);
   let res = await requestFn(t);
@@ -72,6 +92,11 @@ async function withAuth(requestFn) {
   return res;
 }
 
+
+
+// ============================================================================
+// START A PAYMENT
+// ============================================================================
 /** Where ShurjoPay sends the donor back (it appends ?order_id=<sp_order_id>). */
 export function returnUrl() {
   const app = process.env.APP_URL || 'http://localhost:4000';
@@ -115,6 +140,11 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
   return { gatewayUrl: json.checkout_url, spOrderId: json.sp_order_id, raw: json };
 }
 
+
+
+// ============================================================================
+// ASK THE GATEWAY IF THE PAYMENT IS REAL
+// ============================================================================
 /**
  * Server-to-server verification of a payment by ShurjoPay's order id.
  * @returns the gateway's record { sp_code, customer_order_id, amount, method, bank_trx_id, ... } or null
@@ -128,6 +158,7 @@ export async function verify(spOrderId) {
   }));
   if (!res.ok) throw new Error(`ShurjoPay verification HTTP ${res.status}`);
   const json = await res.json();
+  // The answer is a list with one record. An error comes as an object, and then we return null.
   return Array.isArray(json) ? json[0] || null : null;
 }
 

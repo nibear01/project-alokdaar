@@ -7,11 +7,18 @@
 import { query } from '../../config/db.js';
 import { conceptFromArticle, extractAnswer, knowledge, search, sections, setExtraConcepts } from '../../services/knowledge.js';
 
+
+
+// ============================================================================
+// SETTINGS AND HELPER
+// ============================================================================
 const COLS = 'id, lang, title, description, tags, audience, body, published, created_at, updated_at';
 const SYNC_MS = 60_000;
 let syncedAt = 0;
 let syncing = null;
 
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400) {
   const e = new Error(message);
   e.status = status;
@@ -19,6 +26,11 @@ function err(message, code, status = 400) {
   return e;
 }
 
+
+
+// ============================================================================
+// KEEP THE CHATBOT SEARCH UP TO DATE
+// ============================================================================
 /** Load published articles into the search index. */
 export async function syncArticles() {
   const { rows } = await query(`SELECT ${COLS} FROM knowledge_articles WHERE published ORDER BY id`);
@@ -39,6 +51,11 @@ export async function ensureFresh() {
   await syncing;
 }
 
+
+
+// ============================================================================
+// ARTICLES: LIST, ADD, EDIT, DELETE
+// ============================================================================
 // A body with no text (only headings) would give the search nothing to answer from.
 function assertBody(body) {
   if (!sections(body).some((s) => s.text.trim())) throw err('The article needs some text, not only headings', 'VALIDATION_ERROR');
@@ -52,6 +69,9 @@ export async function list({ lang } = {}) {
   return { items: rows };
 }
 
+
+
+// COPY ME: a simple create function. update() and remove() below complete the set.
 export async function create(actor, data) {
   assertBody(data.body);
   const { rows } = await query(
@@ -84,6 +104,11 @@ export async function remove(id) {
   return { ok: true };
 }
 
+
+
+// ============================================================================
+// TRY A QUESTION
+// ============================================================================
 /**
  * Admin diagnostic: run the live hybrid OKF search against a sample question
  * so admins can confirm how well their articles match before students ask.

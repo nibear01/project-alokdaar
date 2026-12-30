@@ -1,3 +1,6 @@
+// ============================================================================
+// LOGO DRAWING
+// ============================================================================
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: The Alokdaar brand mark — "Prodip book": a lamp flame (আলো, light) rising

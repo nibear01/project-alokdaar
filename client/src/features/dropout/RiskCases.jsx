@@ -18,6 +18,12 @@ import { Button, Card, Chip, PageHeader, Pill, StatCard } from '../../common/com
 import { formatDateTime, formatNumber } from '../../common/lib/format.js';
 import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
+
+
+// ============================================================================
+// LIST OF RISK CASES
+// COPY ME: the cleanest list page to copy: useApi, filter chips, loading, error, empty state and cards.
+// ============================================================================
 export default function RiskCases() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -30,6 +36,7 @@ export default function RiskCases() {
   const items = data?.items || [];
   const count = (lv) => data?.counts?.[lv] ?? summary?.[lv] ?? items.filter((c) => c.level === lv).length;
 
+  // Asks the server to calculate all scores again and then loads the list.
   const recompute = async () => {
     setBusy(true);
     try {
@@ -44,6 +51,11 @@ export default function RiskCases() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('dropout:list.title')} subtitle={t('dropout:list.subtitle')}

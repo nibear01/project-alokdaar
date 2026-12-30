@@ -18,6 +18,11 @@ import { authJwt, requireRole } from '../../middleware/auth.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import { SCHOOL_LEVELS, TERTIARY_LEVELS } from '../../lib/grades.js';
 
+
+
+// ============================================================================
+// FIELDS AND FORM RULES
+// ============================================================================
 export const FIELDS = [
   'name', 'phone', 'district', 'upazila', 'education_level', 'institution',
   // identity, set during first-login setup (onboarding.js)
@@ -68,6 +73,13 @@ const decideSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function fail(status, code, message, details) {
   const e = new Error(message);
   e.status = status;
@@ -75,7 +87,11 @@ function fail(status, code, message, details) {
   if (details) e.details = details;
   return e;
 }
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 const parse = (schema, body) => {
   const r = schema.safeParse(body);
   if (!r.success) throw fail(400, 'VALIDATION_ERROR', 'Validation failed', r.error.flatten().fieldErrors);
@@ -83,6 +99,11 @@ const parse = (schema, body) => {
 };
 const norm = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
 
+
+
+// ============================================================================
+// READ AND WRITE THE PROFILE
+// ============================================================================
 export async function currentProfile(db, userId) {
   const { rows } = await db.query(
     `SELECT u.name, u.phone, sp.district, sp.upazila, sp.education_level, sp.institution,
@@ -95,6 +116,7 @@ export async function currentProfile(db, userId) {
 }
 
 /** Write `values` ({field: value}) to users / student_profiles. */
+// The column names come only from our own fixed list (FIELDS), never from the user, so this is safe.
 export async function applyFields(db, userId, values) {
   const userKeys = Object.keys(values).filter((k) => USER_FIELDS.includes(k));
   if (userKeys.length) {
@@ -113,6 +135,9 @@ export async function applyFields(db, userId, values) {
   }
 }
 
+
+
+// COPY ME: "some changes are direct, some need approval" logic.
 /**
  * Split requested values into ones that can be applied now (field empty today)
  * and ones that need approval (changing or clearing a value already on file).
@@ -135,6 +160,11 @@ export function splitChanges(current, wanted) {
 
 /* ── Student ─────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// STUDENT: ASK, SEE AND CANCEL REQUESTS
+// ============================================================================
 export const studentRouter = Router();
 const student = [authJwt, requireRole('student')];
 
@@ -204,9 +234,18 @@ studentRouter.delete('/profile/requests/:id', ...student, handle(async (req, res
 
 /* ── Admin ───────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// ADMIN: LIST AND DECIDE
+// ============================================================================
 export const adminRouter = Router();
 const admin = [authJwt, requireRole('admin')];
 
+
+
+// COPY ME: a complete request + approval feature: this file has the student side and the admin side together.
+//          Copy the file, change FIELDS and the table name, and mount both routers in server/src/index.js.
 adminRouter.get('/', ...admin, handle(async (req, res) => {
   const status = ['pending', 'approved', 'rejected', 'cancelled'].includes(req.query.status) ? req.query.status : 'pending';
   const { rows } = await query(

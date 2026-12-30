@@ -11,8 +11,16 @@ import Icon from './Icon.jsx';
 import { Card, cx } from './ui.jsx';
 import { formatNumber } from '../lib/format.js';
 
+
+
+// ============================================================================
+// WHAT MUST BE FILLED IN
+// ============================================================================
 const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 
+
+
+// COPY ME: a new item in the checklist: add one object { key, done, to } and its text in the locale files.
 /** [{ key, done, to, label params }] in the order a student should fix them. */
 export function completionItems({ role = 'student', user, profile, docs }) {
   if (role === 'provider') {
@@ -46,6 +54,7 @@ export function completionItems({ role = 'student', user, profile, docs }) {
   ];
 }
 
+// Finished items divided by all items, as a percentage.
 export function completionPercent(items) {
   return items.length ? Math.round((items.filter((i) => i.done).length / items.length) * 100) : 0;
 }
@@ -58,6 +67,12 @@ function itemLabel(t, it) {
   return it.fix ? t('profile.done.item.docFix', { kind }) : t('profile.done.item.doc', { kind });
 }
 
+
+
+// ============================================================================
+// ROUND PERCENTAGE METER
+// COPY ME: a circular percentage: <CompletionRing percent={70} />.
+// ============================================================================
 /** Circular meter; colour moves amber → green as it fills. */
 export function CompletionRing({ percent, size = 56 }) {
   const r = 22;
@@ -75,6 +90,11 @@ export function CompletionRing({ percent, size = 56 }) {
   );
 }
 
+
+
+// ============================================================================
+// THE CARD
+// ============================================================================
 /**
  * variant "full": checklist of what's missing (My profile).
  * variant "compact": one line + the next thing to do (dashboard); hidden at 100%.

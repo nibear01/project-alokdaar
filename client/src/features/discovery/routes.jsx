@@ -9,6 +9,11 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const FindScholarships = lazy(() => import('./FindScholarships.jsx'));
 const Bookmarks = lazy(() => import('./Bookmarks.jsx'));
 const ProgrammeDetail = lazy(() => import('./ProgrammeDetail.jsx'));
@@ -17,6 +22,12 @@ const MyApplications = lazy(() => import('./MyApplications.jsx'));
 const ApplicationDetail = lazy(() => import('./ApplicationDetail.jsx'));
 const MyRecords = lazy(() => import('./records/MyRecords.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// ============================================================================
 registerLocales('discovery', en, bn);
 
 export default {

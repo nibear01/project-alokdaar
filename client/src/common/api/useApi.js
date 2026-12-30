@@ -6,6 +6,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './client.js';
 
+
+
+// ============================================================================
+// SMALL CACHE FOR PUBLIC PAGES
+// ============================================================================
 // Stale-while-revalidate cache for public, non-personal reads (opt-in via
 // { cache: true }). Kept in sessionStorage so a reload paints instantly too.
 const STORE = 'alokdaar.apiCache';
@@ -18,6 +23,13 @@ function remember(key, value) {
   try { sessionStorage.setItem(STORE, JSON.stringify(Object.fromEntries(memory))); } catch { /* quota / private mode */ }
 }
 
+
+
+// ============================================================================
+// HOOK: LOAD DATA FOR A PAGE
+// COPY ME: load data on any page: const { data, error, loading, reload } = useApi('/my-feature', { page });
+//          Call reload() after saving, so the page shows the new data.
+// ============================================================================
 /**
  * @param {string|null} path   null = skip (e.g. waiting for an id)
  * @param {object} query       query params; refetches when they change
@@ -32,6 +44,8 @@ export function useApi(path, query, options) {
   const [data, setData] = useState(cached ?? null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(Boolean(path) && cached === undefined);
+  // Counts the requests. An answer from an older request is ignored, so a slow old answer cannot
+  // replace a newer one.
   const reqId = useRef(0);
   const prevKey = useRef(requestKey);
 

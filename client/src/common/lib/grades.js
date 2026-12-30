@@ -6,6 +6,12 @@
  *   Diploma / undergraduate / postgrad → CGPA out of 4.00
  */
 import { localDigits } from './format.js';
+
+
+
+// ============================================================================
+// EDUCATION LEVELS AND THEIR GRADE SCALE
+// ============================================================================
 export const SCHOOL_LEVELS = ['ssc', 'hsc'];
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -15,7 +21,13 @@ export const isSchoolLevel = (level) => SCHOOL_LEVELS.includes(norm(level));
 /** 5 for SSC/HSC, otherwise 4 (also while the level is unknown). */
 export const scaleForLevel = (level) => (isSchoolLevel(level) ? 5 : 4);
 
+
+
+// ============================================================================
+// NAMES AND TEXT
+// ============================================================================
 /** 'GPA' or 'CGPA' for a scale. */
+// The server has the same rules in server/src/lib/grades.js. Change both files together.
 export const gradeName = (scale) => (Number(scale) === 5 ? 'GPA' : 'CGPA');
 
 /** Which groups a programme admits from its eligible levels (empty list = everyone). */

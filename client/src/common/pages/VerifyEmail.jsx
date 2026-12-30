@@ -19,10 +19,21 @@ import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 import { localDigits } from '../lib/format.js';
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const COOLDOWN = 60;
 const LENGTH = 6;
 const EMPTY = Array(LENGTH).fill('');
 
+
+
+// ============================================================================
+// SIX BOXES FOR THE CODE
+// COPY ME: any code input: <CodeBoxes digits={digits} onChange={setDigits} />.
+// ============================================================================
 /** Six single-digit boxes that behave like one field. */
 function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
   const { t } = useTranslation();
@@ -91,6 +102,11 @@ function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
   );
 }
 
+
+
+// ============================================================================
+// VERIFY EMAIL PAGE
+// ============================================================================
 export default function VerifyEmail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -178,6 +194,11 @@ export default function VerifyEmail() {
   }[failure?.code];
   const banner = failure && !invalid && failure.code !== 'FORMAT';
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <AuthLayout>
       <div className="text-center">

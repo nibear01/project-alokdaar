@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// WEIGHTS MUST ADD UP TO 100
+// COPY ME: a new weight (for example "activities"): add it here and in sumHundred, in DEFAULT_WEIGHTS and the
+//          queries in repository.js, in computeScore(), in a migration and in client RankingWeights.jsx.
+// ============================================================================
 const weightsBase = z.object({
   merit: z.number().int().min(0).max(100),
   need: z.number().int().min(0).max(100),
@@ -15,6 +22,11 @@ export const weightsSchema = weightsBase.refine(sumHundred, {
   path: ['sum'],
 });
 
+
+
+// ============================================================================
+// EXTRA SCORING SETTINGS
+// ============================================================================
 /** Optional per-program normalization params — all optional, positive numbers. */
 export const scoringSchema = z
   .object({
@@ -34,6 +46,11 @@ export const weightsPutSchema = weightsBase
     path: ['sum'],
   });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

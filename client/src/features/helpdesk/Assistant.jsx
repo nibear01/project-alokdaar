@@ -21,6 +21,12 @@ import { Button, Card, Chip, PageHeader, Pill, Tabs, cx } from '../../common/com
 import { formatDate, formatDateTime, formatTaka } from '../../common/lib/format.js';
 import { CreateTicketDialog, PriorityPill, TicketStatusPill, ticketCode } from './helpdeskUi.jsx';
 
+
+
+// ============================================================================
+// EXAMPLE QUESTIONS
+// COPY ME: a new example question: add it here and its text in the helpdesk locale files.
+// ============================================================================
 const STARTERS = [
   { key: 'eligible', icon: 'search' },
   { key: 'stipend', icon: 'wallet' },
@@ -28,7 +34,13 @@ const STARTERS = [
   { key: 'status', icon: 'layers' },
 ];
 
+
+
+// ============================================================================
+// SHOW THE ANSWER TEXT
+// ============================================================================
 /** Safe inline markdown renderer (**bold** and `code`) without dangerouslySetInnerHTML. */
+// Makes bold and code by hand. Putting raw HTML in the page would be unsafe.
 function RichInline({ text }) {
   const parts = String(text || '').split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
   return parts.map((part, idx) => {
@@ -99,6 +111,11 @@ function MessageBody({ text, mine, error }) {
   );
 }
 
+
+
+// ============================================================================
+// MESSAGE BUBBLE AND SOURCES
+// ============================================================================
 function Bubble({ role, children }) {
   const mine = role === 'user';
   return (
@@ -167,6 +184,12 @@ function Sources({ sources }) {
   );
 }
 
+
+
+// ============================================================================
+// THE CHAT
+// COPY ME: a chat window: list of messages, input at the bottom, scroll down on a new message.
+// ============================================================================
 /** The chat itself — full page here, and `compact` inside the floating chatbot panel (ChatbotLauncher). */
 export function Chat({ onEscalate, compact = false }) {
   const { t, i18n } = useTranslation();
@@ -218,6 +241,11 @@ export function Chat({ onEscalate, compact = false }) {
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant' && !m.error);
   const followUps = lastAssistant?.suggestions?.slice(0, 3) || [];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className={cx('flex flex-col overflow-hidden', compact ? 'h-full rounded-none border-0 shadow-none' : 'h-[calc(100vh-14.5rem)] min-h-[30rem] border-line/80 shadow-sm')}>
       {!compact && (
@@ -390,6 +418,11 @@ export function Chat({ onEscalate, compact = false }) {
   );
 }
 
+
+
+// ============================================================================
+// MY TICKETS
+// ============================================================================
 function MyTickets({ onNew }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
@@ -436,6 +469,11 @@ function MyTickets({ onNew }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE WITH TWO TABS
+// ============================================================================
 export default function Assistant() {
   const { t } = useTranslation();
   const navigate = useNavigate();

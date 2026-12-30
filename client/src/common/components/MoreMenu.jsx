@@ -16,6 +16,12 @@ import { cx } from './ui.jsx';
 import { useMenuKeys } from '../hooks/useMenuKeys.js';
 import { usePresence } from '../hooks/usePresence.js';
 
+
+
+// ============================================================================
+// THE THREE-DOTS MENU OF A ROW
+// COPY ME: extra actions in a table row: <MoreMenu items={[{ label: 'Edit', onClick }]} />.
+// ============================================================================
 export default function MoreMenu({ items, label, className }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -71,6 +77,11 @@ export default function MoreMenu({ items, label, className }) {
   const cls = (danger) => cx('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors focus:bg-cream focus:outline-none',
     danger ? 'text-danger hover:bg-danger-soft focus:bg-danger-soft' : 'text-forest hover:bg-cream');
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className={cx('relative', className)} ref={box}>
       <button ref={trigger} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}

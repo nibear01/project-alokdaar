@@ -22,9 +22,23 @@ import { formatDateTime } from '../../../common/lib/format.js';
 import { FilePreview, eventLabel } from '../DocumentDetail.jsx';
 import { DocStatusPill, fieldValue, formatBytes } from '../vaultUi.jsx';
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const PROFILE_KEY = { full_name: 'name', date_of_birth: 'date_of_birth', cgpa: 'cgpa', institution: 'institution', monthly_income: 'monthly_income' };
+
+
+
+// COPY ME: a new ready reason for rejecting: add its key here and the text in the vault locale files.
 const QUICK = ['blurry', 'wrongDoc', 'expired', 'incomeMismatch', 'cropped'];
 
+
+
+// ============================================================================
+// ADMIN: CHECK ONE DOCUMENT
+// ============================================================================
 export default function DocumentReview() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -50,6 +64,11 @@ export default function DocumentReview() {
   const fields = Object.keys(d.ocr_fields || {});
   const decidable = ['pending', 'action_required'].includes(d.status) && !d.superseded_at && !d.deleted_at;
 
+
+
+  // ==========================================================================
+  // DECIDE AND GO TO THE NEXT ONE
+  // ==========================================================================
   const goNext = async () => {
     try {
       const q = await api('/documents/queue', { query: { limit: 5 } });
@@ -60,6 +79,9 @@ export default function DocumentReview() {
     }
   };
 
+
+
+  // COPY ME: verify / reject on a detail page.
   const decide = async (kind) => {
     setBusy(kind); setActionError(null);
     try {
@@ -75,6 +97,11 @@ export default function DocumentReview() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

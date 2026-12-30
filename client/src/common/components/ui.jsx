@@ -10,11 +10,23 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import BrandMark from './BrandMark.jsx';
 
+
+
+// ============================================================================
+// JOIN CSS CLASS NAMES
+// ============================================================================
+// cx('a', isOn && 'b') gives "a b" or only "a". false and empty values are left out.
 const cx = (...c) => c.filter(Boolean).join(' ');
 export { cx };
 
 /* ── Buttons ──────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// BUTTON
+// COPY ME: a new button colour: add one line here, then use <Button variant="name">.
+// ============================================================================
 const BTN_VARIANTS = {
   primary: 'bg-forest text-white hover:bg-forest-2',
   amber: 'bg-amber text-forest hover:bg-amber-dark',
@@ -30,6 +42,7 @@ const BTN_SIZES = {
 };
 
 /** Pill button. Pass `to` for a router link, `href` for an external link (UX-43: disabled/loading renders button). */
+// One component for three things: `to` = link inside the app, `href` = outside link, else a button.
 export function Button({
   variant = 'primary', size = 'md', to, href, className, loading, children, disabled, ...rest
 }) {
@@ -57,6 +70,11 @@ export function Button({
 
 /* ── Surfaces ─────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// CARD, ICON BADGE AND NUMBER CARD
+// ============================================================================
 export function Card({ className, children, as: Tag = 'div', ...rest }) {
   return <Tag className={cx('card', className)} {...rest}>{children}</Tag>;
 }
@@ -80,6 +98,9 @@ export function IconBadge({ name, tone = 'good', size = 'md', className }) {
   );
 }
 
+
+
+// COPY ME: a number tile on a dashboard: <StatCard label="..." value={12} icon="users" />.
 /** Number tile. Pass `to` to make the whole tile a link (with a hover arrow). */
 export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children, to }) {
   const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
@@ -97,6 +118,11 @@ export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTon
   return <Link to={to} className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-leaf">{body}</Link>;
 }
 
+
+
+// ============================================================================
+// BANNER, LOGO AND PAGE TITLE
+// ============================================================================
 /** Deep-green botanical gradient banner with subtle circular motif (shared across Landing, Donate, Detail, Bookmarks). */
 export function Photo({ className, children }) {
   return (
@@ -124,6 +150,9 @@ export function Logo({ dark = false, suffix, size = 30 }) {
   );
 }
 
+
+
+// COPY ME: the top of every page: <PageHeader title="..." subtitle="..." actions={<Button />} />.
 export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
   return (
     <div className={cx('mb-6 flex flex-wrap items-end justify-between gap-4', className)}>
@@ -139,6 +168,11 @@ export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
 
 /* ── Pills, chips, progress ───────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// SMALL LABELS AND STATUS COLOURS
+// ============================================================================
 const PILL_TONES = {
   good: 'bg-sage-soft text-leaf',
   warn: 'bg-amber-soft text-amber-ink',
@@ -158,6 +192,9 @@ export function Pill({ tone = 'neutral', dot = false, icon, className, children 
   );
 }
 
+
+
+// COPY ME: a new status: add its colour here and its text to status.* in the common locale files.
 const STATUS_TONE = {
   draft: 'neutral', submitted: 'neutral', under_review: 'warn', shortlisted: 'good', approved: 'good',
   waitlisted: 'neutral', rejected: 'bad', withdrawn: 'neutral', open: 'good', paused: 'warn',
@@ -176,6 +213,11 @@ export function StatusPill({ status, className }) {
   );
 }
 
+
+
+// ============================================================================
+// FILTER CHIP, PROGRESS BAR, TABS
+// ============================================================================
 /** Filter chip (toggle). */
 export function Chip({ active, onClick, children, className }) {
   return (
@@ -194,6 +236,9 @@ export function Chip({ active, onClick, children, className }) {
   );
 }
 
+
+
+// COPY ME: a progress line: <ProgressBar value={60} label="..." />.
 export function ProgressBar({ value = 0, label, className, tone = 'leaf', height = 'h-1.5' }) {
   const fill = { leaf: 'bg-leaf', amber: 'bg-amber', danger: 'bg-danger' }[tone];
   const pct = Math.round(Math.max(0, Math.min(100, value)));
@@ -205,6 +250,9 @@ export function ProgressBar({ value = 0, label, className, tone = 'leaf', height
   );
 }
 
+
+
+// COPY ME: tabs on a page: <Tabs tabs={[...]} value={tab} onChange={setTab} />.
 /** Underlined tab row with keyboard arrow navigation (UX-28). */
 export function Tabs({ tabs, value, onChange, className }) {
   const listRef = useRef(null);
@@ -257,6 +305,12 @@ export function Tabs({ tabs, value, onChange, className }) {
 
 /* ── Forms ─────────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// FORM FIELDS
+// COPY ME: a form row: <Field label="Name" error={errors.name}><Input value={name} onChange={...} /></Field>.
+// ============================================================================
 /** Label + control + hint/error with automatic aria-invalid / aria-describedby linking (UX-15). */
 export function Field({ label, hint, error, required, children, className, htmlFor }) {
   const autoId = useId();
@@ -317,6 +371,9 @@ export const Textarea = forwardRef(function Textarea({ className, ...rest }, ref
   return <textarea ref={ref} className={cx('input min-h-[120px] leading-relaxed', className)} {...rest} />;
 });
 
+
+
+// COPY ME: a drop-down list: <Select value={v} onChange={...}><option value="a">A</option></Select>.
 export function Select({ className, children, ...rest }) {
   return (
     <select className={cx('input appearance-none bg-[length:16px] pr-9', className)} {...rest}>

@@ -25,14 +25,29 @@ import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../../common/lib/
 import { formatGrade, gradeName, scaleForLevel } from '../../../common/lib/grades.js';
 import { SEASONS, compareTerms, formatTerm, splitTerm } from '../../../common/lib/terms.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// One label per locked result, across all its scholarships: a hold matters most, then a pending decision.
+const RENEWAL_LOOK = [['on_hold', 'bad'], ['pending', 'info'], ['renewed', 'good'], ['terminated', 'neutral']];
+const renewalLook = (statuses = []) => RENEWAL_LOOK.find(([s]) => statuses.includes(s)) || ['pending', 'info'];
+
 function formatFailureDetails(details) {
   if (!details || typeof details !== 'object') return null;
   const msgs = Object.values(details)
-    .flatMap((v) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []))
+    // Only lists hold messages (zod field errors); single values are ids like renewal_id.
+    .flatMap((v) => (Array.isArray(v) ? v : []))
     .filter(Boolean);
   return msgs.length ? msgs.join(' · ') : null;
 }
 
+
+
+// ============================================================================
+// PROFILE CARD
+// ============================================================================
 function ProfileCard({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -96,6 +111,11 @@ function ProfileCard({ profile, onSaved }) {
 
 /* ── Renewal status (student view of their active scholarships) ───────── */
 
+
+
+// ============================================================================
+// RENEWAL STATUS CARD
+// ============================================================================
 const RENEWAL_TONE = { pending: 'warn', on_hold: 'bad', renewed: 'good', terminated: 'neutral' };
 
 function RenewalCard({ scholarships }) {
@@ -149,6 +169,12 @@ function RenewalCard({ scholarships }) {
 
 /* ── Delete confirmation (shared by both cards) ─────────────────────────── */
 
+
+
+// ============================================================================
+// DELETE POP-UP
+// COPY ME: a "Delete this?" pop-up for any list.
+// ============================================================================
 function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
   const { t } = useTranslation();
   return (
@@ -165,6 +191,11 @@ function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
 
 /* ── Academic terms ─────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// ACADEMIC RESULTS: LIST, ADD, EDIT, DELETE
+// ============================================================================
 const thisYear = new Date().getFullYear();
 // No future terms: the server rejects them (records/routes.js termField), so the picker
 // stops at this year and, for this year, at the current season.
@@ -174,6 +205,10 @@ const CURRENT_SEASON_INDEX = thisMonth < 4 ? 0 : thisMonth < 8 ? 1 : 2;
 const seasonsFor = (year) => (Number(year) >= thisYear ? SEASONS.slice(0, CURRENT_SEASON_INDEX + 1) : SEASONS);
 const EMPTY_TERM = { year: String(thisYear), season: '', cgpa: '', attendance_pct: '', institution: '' };
 
+
+
+// COPY ME: a complete add / edit / delete card. The same form is used for add and edit: `editing` is empty
+//          when adding and holds the row when editing.
 /**
  * The grade scale comes from the education level (SSC/HSC → GPA out of 5, otherwise
  * CGPA out of 4); the server decides and enforces it, this only labels the input.
@@ -259,6 +294,11 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.academic')}</h2>
@@ -277,9 +317,10 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
                 <td data-label={t('discovery:records.attendance')}>{r.attendance_pct != null ? `${localDigits(Number(r.attendance_pct))}%` : '—'}</td>
                 <td className="text-muted" data-label={t('discovery:records.institution')}>{r.institution || '—'}</td>
                 <td className="py-1.5 text-right">
-                  {r.locked ? (
-                    <Pill tone="info" icon="lock" className="ml-auto" >{t('discovery:records.locked')}</Pill>
-                  ) : (
+                  {r.locked ? (() => {
+                    const [s, tone] = renewalLook(r.renewal_statuses);
+                    return <Pill tone={tone} icon="lock" className="ml-auto">{t(`discovery:records.renewalStatus.${s}`)}</Pill>;
+                  })() : (
                     <span className="inline-flex gap-1">
                       <Button size="sm" variant="ghost" onClick={() => startEdit(r)} aria-label={t('discovery:records.editTerm', { term: formatTerm(r.term) })}>{t('discovery:records.edit')}</Button>
                       <Button size="sm" variant="ghost" className="text-danger" onClick={() => setToDelete({ id: r.id, label: `${formatTerm(r.term)} · ${formatGrade(r.cgpa, r.grade_scale)}` })}
@@ -329,8 +370,17 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 
 /* ── Household snapshots ───────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// HOUSEHOLD: LIST, ADD, EDIT, DELETE
+// ============================================================================
 const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' };
 
+
+
+// COPY ME: the simplest add / edit / delete card in the project. Start from this one, together with the
+//          household routes in server/src/modules/records/routes.js.
 function HouseholdCard({ rows, onSaved }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -389,6 +439,11 @@ function HouseholdCard({ rows, onSaved }) {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.household')}</h2>
@@ -445,12 +500,20 @@ function HouseholdCard({ rows, onSaved }) {
 
 /* ── Change history (every add / edit / delete is kept) ─────────────────── */
 
+
+
+// ============================================================================
+// CHANGE HISTORY
+// ============================================================================
 function describe(entry, t) {
   const v = entry.after || entry.before || {};
   if (entry.record_type === 'academic') return `${formatTerm(v.term)} · ${formatGrade(v.cgpa, v.grade_scale)}${v.attendance_pct != null ? ` · ${localDigits(Number(v.attendance_pct))}%` : ''}`;
   return `${formatTaka(v.monthly_income)} · ${t('discovery:records.membersEarners', { members: v.family_size, earners: v.earners })}`;
 }
 
+
+
+// COPY ME: show a history list for anything.
 function HistoryCard({ history }) {
   const { t } = useTranslation();
   if (!history?.length) return null;
@@ -479,11 +542,17 @@ function HistoryCard({ history }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function MyRecords() {
   const { t } = useTranslation();
   const profile = useApi('/me/profile');
   const records = useApi('/me/records');
   const renewals = useApi('/me/renewals');
+  // One change can affect all three parts, so they are all loaded again.
   const reloadAll = () => { profile.reload(); records.reload(); renewals.reload(); };
   const scholarships = (renewals.data?.scholarships || []).filter((s) => s.latest?.status !== 'terminated');
 

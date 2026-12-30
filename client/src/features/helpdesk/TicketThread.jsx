@@ -21,8 +21,17 @@ import { Button, Card, Chip, Pill, Tabs, Textarea, cx } from '../../common/compo
 import { formatDateTime } from '../../common/lib/format.js';
 import { PriorityPill, STATUSES, TicketStatusPill, ticketCode } from './helpdeskUi.jsx';
 
+
+
+// ============================================================================
+// READY ANSWERS AND STARS
+// COPY ME: a new ready answer for admins: add its key here and the text in the helpdesk locale files.
+// ============================================================================
 const CANNED = ['received', 'provisional', 'resolved'];
 
+
+
+// COPY ME: a 1 to 5 star rating.
 function Stars({ value, onChange }) {
   return (
     <div className="flex gap-1" role="radiogroup">
@@ -36,6 +45,11 @@ function Stars({ value, onChange }) {
   );
 }
 
+
+
+// ============================================================================
+// ATTACHED FILE
+// ============================================================================
 /**
  * Vault files open through the document page, which asks for a fresh link each time.
  * Older tickets saved a plain link instead.
@@ -58,6 +72,12 @@ function Attachment({ file, admin }) {
   );
 }
 
+
+
+// ============================================================================
+// THE CONVERSATION
+// COPY ME: a comment thread: list of messages plus a reply box.
+// ============================================================================
 export default function TicketThread({ admin = false }) {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -106,6 +126,11 @@ export default function TicketThread({ admin = false }) {
     setText('');
   }, admin && mode === 'internal' ? t('helpdesk:thread.noteSaved') : t('helpdesk:thread.sent'));
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <button type="button" onClick={() => navigate(back)} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">

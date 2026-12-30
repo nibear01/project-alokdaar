@@ -18,6 +18,12 @@ import SkeletonHandoff from '../components/SkeletonHandoff.jsx';
 import { skipKey } from './Onboarding.jsx';
 import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, formatTaka, formatTakaShort, formatTime } from '../lib/format.js';
 
+
+
+// ============================================================================
+// LOAD SEVERAL THINGS TOGETHER
+// COPY ME: a page that needs many requests: one that fails does not break the others.
+// ============================================================================
 function useAll(paths) {
   const [tick, setTick] = useState(0);
   const [state, setState] = useState({ loading: true, results: [], errors: [] });
@@ -38,6 +44,11 @@ function useAll(paths) {
   return { ...state, reload: () => setTick((n) => n + 1) };
 }
 
+
+
+// ============================================================================
+// NUMBER CARDS
+// ============================================================================
 /** StatCard that never disguises a failed request as zero (UX-06). */
 function SafeStatCard({ failed, onRetry, label, icon, iconTone, to, ...rest }) {
   const { t } = useTranslation();
@@ -71,11 +82,17 @@ function StatGrid({ loading, children }) {
   );
 }
 
+
+
+// ============================================================================
+// STUDENT: WHAT TO DO NEXT
+// ============================================================================
 /**
  * The single most useful next step for the student, in priority order:
  * interview soon → document to re-upload → draft to finish → bookmarked
  * programme to apply to → browse. Returns null while nothing applies.
  */
+// Checks the most urgent thing first and returns at the first match.
 function nextStep(t, apps, bookmarks, docs) {
   const now = Date.now();
   const interview = apps
@@ -147,6 +164,11 @@ function NextStepCard({ step }) {
 
 const WINDOW_DAYS = 14;
 
+
+
+// ============================================================================
+// STUDENT: NEXT TWO WEEKS
+// ============================================================================
 /** Dated things in the next two weeks (interviews, deadlines) plus undated
  *  document problems, which always come first because they block everything. */
 function comingUp(t, apps, bookmarks, docs) {
@@ -240,6 +262,11 @@ const STAGES = [
   { key: 'decided', statuses: ['approved', 'rejected'], tab: 'decided', color: 'bg-leaf' },
 ];
 
+
+
+// ============================================================================
+// STUDENT: WHERE MY APPLICATIONS ARE
+// ============================================================================
 function Pipeline({ apps }) {
   const { t } = useTranslation();
   const counts = STAGES.map((s) => apps.filter((a) => s.statuses.includes(a.status)).length);
@@ -268,6 +295,11 @@ function Pipeline({ apps }) {
   );
 }
 
+
+
+// ============================================================================
+// STUDENT: PROGRAMMES THAT FIT ME
+// ============================================================================
 /** A few open programmes the student qualifies for but hasn't applied to. */
 function Recommended({ programs, total }) {
   const { t } = useTranslation();
@@ -306,6 +338,11 @@ function Recommended({ programs, total }) {
   );
 }
 
+
+
+// ============================================================================
+// STUDENT HOME PAGE
+// ============================================================================
 function StudentDashboard({ name }) {
   const { t } = useTranslation();
   const { loading, results, errors, reload } = useAll(['/discovery/applications?limit=100', '/discovery/bookmarks', '/documents', '/discovery/programs?eligible=true&limit=6', '/me/profile', '/me/payments']);
@@ -373,6 +410,11 @@ function StudentDashboard({ name }) {
   );
 }
 
+
+
+// ============================================================================
+// PROVIDER AND ADMIN HOME PAGE
+// ============================================================================
 function ProviderDashboard({ name, admin }) {
   const { t } = useTranslation();
   const basePaths = [
@@ -425,6 +467,11 @@ function ProviderDashboard({ name, admin }) {
   );
 }
 
+
+
+// ============================================================================
+// LIST OF THINGS THAT NEED ATTENTION
+// ============================================================================
 function AttentionCard({ rows, loading, onRetry }) {
   const { t } = useTranslation();
   return (
@@ -456,6 +503,12 @@ function AttentionCard({ rows, loading, onRetry }) {
   );
 }
 
+
+
+// ============================================================================
+// CHOOSE THE HOME PAGE BY ROLE
+// COPY ME: a home page for a new role: add one if-line here.
+// ============================================================================
 export default function Dashboard() {
   const { user } = useAuth();
   if (user.role === 'student') return <StudentDashboard name={user.name} />;

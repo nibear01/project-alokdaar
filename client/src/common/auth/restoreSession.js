@@ -1,3 +1,6 @@
+// ============================================================================
+// TRY TO RESTORE THE LOGIN, WITH A FEW RETRIES
+// ============================================================================
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: Restore the session when the app loads. Only a real auth failure means

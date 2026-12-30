@@ -1,5 +1,10 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// REVIEW QUEUE AND APPLICANT DETAILS
+// ============================================================================
 // LIVE-EDIT new filter: params.push(value), then where.push('… $n'). New sort: add a key to sortCol below; it is a fixed
 // list on purpose, because a column name can't be a $n parameter and user text must never reach ORDER BY.
 // LIVE-EDIT new column in the table: add it to this SELECT, then a <th> and <td> in ReviewQueue.jsx.
@@ -65,6 +70,7 @@ export async function findDetail(applicationId) {
 }
 
 /** Academic trend (all terms, oldest first) — FR-RS-03. */
+// All results, oldest first, to draw the trend.
 export async function academicTrend(studentId) {
   const { rows } = await query(
     `SELECT term, cgpa, grade_scale, attendance_pct, institution, created_at
@@ -104,6 +110,11 @@ export async function timeline(applicationId) {
 
 // --- decisions (FR-RS-04/05) ---
 
+
+
+// ============================================================================
+// DECISIONS
+// ============================================================================
 /** Lock the student row inside a decision transaction to serialize duplicate-aid checks. */
 export async function lockStudentForAidCheck(client, studentId) {
   await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [studentId]);
@@ -172,6 +183,7 @@ export async function updateDecision(client, appId, { fromStatus, toStatus, rema
   return rows[0] || null;
 }
 
+// Every status change also writes one history row (who, when, from, to).
 export async function insertEvent(client, { applicationId, fromStatus, toStatus, actorId, actorRole, note }) {
   await client.query(
     `INSERT INTO application_events (application_id, from_status, to_status, actor_id, actor_role, note)
@@ -180,7 +192,12 @@ export async function insertEvent(client, { applicationId, fromStatus, toStatus,
   );
 }
 
+
+
+// COPY ME: anything with a limited number (seats, stock, tickets).
 /** Returns new seats_available, or null if no seats left. */
+// The seat is taken only if one is left. The check and the change are one query, so two approvals
+// cannot take the last seat together.
 export async function decrementSeats(client, programId) {
   const { rows } = await client.query(
     `UPDATE programs
@@ -194,6 +211,11 @@ export async function decrementSeats(client, programId) {
 
 // --- waitlist (FR-RS-08) ---
 
+
+
+// ============================================================================
+// WAITLIST: ADD AND REMOVE
+// ============================================================================
 export async function nextWaitlistPosition(client, programId) {
   const { rows } = await client.query(
     `SELECT COALESCE(MAX(position), 0) + 1 AS next FROM waitlist WHERE program_id = $1`,
@@ -232,6 +254,11 @@ export async function removeFromWaitlist(client, applicationId) {
 
 // --- waitlist management (FR-RS-08) ---
 
+
+
+// ============================================================================
+// WAITLIST: SHOW AND PROMOTE
+// ============================================================================
 export async function listWaitlist(programId) {
   const { rows } = await query(
     `SELECT w.position, w.application_id, w.created_at AS waitlisted_at,

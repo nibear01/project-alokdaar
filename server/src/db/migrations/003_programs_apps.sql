@@ -1,5 +1,10 @@
 -- 003_programs_apps.sql — applications, status timeline, programs extras (FR-M1-02, FR-RS)
 
+
+
+-- ============================================================================
+-- EXTRA PROGRAMME COLUMNS
+-- ============================================================================
 ALTER TABLE programs
   ADD COLUMN IF NOT EXISTS seats_available INT,
   ADD COLUMN IF NOT EXISTS location_district TEXT,
@@ -8,6 +13,12 @@ ALTER TABLE programs
 -- seats_available mirrors seats until approvals consume them
 UPDATE programs SET seats_available = seats WHERE seats_available IS NULL;
 
+
+
+-- ============================================================================
+-- TRIGGER: KEEP THE FREE SEATS CORRECT WHEN SEATS CHANGES
+-- ============================================================================
+-- A trigger is a function that the database runs by itself when a row changes.
 CREATE OR REPLACE FUNCTION sync_seats_available() RETURNS TRIGGER AS $$
 BEGIN
   IF NEW.seats_available IS NULL THEN
@@ -24,11 +35,19 @@ CREATE TRIGGER trg_programs_seats
 
 -- --- applications (FR-DA submit side is Rafi's; schema shared) ---
 
+
+
+-- ============================================================================
+-- APPLICATIONS
+-- ============================================================================
 CREATE TYPE application_status AS ENUM (
   'submitted', 'under_review', 'shortlisted',
   'approved', 'waitlisted', 'rejected', 'withdrawn'
 );
 
+
+
+-- COPY ME: a table that connects a student with something: student_id + other id + status + timestamps.
 CREATE TABLE applications (
   id               BIGSERIAL PRIMARY KEY,
   program_id       BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
@@ -48,6 +67,11 @@ CREATE TABLE applications (
   UNIQUE (program_id, student_id)
 );
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 CREATE INDEX idx_applications_program_status ON applications (program_id, status);
 CREATE INDEX idx_applications_program_rank ON applications (program_id, rank);
 CREATE INDEX idx_applications_student ON applications (student_id);
@@ -56,6 +80,12 @@ CREATE INDEX idx_applications_approved_student
 
 -- --- application_events — status timeline (FR-DA-06, audit) ---
 
+
+
+-- ============================================================================
+-- HISTORY OF EVERY STATUS CHANGE
+-- COPY ME: a history table for any other feature.
+-- ============================================================================
 CREATE TABLE application_events (
   id             BIGSERIAL PRIMARY KEY,
   application_id BIGINT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,

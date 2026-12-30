@@ -20,6 +20,11 @@ import assembly from '../../../assets/photos/budhrail-assembly.webp';
 import slates from '../../../assets/photos/slates.webp';
 import benchNotes from '../../../assets/photos/bench-notes.webp';
 
+
+
+// ============================================================================
+// LICENCES AND PHOTOGRAPHERS
+// ============================================================================
 const LICENCES = {
   pdm: ['Public domain', 'https://creativecommons.org/publicdomain/mark/1.0/'],
   by2: ['CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0/'],
@@ -31,10 +36,17 @@ const DFID = 'DFID (UK)';
 const AUSAID = 'Conor Ashleigh / AusAID';
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 
+// Builds one photo object. Every list below uses it.
 const photo = (id, src, w, h, author, licence, source, focus = 'center') => ({
   id, src, w, h, author, licence: LICENCES[licence][0], licenceUrl: LICENCES[licence][1], source, focus,
 });
 
+
+
+// ============================================================================
+// PHOTO LISTS
+// COPY ME: a new photo: import the file above, add one photo(...) line, and add its caption to landing.photos.* in both locale files.
+// ============================================================================
 /** Hero viewer, first one is shown on load. `focus` = object-position when cropped. */
 export const HERO_PHOTOS = [
   photo('classroom', classroom, 1024, 768, 'U.S. Embassy Dhaka', 'pdm', 'https://www.flickr.com/photos/89616529@N03/34049726726', '55% center'),

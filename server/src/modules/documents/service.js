@@ -5,6 +5,13 @@ import * as ocr from '../../services/ocr.js';
 import * as repo from './repository.js';
 import { DOCUMENT_KINDS } from './schemas.js';
 
+
+
+// ============================================================================
+// HELPERS AND OWNERSHIP CHECKS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -32,6 +39,7 @@ export function isValidOwnPublicId(studentId, publicId) {
   return leaf !== '.' && leaf !== '..';
 }
 
+// Answers "not found" for another person's document, so nobody learns that it exists.
 function assertOwnDocument(doc, user) {
   if (!doc || doc.deleted_at) throw err('Document not found', 'NOT_FOUND', 404);
   if (user.role === 'student' && Number(doc.student_id) !== user.id) {
@@ -41,6 +49,11 @@ function assertOwnDocument(doc, user) {
 
 // ---------------------------------------------------------------- student side
 
+
+
+// ============================================================================
+// UPLOAD A DOCUMENT
+// ============================================================================
 /** Presigned Cloudinary params (FR-DV-01). Dev fallback: register with file_url. */
 export function requestUploadSign(user, data) {
   if (!cloudinary.isConfigured()) {
@@ -162,6 +175,11 @@ export async function registerUpload(user, data) {
   return withSignedUrl(doc);
 }
 
+
+
+// ============================================================================
+// READ THE DOCUMENT (OCR) AND COMPARE IT
+// ============================================================================
 /** OCR + compare job: processing → action_required (mismatch) | pending. */
 export async function runOcr(documentId) {
   const doc = await repo.findById(documentId);
@@ -227,6 +245,11 @@ export async function runOcr(documentId) {
   return updated;
 }
 
+
+
+// ============================================================================
+// PRIVATE FILE LINKS
+// ============================================================================
 /**
  * Replace permanent Cloudinary URLs on private assets with short-lived (15-min)
  * signed download URLs AFTER ownership/role checks have passed. Legacy `upload`
@@ -247,6 +270,11 @@ function withSignedUrl(doc) {
   };
 }
 
+
+
+// ============================================================================
+// REPAIR DOCUMENTS THAT GOT STUCK
+// ============================================================================
 /**
  * Recover documents stuck in 'processing' after an API restart or crashed OCR job.
  * Retries OCR once; if the doc has been stuck longer than `forceManualMinutes`,
@@ -279,6 +307,11 @@ export async function sweepStuckProcessing({ minutes = 15, forceManualMinutes = 
   return { checked: stuck.length, recovered };
 }
 
+
+
+// ============================================================================
+// STUDENT: LIST AND OPEN
+// ============================================================================
 /** Vault list + "3 of 4 verified" progress (Figma H1-1). */
 export async function listMine(user) {
   const documents = (await repo.listForStudent(user.id)).map(withSignedUrl);
@@ -307,6 +340,11 @@ export async function getDocument(user, id) {
   return { document: signed, events, profile };
 }
 
+
+
+// ============================================================================
+// STUDENT: FIX DIFFERENCES
+// ============================================================================
 /** Student resolves OCR mismatches (H1-4) → pending. Profile is never silently
  *  rewritten; the chosen value is recorded for the admin to see (RULES §2). */
 export async function confirmMismatch(user, id, { resolutions }) {
@@ -388,6 +426,11 @@ export async function recheckIdentityDocument(studentId) {
   }
 }
 
+
+
+// ============================================================================
+// STUDENT: DELETE
+// ============================================================================
 /** Soft delete own document (preview modal → Delete). History rows remain. */
 export async function removeDocument(user, id) {
   const doc = await repo.findById(id);
@@ -411,6 +454,11 @@ export async function removeDocument(user, id) {
 
 // ---------------------------------------------------------------- admin side
 
+
+
+// ============================================================================
+// ADMIN: QUEUE, VERIFY, REJECT
+// ============================================================================
 /** Verification queue + stat-card counts (FR-DV-05, Figma H1-8). */
 export async function adminQueue(filters) {
   const rows = await repo.queue(filters);
@@ -429,6 +477,9 @@ export async function adminQueue(filters) {
   };
 }
 
+
+
+// COPY ME: approve / reject by an admin: one shared function, and two small ones that call it.
 async function adminDecide(admin, id, { status, reason, noteForEvent }) {
   const client = await getClient();
   try {

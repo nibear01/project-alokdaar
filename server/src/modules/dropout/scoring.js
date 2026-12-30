@@ -4,8 +4,19 @@
  * member, absolute CGPA level. Score 0–100 → low | medium | high.
  */
 
+
+
+// ============================================================================
+// RISK LEVELS
+// ============================================================================
 export const LEVELS = { HIGH: 60, MEDIUM: 30 };
 
+
+
+// ============================================================================
+// POINTS FOR EACH RISK SIGN
+// COPY ME: a new risk sign: add one if-block that calls add(name, value, points).
+// ============================================================================
 /**
  * @param academic  oldest-first [{ term, cgpa, attendance_pct }]
  * @param household { monthly_income, family_size } | null

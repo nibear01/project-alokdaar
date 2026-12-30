@@ -21,6 +21,12 @@ import { formatDate, formatDateTime, formatNumber, formatTaka } from '../../comm
 import { formatTerm } from '../../common/lib/terms.js';
 import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
+
+
+// ============================================================================
+// ONE RISK CASE
+// COPY ME: a detail page with notes, a status and an action button.
+// ============================================================================
 export default function CaseDetail() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -40,6 +46,7 @@ export default function CaseDetail() {
   const hh = c.household;
   const perMember = hh ? Number(hh.monthly_income) / Math.max(1, Number(hh.family_size || 1)) : null;
 
+  // Shared by all buttons: busy state, request, message, reload.
   const run = async (key, fn, ok) => {
     setBusy(key);
     try {
@@ -55,6 +62,11 @@ export default function CaseDetail() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <button type="button" onClick={() => navigate(`${base}/dropout`)} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">

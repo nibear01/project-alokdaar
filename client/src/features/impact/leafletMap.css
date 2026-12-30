@@ -1,3 +1,6 @@
+/* ============================================================================ */
+/* MAP AND ITS BUTTONS */
+/* ============================================================================ */
 /* OWNER: Naved Abrar Nibir (22201025) — Leaflet impact map styling */
 .impact-leaflet { font-family: inherit; }
 /* Calm, warm-grey basemap so the data colours carry the meaning */
@@ -14,6 +17,11 @@
 .impact-leaflet .leaflet-bar { border: 0; box-shadow: 0 4px 12px rgba(31, 42, 34, 0.12); border-radius: 12px; overflow: hidden; }
 .impact-leaflet path.leaflet-interactive { transition: fill-opacity 0.25s ease, stroke-width 0.15s ease; cursor: pointer; }
 
+
+
+/* ============================================================================ */
+/* TOOLTIP */
+/* ============================================================================ */
 .leaflet-tooltip.impact-tip {
   border: 1px solid #e7e2d6;
   border-radius: 10px;
@@ -25,6 +33,11 @@
 }
 .leaflet-tooltip.impact-tip::before { display: none; }
 
+
+
+/* ============================================================================ */
+/* PULSING POINT */
+/* ============================================================================ */
 /* Pulsing "need hotspot" marker */
 .impact-hotspot { position: relative; }
 .impact-hotspot .dot {
@@ -54,6 +67,11 @@
   .impact-leaflet path.leaflet-interactive { transition: none; }
 }
 
+
+
+/* ============================================================================ */
+/* PLACE NAMES */
+/* ============================================================================ */
 /* Place labels drawn by the app (crisp, bilingual, with a halo so they read on any fill) */
 .impact-label { pointer-events: none; }
 .impact-label span {

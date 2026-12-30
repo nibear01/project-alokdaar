@@ -3,6 +3,12 @@ import { fileURLToPath } from 'node:url';
 
 const SEAL_PATH = fileURLToPath(new URL('../assets/award-seal.png', import.meta.url));
 
+
+
+// ============================================================================
+// LOGO
+// COPY ME: put the logo on a new PDF: drawBrandMark(doc, x, y, size).
+// ============================================================================
 /** The brand mark as vectors, so it prints sharp. Same shapes as client BrandMark.jsx (64 x 64). */
 export function drawBrandMark(doc, x, y, size) {
   const tile = '#2C3B26';
@@ -16,6 +22,12 @@ export function drawBrandMark(doc, x, y, size) {
   doc.restore();
 }
 
+
+
+// ============================================================================
+// ROUND SEAL
+// COPY ME: put the seal on a new PDF: drawSeal(doc, x, y, size).
+// ============================================================================
 /** The round seal, with the name set along its slanted centre band. */
 export function drawSeal(doc, x, y, size) {
   doc.image(SEAL_PATH, x, y, { width: size, height: size });

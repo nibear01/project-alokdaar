@@ -27,9 +27,15 @@ import { holdDecision, isDecisionPending } from './pendingDecisions.js';
 import ScheduleInterviewDialog from './ScheduleInterviewDialog.jsx';
 import { PART_COLORS, scoreParts, useAreaBase } from './shared.jsx';
 
+
+
+// ============================================================================
+// ONE APPLICANT
+// ============================================================================
 // Statuses that show Approve / Reject. Keep in step with DECISION_FROM in server applications/service.js.
 const DECIDABLE = ['submitted', 'under_review', 'shortlisted', 'waitlisted'];
 
+// Loads the applicant, the queue (for next / previous), the waitlist and the interview.
 export default function ApplicantDetail() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -57,10 +63,20 @@ export default function ApplicantDetail() {
   if (loading || !data) return <div className="space-y-4"><Skeleton className="h-36" /><Skeleton className="h-72" /></div>;
 
   const { application: a, student, program, academic_trend: trend, household, timeline } = data;
+
+
+
+  // ==========================================================================
+  // VALUES WORKED OUT FROM THE DATA
+  // ==========================================================================
   const parts = scoreParts(a.score_breakdown);
   const total = Number(a.score || 0);
   const ids = (queue.data?.applications || []).map((r) => String(r.id));
   const idx = ids.indexOf(String(a.id));
+
+
+
+  // COPY ME: next / previous buttons on a detail page: find the position of this id in the list.
   const prev = idx > 0 ? ids[idx - 1] : null;
   const next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
   const decidable = DECIDABLE.includes(a.status);
@@ -73,6 +89,11 @@ export default function ApplicantDetail() {
   const reloadAll = () => { reload(); queue.reload(); waitlist.reload(); interviews.reload(); };
   const activeInterview = (interviews.data?.interviews || []).find((iv) => ['scheduled', 'reschedule_requested'].includes(iv.status));
 
+
+
+  // ==========================================================================
+  // SHORTLIST WITH UNDO
+  // ==========================================================================
   // UX-20: Same 6s Undo window as approve/reject/waitlist.
   const shortlist = () => {
     const appId = a.id;
@@ -100,6 +121,11 @@ export default function ApplicantDetail() {
     });
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       {/* Action bar */}

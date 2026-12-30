@@ -8,11 +8,18 @@ import { useTranslation } from 'react-i18next';
 import { cx } from '../../components/ui.jsx';
 import { HERO_PHOTOS } from './photos.js';
 
+
+
+// ============================================================================
+// BIG PHOTO WITH SMALL PHOTOS TO CHOOSE FROM
+// COPY ME: a photo gallery where a small picture changes the big one.
+// ============================================================================
 export default function HeroPhotos() {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
   // Only the first photo loads up front; the others load once they are asked for.
   const [seen, setSeen] = useState(() => new Set([0]));
+  // Makes photo number i the big one and remembers that it has been loaded.
   const show = (i) => {
     setActive(i);
     setSeen((prev) => (prev.has(i) ? prev : new Set(prev).add(i)));

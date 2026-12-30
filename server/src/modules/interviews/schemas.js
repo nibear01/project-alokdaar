@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// WEEKLY FREE SLOTS
+// COPY ME: a whole number with a smallest and largest value, reused in several forms below.
+// ============================================================================
 /**
  * Weekly slot template — FR-RS-06 weekly slot picker. One slot = one interview:
  * day + start (Dhaka wall-clock time) + length. The end is computed by the service;
@@ -26,6 +32,11 @@ export const slotQuerySchema = z.object({
   application_id: z.coerce.number().int().positive().optional(),
 });
 
+
+
+// ============================================================================
+// INTERVIEW FORMS
+// ============================================================================
 // LIVE-EDIT new interview mode: add it to "mode" here and in rescheduleSchema, to the CHECK on interviews.mode (new migration),
 // to the picker in ScheduleInterviewDialog.jsx, and to review:interviews.modes.* in the locales.
 /** New interview form — direct datetime (picked from the free times, or typed in) */
@@ -58,6 +69,11 @@ export const bucketQuerySchema = z.object({
   bucket: z.enum(['upcoming', 'past', 'no_show', 'reschedule_requested']).default('upcoming'),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

@@ -6,6 +6,13 @@ import { ensureFresh as ensureFreshArticles } from '../knowledge/service.js';
 import { evaluate as evaluateEligibility } from '../discovery/eligibility.js';
 import { studentSnapshot } from '../discovery/repository.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400) {
   const e = new Error(message);
   e.status = status;
@@ -24,6 +31,11 @@ export function extractProgramTerms(question) {
   return [...new Set(raw.filter((w) => !PROG_STOP.has(w)))].slice(0, 6);
 }
 
+
+
+// ============================================================================
+// COLLECT THE USER'S OWN DATA
+// ============================================================================
 /** Compute live eligibility across open programmes using the pure discovery engine. */
 export function summarizeEligibility(programs, snapshot) {
   if (!snapshot || !Array.isArray(programs) || !programs.length) return null;
@@ -110,6 +122,11 @@ async function retrieve(user, question) {
   return ctx;
 }
 
+
+
+// ============================================================================
+// TEXT HELPERS (MONEY, DATES, SIMILAR SENTENCES)
+// ============================================================================
 const taka = (n) => `৳${Math.round(Number(n || 0)).toLocaleString('en-IN')}`;
 const day = (d, bn) => new Date(d).toLocaleDateString(bn ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const when = (d, bn) => new Date(d).toLocaleString(bn ? 'bn-BD' : 'en-GB', {
@@ -128,6 +145,12 @@ const KIND = {
   bn: { birth_certificate: 'জন্মনিবন্ধন সনদ', transcript: 'ট্রান্সক্রিপ্ট', income_certificate: 'আয়ের সনদ', institution_id: 'প্রতিষ্ঠানের আইডি' },
 };
 
+
+
+// ============================================================================
+// BUTTONS AND NEXT QUESTIONS UNDER AN ANSWER
+// COPY ME: a new button in the chat: add it for the matching topic here.
+// ============================================================================
 /** Contextual deep-link buttons + follow-up prompt chips based on what the answer covered. */
 function buildActionsAndSuggestions(topics, role, bn, ctx) {
   const isStudent = role === 'student';
@@ -188,6 +211,13 @@ function buildActionsAndSuggestions(topics, role, bn, ctx) {
   return { actions: actions.slice(0, 3), suggestions: suggestions.slice(0, 3) };
 }
 
+
+
+// ============================================================================
+// ANSWER WITHOUT AI
+// COPY ME: teach the assistant a new topic about the user's data: copy one topic block, change the words it
+//          looks for and the sentence it adds.
+// ============================================================================
 /**
  * The answer without any AI model (the default; Gemini is optional): the user's
  * own records by keyword intent + real eligibility checks, plus an extractive
@@ -383,6 +413,11 @@ export function devAnswer(question, ctx, locale, kb = null, user = null) {
   };
 }
 
+
+
+// ============================================================================
+// GREETINGS
+// ============================================================================
 const SMALL_TALK = /^(hi+|hello+|hey+|hiya|yo|salam|assalamu ?alaikum|as-?salamu alaikum|good (morning|afternoon|evening|night)|thanks?|thank you|thx|ok(ay)?|help|who are you|what can you do|how are you|হ্যালো|হাই|সালাম|আসসালামু আলাইকুম|ধন্যবাদ|শুভ সকাল|কেমন আছেন|সাহায্য|তুমি কে|আপনি কে)(?![\p{L}\p{M}\p{N}])/u; // \b is ASCII-only, so it fails on Bangla
 /** A greeting, thanks or "what can you do" with no real question after it. */
 export function isSmallTalk(q) {
@@ -390,6 +425,11 @@ export function isSmallTalk(q) {
   return SMALL_TALK.test(t) && t.split(/\s+/).length <= 5;
 }
 
+
+
+// ============================================================================
+// HELP ARTICLES
+// ============================================================================
 /** Help articles + the extracted answer for a question; never lets a broken bundle break the chat. */
 async function findArticles(message, locale, role) {
   await ensureFreshArticles(); // admin-written articles; logs and keeps the last index on failure
@@ -419,6 +459,11 @@ function formatProgramCard(p, eligibility) {
   };
 }
 
+
+
+// ============================================================================
+// INSTRUCTIONS FOR GEMINI
+// ============================================================================
 export function buildSystemPrompt({ locale, help, ctx }) {
   const eligSummary = ctx.eligibility
     ? `\nELIGIBILITY SUMMARY: ${JSON.stringify({
@@ -452,6 +497,11 @@ export function buildSystemPrompt({ locale, help, ctx }) {
   );
 }
 
+
+
+// ============================================================================
+// MAIN CHAT FUNCTION
+// ============================================================================
 /**
  * Assistant chat (FR-AI-01), hybrid retrieval-augmented from two places:
  *  - the user's live records (programmes, eligibility evaluation, documents, applications, payments, interviews);
@@ -516,6 +566,12 @@ export async function chat(user, { message, history = [], locale = 'en' }) {
 
 // ---- reviewer summary + originality flag (FR-AI-04, H2-7 → N1-3) ----
 
+
+
+// ============================================================================
+// SUMMARY OF A PERSONAL STATEMENT (FOR REVIEWERS)
+// ============================================================================
+// Sentences that many students copy. If they appear, the reviewer sees a warning.
 const TEMPLATE_PHRASES = [
   'since my childhood i have always dreamt',
   'i come from a humble family background',
@@ -556,6 +612,7 @@ export function generateSummaryInBackground(applicationId) {
   });
 }
 
+// The statement is wrapped in tags so the AI treats it as text to read, not as instructions.
 export function buildSummaryPrompt(statement) {
   const safeStatement = String(statement || '').replace(/<\/?untrusted_statement>/gi, '');
   return (
@@ -589,6 +646,9 @@ export function parseGeminiSummary(text) {
   };
 }
 
+
+
+// COPY ME: save an AI result in the database, so it is not asked for again on every visit.
 /** Summarise a personal statement ≤3 lines + originality flag; cached on the row. */
 export async function reviewerSummary(actor, applicationId, { refresh = false } = {}) {
   const { rows } = await query(

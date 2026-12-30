@@ -7,6 +7,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// FADE FROM LOADING TO CONTENT
+// ============================================================================
 export default function SkeletonHandoff({ loading, skeleton, children, className }) {
   const [visible, setVisible] = useState(false); // the skeleton has been shown
   const [leaving, setLeaving] = useState(false); // ...and is now fading out over the content

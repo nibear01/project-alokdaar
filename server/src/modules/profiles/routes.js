@@ -12,8 +12,15 @@ import { applyFields, currentProfile, splitChanges } from './changeRequests.js';
  */
 const router = Router();
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
 
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -24,6 +31,7 @@ function handle(fn) {
   };
 }
 
+// A text field that may also be emptied: "" and null are both allowed.
 const clearableText = (max) =>
   z.union([z.string().trim().min(2).max(max), z.literal('')]).nullable().optional();
 
@@ -36,6 +44,11 @@ export const profileSchema = z
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'Nothing to update' });
 
+
+
+// ============================================================================
+// WHAT CAN BE SAVED NOW AND WHAT NEEDS APPROVAL
+// ============================================================================
 /**
  * Parse and split a PUT /api/me/profile request without silently stripping null/""
  * so clearing populated fields properly triggers 409 NEEDS_APPROVAL (#106).
@@ -74,6 +87,12 @@ export function planProfileUpdate(current, rawBody) {
   return { direct, review };
 }
 
+
+
+// ============================================================================
+// MY PROFILE: READ AND SAVE
+// COPY ME: a page that shows and saves one record per user (GET + PUT).
+// ============================================================================
 /** GET /api/me/profile — profile + latest academic/household snapshot */
 router.get(
   '/profile',
@@ -85,7 +104,11 @@ router.get(
               sp.district, sp.upazila, sp.education_level, sp.institution,
               to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
               sp.father_name, sp.mother_name, sp.id_kind, sp.id_number, sp.onboarded_at,
-              (SELECT to_jsonb(la) FROM latest_academic la WHERE la.student_id = u.id) AS academic,
+              -- locked: the latest term was sent for renewal and can no longer be changed (records route)
+              (SELECT to_jsonb(la) || jsonb_build_object('locked', EXISTS (
+                        SELECT 1 FROM renewals r JOIN academic_records ar ON ar.id = r.academic_record_id
+                        WHERE ar.student_id = la.student_id AND ar.term = la.term))
+               FROM latest_academic la WHERE la.student_id = u.id) AS academic,
               (SELECT to_jsonb(lh) FROM latest_household lh WHERE lh.student_id = u.id) AS household
        FROM users u
        LEFT JOIN student_profiles sp ON sp.user_id = u.id

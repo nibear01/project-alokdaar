@@ -6,12 +6,28 @@
 --    whatever path approved it (provider decision, bulk, waitlist promotion, auto-promotion
 --    after a withdrawal). A trigger covers them all, so no code path can forget.
 
+
+
+-- ============================================================================
+-- NEW LEDGER ENTRY: EDIT
+-- ============================================================================
 ALTER TYPE ledger_entry_type ADD VALUE IF NOT EXISTS 'edit';
 
+
+
+-- ============================================================================
+-- WHO CORRECTED A PAYMENT, WHEN AND WHY
+-- ============================================================================
 ALTER TABLE disbursements
   ADD COLUMN IF NOT EXISTS edited_at  TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS edit_count INT NOT NULL DEFAULT 0;
 
+
+
+-- ============================================================================
+-- TRIGGER: MAKE THE AWARD LETTER ON APPROVAL
+-- COPY ME: run something automatically when a status changes.
+-- ============================================================================
 CREATE OR REPLACE FUNCTION issue_award_letter_on_approval() RETURNS trigger AS $$
 BEGIN
   IF NEW.status = 'approved' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'approved') THEN
@@ -28,6 +44,11 @@ CREATE TRIGGER trg_award_letter_on_approval
   AFTER INSERT OR UPDATE OF status ON applications
   FOR EACH ROW EXECUTE FUNCTION issue_award_letter_on_approval();
 
+
+
+-- ============================================================================
+-- LETTERS FOR STUDENTS APPROVED EARLIER
+-- ============================================================================
 -- Back-fill: scholars approved before this migration get their letter now.
 INSERT INTO award_letters (application_id, code)
 SELECT a.id, replace(gen_random_uuid()::text, '-', '')

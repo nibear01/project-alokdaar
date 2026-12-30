@@ -12,6 +12,12 @@ import { Button, Field, Input, PasswordInput } from '../components/ui.jsx';
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 
+
+
+// ============================================================================
+// FORGOT PASSWORD (STEP 1: EMAIL, STEP 2: CODE AND NEW PASSWORD)
+// COPY ME: a two-step form on one page.
+// ============================================================================
 export default function ForgotPassword() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -24,6 +30,7 @@ export default function ForgotPassword() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Shared by both steps: shows the busy state, runs the request and shows the error if it fails.
   const run = async (fn) => {
     setBusy(true);
     setError(null);
@@ -57,6 +64,11 @@ export default function ForgotPassword() {
     });
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <AuthLayout>
         <h1 className="text-2xl font-semibold">{t('forgot.title')}</h1>

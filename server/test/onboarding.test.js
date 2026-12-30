@@ -2,8 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { onboardingSchema } from '../src/modules/profiles/onboarding.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const ok = (body) => onboardingSchema.safeParse(body);
 
+
+
+// ============================================================================
+// TESTS FOR THE FIRST-LOGIN SETUP FORM
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('setup accepts the wizard payload and lower-cases the level', () => {
   const r = ok({ name: 'Nusrat Jahan', date_of_birth: '2004-03-15', id_kind: 'nid', id_number: '1234567890',
     district: 'Kurigram', education_level: 'Undergraduate', institution: 'BRAC University' });

@@ -7,6 +7,12 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import { Button, cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// ERROR TEXT IN THE USER'S LANGUAGE
+// COPY ME: a new error code: add it to errors.* in client/src/common/i18n/locales (English and Bangla).
+// ============================================================================
 /** Map API error codes to calm, translated user-facing copy (UX-22). */
 export function errorText(err, t) {
   if (!err) return t('states.errorBody');
@@ -19,6 +25,11 @@ export function errorText(err, t) {
   return err.message || t('states.errorBody');
 }
 
+
+
+// ============================================================================
+// LOADING
+// ============================================================================
 export function Skeleton({ className, ...rest }) {
   return <div className={cx('animate-pulse rounded-xl bg-line/70', className)} {...rest} />;
 }
@@ -43,6 +54,9 @@ export function SkeletonCards({ count = 3, variant = 'campaign', className = 'gr
   );
 }
 
+
+
+// COPY ME: a loading list: if (loading) return <SkeletonRows />;
 export function SkeletonRows({ rows = 5 }) {
   const { t } = useTranslation();
   return (
@@ -71,6 +85,12 @@ export function PageSpinner() {
   );
 }
 
+
+
+// ============================================================================
+// NOTHING TO SHOW
+// COPY ME: an empty list: <EmptyState title="..." body="..." />.
+// ============================================================================
 export function EmptyState({ title, body, action, icon = 'search', className }) {
   const { t } = useTranslation();
   return (
@@ -85,6 +105,12 @@ export function EmptyState({ title, body, action, icon = 'search', className }) 
   );
 }
 
+
+
+// ============================================================================
+// LOADING FAILED
+// COPY ME: every page that loads data: if (error) return <ErrorState error={error} onRetry={reload} />;
+// ============================================================================
 /** Shows a translated error reason + optional support code inside <details> (UX-22) + retry. */
 export function ErrorState({ error, onRetry, className, children }) {
   const { t } = useTranslation();
@@ -109,6 +135,12 @@ export function ErrorState({ error, onRetry, className, children }) {
   );
 }
 
+
+
+// ============================================================================
+// MESSAGE BOX INSIDE A PAGE
+// COPY ME: a notice or form error: <Banner tone="warn" title="...">text</Banner>.
+// ============================================================================
 /** Inline banner for form-level errors / notices. */
 export function Banner({ tone = 'bad', icon = 'alert', title, children, className, action, actionInline = false }) {
   const tones = {

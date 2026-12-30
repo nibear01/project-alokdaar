@@ -13,6 +13,11 @@
  */
 import crypto from 'node:crypto';
 
+
+
+// ============================================================================
+// ADDRESSES AND SETTINGS
+// ============================================================================
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -22,6 +27,11 @@ export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const TIMEOUT_MS = 10_000;
 const TIME_ZONE = process.env.APP_TIMEZONE || 'Asia/Dhaka';
 
+
+
+// ============================================================================
+// ERROR TYPE AND CONFIGURATION CHECK
+// ============================================================================
 export class CalendarError extends Error {
   constructor(message, details) {
     super(message);
@@ -37,6 +47,12 @@ export function isConfigured() {
 
 const calendarId = () => encodeURIComponent(process.env.GOOGLE_CALENDAR_ID || 'primary');
 
+
+
+// ============================================================================
+// ONE HTTP REQUEST WITH A TIME LIMIT
+// COPY ME: any call to an outside API: it has a timeout and gives a clear error.
+// ============================================================================
 async function http(url, init = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -52,6 +68,11 @@ async function http(url, init = {}) {
   }
 }
 
+
+
+// ============================================================================
+// ACCESS TOKEN
+// ============================================================================
 // ── access token (cached until shortly before expiry) ───────────────────
 let cached = { token: null, expiresAt: 0 };
 
@@ -79,6 +100,12 @@ async function accessToken() {
   return cached.token;
 }
 
+
+
+// ============================================================================
+// CALL THE CALENDAR API
+// ============================================================================
+// 401 means the token is old: get a new one and try one more time. retried stops an endless loop.
 async function api(method, path, body, retried = false) {
   const token = await accessToken();
   const res = await http(`${API}${path}`, {
@@ -97,12 +124,18 @@ async function api(method, path, body, retried = false) {
   return res.body;
 }
 
+
+
+// ============================================================================
+// CREATE, MOVE AND CANCEL AN EVENT
+// ============================================================================
 function meetLinkOf(event) {
   return event?.hangoutLink
     || event?.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
     || null;
 }
 
+// Works out the start and end time from the length in minutes.
 function times(start, durationMinutes) {
   const s = new Date(start);
   const e = new Date(s.getTime() + Number(durationMinutes || 30) * 60_000);
@@ -168,6 +201,11 @@ export async function cancelInterviewEvent(eventId) {
 
 // ── one-time OAuth connect (gets the refresh token) ─────────────────────
 
+
+
+// ============================================================================
+// CONNECT THE GOOGLE ACCOUNT (DONE ONCE)
+// ============================================================================
 export function redirectUri() {
   return process.env.GOOGLE_OAUTH_REDIRECT_URI || `http://localhost:${process.env.PORT || 4000}/api/integrations/google/callback`;
 }

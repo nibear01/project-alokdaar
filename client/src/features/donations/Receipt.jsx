@@ -20,6 +20,12 @@ import { formatDateTime, formatTaka } from '../../common/lib/format.js';
 import sealImg from '../../assets/seal.png';
 import { useGivingPaths } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// RECEIPT PAGE
+// COPY ME: a page that can be printed or downloaded as PDF.
+// ============================================================================
 export default function Receipt() {
   const { id } = useParams();
   const { t } = useTranslation();

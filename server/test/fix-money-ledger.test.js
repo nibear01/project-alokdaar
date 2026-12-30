@@ -11,6 +11,11 @@ import * as donationsService from '../src/modules/donations/service.js';
 import * as donationsRepo from '../src/modules/donations/repository.js';
 import * as disbService from '../src/modules/disbursements/service.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Helper to temporarily replace pool.query and pool.connect with stub implementations. */
@@ -47,6 +52,15 @@ async function withEnv(overrides, fn) {
 
 /* ── #2: .env.example SSLCommerz return URLs ──────────────────────────── */
 
+
+
+// ============================================================================
+// TESTS FOR DONATIONS, PAYMENTS AND THE LEDGER
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#2: server/.env.example uses /api/donations/sslcommerz/return (not nonexistent /ipn/success)', () => {
   const envExample = fs.readFileSync(path.join(__dirname, '../.env.example'), 'utf8');
   assert.doesNotMatch(envExample, /\/api\/donations\/ipn\/(success|fail|cancel)/);

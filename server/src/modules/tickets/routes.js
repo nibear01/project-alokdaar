@@ -4,8 +4,16 @@ import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as assistant from '../assistant/service.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -16,6 +24,8 @@ function handle(fn) {
   };
 }
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -28,6 +38,11 @@ function validate(schema, data) {
   return result.data;
 }
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 const chatSchema = z.object({
   message: z.string().trim().min(2).max(2000),
   history: z.array(z.object({
@@ -47,6 +62,9 @@ export const attachmentSchema = z.union([
   }),
 ]);
 
+
+
+// COPY ME: a form with a category, a title and a message.
 const createSchema = z.object({
   category: z.enum(['documents', 'payments', 'applications', 'account', 'other']),
   subject: z.string().trim().min(5).max(200),
@@ -83,6 +101,11 @@ const rateSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
 });
 
+
+
+// ============================================================================
+// ASSISTANT
+// ============================================================================
 /** POST /api/assistant/chat — retrieval + Gemini/dev answer (FR-AI-01) */
 router.post('/assistant/chat', authJwt, handle(async (req, res) => {
   res.json(await assistant.chat(req.user, validate(chatSchema, req.body)));
@@ -97,6 +120,11 @@ router.get('/applications/:id/ai-summary', authJwt, requireRole('provider', 'adm
 
 // ---- tickets ----
 
+
+
+// ============================================================================
+// TICKETS
+// ============================================================================
 /** GET /api/tickets — admin inbox with counts (FR-AI-03); place before /:id */
 router.get('/tickets', authJwt, requireRole('admin'), handle(async (req, res) => {
   res.json(await service.inbox(req.user, validate(inboxSchema, req.query)));
@@ -107,6 +135,9 @@ router.get('/tickets/mine', authJwt, handle(async (req, res) => {
   res.json(await service.listMine(req.user, validate(mineSchema, req.query)));
 }));
 
+
+
+// COPY ME: a "send a request and talk about it" feature: ticket + messages + status.
 /** POST /api/tickets — create / escalate from chat (FR-AI-02, H2-2) */
 router.post('/tickets', authJwt, handle(async (req, res) => {
   const ticket = await service.create(req.user, validate(createSchema, req.body));

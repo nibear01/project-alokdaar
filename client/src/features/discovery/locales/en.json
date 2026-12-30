@@ -157,7 +157,9 @@
       "academic": "Academic record",
       "household": "Household",
       "lockedNote": "Profile fields already on file are locked so they stay verified. To update them, submit a profile change request.",
-      "requestChange": "Request profile change"
+      "requestChange": "Request profile change",
+      "academicLocked": "Your latest result ({{term}}) was sent for renewal, so it is locked and used as it is. To add a newer term, go to My records.",
+      "openRecords": "My records"
     },
     "s2": {
       "title": "Attach documents",
@@ -346,7 +348,13 @@
       "household": "Household"
     },
     "membersEarners": "{{members}} members, {{earners}} earning",
-    "updateHousehold": "Update household details"
+    "updateHousehold": "Update household details",
+    "renewalStatus": {
+      "pending": "Waiting for renewal",
+      "on_hold": "Renewal on hold",
+      "renewed": "Renewed",
+      "terminated": "Scholarship ended"
+    }
   },
   "renewal": {
     "title": "Scholarship renewal",

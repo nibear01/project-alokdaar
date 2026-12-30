@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// RULES FOR EVERY AUTH FORM
+// COPY ME: a new sign-up field: add it here, in insertUser() (repository.js), in a new migration and in
+//          client/src/common/pages/Register.jsx.
+// ============================================================================
+// toLowerCase() on the email makes "A@x.com" and "a@x.com" the same account.
 export const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(255),
@@ -44,6 +52,11 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 /** Parse body or throw a 400 with the standard error envelope. */
 export function validate(schema, data) {
   const result = schema.safeParse(data);

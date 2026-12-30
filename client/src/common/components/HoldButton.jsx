@@ -8,6 +8,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// BUTTON YOU MUST HOLD DOWN (FOR DELETE)
+// COPY ME: any dangerous action: <HoldButton onConfirm={remove}>Delete</HoldButton>.
+// ============================================================================
 export default function HoldButton({
   onConfirm,
   holdMs = 1000,
@@ -31,6 +37,7 @@ export default function HoldButton({
   const reducedMotion = typeof window !== 'undefined'
     && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  // Stops the timer and the animation when the finger or mouse is lifted too early.
   const stopHold = () => {
     clearTimeout(holdTimer.current);
     cancelAnimationFrame(rafRef.current);
@@ -43,6 +50,7 @@ export default function HoldButton({
     clearTimeout(armTimer.current);
   }, []);
 
+  // Runs the action once. firedRef stops it from running twice.
   const fire = () => {
     if (firedRef.current || disabled || loading) return;
     firedRef.current = true;
@@ -87,6 +95,11 @@ export default function HoldButton({
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <button
       type="button"

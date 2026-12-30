@@ -17,6 +17,11 @@ import { attachmentSchema } from '../src/modules/tickets/routes.js';
 import { restoreSession } from '../../client/src/common/auth/restoreSession.js';
 import * as gemini from '../src/services/gemini.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const origQuery = pool.query.bind(pool);
 const origConnect = pool.connect.bind(pool);
 const origFetch = globalThis.fetch;
@@ -56,6 +61,15 @@ function makeFakeClient(handler) {
 
 /* ── #1: Anonymous donors cannot be identified by the provider ──────── */
 
+
+
+// ============================================================================
+// TESTS FOR PROBLEMS FOUND IN THE CODE AUDIT
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#1: providerReceived omits tran_id from JSON and CSV (uses receipt_no)', async () => {
   const seenSql = [];
   pool.query = async (sql) => {

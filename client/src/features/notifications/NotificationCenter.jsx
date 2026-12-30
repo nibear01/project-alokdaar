@@ -27,6 +27,11 @@ import { refreshNotifications, useLiveNotifications } from '../../common/notific
 import { notificationTarget } from '../../common/notifications/targets.js';
 import NotificationItem, { CATEGORIES, collapse, groupByDay } from '../../common/notifications/NotificationItem.jsx';
 
+
+
+// ============================================================================
+// MARK AS READ
+// ============================================================================
 const PAGE = 20;
 
 /** Mark every id of a (collapsed) row read or unread; returns the server's unread count. */
@@ -38,6 +43,11 @@ export async function setRead(n, read) {
   return res;
 }
 
+
+
+// ============================================================================
+// ON/OFF ROW
+// ============================================================================
 function Toggle({ checked, onChange, label, hint, disabled }) {
   const labelId = useId();
   return (
@@ -51,6 +61,12 @@ function Toggle({ checked, onChange, label, hint, disabled }) {
   );
 }
 
+
+
+// ============================================================================
+// EMAIL AND SMS SETTINGS
+// COPY ME: a settings card: change it on screen at once, and put it back if saving fails.
+// ============================================================================
 function Preferences({ role }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -105,6 +121,11 @@ function Preferences({ role }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function NotificationCenter() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -135,6 +156,11 @@ export default function NotificationCenter() {
     if (location.hash === '#preferences') document.getElementById('preferences')?.scrollIntoView({ behavior: 'smooth' });
   }, [location.hash]);
 
+
+
+  // ==========================================================================
+  // FILTERS AND ACTIONS
+  // ==========================================================================
   const pick = (next) => { setCategory(next); setLimit(PAGE); };
 
   const patch = (n, read) => setData((d) => d && ({
@@ -189,6 +215,11 @@ export default function NotificationCenter() {
     </button>
   );
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

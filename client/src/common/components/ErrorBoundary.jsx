@@ -9,6 +9,11 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 
+
+
+// ============================================================================
+// WHAT THE USER SEES WHEN A PAGE CRASHES
+// ============================================================================
 function ErrorFallback({ onRetry, fullScreen = false }) {
   const { t } = useTranslation();
   return (
@@ -45,8 +50,14 @@ function ErrorFallback({ onRetry, fullScreen = false }) {
   );
 }
 
+
+
+// ============================================================================
+// CATCH THE CRASH
+// ============================================================================
 // A page's code failed to download (offline, or a new version was deployed). React.lazy
 // remembers the failure, so only a reload can recover.
+// Must be a class: React can catch rendering errors only in a class component.
 const CHUNK_ERROR = /dynamically imported module|importing a module script failed|unable to preload/i;
 
 export default class ErrorBoundary extends Component {

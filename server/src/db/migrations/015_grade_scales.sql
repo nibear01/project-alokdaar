@@ -1,6 +1,11 @@
 -- 015_grade_scales.sql — GPA (out of 5, SSC/HSC) vs CGPA (out of 4, diploma/university)
 -- FR-M1-03 records · FR-DA-02 eligibility · FR-RS-02 ranking. See server/src/lib/grades.js.
 
+
+
+-- ============================================================================
+-- WHICH SCALE A RESULT USES
+-- ============================================================================
 -- 1. Every academic record remembers which scale it was entered on.
 --    Existing rows were all entered under the old 0–4 limit, so they stay on scale 4
 --    (no values are converted or invented).
@@ -10,11 +15,21 @@ ALTER TABLE academic_records DROP CONSTRAINT IF EXISTS academic_records_grade_sc
 ALTER TABLE academic_records
   ADD CONSTRAINT academic_records_grade_scale_check CHECK (grade_scale IN (4, 5));
 
+
+
+-- ============================================================================
+-- THE RESULT CANNOT BE ABOVE ITS SCALE
+-- ============================================================================
 -- 2. The value can never exceed its own scale (replaces the fixed 0–4 check).
 ALTER TABLE academic_records DROP CONSTRAINT IF EXISTS academic_records_cgpa_check;
 ALTER TABLE academic_records
   ADD CONSTRAINT academic_records_cgpa_check CHECK (cgpa >= 0 AND cgpa <= grade_scale);
 
+
+
+-- ============================================================================
+-- VIEW WITH THE NEW COLUMN
+-- ============================================================================
 -- 3. Expose the scale to everything that reads the latest record (new column appended last).
 CREATE OR REPLACE VIEW latest_academic AS
 SELECT DISTINCT ON (student_id)
@@ -22,6 +37,11 @@ SELECT DISTINCT ON (student_id)
 FROM academic_records
 ORDER BY student_id, term DESC, created_at DESC;
 
+
+
+-- ============================================================================
+-- FIX OLD PROGRAMMES
+-- ============================================================================
 -- 4. Programmes that admit SSC/HSC students but only had a CGPA minimum get a GPA minimum
 --    so school students are not let in without any grade check: GPA = CGPA × 5/4 (providers can edit).
 --    "Admits school students" = no level restriction, or ssc/hsc among education_levels.

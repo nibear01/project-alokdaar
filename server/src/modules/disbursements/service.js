@@ -6,6 +6,12 @@ import { drawBrandMark, drawSeal } from '../../lib/pdfBrand.js';
 import * as repo from './repository.js';
 import { assertPayable } from '../renewals/service.js';
 
+
+
+// ============================================================================
+// SMALL HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a code. The client uses the code to pick the message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -14,9 +20,16 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+// ============================================================================
+// LINKS AND DATES
+// ============================================================================
 const LEDGER_LOCK = 471_0001; // advisory lock key: serialises chain appends
 
 /** First trimmed origin from PUBLIC_APP_URL or comma-separated CLIENT_URL. */
+// CLIENT_URL can hold several addresses separated by commas. Links need just one, so we take the
+// first and remove any "/" at the end.
 export function primaryClientUrl(raw = process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || 'http://localhost:5173') {
   const first = String(raw || '').split(',').map((s) => s.trim()).find(Boolean) || 'http://localhost:5173';
   return first.replace(/\/+$/, '');
@@ -24,15 +37,22 @@ export function primaryClientUrl(raw = process.env.PUBLIC_APP_URL || process.env
 
 /** True iff `s` is a real YYYY-MM-DD calendar date (rejects 2026-02-31, 2026-13-01, etc.). */
 export function isValidCalendarDate(s) {
+  // Line 1 checks only the shape (4-2-2 digits). The rest checks that the day really exists:
+  // JavaScript turns 31 February into 3 March, so if the parts come back different the date was fake.
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const [y, m, d] = s.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
+  // Months start from 0 in JavaScript (January = 0), that is why we use m - 1.
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+
+
+// COPY ME: a monthly plan (handles 31 Jan -> 28 Feb).
 /** Add `n` calendar months to a YYYY-MM-DD date in UTC, clamping month-end days without rollover. */
 export function addMonthsIso(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
+  // Day 0 of the next month = the last day of this month. So 31 January + 1 month gives 28 February.
   const first = new Date(Date.UTC(y, m - 1 + n, 1));
   const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   first.setUTCDate(Math.min(d, last));
@@ -41,9 +61,13 @@ export function addMonthsIso(iso, n) {
 
 /** Today's YYYY-MM-DD in Asia/Dhaka. */
 export function todayDhakaIso(now = new Date()) {
+  // 'sv-SE' (Sweden) is used only because its date format is already YYYY-MM-DD.
   return now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' });
 }
 
+
+
+// COPY ME: any date field that may not be in the past.
 /** A new or changed due date cannot be before today (Dhaka). ISO strings compare correctly as text. */
 function assertNotPast(iso, field = 'due_date') {
   if (iso < todayDhakaIso()) {
@@ -51,6 +75,14 @@ function assertNotPast(iso, field = 'due_date') {
   }
 }
 
+
+
+// ============================================================================
+// PERMISSION CHECK
+// COPY ME: "only the owner or an admin" check for a new feature.
+// ============================================================================
+// Admin can manage everything, a provider only their own programmes. Everyone else gets 403.
+// ctx is any row that has provider_id. Number() is needed because bigint ids arrive as text.
 function assertProviderOwns(ctx, actor) {
   if (actor.role === 'admin') return;
   if (actor.role !== 'provider' || Number(ctx.provider_id) !== actor.id) {
@@ -60,6 +92,11 @@ function assertProviderOwns(ctx, actor) {
 
 // ----------------------------------------------- installments (M5.9)
 
+
+
+// ============================================================================
+// INSTALLMENT SCHEDULE: CREATE, READ, EDIT, ADD
+// ============================================================================
 /** Create the schedule for an approved application: N monthly, or a custom list. */
 export async function createSchedule(actor, applicationId, data) {
   const ctx = await repo.appContext(applicationId);
@@ -72,6 +109,7 @@ export async function createSchedule(actor, applicationId, data) {
     throw err('This scholarship was ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
   }
   let items;
+  // Way 1: the provider typed every installment. Way 2 (else): the same amount every month.
   if (data.custom?.length) {
     for (const c of data.custom) {
       if (!isValidCalendarDate(c.due_date)) {
@@ -81,6 +119,7 @@ export async function createSchedule(actor, applicationId, data) {
     }
     items = data.custom.map((c, i) => ({ seq: i + 1, amount: c.amount, due_date: c.due_date }));
   } else {
+    // No amount given = use the programme's amount per student.
     const amount = data.amount ?? Number(ctx.amount_per_student);
     if (!amount || amount <= 0) throw err('No amount per installment', 'AMOUNT_REQUIRED', 400);
     const startIso = data.start_date || todayDhakaIso();
@@ -99,6 +138,7 @@ export async function createSchedule(actor, applicationId, data) {
   try {
     await client.query('BEGIN');
     // Lock the application row so concurrent double-submits return 409 instead of a unique-constraint 500.
+    // After this lock a second request has to wait here, then it finds cnt > 0 and gets the 409 below.
     await client.query('SELECT id FROM applications WHERE id = $1 FOR UPDATE', [applicationId]);
     const existing = await client.query('SELECT count(*)::int AS cnt FROM installments WHERE application_id = $1', [applicationId]);
     if (existing.rows[0]?.cnt > 0) {
@@ -124,6 +164,8 @@ export async function createSchedule(actor, applicationId, data) {
   }
 }
 
+// Everything for one scholar's payment page: fund, award, installments, payments and ledger.
+// A student can open only their own, a provider only their own programme's.
 export async function schedule(actor, applicationId) {
   const ctx = await repo.appContext(applicationId);
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
@@ -136,8 +178,10 @@ export async function schedule(actor, applicationId) {
     repo.installmentsFor(applicationId),
     repo.paymentsForApplication(applicationId),
     repo.awardByApplication(applicationId),
+    // The student does not need the ledger trail, so an empty list is used instead of a query.
     actor.role === 'student' ? Promise.resolve([]) : repo.ledgerForApplication(applicationId),
   ]);
+  // Voided payments stay in the list as history but must not be counted in the totals.
   const live = payments.filter((p) => !p.voided);
   const total = Number(ctx.total_fund);
   return {
@@ -168,6 +212,7 @@ export async function schedule(actor, applicationId) {
   };
 }
 
+// A date can come as a Date object or as text. This always gives YYYY-MM-DD.
 const isoDay = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
 /** Fix an unpaid installment's amount or due date (paid ones are corrected via their payment). */
@@ -192,10 +237,12 @@ export async function editInstallment(actor, installmentId, data) {
       assertNotPast(data.due_date);
     }
     const { rows } = await client.query(
+      // COALESCE($2, amount) = use the new value, or keep the old one if nothing was sent.
       `UPDATE installments SET amount = COALESCE($2, amount), due_date = COALESCE($3::date, due_date), updated_at = now()
        WHERE id = $1 AND status = 'scheduled' RETURNING *`,
       [installmentId, data.amount ?? null, data.due_date ?? null],
     );
+    // 0 rows changed = it was paid by someone else in the meantime.
     if (!rows[0]) {
       throw err('Only unpaid installments can be changed — correct a paid one by editing its payment', 'INVALID_STATUS', 409);
     }
@@ -237,6 +284,7 @@ export async function addInstallment(actor, applicationId, data) {
       [applicationId],
     );
     if (!stats[0] || stats[0].cnt === 0) throw err('Create the schedule first', 'NO_SCHEDULE', 409);
+    // The new one goes at the end: highest number so far + 1.
     const seq = Number(stats[0].max_seq) + 1;
     if (seq > 60) throw err('Too many installments', 'TOO_MANY', 409);
 
@@ -252,6 +300,7 @@ export async function addInstallment(actor, applicationId, data) {
     return { installment: row };
   } catch (e) {
     await client.query('ROLLBACK');
+    // 23505 = the unique rule on (application, seq) was broken, two people added one at the same time.
     if (e.code === '23505') throw err('Schedule was updated concurrently — please retry', 'CONFLICT', 409);
     throw e;
   } finally {
@@ -261,6 +310,13 @@ export async function addInstallment(actor, applicationId, data) {
 
 // ----------------------------------------------- disburse + ledger (M5.9/M5.10)
 
+
+
+// ============================================================================
+// PAY AN INSTALLMENT AND WRITE IT IN THE LEDGER
+// COPY ME: any money action: one transaction, lock the row, check the status, write the payment, append
+//          to the ledger, COMMIT, and only then notify.
+// ============================================================================
 /**
  * Record a payment: disbursement row + chained ledger entry + fund decrement,
  * one transaction under an advisory lock so the chain never forks.
@@ -269,6 +325,8 @@ export async function disburse(actor, installmentId, data) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    // Only one payment can pass this line at a time, in the whole system. Every entry needs the hash
+    // of the one before it, so two at once would both continue from the same entry and break the chain.
     await client.query('SELECT pg_advisory_xact_lock($1)', [LEDGER_LOCK]);
 
     const inst = await repo.installmentContext(installmentId, client, { forUpdate: true });
@@ -283,8 +341,10 @@ export async function disburse(actor, installmentId, data) {
     // renewal is on hold / ended, cannot be paid (applies to admins too).
     await assertPayable(client, inst);
 
+    // The provider may pay another amount than planned. If none is given, the planned one is used.
     const amount = data.amount ?? Number(inst.amount);
     const total = Number(inst.total_fund);
+    // total 0 means that no budget was set, so there is no limit to check.
     if (total > 0 && Number(inst.fund_disbursed) + amount > total) {
       throw err('Programme fund exhausted', 'FUND_EXHAUSTED', 409, {
         remaining: total - Number(inst.fund_disbursed),
@@ -299,6 +359,7 @@ export async function disburse(actor, installmentId, data) {
     );
     const disb = dRows[0];
 
+    // Exactly these fields are hashed. If the list changes, FIELDS in lib/ledger.js has to change too.
     const payload = {
       entry_type: 'disbursement',
       disbursement_id: Number(disb.id),
@@ -311,12 +372,15 @@ export async function disburse(actor, installmentId, data) {
       paid_at: paidAt,
       reason: null,
     };
+    // ?? GENESIS is used only for the very first entry, as it has nothing before it.
     const prevHash = (await repo.lastLedgerHash(client)) ?? GENESIS;
     const hash = entryHash(prevHash, payload);
     const entry = await repo.appendLedger(client, {
       entryType: 'disbursement', disbursementId: disb.id, payload, prevHash, hash,
     });
 
+    // All of these must succeed together: payment, ledger, installment, fund and notification.
+    // If one fails, ROLLBACK undoes all of them, so the money and the ledger always agree.
     await client.query(
       `UPDATE installments SET status = 'paid', updated_at = now() WHERE id = $1`,
       [installmentId],
@@ -342,7 +406,14 @@ export async function disburse(actor, installmentId, data) {
   }
 }
 
+
+
+// ============================================================================
+// CORRECT A PAYMENT: VOID OR EDIT
+// COPY ME: "cancel with a reason": the old row stays and is only marked, so history is never lost.
+// ============================================================================
 /** Void with a reason: flags the row and APPENDS a 'void' entry — never deletes. */
+// Used when a payment was recorded by mistake. After the student has confirmed it, it is not allowed.
 export async function voidDisbursement(actor, disbursementId, { reason }) {
   const client = await getClient();
   try {
@@ -363,16 +434,19 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
     // 0 rows: voided or confirmed by someone else after the read above
     if (upd.rowCount !== 1) throw err('This payment was voided or confirmed in the meantime', 'ALREADY_VOIDED', 409);
 
+    // Back to "scheduled" so that it can be paid again. If the scholarship is over it becomes "void".
     const nextInstallmentStatus = d.application_status === 'approved' && !d.renewal_terminated ? 'scheduled' : 'void';
     await client.query(
       `UPDATE installments SET status = $2, updated_at = now() WHERE id = $1`,
       [d.installment_id, nextInstallmentStatus],
     );
+    // The money goes back to the programme's fund.
     await client.query(
       `UPDATE programs SET fund_disbursed = fund_disbursed - $2, updated_at = now() WHERE id = $1`,
       [d.program_id, d.amount],
     );
 
+    // Same steps as in disburse(), but entry_type is 'void' and it carries the reason.
     const payload = {
       entry_type: 'void',
       disbursement_id: Number(disbursementId),
@@ -427,23 +501,28 @@ export async function editDisbursement(actor, disbursementId, data) {
     if (d.voided) throw err('A voided payment cannot be edited', 'ALREADY_VOIDED', 409);
     if (d.receipt_confirmed_at) throw err('The student has confirmed receiving this payment', 'RECEIPT_CONFIRMED', 409);
 
+    // Fields that were not sent keep their old value.
+    // note uses !== undefined, because an empty note is allowed and means "remove the note".
     const next = {
       amount: data.amount ?? Number(d.amount),
       method: data.method ?? d.method,
       ref: data.ref ?? d.ref,
       note: data.note !== undefined ? (data.note || null) : d.note,
     };
+    // Finds what really changed. Amounts are compared with 2 decimals, so 500 and "500.00" are the same.
     const changed = ['amount', 'method', 'ref', 'note'].filter((k) => (k === 'amount'
       ? Number(next.amount).toFixed(2) !== Number(d.amount).toFixed(2)
       : (next[k] ?? null) !== (d[k] ?? null)));
     if (!changed.length) throw err('Nothing was changed', 'NO_CHANGES', 400);
 
+    // delta = the difference. Only an INCREASE can go over the programme's fund.
     const delta = Number(next.amount) - Number(d.amount);
     const total = Number(d.total_fund);
     if (delta > 0 && total > 0 && Number(d.fund_disbursed) + delta > total) {
       throw err('Programme fund exhausted', 'FUND_EXHAUSTED', 409, { remaining: total - Number(d.fund_disbursed) });
     }
 
+    // The student is told about amount, method and ref changes, but not when only the note changed.
     const materialChange = changed.some((k) => k !== 'note');
 
     const { rows } = await client.query(
@@ -501,6 +580,12 @@ export async function editDisbursement(actor, disbursementId, data) {
 
 // ----------------------------------------------- ledger views + verify (M5.10)
 
+
+
+// ============================================================================
+// LEDGER PAGES AND VERIFICATION
+// ============================================================================
+// Provider sees own programmes, admin (null) sees all. The database query does the filtering.
 export async function ledger(actor, filters) {
   const providerId = actor.role === 'provider' ? actor.id : null;
   const rows = await repo.ledgerView(filters, providerId);
@@ -514,6 +599,10 @@ export async function publicLedger(filters) {
   return { items: rows.map(({ total_count, ...r }) => r), page: filters.page, limit: filters.limit, total };
 }
 
+
+
+// COPY ME: keep a heavy public result in memory for a short time.
+// The last result is kept for 60 seconds, so many visitors do not cause many full checks.
 const PUBLIC_VERIFY_TTL_MS = 60 * 1000;
 let publicVerifyCache = { value: null, expiresAt: 0 };
 let publicVerifyInFlight = null;
@@ -528,6 +617,7 @@ export async function publicVerify({ force = false } = {}) {
   if (!force && publicVerifyCache.value && now < publicVerifyCache.expiresAt) {
     return publicVerifyCache.value;
   }
+  // A check is already running, so wait for that one and do not start another.
   if (!force && publicVerifyInFlight) return publicVerifyInFlight;
 
   publicVerifyInFlight = (async () => {
@@ -546,6 +636,7 @@ export async function publicVerify({ force = false } = {}) {
   return publicVerifyInFlight;
 }
 
+// Only for the tests, so that one test does not get the saved result of another.
 export function __resetPublicVerifyCache() {
   publicVerifyCache = { value: null, expiresAt: 0 };
   publicVerifyInFlight = null;
@@ -562,6 +653,8 @@ export async function verify(actor = { role: 'admin' }) {
   let entries;
   let rows;
   try {
+    // Both reads must see the same moment. Otherwise a payment made between them would look like a mismatch.
+    // REPEATABLE READ gives us one fixed picture of the data, and READ ONLY says that we change nothing.
     await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
     entries = await repo.allLedgerEntries(client);
     rows = await repo.allDisbursements(null, client);
@@ -572,12 +665,15 @@ export async function verify(actor = { role: 'admin' }) {
   } finally {
     client.release();
   }
+  // Check 1: is the chain itself unbroken? Check 2 (crossCheck): do the payments still match it?
   const chain = verifyChain(entries);
+  // A Map to find a payment by its id directly, without searching the whole list every time.
   const byId = new Map(rows.map((r) => [Number(r.id), r]));
   const all = crossCheck(entries, rows).map((m) => {
     const r = byId.get(m.disbursement_id);
     return { ...m, application_id: Number(r.application_id), program_title: r.program_title, student_name: r.student_name, provider_id: Number(r.provider_id) };
   });
+  // Providers see the details of their own problems only, and just a number for the others.
   const mine = actor.role === 'provider' ? all.filter((m) => m.provider_id === actor.id) : all;
   return {
     ok: chain.ok && all.length === 0,
@@ -589,6 +685,11 @@ export async function verify(actor = { role: 'admin' }) {
   };
 }
 
+
+
+// ============================================================================
+// SCHOLAR LIST, RECEIPT CONFIRMATION, MY PAYMENTS
+// ============================================================================
 /** Provider/admin Disbursements page: scholars + programme funds. */
 export async function scholarList(actor, filters) {
   const providerId = actor.role === 'provider' ? actor.id : null;
@@ -602,6 +703,7 @@ export async function scholarList(actor, filters) {
       still_scheduled: Number(f.still_scheduled),
     };
   });
+  // When one programme is selected, the "disbursed" total counts only that programme.
   const scopedFunds = filters.program_id
     ? fundOut.filter((f) => f.id === Number(filters.program_id))
     : fundOut;
@@ -620,6 +722,10 @@ export async function scholarList(actor, filters) {
 
 // ----------------------------------------------- student side (M5.12)
 
+
+
+// COPY ME: a "student confirms" button: check the owner, check the state, set the time, notify.
+// The student says "yes, I received it". After this the payment cannot be edited or voided.
 export async function confirmReceipt(actor, disbursementId) {
   const d = await repo.disbursementContext(disbursementId);
   if (!d) throw err('Disbursement not found', 'NOT_FOUND', 404);
@@ -628,6 +734,7 @@ export async function confirmReceipt(actor, disbursementId) {
   const client = await getClient();
   try {
     const res = await client.query(
+      // COALESCE keeps the first confirmation time if the button is pressed twice.
       `UPDATE disbursements SET receipt_confirmed_at = COALESCE(receipt_confirmed_at, now())
        WHERE id = $1 AND NOT voided`,
       [disbursementId],
@@ -639,6 +746,7 @@ export async function confirmReceipt(actor, disbursementId) {
   return { confirmed: true, id: disbursementId };
 }
 
+// Data for the student's My scholarships page: schedule, scholarships, history and totals.
 export async function myPayments(actor) {
   const [rows, scholarships, history] = await Promise.all([
     repo.paymentsForStudent(actor.id),
@@ -660,6 +768,13 @@ export async function myPayments(actor) {
 
 // ----------------------------------------------- award letters (M5.11)
 
+
+
+// ============================================================================
+// AWARD LETTER (PDF) AND VERIFICATION CODE
+// ============================================================================
+// Asking again returns the same letter with created: false, it never makes a second one.
+// Normally the database trigger from migration 022 already made it when the application was approved.
 export async function issueAward(actor, applicationId) {
   const ctx = await repo.appContext(applicationId);
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
@@ -668,6 +783,7 @@ export async function issueAward(actor, applicationId) {
   if (ctx.renewal_terminated) throw err('This scholarship was ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
   const existing = await repo.awardByApplication(applicationId);
   if (existing) return { award: existing, created: false };
+  // 20 random characters. It cannot be guessed, unlike a simple number like 1, 2, 3.
   const code = crypto.randomBytes(10).toString('hex');
   const award = await repo.upsertAwardLetter(applicationId, code, actor.id);
   return { award, created: true };
@@ -682,11 +798,18 @@ export function verifyUrl(code) {
 const latin = (v) => String(v ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 const bdt = (n) => `BDT ${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
+
+
+// COPY ME: a new PDF (certificate, report): copy this function, keep the header and seal, change the text.
+// Draws the award letter with pdfkit. y is the current height on the page and grows as we write down.
 export async function awardPdf({ ctx, award, url, installments }) {
+  // Loaded only when a PDF is needed, so the server starts faster.
   const [{ default: PDFDocument }, { default: QRCode }] = await Promise.all([import('pdfkit'), import('qrcode')]);
+  // The QR contains only the link to the public check page.
   const qr = await QRCode.toBuffer(url, { margin: 1, width: 360, color: { dark: '#1E2A14', light: '#FFFFFF' } });
   const issued = new Date(award.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' });
 
+  // pdfkit sends the file in small pieces. We collect them and join them when it is finished.
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: 'Alokdaar award letter', Author: 'Alokdaar' } });
     const chunks = [];
@@ -734,6 +857,7 @@ export async function awardPdf({ ctx, award, url, installments }) {
       ['Installments scheduled', scheduled.length ? `${scheduled.length} (total ${bdt(total)})` : 'To be scheduled by the provider'],
       ['Paid to', 'The student directly (bKash, Nagad, bank or cash)'],
     ];
+    // Measures each row first, because a long value may take two lines and need a taller box.
     const rowHeights = rows.map(([k, v]) => {
       doc.font('Helvetica').fontSize(10);
       const kh = doc.heightOfString(k, { width: 170 });
@@ -800,6 +924,7 @@ export async function awardLetter(actor, applicationId, format) {
   if (!award) throw err('No award letter issued yet', 'NOT_FOUND', 404);
 
   const url = verifyUrl(award.code);
+  // Without format=pdf we return only the data, which the page uses for its card.
   if (format !== 'pdf' && format !== 'html') {
     return { award: { ...award, verify_url: url }, program_title: ctx.program_title, student_name: ctx.student_name };
   }
@@ -813,9 +938,11 @@ export async function verifyAward(code) {
   const row = await repo.awardByCode(code);
   if (!row) return { valid: false };
   const progress = await repo.awardProgress(code);
+  // "Rafi Uddin" becomes "R. U." \p{L} means any letter in any language, so Bangla names work too.
   const initials = (row.student_name.match(/\p{L}[\p{L}\p{M}']*/gu) || ['?']).map((w) => w[0].toUpperCase()).join('. ') + '.';
   const terminated = Boolean(row.renewal_terminated);
   return {
+    // A letter stops being valid if the scholarship was ended, even though the paper still exists.
     valid: row.application_status === 'approved' && !terminated,
     program_title: row.program_title,
     provider_name: row.provider_name,

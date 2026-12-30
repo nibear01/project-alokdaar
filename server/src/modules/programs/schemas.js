@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// SHARED RULES
+// ============================================================================
 const bdt = z.number().nonnegative().max(999999999);
 
+
+
+// COPY ME: a new eligibility rule: add the field here, then the check in discovery/eligibility.js, then
+//          the input in client review/Programmes.jsx.
 const criteriaSchema = z.object({
   min_cgpa: z.number().min(0).max(4).optional(), // CGPA out of 4 — diploma / undergraduate / postgraduate
   min_gpa: z.number().min(0).max(5).optional(),  // GPA out of 5 — SSC / HSC
@@ -13,6 +22,7 @@ const criteriaSchema = z.object({
   education_levels: z.array(z.string().trim().min(1)).optional(),
 });
 
+// In a URL everything is text, and the text "false" counts as true in JavaScript. This fixes it.
 const booleanQueryParam = z.preprocess((v) => {
   if (v === undefined || v === '') return undefined;
   if (typeof v === 'boolean') return v;
@@ -26,6 +36,11 @@ const booleanQueryParam = z.preprocess((v) => {
   return v;
 }, z.boolean().optional());
 
+
+
+// ============================================================================
+// CREATE, EDIT AND LIST
+// ============================================================================
 // LIVE-EDIT change a limit (e.g. title length, max seats): edit it here AND in updateProgramSchema below.
 // LIVE-EDIT new programme field, in this order:
 // 1. new migration: ALTER TABLE programs ADD COLUMN …
@@ -68,6 +83,11 @@ export const listProgramsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

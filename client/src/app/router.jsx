@@ -46,10 +46,24 @@ import dropout from '../features/dropout/routes.jsx';     // FR-M3-05 Hemel Uddi
 import analytics from '../features/analytics/routes.jsx'; // FR-M3-04 Naved Abrar Nibir (22201025)
 import disbursements from '../features/disbursements/routes.jsx'; // FR-M3-01 Rafi Uddin Auntik (22201075)
 
+
+
+// ============================================================================
+// FEATURE LIST
+// COPY ME: a new feature folder: import its routes.jsx at the top and add the name to this list.
+// ============================================================================
 const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout, analytics, disbursements];
+// Takes one area (for example 'student') out of every feature and joins them into one list.
 const collect = (area) => FEATURES.flatMap((m) => m[area] || []);
+// Turns that list into <Route> elements.
 const mount = (routes) => routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />);
 
+
+
+// ============================================================================
+// ALL ROUTES
+// ============================================================================
+// <Suspense> shows a spinner while the code of a page is still downloading.
 export default function AppRoutes() {
   return (
     <Suspense fallback={<FullPageSpinner />}>

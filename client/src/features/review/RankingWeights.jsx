@@ -21,9 +21,17 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber, localDigits } from '../../common/lib/format.js';
 import { PART_COLORS, PART_KEYS, rescore, useAreaBase } from './shared.jsx';
 
+
+
+// ============================================================================
+// RANKING WEIGHTS
+// ============================================================================
 // What the Reset button restores. Keep equal to DEFAULT_WEIGHTS in server ranking/repository.js.
 const DEFAULTS = { merit: 40, need: 40, attendance: 20 };
 
+
+
+// COPY ME: sliders that must add up to 100, with a live preview.
 export default function RankingWeights() {
   const { programId } = useParams();
   const { t } = useTranslation();
@@ -42,6 +50,7 @@ export default function RankingWeights() {
   const valid = total === 100;
 
   // Live preview: rank everyone (non-withdrawn) by the draft weights.
+  // Works out the new order in the browser. Nothing is saved until the button is pressed.
   const preview = useMemo(() => {
     const list = (apps.data?.applications || []).filter((a) => a.status !== 'withdrawn' && a.breakdown);
     return list
@@ -55,6 +64,11 @@ export default function RankingWeights() {
 
   const setPart = (k, v) => setWeights((w) => ({ ...w, [k]: Math.max(0, Math.min(100, Math.round(Number(v) || 0))) }));
 
+
+
+  // ==========================================================================
+  // SAVE
+  // ==========================================================================
   const save = async () => {
     setBusy(true);
     setFailure(null);
@@ -72,6 +86,11 @@ export default function RankingWeights() {
 
   if (current.error) return <ErrorState error={current.error} onRetry={current.reload} />;
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('review:weights.title')} subtitle={t('review:weights.subtitle')}

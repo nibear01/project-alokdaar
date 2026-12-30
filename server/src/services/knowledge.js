@@ -12,6 +12,11 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 
+
+
+// ============================================================================
+// READ THE HELP ARTICLES
+// ============================================================================
 export const DEFAULT_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../knowledge');
 const RESERVED = new Set(['index.md', 'log.md']); // OKF §3.1
 
@@ -89,6 +94,11 @@ export function loadBundle(dir = DEFAULT_DIR) {
 
 // ---- search ----
 
+
+
+// ============================================================================
+// TURN TEXT INTO SEARCH WORDS
+// ============================================================================
 const STOP = new Set(('a an and are as at be but by can do does for from how i if in is it its me my of on or '
   + 'so that the their there this to was what when where which who why will with you your am have has had '
   + 'get got not no yes please tell about').split(' '));
@@ -113,6 +123,12 @@ export function tokens(text) {
     .map(stem);
 }
 
+
+
+// ============================================================================
+// WORDS WITH THE SAME MEANING
+// COPY ME: teach the chatbot a new word: add one entry here, 'user word': 'word in the article'.
+// ============================================================================
 // High-precision domain synonyms (English, Bangla & Banglish) → canonical article terms.
 // Keep this tight so IDF stays sharp (over-broad words like "schedule", "fix" or "next" pollute unrelated articles).
 const SYNONYM_WORDS = {
@@ -157,7 +173,13 @@ const expand = (ts) => ts.flatMap((t) => (SYNONYMS[t] ? [t, ...SYNONYMS[t]] : [t
 
 // ---- typo tolerance & multi-turn context ----
 
+
+
+// ============================================================================
+// TYPING MISTAKES AND FOLLOW-UP QUESTIONS
+// ============================================================================
 /** Bounded Levenshtein edit distance (exits early when exceeding maxDist). */
+// Counts how many letters must change to get from one word to the other ("scolarship" = 1).
 function editDistance(a, b, maxDist = 2) {
   if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -231,6 +253,11 @@ export function resolveFollowUp(question, history = []) {
   return { query: `${q} ${prevTerms.join(' ')}`, expanded: true, sourceTurn: lastUser.content };
 }
 
+
+
+// ============================================================================
+// SEARCH INDEX AND SCORE
+// ============================================================================
 /**
  * One indexed document per section. Title, description and tags are added to
  * every section of their article (weighted ×3) so "payment" finds the payments
@@ -264,6 +291,7 @@ export function buildIndex(concepts) {
   return { docs, df, avgLen, concepts, vocab };
 }
 
+// BM25 is a standard search score: rare words count more, and long articles get no free advantage.
 function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
   const N = index.docs.length;
   return index.docs.map((d) => {
@@ -282,6 +310,11 @@ function bm25(index, terms, { k1 = 1.2, b = 0.75 } = {}) {
 // Audience is a soft signal: a student asking how to donate still gets the donor article.
 const forRole = (c, role) => !role || role === 'admin' || !c.audience.length || c.audience.includes(role);
 
+
+
+// ============================================================================
+// SEARCH
+// ============================================================================
 /**
  * Best articles for a question. Uses hybrid BM25 + bigram phrase proximity +
  * bilingual/Banglish synonym expansion + typo-tolerant fallback. One hit per
@@ -375,6 +408,11 @@ export function search(index, question, { lang = 'en', role, k = 3, minScore = 1
 
 // ---- extractive answers (no AI model) ----
 
+
+
+// ============================================================================
+// PICK THE ANSWER SENTENCES
+// ============================================================================
 /** A section → answer units: each bullet, and each sentence of a paragraph. */
 function units(section) {
   const out = [];
@@ -489,6 +527,11 @@ export function answerQuestion(index, question, { lang = 'en', role, k = 3 } = {
 
 // ---- admin-written articles (stored in the database) ----
 
+
+
+// ============================================================================
+// ARTICLES WRITTEN BY ADMINS
+// ============================================================================
 /**
  * A knowledge_articles row → the same concept shape loadBundle() gives a markdown file.
  * Its id is `admin/<lang>/<row id>`, so it can never clash with a bundle file.
@@ -512,6 +555,11 @@ export function conceptFromArticle(row) {
 
 // ---- default bundle + admin articles, indexed once ----
 
+
+
+// ============================================================================
+// BUILD THE INDEX ONCE AND KEEP IT
+// ============================================================================
 let bundle;
 let extra = [];
 let cached;

@@ -1,6 +1,11 @@
 // OWNER: Naved Abrar Nibir (22201025) — FR-M3-04 Analytics Dashboard & Report Export
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // LIVE-EDIT longest date range: change it here AND in client Analytics.jsx, plus the "3 years" text here, in service.js and the locales.
 export const MAX_RANGE_DAYS = 3 * 366;
@@ -8,12 +13,14 @@ export const MAX_PROGRAMS = 50;
 export const MAX_DISTRICTS = 64;
 
 /** "1,2,3" | ["1","2"] | 4 → [1,2,3] ; blank → [] */
+// A URL can send ids as "1,2,3" or as a list. This always gives back a list.
 function toList(v) {
   if (v === undefined || v === null || v === '') return [];
   const parts = Array.isArray(v) ? v : String(v).split(',');
   return parts.map((s) => String(s).trim()).filter(Boolean);
 }
 
+// Catches dates like 2026-02-31, which look right but do not exist.
 const isRealDate = (s) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
@@ -21,6 +28,11 @@ const isRealDate = (s) => {
 
 const dateStr = z.string().regex(DATE, 'Use YYYY-MM-DD').refine(isRealDate, 'Not a real date');
 
+
+
+// ============================================================================
+// FILTERS
+// ============================================================================
 // LIVE-EDIT new report filter: add it here and in storedFilters below (saved reports), then in service.js scopeFor and dashboard,
 // in repository.js params() and the WHERE parts, and in Analytics.jsx (readFilters, toParams, toStored, fromStored, query, FilterBar).
 // Every query in repository.js uses the same six $ parameters, so a seventh must be used in all of them.
@@ -49,6 +61,11 @@ export const filtersSchema = z
 
 export const exportSchema = z.object({ format: z.enum(['csv', 'pdf']).default('csv') });
 
+
+
+// ============================================================================
+// SAVED REPORTS
+// ============================================================================
 const reportName = z.string().trim().min(1, 'Name is required').max(80);
 
 const daysBetween = (a, b) =>

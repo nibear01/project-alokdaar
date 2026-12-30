@@ -14,8 +14,16 @@ import { Button, Card, cx, PageHeader, Pill, StatusPill, Tabs } from '../../comm
 import { EmptyState, ErrorState, SkeletonRows } from '../../common/components/Feedback.jsx';
 import { appCode, displayName, formatDate, formatDateTime, formatNumber } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// GROUPS AND STEPS
+// ============================================================================
 const hasInterview = (a) => Boolean(a.interview_at) && a.status === 'shortlisted';
 
+
+
+// COPY ME: a new tab: add one line with a key and a function that says which rows belong to it.
 /** Four groups instead of one tab per status: easier to scan. */
 const TABS = [
   ['all', () => true],
@@ -34,6 +42,12 @@ const COUNTS = {
 const STEP_OF = { submitted: 0, under_review: 1, shortlisted: 2, waitlisted: 3, approved: 3, rejected: 3 };
 const DECISION_TONE = { approved: 'bg-leaf', rejected: 'bg-danger', waitlisted: 'bg-amber' };
 
+
+
+// ============================================================================
+// SMALL PIECES
+// COPY ME: a row of steps that shows how far something is.
+// ============================================================================
 function ProgressTrack({ status }) {
   const { t } = useTranslation();
   const reached = STEP_OF[status];
@@ -69,6 +83,11 @@ function ProviderAvatar({ name }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function MyApplications() {
   const { t } = useTranslation();
   const [tab, setTab] = useState(() => {
@@ -87,6 +106,11 @@ export default function MyApplications() {
     interviews: formatNumber(countBy('interview')),
   }) : ' ';
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('nav.myApplications')} subtitle={subtitle} />

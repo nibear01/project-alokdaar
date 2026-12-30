@@ -1,6 +1,15 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// READ THE STUDENT'S DATA FOR THE ELIGIBILITY CHECK
+// ============================================================================
 /** Everything eligibility needs about one student, in one query. */
+// client is given only when the caller is inside a transaction. If it is missing we use the normal pool.
+// bind(client) is needed because the function would lose its "this" when stored in a variable.
+// latest_academic and latest_household give only the newest record of each student.
+// Note: "pending" documents also count as being in the vault, so a student does not wait for verification.
 export async function studentSnapshot(studentId, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -22,6 +31,11 @@ export async function studentSnapshot(studentId, client) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// FIND SCHOLARSHIPS: SEARCH QUERY
+// ============================================================================
 /** Providers with at least one open, unexpired programme (for the provider filter). */
 export async function openProviders() {
   const { rows } = await query(
@@ -33,15 +47,24 @@ export async function openProviders() {
   return rows;
 }
 
+
+
+// COPY ME: a new filter: copy one "if (f.something)" block, push the value to params and use
+//          the $ number it gives back. Never join user text into the SQL string.
 /** Build the SQL + params for openPrograms (exported for unit testing). */
+// The WHERE part is built piece by piece, and only the filters that were used are added.
+// User input NEVER goes inside the SQL text. It goes into params and the SQL only has $1, $2...
+// This is what stops SQL injection.
 export function buildOpenProgramsQuery(studentId, f = {}) {
   const where = [`p.status = 'open'`, `(p.deadline IS NULL OR p.deadline > now())`];
   const params = [studentId];
+  // ILIKE = LIKE without caring about capital letters. % on both sides = "contains this text".
   if (f.search) {
     params.push(`%${f.search}%`);
     where.push(`(p.title ILIKE $${params.length} OR p.description ILIKE $${params.length}
                  OR u.name ILIKE $${params.length})`);
   }
+  // A programme matches a district if it is located there, OR lists it in its rules, OR has no district at all.
   if (f.district) {
     params.push(f.district);
     const n = params.length;
@@ -76,6 +99,8 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
     params.push(f.deadline_within_days);
     where.push(`p.deadline IS NOT NULL AND p.deadline > now() AND p.deadline <= now() + ($${params.length} || ' days')::interval`);
   }
+  // The sort comes from this fixed list, because a column name cannot be sent as a $ parameter.
+  // Putting the user's text there directly would be unsafe.
   const order = {
     deadline: 'p.deadline ASC NULLS LAST',
     amount: 'p.amount_per_student DESC',
@@ -106,6 +131,8 @@ export async function openPrograms(studentId, f) {
   return rows;
 }
 
+// One programme with this student's bookmark and application (if any).
+// Drafts of the provider are hidden, unless the student already has an application there.
 export async function programForStudent(studentId, programId) {
   const { rows } = await query(
     `SELECT p.id, p.provider_id, p.title, p.description, p.criteria,
@@ -128,6 +155,13 @@ export async function programForStudent(studentId, programId) {
 
 // ---- bookmarks (FR-DA-03) ----
 
+
+
+// ============================================================================
+// BOOKMARKS
+// COPY ME: a simple on/off table: ON CONFLICT DO NOTHING makes a second click harmless.
+// ============================================================================
+// ON CONFLICT DO NOTHING: saving the same programme twice is not an error, it just stays saved.
 export async function addBookmark(studentId, programId) {
   await query(
     `INSERT INTO bookmarks (student_id, program_id) VALUES ($1, $2)
@@ -144,6 +178,7 @@ export async function removeBookmark(studentId, programId) {
   return rowCount;
 }
 
+// Closed programmes stay in this list too. The student saved them, so they should not vanish.
 export async function listBookmarks(studentId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.criteria, p.required_docs, p.amount_per_student,
@@ -164,6 +199,12 @@ export async function listBookmarks(studentId) {
 
 // ---- applications, student side (FR-DA-04..06) ----
 
+
+
+// ============================================================================
+// APPLICATIONS: CREATE, READ, SAVE, SUBMIT, DELETE
+// ============================================================================
+// submitted_at is NULL here because a draft has not been sent yet.
 export async function insertDraft(client, { programId, studentId }) {
   const { rows } = await client.query(
     `INSERT INTO applications (program_id, student_id, status, statement, submitted_at)
@@ -174,6 +215,8 @@ export async function insertDraft(client, { programId, studentId }) {
   return rows[0];
 }
 
+// a.student_id = $2 in the WHERE is the ownership check: someone else's id simply finds nothing (404).
+// LEFT JOIN LATERAL ... LIMIT 1 picks only ONE interview, a live one first, otherwise the latest.
 export async function findOwn(studentId, applicationId) {
   const { rows } = await query(
     `SELECT a.*, p.title AS program_title, p.deadline, p.status AS program_status,
@@ -199,6 +242,8 @@ export async function findOwn(studentId, applicationId) {
   return rows[0] || null;
 }
 
+// Same as findOwn but with FOR UPDATE, which locks the application row until the transaction ends.
+// "OF a" locks only the application and not the programme and user rows joined to it.
 export async function findOwnForUpdate(client, studentId, applicationId) {
   const { rows } = await client.query(
     `SELECT a.*, p.title AS program_title, p.deadline, p.status AS program_status,
@@ -214,6 +259,8 @@ export async function findOwnForUpdate(client, studentId, applicationId) {
   return rows[0] || null;
 }
 
+// If the text really changed, the old AI summary is set to NULL because it describes the old text.
+// IS DISTINCT FROM is like <> but it also works correctly when one side is NULL.
 export async function saveStatement(applicationId, statement, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -228,6 +275,7 @@ export async function saveStatement(applicationId, statement, client) {
   return rows[0];
 }
 
+// AND status = 'draft' makes this safe: a second submit updates 0 rows and returns null.
 export async function submit(client, applicationId) {
   const { rows } = await client.query(
     `UPDATE applications
@@ -239,6 +287,7 @@ export async function submit(client, applicationId) {
   return rows[0] || null;
 }
 
+// Only a draft can be deleted. Submitted applications are withdrawn, so their history is kept.
 export async function deleteDraft(studentId, applicationId) {
   const { rowCount } = await query(
     `DELETE FROM applications WHERE id = $1 AND student_id = $2 AND status = 'draft'`,
@@ -247,6 +296,13 @@ export async function deleteDraft(studentId, applicationId) {
   return rowCount;
 }
 
+
+
+// ============================================================================
+// APPLICATION LIST AND HISTORY
+// COPY ME: a list with pages: LIMIT/OFFSET give one page, total_count gives the number of all rows.
+// ============================================================================
+// Pushes limit and offset last, so their numbers are params.length - 1 and params.length.
 export async function listOwn(studentId, { status, page, limit }) {
   const where = ['a.student_id = $1'];
   const params = [studentId];
@@ -278,6 +334,7 @@ export async function listOwn(studentId, { status, page, limit }) {
   return rows;
 }
 
+// The timeline on the application page: every status change, oldest first.
 export async function eventsFor(applicationId) {
   const { rows } = await query(
     `SELECT e.from_status, e.to_status, e.note, e.created_at, e.actor_role
@@ -289,6 +346,10 @@ export async function eventsFor(applicationId) {
   return rows;
 }
 
+
+
+// COPY ME: a history (timeline) row for any status change.
+// Adds one line to that timeline. "from ?? null" turns undefined into NULL.
 export async function insertEvent(client, { applicationId, from, to, actorId, actorRole, note }) {
   const run = client ? client.query.bind(client) : query;
   await run(

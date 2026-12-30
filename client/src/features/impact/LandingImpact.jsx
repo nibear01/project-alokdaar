@@ -23,6 +23,12 @@ import {
 } from '../../common/lib/format.js';
 import DistrictMap, { DISTRICT_SHAPES, MapAttribution } from './DistrictMap.jsx';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// "Cox's Bazar" and "coxs bazar" become the same key, so names still match.
 const normKey = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function programDistrictKeys(p) {
@@ -37,6 +43,11 @@ function programDistrictKeys(p) {
   return keys;
 }
 
+
+
+// ============================================================================
+// MAP BLOCK ON THE LANDING PAGE
+// ============================================================================
 export default function LandingImpact() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -95,6 +106,11 @@ export default function LandingImpact() {
     return t('impact:landing.noOpenInDistrict');
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <section id="impact" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16 md:px-8">
       <Card className="grid gap-8 p-6 md:grid-cols-[1.05fr_1fr] md:p-10">
@@ -231,6 +247,11 @@ export default function LandingImpact() {
   );
 }
 
+
+
+// ============================================================================
+// SMALL PROGRAMME CARD
+// ============================================================================
 function ProgrammeMiniCard({ program: p, district, nationwide = false }) {
   const { t } = useTranslation();
   const applyTo = `/student/scholarships?district=${encodeURIComponent(district)}`;

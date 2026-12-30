@@ -12,8 +12,14 @@ import {
 } from './schemas.js';
 import * as authService from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// LIMITS AGAINST GUESSING PASSWORDS AND CODES
+// ============================================================================
 // Tight limits on auth endpoints (per-IP).
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,6 +37,11 @@ const otpLimiter = rateLimit({
   message: { error: 'Too many OTP requests, try again later', code: 'RATE_LIMITED' },
 });
 
+
+
+// ============================================================================
+// ONLY OUR OWN WEBSITE MAY USE THE LOGIN COOKIE
+// ============================================================================
 function allowedOrigins() {
   return new Set(
     (process.env.CLIENT_URL || 'http://localhost:5173')
@@ -83,6 +94,12 @@ export function requireAllowedOrigin(req, res, next) {
   return next();
 }
 
+
+
+// ============================================================================
+// SMALL HELPERS
+// ============================================================================
+// Remembers the browser and IP, to show in the list of devices.
 function requestMeta(req) {
   return {
     userAgent: req.headers['user-agent'] || null,
@@ -90,6 +107,8 @@ function requestMeta(req) {
   };
 }
 
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(serviceFn) {
   return async (req, res, next) => {
     try {
@@ -100,6 +119,12 @@ function handle(serviceFn) {
   };
 }
 
+
+
+// ============================================================================
+// REGISTER AND EMAIL CODE
+// COPY ME: a public form endpoint: limiter + handle + validate(schema, req.body) + service call.
+// ============================================================================
 /**
  * POST /api/auth/register
  * Body: { name, email, password, role: student|provider|donor, phone?, locale? }
@@ -143,6 +168,11 @@ router.post(
   }),
 );
 
+
+
+// ============================================================================
+// FORGOT AND RESET PASSWORD
+// ============================================================================
 /** POST /api/auth/forgot-password — { email } → emails a 6-digit reset code */
 router.post(
   '/forgot-password',
@@ -164,6 +194,11 @@ router.post(
   }),
 );
 
+
+
+// ============================================================================
+// LOGIN, CURRENT USER AND REFRESH
+// ============================================================================
 /**
  * POST /api/auth/login
  * Body: { email, password }
@@ -211,6 +246,11 @@ router.post(
   }),
 );
 
+
+
+// ============================================================================
+// LOGOUT AND DEVICES
+// ============================================================================
 /** POST /api/auth/logout — revokes current session, clears cookie */
 router.post(
   '/logout',

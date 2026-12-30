@@ -1,6 +1,12 @@
 -- 005_scoring_config.sql — per-program scoring parameters (FR-RS-02)
 -- Providers tune normalization per program; defaults applied in code when keys absent.
 
+
+
+-- ============================================================================
+-- ONE NEW COLUMN FOR SCORING SETTINGS
+-- COPY ME: add a column to an existing table.
+-- ============================================================================
 ALTER TABLE programs
   ADD COLUMN IF NOT EXISTS scoring_config JSONB NOT NULL DEFAULT '{}'::jsonb;
 

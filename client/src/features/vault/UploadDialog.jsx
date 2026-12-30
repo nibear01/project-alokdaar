@@ -17,6 +17,11 @@ import ProgressButton from '../../common/components/ProgressButton.jsx';
 import { Button, Field, Select, cx } from '../../common/components/ui.jsx';
 import { KINDS, checkFile, formatBytes, uploadDocument, waitForOcr } from './vaultUi.jsx';
 
+
+
+// ============================================================================
+// PROGRESS WHILE UPLOADING
+// ============================================================================
 const STAGES = ['signing', 'uploading', 'registering', 'reading'];
 
 /** Step-based progress bar: each stage fills its share; the current one pulses. */
@@ -38,6 +43,12 @@ function UploadProgress({ stage, className }) {
   );
 }
 
+
+
+// ============================================================================
+// UPLOAD POP-UP
+// COPY ME: a file upload with drag and drop, checks and progress.
+// ============================================================================
 export default function UploadDialog({ open, onClose, initialKind, forceReplace = false, onDone }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState(initialKind || KINDS[0]);
@@ -60,6 +71,11 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
   const stageIdx = Math.max(0, STAGES.indexOf(stage));
   const uploadProgress = busy ? (stageIdx + 0.5) / STAGES.length : null;
 
+
+
+  // ==========================================================================
+  // CHOOSE AND SEND THE FILE
+  // ==========================================================================
   const pick = (f) => {
     setFile(f || null);
     setNeedsReplace(false);
@@ -85,6 +101,11 @@ export default function UploadDialog({ open, onClose, initialKind, forceReplace 
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog
       open={open}

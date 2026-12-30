@@ -28,15 +28,27 @@ import { appCode, displayName, formatDate, formatNumber, formatTaka, formatTime 
 import { DISTRICTS, EDUCATION_LEVELS, districtLabel } from '../../common/lib/districts.js';
 import { failReason } from './shared.jsx';
 import { formatGrade, gradeName, scaleForLevel } from '../../common/lib/grades.js';
+import { formatTerm } from '../../common/lib/terms.js';
 
+
+
+// ============================================================================
+// SETTINGS AND HELPERS
+// ============================================================================
 const MIN_WORDS = 50;
 const MAX_WORDS = 500;
 const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
+// React runs effects twice in development. Sharing one promise stops two drafts from being made.
 const draftInit = new Map(); // programId → in-flight wizard init promise
 const PROFILE_KEYS = ['district', 'upazila', 'education_level', 'institution'];
 const numVal = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 const numChanged = (next, prev) => numVal(next) !== numVal(prev);
 
+
+
+// ============================================================================
+// STEP 1: CONFIRM THE DETAILS
+// ============================================================================
 /* ── Step 1 · Confirm details ─────────────────────────────────────────── */
 function StepDetails({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
@@ -44,7 +56,9 @@ function StepDetails({ profile, onSaved }) {
   const h = profile.household || {};
   const locked = Object.fromEntries(PROFILE_KEYS.map((k) => [k, Boolean(String(profile[k] ?? '').trim())]));
   const hasLocked = Object.values(locked).some(Boolean);
-  const [form, setForm] = useState({
+  // A result sent for renewal is locked server-side, so it is shown read-only here.
+  const academicLocked = Boolean(a.locked);
+  const [initial] = useState(() => ({
     institution: profile.institution || a.institution || '',
     education_level: profile.education_level || '',
     district: profile.district || '',
@@ -55,7 +69,8 @@ function StepDetails({ profile, onSaved }) {
     family_size: h.family_size ?? '',
     earners: h.earners ?? '',
     monthly_income: h.monthly_income ?? '',
-  });
+  }));
+  const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
@@ -93,11 +108,13 @@ function StepDetails({ profile, onSaved }) {
         await api('/me/profile', { method: 'PUT', body: profilePatch });
       }
       const instVal = String(form.institution ?? '').trim() || null;
-      const academicChanged =
-        numChanged(form.cgpa, a.cgpa) ||
-        numChanged(form.attendance_pct, a.attendance_pct) ||
-        form.term !== (a.term || '') ||
-        instVal !== (a.institution || null);
+      // Compare with what the form started with: the institution is prefilled from the profile,
+      // which may be spelled differently from the term result, and that alone is not an edit.
+      const academicChanged = !academicLocked && (
+        numChanged(form.cgpa, initial.cgpa) ||
+        numChanged(form.attendance_pct, initial.attendance_pct) ||
+        form.term !== initial.term ||
+        instVal !== (String(initial.institution).trim() || null));
       if (academicChanged) {
         await api('/me/academic', { method: 'POST', body: {
           term: form.term, cgpa: Number(form.cgpa),
@@ -123,6 +140,11 @@ function StepDetails({ profile, onSaved }) {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s1.title')}</h1>
@@ -134,9 +156,7 @@ function StepDetails({ profile, onSaved }) {
           action={failure.code === 'NEEDS_APPROVAL' ? (
             <Button size="sm" variant="outline" to="/student/profile">{t('discovery:wizard.s1.requestChange')}</Button>
           ) : undefined}
-        >
-          {failure.code}
-        </Banner>
+        />
       )}
       {hasLocked && (
         <Banner
@@ -150,6 +170,12 @@ function StepDetails({ profile, onSaved }) {
 
       <Card className="mt-6 p-6">
         <h2 className="text-lg font-semibold">{t('discovery:wizard.s1.academic')}</h2>
+        {academicLocked && (
+          <Banner tone="info" icon="lock" className="mt-3"
+            action={<Button size="sm" variant="outline" to="/student/records">{t('discovery:wizard.s1.openRecords')}</Button>}>
+            {t('discovery:wizard.s1.academicLocked', { term: formatTerm(a.term) })}
+          </Banner>
+        )}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label={t('discovery:records.institution')} htmlFor="w-inst">
             <Input id="w-inst" value={form.institution} onChange={set('institution')} disabled={locked.institution} />
@@ -162,10 +188,10 @@ function StepDetails({ profile, onSaved }) {
           </Field>
           <Field label={t('discovery:records.gradeLabel', { name: gradeName(scaleForLevel(form.education_level)), scale: scaleForLevel(form.education_level) })}
             htmlFor="w-cgpa" error={errors.cgpa} hint={t('discovery:wizard.gradeHint')}>
-            <Input id="w-cgpa" type="number" step="0.01" min="0" max={scaleForLevel(form.education_level)} value={form.cgpa} onChange={set('cgpa')} />
+            <Input id="w-cgpa" type="number" step="0.01" min="0" max={scaleForLevel(form.education_level)} value={form.cgpa} onChange={set('cgpa')} disabled={academicLocked} />
           </Field>
-          <Field label={t('discovery:records.term')} htmlFor="w-term" error={errors.term}><Input id="w-term" value={form.term} onChange={set('term')} placeholder="2026-spring" /></Field>
-          <Field label={t('discovery:records.attendance')} htmlFor="w-att"><Input id="w-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
+          <Field label={t('discovery:records.term')} htmlFor="w-term" error={errors.term}><Input id="w-term" value={form.term} onChange={set('term')} placeholder="2026-spring" disabled={academicLocked} /></Field>
+          <Field label={t('discovery:records.attendance')} htmlFor="w-att"><Input id="w-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} disabled={academicLocked} /></Field>
         </div>
       </Card>
 
@@ -198,6 +224,12 @@ function StepDetails({ profile, onSaved }) {
   );
 }
 
+
+
+// ============================================================================
+// STEP 2: DOCUMENTS
+// COPY ME: a checklist with "done" and "missing" rows.
+// ============================================================================
 /* ── Step 2 · Attach documents (pulled from the vault — RULES §2) ─────── */
 function StepDocuments({ eligibility, onRefresh, onBack, onNext }) {
   const { t } = useTranslation();
@@ -242,9 +274,17 @@ function StepDocuments({ eligibility, onRefresh, onBack, onNext }) {
   );
 }
 
+
+
+// ============================================================================
+// STEP 3: STATEMENT WITH AUTOSAVE
+// ============================================================================
 /* ── Step 3 · Personal statement (counter + durable autosave + tips) ──── */
 const draftStorageKey = (userId, appId) => `alokdaar:stmt:${userId || 'anon'}:${appId}`;
 
+
+
+// COPY ME: autosave: wait a moment after the last key, then save. A copy also stays in this browser.
 function StepStatement({ userId, app, onSaved, onStatusChange, onBack, onNext, flushRef }) {
   const { t } = useTranslation();
   const storageKey = draftStorageKey(userId, app.id);
@@ -368,6 +408,11 @@ function StepStatement({ userId, app, onSaved, onStatusChange, onBack, onNext, f
           ? t('discovery:wizard.s3.saved', { time: formatTime(state.savedAt) })
           : '';
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
       <div>
@@ -402,6 +447,11 @@ function StepStatement({ userId, app, onSaved, onStatusChange, onBack, onNext, f
   );
 }
 
+
+
+// ============================================================================
+// STEP 4: CHECK AND SUBMIT
+// ============================================================================
 /* ── Step 4 · Review & submit ─────────────────────────────────────────── */
 function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubmitted }) {
   const { t, i18n } = useTranslation();
@@ -437,6 +487,11 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
     </Card>
   );
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <h1 className="text-3xl font-semibold md:text-4xl">{t('discovery:wizard.s4.title')}</h1>
@@ -504,6 +559,11 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
   );
 }
 
+
+
+// ============================================================================
+// SUCCESS PAGE
+// ============================================================================
 /* ── Success (R1-8) ───────────────────────────────────────────────────── */
 function Success({ program, app }) {
   const { t } = useTranslation();
@@ -535,6 +595,12 @@ function Success({ program, app }) {
   );
 }
 
+
+
+// ============================================================================
+// THE FRAME AROUND THE STEPS
+// COPY ME: a new step: write a StepX component, add it to `steps`, and show it for its number below.
+// ============================================================================
 /* ── Wizard frame ─────────────────────────────────────────────────────── */
 export default function ApplyWizard() {
   const { programId } = useParams();
@@ -633,6 +699,11 @@ export default function ApplyWizard() {
             ? t('discovery:wizard.savesOnContinue')
             : '';
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="min-h-screen bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">

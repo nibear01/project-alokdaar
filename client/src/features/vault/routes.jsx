@@ -9,11 +9,21 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const MyVault = lazy(() => import('./MyVault.jsx'));
 const DocumentDetail = lazy(() => import('./DocumentDetail.jsx'));
 const VerificationQueue = lazy(() => import('./admin/VerificationQueue.jsx'));
 const DocumentReview = lazy(() => import('./admin/DocumentReview.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// ============================================================================
 registerLocales('vault', en, bn);
 
 export default {

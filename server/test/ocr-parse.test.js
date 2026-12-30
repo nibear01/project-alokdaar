@@ -3,6 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findDistrict, parseDate, parseFields, parseIdentity } from '../src/services/ocr.js';
 
+
+
+// ============================================================================
+// TESTS FOR READING FIELDS FROM DOCUMENT TEXT
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('ocr: a second label on the same line does not leak into the name', () => {
   const f = parseFields('transcript', 'Name: Nafiul Islam Nafis PROGRAM: BACHELOR OF SCIENCE\nCGPA: 3.80\nUniversity: BRAC University');
   assert.equal(f.full_name, 'Nafiul Islam Nafis');

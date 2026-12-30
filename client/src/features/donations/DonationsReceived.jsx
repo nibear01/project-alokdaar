@@ -18,8 +18,17 @@ import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import { formatDate, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// DONATIONS RECEIVED BY A PROVIDER
+// ============================================================================
+// The end date gets 23:59:59, so donations made on that last day are included.
 const toIso = (d, end) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`).toISOString() : undefined);
 
+
+
+// COPY ME: a report page: date filters, total cards, a table and a CSV button.
 export default function DonationsReceived() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -36,11 +45,19 @@ export default function DonationsReceived() {
   const items = data?.items || [];
   const recurringPct = s ? pct(s.recurring_amount, s.total_raised) : 0;
 
+
+
+  // COPY ME: the CSV button.
   const exportCsv = () => csv.run(
     () => downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv'),
     (err) => toast(err.message, 'bad'),
   );
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('donations:received.title')} subtitle={t(user.role === 'admin' ? 'donations:received.subtitleAdmin' : 'donations:received.subtitle')}

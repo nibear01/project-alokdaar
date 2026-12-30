@@ -11,9 +11,19 @@ import { sweepStuckProcessing } from '../modules/documents/service.js';
  * Disable with JOBS_ENABLED=false (tests, one-off scripts).
  */
 
+
+
+// ============================================================================
+// HOW OFTEN THE JOBS RUN
+// ============================================================================
 const INTERVAL_MS = 15 * 60 * 1000;
 const STARTUP_DELAY_MS = 10 * 1000;
 
+
+
+// ============================================================================
+// THE JOBS
+// ============================================================================
 /** Auto-close open programs whose deadline passed or seats ran out (RULES §2, M4.1). */
 export async function autoClosePrograms() {
   const { rows } = await query(
@@ -44,6 +54,10 @@ export async function autoClosePrograms() {
   return rows.length;
 }
 
+
+
+// COPY ME: a new reminder: copy this function, change the SELECT and the notify() text, keep dedupHours
+//          (it stops the same reminder from being sent twice), then add its name to JOBS below.
 /** Remind providers 48h before an open programme's deadline (FR-M2-03). */
 export async function programDeadlineReminders() {
   const { rows } = await query(
@@ -123,8 +137,19 @@ async function sweepStuckDocuments() {
   return recovered;
 }
 
+
+
+// ============================================================================
+// LIST OF ALL JOBS
+// ============================================================================
+// A new job only runs after its function name is added to this list.
 const JOBS = [autoClosePrograms, programDeadlineReminders, rejectedDocumentReminders, monthlyDonationReminders, reconcileShurjopayDonations, sweepStuckDocuments];
 
+
+
+// ============================================================================
+// ONLY ONE SERVER COPY RUNS THE JOBS
+// ============================================================================
 /**
  * Only one server copy runs the jobs per round. Every copy has its own timer, so with
  * 2+ copies on Render they'd all run the same jobs. The first copy to tick claims a
@@ -149,6 +174,12 @@ export async function claimSchedulerLease(name = LEASE_NAME) {
   return rows.length === 1;
 }
 
+
+
+// ============================================================================
+// RUN THE JOBS AND START THE TIMER
+// ============================================================================
+// One failing job must not stop the others.
 async function tick() {
   try {
     if (!(await claimSchedulerLease())) return; // another copy ran this round
@@ -172,6 +203,7 @@ async function tick() {
   }
 }
 
+// Called once from index.js when the server has started.
 export function startJobs() {
   if (process.env.JOBS_ENABLED === 'false') {
     console.log('[jobs] disabled (JOBS_ENABLED=false)');

@@ -4,6 +4,12 @@
 -- they only change after an admin approves. A field that is still empty can be
 -- filled directly (first-time setup), which is handled in the API, not here.
 
+
+
+-- ============================================================================
+-- CHANGE REQUESTS
+-- COPY ME: a request + approval table: status, reviewer_id, review_note, decided_at.
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS profile_change_requests (
   id           BIGSERIAL PRIMARY KEY,
   student_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -18,6 +24,11 @@ CREATE TABLE IF NOT EXISTS profile_change_requests (
   decided_at   TIMESTAMPTZ
 );
 
+
+
+-- ============================================================================
+-- ONLY ONE OPEN REQUEST PER STUDENT
+-- ============================================================================
 -- At most one open request per student.
 CREATE UNIQUE INDEX IF NOT EXISTS profile_change_requests_one_pending
   ON profile_change_requests (student_id) WHERE status = 'pending';

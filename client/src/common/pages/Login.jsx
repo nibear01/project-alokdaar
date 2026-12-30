@@ -16,6 +16,11 @@ import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../c
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 
+
+
+// ============================================================================
+// DEMO ACCOUNTS FOR THE LOGIN PAGE
+// ============================================================================
 const DEMO = [
   { role: 'student', email: 'student@alokdaar.local' },
   { role: 'provider', email: 'provider@alokdaar.local' },
@@ -23,6 +28,12 @@ const DEMO = [
 ];
 const DEMO_PASSWORD = 'Alokdaar123!dev';
 
+
+
+// ============================================================================
+// LOGIN FORM
+// COPY ME: a simple form page: state for each field, onSubmit with e.preventDefault(), try / catch / finally.
+// ============================================================================
 export default function Login() {
   const { t } = useTranslation();
   const { login } = useAuth();
@@ -61,9 +72,15 @@ export default function Login() {
   };
 
   // A wrong email/password turns the card red like the code page; other errors stay a banner.
+  // True only for a wrong email or password. Then the whole card turns red.
   const wrong = error?.code === 'INVALID_CREDENTIALS';
   const edit = (setter) => (e) => { setter(e.target.value); if (wrong) setError(null); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <AuthLayout>
       <AuthHeader title={wrong ? t('login.failed') : t('login.title')} subtitle={t('login.subtitle')} invalid={wrong} />

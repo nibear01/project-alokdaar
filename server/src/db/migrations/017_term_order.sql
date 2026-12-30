@@ -5,6 +5,11 @@
 -- year, then season (spring/Jan < summer < fall/autumn < winter). Mirrors
 -- client/src/common/lib/terms.js (client-side sorting).
 
+
+
+-- ============================================================================
+-- FUNCTION: TURN A TERM NAME INTO A NUMBER THAT CAN BE SORTED
+-- ============================================================================
 CREATE OR REPLACE FUNCTION academic_term_key(t TEXT) RETURNS INTEGER
 LANGUAGE sql IMMUTABLE AS $$
   SELECT COALESCE(substring(t FROM '(\d{4})')::int, 0) * 10 +
@@ -17,6 +22,11 @@ LANGUAGE sql IMMUTABLE AS $$
          END
 $$;
 
+
+
+-- ============================================================================
+-- VIEW THAT USES THE NEW ORDER
+-- ============================================================================
 CREATE OR REPLACE VIEW latest_academic AS
 SELECT DISTINCT ON (student_id)
   student_id, term, cgpa, attendance_pct, institution, grade_scale

@@ -7,13 +7,26 @@ import crypto from 'crypto';
  * (or to prev_hash) breaks verification from that entry onward.
  */
 
+
+
+// ============================================================================
+// WHICH FIELDS ARE HASHED (DO NOT CHANGE THE ORDER)
+// ============================================================================
+// The "previous hash" of the very first entry, because nothing comes before it.
 export const GENESIS = 'GENESIS';
 
+// Which fields are part of the hash, and in which order. Do NOT change this list or the order:
+// all old entries would then give a different hash and look broken.
 const FIELDS = [
   'entry_type', 'disbursement_id', 'installment_id', 'application_id',
   'program_id', 'amount', 'method', 'ref', 'paid_at', 'reason',
 ];
 
+
+
+// ============================================================================
+// MAKE ONE HASH
+// ============================================================================
 /**
  * Canonical field serialisation over a fixed field order; numbers normalised.
  * Payloads without '|' keep the legacy pipe-joined format (preserving all
@@ -22,6 +35,7 @@ const FIELDS = [
  */
 export function canonical(payload) {
   const values = FIELDS.map((f) => {
+    // 500, 500.0 and "500.00" must give the same hash, so an amount is always written with 2 decimals.
     const v = payload[f];
     if (v === undefined || v === null) return '';
     if (f === 'amount') return Number(v).toFixed(2);
@@ -33,17 +47,28 @@ export function canonical(payload) {
   return values.join('|');
 }
 
+// hash = SHA-256 of (previous hash + this entry). Because the previous hash is inside,
+// changing one old entry changes every hash after it. This is the "chain".
+// SHA-256 works one way only: easy to calculate, practically impossible to go back.
 export function entryHash(prevHash, payload) {
   return crypto.createHash('sha256').update(`${prevHash}||${canonical(payload)}`).digest('hex');
 }
 
+
+
+// ============================================================================
+// CHECK THE WHOLE CHAIN
+// ============================================================================
 /**
  * Walk entries (ordered by id ASC) recomputing the chain.
  * @returns {{ ok: boolean, entries: number, broken_at?: number, reason?: string }}
  */
+// Calculates every hash again from the start and stops at the first one that does not match.
+// broken_at is the id of that entry. Used by verify() in disbursements/service.js.
 export function verifyChain(entries) {
   let prev = GENESIS;
   for (const e of entries) {
+    // Someone removed an entry, or changed the order.
     if (e.prev_hash !== prev) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'prev_hash mismatch' };
     }
@@ -59,6 +84,7 @@ export function verifyChain(entries) {
     ) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'disbursement_id column mismatch' };
     }
+    // Someone changed the content of this entry.
     if (entryHash(e.prev_hash, e.payload) !== e.hash) {
       return { ok: false, entries: entries.length, broken_at: Number(e.id), reason: 'payload hash mismatch' };
     }
@@ -67,6 +93,12 @@ export function verifyChain(entries) {
   return { ok: true, entries: entries.length };
 }
 
+
+
+// ============================================================================
+// COMPARE THE LEDGER WITH THE PAYMENT TABLE
+// ============================================================================
+// Bring both sides to the same form before comparing: money with 2 decimals, dates as milliseconds.
 const money = (v) => Number(v).toFixed(2);
 const instant = (v) => (v ? new Date(v).getTime() : null);
 
@@ -82,6 +114,7 @@ const instant = (v) => (v ? new Date(v).getTime() : null);
  * @returns {Array<{disbursement_id:number, problem:string, fields?:string[], ledger_entry?:number}>}
  */
 export function crossCheck(entries, disbursements) {
+  // A later entry overwrites the earlier one, so only the latest entry of each payment is left.
   const latest = new Map();
   for (const e of entries) {
     const colId = e.disbursement_id !== undefined ? Number(e.disbursement_id) : Number(e.payload?.disbursement_id);
@@ -92,6 +125,7 @@ export function crossCheck(entries, disbursements) {
   for (const d of disbursements) {
     const id = Number(d.id);
     const e = latest.get(id);
+    // A payment without any ledger entry was put directly into the database.
     if (!e) {
       issues.push({ disbursement_id: id, problem: 'missing_from_ledger' });
       continue;

@@ -9,9 +9,21 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const RiskCases = lazy(() => import('./RiskCases.jsx'));
 const CaseDetail = lazy(() => import('./CaseDetail.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// COPY ME: the shortest routes file. Copy it for a new feature, change the names, and add the feature to
+//          FEATURES in client/src/app/router.jsx.
+// ============================================================================
 registerLocales('dropout', en, bn);
 
 const screens = [

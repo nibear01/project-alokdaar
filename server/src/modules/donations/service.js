@@ -7,6 +7,12 @@ import * as gateway from '../../services/sslcommerz.js';
 import * as shurjopay from '../../services/shurjopay.js';
 import * as repo from './repository.js';
 
+
+
+// ============================================================================
+// HELPER: ERROR WITH A CODE
+// ============================================================================
+// Builds an error with an HTTP status and a code. The client uses the code to pick the message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -15,6 +21,11 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+// ============================================================================
+// PAYMENT GATEWAYS
+// ============================================================================
 /**
  * Which payment gateway takes new orders. PAYMENT_PROVIDER picks one explicitly
  * (sslcommerz | shurjopay); unset → whichever has credentials, SSLCommerz first.
@@ -29,6 +40,10 @@ export function activeProvider() {
   return null;
 }
 
+
+
+// COPY ME: a new gateway: write services/<name>.js with isConfigured() and createSession(), then add it here.
+// Both gateways have the same function names, so the code can use GATEWAYS[provider] without if/else.
 const GATEWAYS = { sslcommerz: gateway, shurjopay };
 
 export function anyGatewayConfigured() {
@@ -44,6 +59,13 @@ export function listGateways() {
   };
 }
 
+
+
+// ============================================================================
+// CAMPAIGN PAGES
+// ============================================================================
+// Numbers for the progress bar. Math.min(100, ...) stops the bar at 100% if more was given.
+// 864e5 = milliseconds in one day. Math.max(0, ...) avoids negative days after the deadline.
 function progress(p) {
   const goal = Number(p.total_fund) || 0;
   const raised = Number(p.fund_raised) || 0;
@@ -78,6 +100,11 @@ export async function campaignDetail(programId) {
   };
 }
 
+
+
+// ============================================================================
+// LINKS AND MONTHLY DATES
+// ============================================================================
 /**
  * Checkout (FR-DN-03): create a pending donation + SSLCommerz session.
  * Fund is NOT touched here — only the validated IPN confirms (RULES §2 Money).
@@ -101,6 +128,7 @@ export function addOneMonthClamped(dateLike) {
   const y = src.getUTCFullYear();
   const m = src.getUTCMonth();
   const d = src.getUTCDate();
+  // Day 0 of a month = the last day of the month before it. So 31 January + 1 month gives 28 February.
   const lastDayOfNext = new Date(Date.UTC(y, m + 2, 0)).getUTCDate();
   return new Date(Date.UTC(
     y, m + 1, Math.min(d, lastDayOfNext),
@@ -116,12 +144,14 @@ export function addOneMonthClamped(dateLike) {
 async function loadSeriesFor(user, rootId, token) {
   const root = await repo.seriesRoot(rootId);
   if (!root) throw err('Monthly donation not found', 'NOT_FOUND', 404);
+  // A signed-in donor has to be the owner. A guest has to have the secret tran_id from the email link.
   const isOwner = Boolean(user && root.donor_id && Number(root.donor_id) === user.id);
   const hasGuestToken = Boolean(token && !root.donor_id && token === root.tran_id);
   if (!isOwner && !hasGuestToken) throw err('Not your monthly donation', 'FORBIDDEN', 403);
   return root;
 }
 
+// Turns the database row into what the "pay this month" page needs, without private fields.
 export function seriesView(root) {
   const due = addOneMonthClamped(root.last_paid_at);
   return {
@@ -144,6 +174,14 @@ export async function renewalInfo(user, rootId, token) {
   return { series: seriesView(await loadSeriesFor(user, rootId, token)) };
 }
 
+
+
+// ============================================================================
+// START A DONATION
+// ============================================================================
+// Step 1 of a donation. It only creates a "pending" order and gives back the gateway's payment page.
+// The full way is: createOrder, donor pays at the gateway, gateway tells us (handleIpn or
+// settleShurjopay), we ask the gateway if it is true, then confirmDonation adds the money.
 export async function createOrder(user, data) {
   if (data.renewal_of) {
     // This month's payment of a monthly gift: same programme, amount and donor as the first one.
@@ -151,6 +189,7 @@ export async function createOrder(user, data) {
     if (root.recurring_state !== 'active') {
       throw err('This monthly donation is paused or cancelled', 'RECURRING_NOT_ACTIVE', 409);
     }
+    // The amount is taken from the first donation, not from the browser, so it cannot be changed.
     data = {
       ...data,
       program_id: root.program_id,
@@ -163,6 +202,7 @@ export async function createOrder(user, data) {
       donor_phone: root.donor_phone ?? undefined,
     };
   }
+  // Guests must give a name and email, because we have no account to send the receipt to.
   if (!user && !(data.donor_name && data.donor_email)) {
     throw err('Guest donations need donor_name and donor_email', 'GUEST_DETAILS_REQUIRED', 400);
   }
@@ -191,11 +231,13 @@ export async function createOrder(user, data) {
     throw err('No payment gateway is configured right now. Please try again later.', 'GATEWAY_UNAVAILABLE', 503);
   }
 
+  // Only look up the account if something is missing from the form.
   let account = null;
   if (user && (!data.donor_email || !data.donor_name || !data.donor_phone)) {
     account = await repo.findUserContact(user.id);
   }
 
+  // Our own order number: time + 8 random characters, so it is unique and cannot be guessed.
   const tranId = `ALOK-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   const donation = await repo.insert({
     donor_id: user?.id ?? null,
@@ -211,6 +253,7 @@ export async function createOrder(user, data) {
     renewal_of: data.renewal_of ?? null,
   });
 
+  // No gateway set up on this computer: the client then shows a "simulate payment" button (dev only).
   if (!provider) {
     return {
       donation_id: donation.id,
@@ -223,6 +266,7 @@ export async function createOrder(user, data) {
 
   let session;
   try {
+    // The donor pays donation + tip together.
     session = await GATEWAYS[provider].createSession({
       tranId,
       total: Number(data.amount) + Number(data.tip_amount),
@@ -247,11 +291,20 @@ export async function createOrder(user, data) {
   return { donation_id: donation.id, tran_id: tranId, dev: false, provider, gateway_url: session.gatewayUrl };
 }
 
+
+
+// ============================================================================
+// PAYMENT RESULT FROM THE GATEWAY
+// COPY ME: "run once after payment" logic. Anything new after a donation (badge, message) goes here.
+// ============================================================================
+// Step 3: the payment is proven, so save it. Called by handleIpn, settleShurjopay and devConfirm.
+// The donation, fund and receipt are saved in one transaction (see repo.confirm).
 async function confirmDonation(donation, { valId, payload }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const confirmed = await repo.confirm(client, donation, { valId, payload });
+    // null = another request confirmed it first. Nothing to do, and the fund is not increased twice.
     if (!confirmed) {
       await client.query('ROLLBACK');
       return { already: true }; // idempotent retry
@@ -265,6 +318,7 @@ async function confirmDonation(donation, { valId, payload }) {
       });
     }
     await client.query('COMMIT');
+    // From here on the money is saved. If the email or a notification fails, the donation still stays confirmed.
     if (!donation.donor_id && donation.donor_email) {
       // Guests have no account inbox: email them the receipt link (the status page lets them download the PDF).
       const link = `${siteUrl()}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`;
@@ -302,6 +356,9 @@ async function confirmDonation(donation, { valId, payload }) {
  * idempotent on tran_id/val_id; always answers 200 so the gateway stops retrying
  * only once we've durably recorded the outcome.
  */
+// Step 2 for SSLCommerz. IPN = Instant Payment Notification: the gateway's server calls us.
+// Anyone could send a fake request to this address, so the body is only a hint. The real answer
+// comes from asking the gateway (validateIpn / queryByTranId).
 export async function handleIpn(body) {
   const donation = await repo.findByTranId(body.tran_id);
   if (!donation) return { ok: false, reason: 'unknown tran_id' };
@@ -313,6 +370,7 @@ export async function handleIpn(body) {
     // Ask the gateway what actually happened to this transaction before marking anything.
     if (!gateway.isConfigured()) return { ok: false, reason: 'gateway not configured' };
     const records = await gateway.queryByTranId(donation.tran_id);
+    // It was reported as failed but the gateway says paid: continue as a normal successful payment.
     const paid = records.find((r) => ['VALID', 'VALIDATED'].includes(String(r.status).toUpperCase()));
     if (paid) return handleIpn({ tran_id: donation.tran_id, val_id: paid.val_id, status: 'VALID' });
     const failed = records.some((r) => ['FAILED', 'CANCELLED', 'EXPIRED', 'UNATTEMPTED'].includes(String(r.status).toUpperCase()));
@@ -323,6 +381,7 @@ export async function handleIpn(body) {
   if (!body.val_id) return { ok: false, reason: 'missing val_id' };
   if (!gateway.isConfigured()) return { ok: false, reason: 'gateway not configured' };
 
+  // Ask the gateway about this payment. From here on we use only its answer (v) and not the body.
   const v = await gateway.validateIpn(body.val_id);
   const vStatus = (v.status || '').toUpperCase();
   const expected = Number(donation.amount) + Number(donation.tip_amount);
@@ -331,6 +390,8 @@ export async function handleIpn(body) {
   }
   const paid = Number(v.amount);
   const currency = v.currency_type || v.currency;
+  // The payment must be for THIS order, with the right amount and in BDT. Otherwise somebody could pay
+  // 10 taka and use that proof for a 10,000 taka donation. 0.01 is allowed for rounding.
   if (
     v.tran_id !== donation.tran_id
     || !Number.isFinite(paid)
@@ -358,6 +419,7 @@ export async function settleShurjopay(spOrderId) {
 
   const result = shurjopay.outcome(record);
   if (result === 'paid') {
+    // Same amount and currency check as in handleIpn. On a mismatch it stays pending and is only logged.
     const expected = Number(donation.amount) + Number(donation.tip_amount);
     const paid = Number(record.amount);
     if (!Number.isFinite(paid) || Math.abs(paid - expected) > 0.01 || String(record.currency || '').toUpperCase() !== 'BDT') {
@@ -388,6 +450,7 @@ export async function reconcilePendingShurjopay({ limit = 50 } = {}) {
   let confirmed = 0;
   let failed = 0;
   let errors = 0;
+  // One by one on purpose. try/catch is inside the loop, so one bad order does not stop the others.
   for (const row of pending) {
     try {
       // Before the gateway call, so an order that keeps failing can't block the queue.
@@ -416,6 +479,11 @@ export async function findForShurjopayReturn(spOrderId) {
   return d ? { id: d.id, tran_id: d.tran_id } : null;
 }
 
+
+
+// ============================================================================
+// STATUS PAGE AFTER PAYMENT
+// ============================================================================
 /** Dev-only IPN simulator — blocked in production or when any gateway is configured. */
 export async function devConfirm(id) {
   if (process.env.NODE_ENV === 'production' || anyGatewayConfigured()) {
@@ -427,6 +495,7 @@ export async function devConfirm(id) {
   return confirmDonation(donation, { valId: `DEV-${id}`, payload: { dev: true } });
 }
 
+// Allowed for the donor who owns it, or for a guest who knows its tran_id.
 /** Verifying-screen poll (FR-DN-04). Owner or guest with the tran_id. */
 export async function statusOf(user, id, tranId) {
   const d = await repo.findById(id);
@@ -438,6 +507,7 @@ export async function statusOf(user, id, tranId) {
   if (d.status === 'pending' && d.gateway_payload?.sp_order_id && shurjopay.isConfigured()) {
     try {
       const r = await settleShurjopay(d.gateway_payload.sp_order_id);
+      // The status changed just now, so read it again from the start to send back the new one.
       if (r.status && r.status !== d.status) return statusOf(user, id, tranId);
     } catch (e) {
       console.error('[donations] ShurjoPay verify on poll failed:', e.cause?.code || e.message);
@@ -453,6 +523,12 @@ export async function statusOf(user, id, tranId) {
   };
 }
 
+
+
+// ============================================================================
+// MY DONATIONS AND MONTHLY GIVING
+// ============================================================================
+// Three queries at the same time: this page of donations, the monthly gifts, and the totals.
 export async function listMine(user, filters) {
   const [rows, recurring, summary] = await Promise.all([
     repo.listMine(user.id, filters),
@@ -472,14 +548,23 @@ export async function listMine(user, filters) {
   };
 }
 
+
+
+// COPY ME: pause / resume / cancel buttons for any record.
 /** Pause / resume / cancel a monthly gift (FR-DN-06). */
 export async function setRecurring(user, id, action) {
+  // Turns the word from the URL into the state saved in the database.
   const state = { pause: 'paused', resume: 'active', cancel: 'cancelled' }[action];
   const row = await repo.setRecurringState(user.id, id, state);
   if (!row) throw err('No active recurring donation found', 'NOT_FOUND', 404);
   return { id: row.id, recurring_state: row.recurring_state };
 }
 
+
+
+// ============================================================================
+// DONATION RECEIPT (JSON AND PDF)
+// ============================================================================
 /** Printable receipt JSON — confirmed donations only (FR-DN-05). */
 /**
  * Receipt (FR-DN-05): JSON for the receipt page, or a real PDF (format=pdf).
@@ -488,6 +573,7 @@ export async function setRecurring(user, id, action) {
 export async function receipt(user, id, { format = 'json', tranId } = {}) {
   const d = await repo.findById(id);
   if (!d) throw err('Donation not found', 'NOT_FOUND', 404);
+  // Who may see it: the donor, an admin, or a guest with the right tran_id.
   const isOwnerOrAdmin = Boolean(user && (user.role === 'admin' || (d.donor_id && Number(d.donor_id) === user.id)));
   const hasValidTran = Boolean(tranId && tranId === d.tran_id);
   if (!isOwnerOrAdmin && !hasValidTran) throw err('Not your donation', 'FORBIDDEN', 403);
@@ -521,8 +607,13 @@ const dhakaDate = (v) => (v ? new Date(v).toLocaleString('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka',
 }).replace(/\u202f/g, ' ') : '-');
 
+
+
+// COPY ME: a one-page PDF made with pdfkit.
+// Draws the receipt with pdfkit. y is the current height on the page and grows as we write down.
 export async function receiptPdf(r) {
   const { default: PDFDocument } = await import('pdfkit');
+  // pdfkit sends the file in small pieces. We collect them and join them when it is finished.
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: `Alokdaar receipt ${r.receipt_no}`, Author: 'Alokdaar' } });
     const chunks = [];
@@ -567,6 +658,7 @@ export async function receiptPdf(r) {
       ['Payment gateway', r.gateway === 'shurjopay' ? 'ShurjoPay' : r.gateway === 'sslcommerz' ? 'SSLCommerz' : 'Test payment'],
       ['Transaction ref', latin(r.transaction_ref)],
     ];
+    // Measures each row first, because a long value may take two lines and need a taller box.
     const rowHeights = rows.map(([k, v]) => {
       const strong = k === 'Total paid';
       doc.font('Helvetica').fontSize(10);
@@ -610,11 +702,17 @@ export async function receiptPdf(r) {
   });
 }
 
+
+
+// ============================================================================
+// REMINDER JOB (CALLED FROM JOBS/SCHEDULER.JS)
+// ============================================================================
 /**
  * Monthly reminders (FR-DN-06). The sandboxes have no card-on-file subscription,
  * so when a monthly gift falls due the donor gets a "pay this month" link
  * (in-app + email for account holders, email for guests). One reminder per month.
  */
+// Started by the scheduled job, not by a user. It charges nobody, it only sends a link to pay.
 export async function sendRecurringReminders() {
   const due = await repo.dueRecurringSeries();
   let sent = 0;
@@ -646,6 +744,7 @@ export async function sendRecurringReminders() {
       }
       await repo.markReminded(s.id);
       sent += 1;
+    // One failed reminder is logged and the loop goes on. It is not marked as sent, so it is tried again.
     } catch (e) {
       console.error(`[donations] reminder for series ${s.id} failed:`, e.message);
     }
@@ -653,17 +752,27 @@ export async function sendRecurringReminders() {
   return { due: due.length, sent };
 }
 
+
+
+// ============================================================================
+// PROVIDER REPORT AND CSV
+// ============================================================================
 /** Escape one CSV cell and neutralize spreadsheet formula triggers (=, +, -, @, \t, \r). */
 export function escapeCsvCell(v) {
   let s = String(v ?? '');
+  // A cell that starts with = would run as a formula in Excel. A ' in front makes it plain text.
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+
+
+// COPY ME: a CSV download: header row, then rows.map(...), with every cell through escapeCsvCell().
 /** Provider "Donations received" + CSV (FR-DN-08). */
 export async function providerReceived(user, filters) {
   // Admins see donations to every programme; providers only their own.
   const rows = await repo.providerDonations(user.role === 'admin' ? null : user.id, filters);
+  // The sums are repeated on every row by the query, so the first row is enough.
   const first = rows[0];
   const summary = {
     total_raised: first ? Number(first.sum_amount) : 0,
@@ -673,6 +782,7 @@ export async function providerReceived(user, filters) {
   };
   const items = rows.map(({ total_count, sum_amount, sum_recurring, count_recurring, ...d }) => d);
   if (filters.format === 'csv') {
+    // \uFEFF at the start tells Excel that the file is UTF-8, otherwise Bangla text is shown broken.
     const csv = `\uFEFF${[
       'date,program,donor,email,type,amount_bdt,reference',
       ...items.map((d) =>
@@ -685,6 +795,7 @@ export async function providerReceived(user, filters) {
   return { summary, items, page: filters.page, limit: filters.limit, total: summary.donations };
 }
 
+// The query already gives exactly what the My impact page needs, so it is only passed on.
 export function donorImpact(user) {
   return repo.donorImpact(user.id);
 }

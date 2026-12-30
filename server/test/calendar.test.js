@@ -6,6 +6,11 @@
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
 process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
 process.env.GOOGLE_REFRESH_TOKEN = 'test-refresh';
@@ -27,6 +32,15 @@ beforeEach(() => {
 });
 after(() => { global.fetch = realFetch; });
 
+
+
+// ============================================================================
+// TESTS FOR GOOGLE CALENDAR EVENTS AND LOGIN
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('isConfigured needs client id, secret and refresh token', () => {
   assert.equal(calendar.isConfigured(), true);
   const saved = process.env.GOOGLE_REFRESH_TOKEN;

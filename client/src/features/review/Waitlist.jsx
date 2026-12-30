@@ -21,6 +21,12 @@ import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatDate, formatNumber } from '../../common/lib/format.js';
 import { useAreaBase } from './shared.jsx';
 
+
+
+// ============================================================================
+// WAITLIST PAGE
+// COPY ME: a list whose order can be changed and saved.
+// ============================================================================
 export default function Waitlist() {
   const { programId } = useParams();
   const { t } = useTranslation();
@@ -36,6 +42,11 @@ export default function Waitlist() {
   const rows = data?.waitlist || [];
   const seatsFree = p ? Number(p.seats_available ?? 0) : 0;
 
+
+
+  // ==========================================================================
+  // CHANGE THE ORDER
+  // ==========================================================================
   // Optimistic update: the list moves at once, and the old order comes back if the server refuses. dir is -1 (up) or +1 (down).
   const move = async (index, dir) => {
     const next = [...rows];
@@ -56,6 +67,11 @@ export default function Waitlist() {
     setReason('');
   };
 
+
+
+  // ==========================================================================
+  // PROMOTE A STUDENT
+  // ==========================================================================
   const promote = async (row, forceReason) => {
     setBusy(true);
     try {
@@ -71,6 +87,11 @@ export default function Waitlist() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('review:waitlist.title')} subtitle={p ? p.title : ' '}

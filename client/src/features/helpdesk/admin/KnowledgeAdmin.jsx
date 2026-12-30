@@ -21,6 +21,11 @@ import { Banner, EmptyState, ErrorState, SkeletonRows, errorText, useToast } fro
 import { Button, Card, Chip, Field, Input, PageHeader, Pill, SearchInput, Select, StatCard, Textarea, cx } from '../../../common/components/ui.jsx';
 import { formatDateTime, formatNumber } from '../../../common/lib/format.js';
 
+
+
+// ============================================================================
+// SETTINGS AND TEMPLATES
+// ============================================================================
 const LANGS = ['en', 'bn'];
 const AUDIENCES = ['student', 'provider', 'donor'];
 const MAX_TAGS = 20;
@@ -41,6 +46,12 @@ const TEMPLATES = {
   },
 };
 
+
+
+// ============================================================================
+// HELPERS FOR THE FORM
+// ============================================================================
+// Turns the form into text, so "did anything change?" is a simple comparison.
 function serializeForm(f) {
   if (!f) return '';
   return JSON.stringify({
@@ -66,6 +77,11 @@ function analyzeBody(body) {
   return { headingCount, hasBodyText: nonHeadingText.length > 0, words };
 }
 
+
+
+// ============================================================================
+// PREVIEW OF THE ARTICLE
+// ============================================================================
 /** Safe inline markdown renderer (no dangerouslySetInnerHTML). */
 function renderInline(line, keyPrefix) {
   const parts = [];
@@ -161,6 +177,11 @@ function SafeMarkdownPreview({ body, t }) {
   return <div className="space-y-2.5">{blocks}</div>;
 }
 
+
+
+// ============================================================================
+// TEST A QUESTION
+// ============================================================================
 function MatchTester({ t, onEditArticle }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -188,6 +209,11 @@ function MatchTester({ t, onEditArticle }) {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="mb-5 overflow-hidden">
       <button
@@ -271,6 +297,11 @@ function MatchTester({ t, onEditArticle }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE: LIST AND FILTERS
+// ============================================================================
 export default function KnowledgeAdmin() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -312,6 +343,11 @@ export default function KnowledgeAdmin() {
     });
   }, [allItems, lang, statusFilter, audienceFilter, search]);
 
+
+
+  // ==========================================================================
+  // OPEN THE EDITOR
+  // ==========================================================================
   const openEditor = (nextForm) => {
     const normalized = {
       ...EMPTY,
@@ -339,9 +375,17 @@ export default function KnowledgeAdmin() {
     });
   };
 
+
+
+  // ==========================================================================
+  // CHANGE THE FORM
+  // ==========================================================================
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const toggleAudience = (a) => setForm((f) => ({ ...f, audience: f.audience.includes(a) ? f.audience.filter((x) => x !== a) : [...f.audience, a] }));
 
+
+
+  // COPY ME: an input that makes tags from words separated by commas.
   const addTags = (raw) => {
     const incoming = String(raw || '')
       .split(',')
@@ -384,6 +428,11 @@ export default function KnowledgeAdmin() {
     });
   };
 
+
+
+  // ==========================================================================
+  // CHECK THE FORM BEFORE SAVING
+  // ==========================================================================
   const bodyMeta = useMemo(() => analyzeBody(form?.body), [form?.body]);
   const titleOk = Boolean(form && form.title.trim().length >= 3);
   const bodyLenOk = Boolean(form && form.body.trim().length >= 20);
@@ -391,6 +440,12 @@ export default function KnowledgeAdmin() {
   const valid = titleOk && bodyLenOk && bodyTextOk;
   const isDirty = Boolean(form && serializeForm(form) !== initialSnap);
 
+
+
+  // ==========================================================================
+  // SAVE, PUBLISH, DELETE
+  // COPY ME: one function for add and edit: POST when there is no id, PUT when there is one.
+  // ==========================================================================
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
@@ -416,6 +471,9 @@ export default function KnowledgeAdmin() {
     }
   };
 
+
+
+  // COPY ME: a show / hide switch in a list.
   const togglePublished = async (article, nextVal) => {
     setTogglingId(article.id);
     const prevItems = allItems;
@@ -459,6 +517,11 @@ export default function KnowledgeAdmin() {
   const hasFilters = Boolean(lang || statusFilter !== 'all' || audienceFilter || search.trim());
   const clearFilters = () => { setLang(''); setStatusFilter('all'); setAudienceFilter(''); setSearch(''); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

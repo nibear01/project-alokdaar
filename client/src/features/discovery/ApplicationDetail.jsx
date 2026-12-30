@@ -22,10 +22,21 @@ import HoldButton from '../../common/components/HoldButton.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { appCode, daysUntil, displayName, formatDate, formatDateTime, formatNumber, formatTaka } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// WORD COUNT
+// ============================================================================
 const MIN_WORDS = 50;
 const MAX_WORDS = 500;
 const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
 
+
+
+// ============================================================================
+// STEPS OF THE APPLICATION
+// COPY ME: a progress timeline: a list of steps with a title, a date and done / not done.
+// ============================================================================
 /** Build the six-step progress list from the event log + current state. */
 function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
   const at = (status) => events.find((e) => e.to_status === status)?.created_at;
@@ -47,6 +58,11 @@ function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
   ];
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function ApplicationDetail() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -101,6 +117,11 @@ export default function ApplicationDetail() {
   const draftWords = countWords(draft);
   const draftTooLong = draftWords > MAX_WORDS;
 
+
+
+  // ==========================================================================
+  // SAVE AND WITHDRAW
+  // ==========================================================================
   const saveStatement = async () => {
     setSaving(true);
     setFailure(null);
@@ -131,6 +152,11 @@ export default function ApplicationDetail() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3">

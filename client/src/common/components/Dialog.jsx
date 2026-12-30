@@ -10,8 +10,16 @@ import { useTranslation } from 'react-i18next';
 import Icon from './Icon.jsx';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// POP-UP WINDOW
+// ============================================================================
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+
+
+// COPY ME: a pop-up form: <Dialog open={open} onClose={() => setOpen(false)} title="...">...</Dialog>.
 export default function Dialog({
   open,
   onClose,
@@ -34,6 +42,7 @@ export default function Dialog({
   dismissRef.current = dismissible;
   dirtyRef.current = dirty;
 
+  // Asks before closing when the user has typed something that is not saved (dirty).
   const requestClose = (source) => {
     if (source === 'backdrop' && (!dismissRef.current || dirtyRef.current)) return;
     if (source === 'escape' && !dismissRef.current) return;
@@ -92,6 +101,11 @@ export default function Dialog({
   const widths = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-4xl' };
   const iconTones = { neutral: 'bg-sage-soft text-leaf', good: 'bg-sage-soft text-leaf', warn: 'bg-amber-soft text-amber-ink', bad: 'bg-danger-soft text-danger' };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-forest/50 p-0 sm:items-center sm:p-4"

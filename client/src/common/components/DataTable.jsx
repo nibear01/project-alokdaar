@@ -6,6 +6,13 @@
  */
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// TABLE FRAME USED BY EVERY LIST
+// COPY ME: a table on any page: <DataTable caption="..." headers={['Name', 'Date']}>, then your <tr> rows
+//          inside. It scrolls sideways on a phone by itself.
+// ============================================================================
 export default function DataTable({ caption, headers = [], children, className, tableClassName }) {
   return (
     <div className={cx('relative rounded-2xl border border-line bg-surface', className)}>

@@ -13,6 +13,13 @@ import { api } from '../../common/api/client.js';
 import { Pill } from '../../common/components/ui.jsx';
 import { formatNumber } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// ALLOWED DOCUMENTS AND FILES
+// COPY ME: a new document kind: add it here, in server documents/schemas.js and services/ocr.js, in the
+//          document_kind enum (new migration) and in kind.* of the vault locale files.
+// ============================================================================
 export const KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 
 export const MAX_BYTES = 5 * 1024 * 1024;
@@ -26,6 +33,11 @@ const TONES = {
   rejected: 'bad',
 };
 
+
+
+// ============================================================================
+// SMALL HELPERS
+// ============================================================================
 export function DocStatusPill({ status, className }) {
   const { t } = useTranslation();
   return (
@@ -41,6 +53,9 @@ export function formatBytes(n) {
   return `${formatNumber(Math.max(1, Math.round(v / 1024)))} KB`;
 }
 
+
+
+// COPY ME: check type and size of a file before sending it.
 /** Client-side checks (Figma H1-5): returns an i18n key or null. */
 export function checkFile(file) {
   if (!file) return 'vault:upload.errors.noFile';
@@ -49,6 +64,11 @@ export function checkFile(file) {
   return null;
 }
 
+
+
+// ============================================================================
+// UPLOAD STEPS
+// ============================================================================
 /**
  * Upload one file for a kind. With Cloudinary configured the browser posts the
  * file straight to Cloudinary using the presigned fields, then registers the
@@ -57,6 +77,7 @@ export function checkFile(file) {
  * own profile, so the whole flow still runs.
  * Throws ApiError (e.g. 409 DOCUMENT_EXISTS when replace is false).
  */
+// 1. ask our server for a signature  2. send the file to Cloudinary  3. save it on our server.
 export async function uploadDocument({ file, kind, replace = false, onStage, ref: uploadedRef = null }) {
   const meta = { kind, file_name: file.name, mime_type: file.type, file_size_bytes: file.size };
 
@@ -97,6 +118,9 @@ export async function uploadDocument({ file, kind, replace = false, onStage, ref
   }
 }
 
+
+
+// COPY ME: ask the server again and again until a slow job is finished.
 /** Poll a document until OCR leaves `processing` (≤ ~30 s). */
 export async function waitForOcr(id, { intervalMs = 1500, tries = 20 } = {}) {
   for (let i = 0; i < tries; i += 1) {
@@ -109,6 +133,11 @@ export async function waitForOcr(id, { intervalMs = 1500, tries = 20 } = {}) {
   throw err;
 }
 
+
+
+// ============================================================================
+// SHOW A VALUE
+// ============================================================================
 /** Readable label for an extracted / profile field value. */
 export function fieldValue(field, value) {
   if (value === null || value === undefined || value === '') return '—';

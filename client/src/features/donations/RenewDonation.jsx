@@ -20,6 +20,11 @@ import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { GATEWAY_NAMES, PaymentOptions, chosenGateway, rememberTran, useGivingPaths } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// PAY THIS MONTH'S GIFT
+// ============================================================================
 export default function RenewDonation() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -69,6 +74,11 @@ export default function RenewDonation() {
     );
   }
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 md:px-8">
       {user && (

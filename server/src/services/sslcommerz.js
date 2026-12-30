@@ -5,17 +5,32 @@
  * instead of redirecting to the gateway (never in production).
  */
 
+
+
+// ============================================================================
+// SETTINGS FROM .ENV
+// ============================================================================
+// true only if both keys are in the .env file. The donations service asks this before using the gateway.
 export function isConfigured() {
   return Boolean(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWORD);
 }
 
+// Sandbox (test, no real money) unless it is switched off on purpose.
 function baseUrl() {
   return process.env.SSLCOMMERZ_SANDBOX === 'false'
     ? 'https://securepay.sslcommerz.com'
     : 'https://sandbox.sslcommerz.com';
 }
 
+
+
+// ============================================================================
+// START A PAYMENT
+// COPY ME: calling any outside API: build the body, fetch with a timeout, check the reply, throw a clear error.
+// ============================================================================
 /** Create a hosted-checkout session → { gatewayUrl }. Throws on gateway failure. */
+// Sends the order to SSLCommerz and gets the address of its payment page back.
+// Called by createOrder() in donations/service.js. Card details never reach our server.
 export async function createSession({ tranId, total, donorName, donorEmail, donorPhone, purpose }) {
   const app = process.env.APP_URL || 'http://localhost:4000';
   const body = new URLSearchParams({
@@ -41,6 +56,7 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
     shipping_method: 'NO',
     num_of_item: '1',
   });
+  // AbortSignal.timeout: give up after 15 seconds, so the donor is not left waiting forever.
   const res = await fetch(`${baseUrl()}/gwprocess/v4/api.php`, {
     method: 'POST',
     body,
@@ -48,12 +64,18 @@ export async function createSession({ tranId, total, donorName, donorEmail, dono
   });
   if (!res.ok) throw new Error(`SSLCommerz HTTP ${res.status}`);
   const json = await res.json();
+  // SSLCommerz can answer HTTP 200 and still say it failed, so the content is checked too.
   if (json.status !== 'SUCCESS' || !json.GatewayPageURL) {
     throw new Error(json.failedreason || 'SSLCommerz session failed');
   }
   return { gatewayUrl: json.GatewayPageURL, raw: json };
 }
 
+
+
+// ============================================================================
+// ASK THE GATEWAY IF THE PAYMENT IS REAL
+// ============================================================================
 /**
  * Server-to-server IPN validation (never trust the POST body alone — RULES §3).
  * @returns validator JSON: { status: 'VALID'|'VALIDATED'|..., tran_id, amount, ... }

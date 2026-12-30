@@ -21,6 +21,12 @@ import { LengthField, TimePicker, dhakaDay, dhakaToIso, validLength } from './In
 // LIVE-EDIT how far ahead times are offered (server maximum: MAX_SLOT_RANGE_DAYS = 31).
 const DAYS_AHEAD = 21;
 
+
+
+// ============================================================================
+// POP-UP: CHOOSE AN INTERVIEW TIME
+// COPY ME: a booking form: load the free times, choose one, save.
+// ============================================================================
 /** application = { id, name, student_id? } for a new interview; interview = existing row for reschedule. */
 export default function ScheduleInterviewDialog({ open, onClose, programId, application, interview, onDone }) {
   const { t } = useTranslation();
@@ -134,6 +140,12 @@ export default function ScheduleInterviewDialog({ open, onClose, programId, appl
 
   const chip = (on) => (on ? 'border-info bg-info-soft font-semibold text-info' : 'border-line hover:border-forest/30');
   const name = displayName(interview?.student_name || application?.name);
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog open={open} onClose={onClose} size="lg" icon="calendar"
       title={interview ? t('review:interviews.rescheduleTitle', { name }) : t('review:interviews.newTitle', { name })}

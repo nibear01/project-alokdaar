@@ -3,6 +3,11 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { isUndeliverable, provider, sendEmail } from '../src/services/email.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const KEYS = ['EMAIL_PROVIDER', 'GMAIL_REFRESH_TOKEN', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN',
   'SMTP_USER', 'SMTP_PASS', 'EMAIL_FROM'];
 let saved;
@@ -14,6 +19,15 @@ afterEach(() => {
 });
 const google = () => Object.assign(process.env, { GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
 
+
+
+// ============================================================================
+// TESTS FOR SENDING EMAILS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('provider: console without credentials, gmail or smtp when configured', () => {
   assert.equal(provider(), 'console');
   Object.assign(process.env, { SMTP_USER: 'a@gmail.com', SMTP_PASS: 'x' });

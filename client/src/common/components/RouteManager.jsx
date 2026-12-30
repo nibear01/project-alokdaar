@@ -9,6 +9,12 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
+
+
+// ============================================================================
+// BROWSER TAB TITLES
+// COPY ME: a new page: add its URL and title key here.
+// ============================================================================
 const TITLE_MAP = [
   [/^\/$/, null],
   [/^\/login$/, 'nav.signIn'],
@@ -46,6 +52,11 @@ const TITLE_MAP = [
   [/\/ledger/, 'nav.ledger'],
 ];
 
+
+
+// ============================================================================
+// ON EVERY PAGE CHANGE: SET THE TITLE, SCROLL TO THE TOP
+// ============================================================================
 export default function RouteManager() {
   const { pathname, hash } = useLocation();
   const navType = useNavigationType();

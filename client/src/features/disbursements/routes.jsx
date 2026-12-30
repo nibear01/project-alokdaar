@@ -10,11 +10,22 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const Disbursements = lazy(() => import('./Disbursements.jsx'));
 const MyScholarships = lazy(() => import('./MyScholarships.jsx'));
 const ScholarPayments = lazy(() => import('./ScholarPayments.jsx'));
 const VerifyAward = lazy(() => import('./VerifyAward.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// ============================================================================
 registerLocales('disbursements', en, bn);
 
 const manage = [

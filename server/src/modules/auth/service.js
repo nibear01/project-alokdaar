@@ -11,6 +11,12 @@ import {
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/tokens.js';
 import { sendOtpEmail } from '../../services/email.js';
 
+
+
+// ============================================================================
+// SETTINGS AND SMALL HELPERS
+// ============================================================================
+// A code works for 10 minutes and allows 5 wrong tries.
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 const REFRESH_TTL_FALLBACK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -18,6 +24,7 @@ export const REFRESH_GRACE_MS = 15 * 1000;
 
 const COOKIE_NAME = 'refreshToken';
 
+// httpOnly means JavaScript in the browser cannot read the cookie, so a script cannot steal it.
 function cookieOptions() {
   const isProd = process.env.NODE_ENV === 'production';
   return {
@@ -30,12 +37,14 @@ function cookieOptions() {
   };
 }
 
+// Removes the password hash and code before the user is sent to the browser.
 function publicUser(u) {
   if (!u) return null;
   const { password_hash, otp_hash, otp_expires_at, otp_attempts, ...rest } = u;
   return rest;
 }
 
+// Compares in constant time, so the time taken does not tell an attacker how much was right.
 function hashesEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
   const bufA = Buffer.from(a);
@@ -56,6 +65,7 @@ function tokenExpiresAt(rawJwt) {
   return new Date(Date.now() + REFRESH_TTL_FALLBACK_MS);
 }
 
+// Makes the access token and the refresh token and saves the session.
 async function issueTokens(user, meta, repo = defaultRepo) {
   // Refresh token is a JWT carrying sid + jti; we hash the JWT string for storage.
   // Pick the session id first so the JWT can reference it.
@@ -80,6 +90,11 @@ async function issueTokens(user, meta, repo = defaultRepo) {
 
 // --- register ---
 
+
+
+// ============================================================================
+// REGISTER
+// ============================================================================
 export async function register(input, meta, repo = defaultRepo) {
   // Pre-check: friendly error + avoids a wasted insert on the common path.
   // DB unique constraint still guards the race.
@@ -118,6 +133,12 @@ export async function register(input, meta, repo = defaultRepo) {
 
 // --- OTP ---
 
+
+
+// ============================================================================
+// EMAIL CODE (OTP)
+// COPY ME: send a code before any sensitive action: make it, save the hash, email it, check it later.
+// ============================================================================
 async function issueOtp(user, _meta, repo = defaultRepo) {
   const otp = generateOtp();
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -205,6 +226,11 @@ export async function resendOtp({ email }, meta, repo = defaultRepo) {
 
 // --- forgot / reset password ---
 
+
+
+// ============================================================================
+// FORGOT AND RESET PASSWORD
+// ============================================================================
 export async function forgotPassword({ email }, meta, repo = defaultRepo) {
   const user = await repo.findUserByEmail(email);
   // Same answer whether or not the account exists (no enumeration).
@@ -265,6 +291,11 @@ export async function resetPassword({ email, otp, password }, repo = defaultRepo
 
 // --- login ---
 
+
+
+// ============================================================================
+// LOGIN
+// ============================================================================
 export async function login({ email, password }, meta, repo = defaultRepo) {
   const user = await repo.findUserByEmail(email);
 
@@ -297,6 +328,13 @@ export async function login({ email, password }, meta, repo = defaultRepo) {
 
 // --- refresh (with row-locked rotation, multi-tab grace window & reuse detection) ---
 
+
+
+// ============================================================================
+// REFRESH THE LOGIN
+// ============================================================================
+// Every refresh gives a NEW token and the old one stops working. If an old token is used again
+// later, somebody may have stolen it, so all sessions of that user are closed.
 export async function refresh(rawToken, _meta, repo = defaultRepo) {
   if (!rawToken) {
     const err = new Error('Missing refresh token');
@@ -417,6 +455,11 @@ export async function refresh(rawToken, _meta, repo = defaultRepo) {
 
 // --- logout ---
 
+
+
+// ============================================================================
+// LOGOUT
+// ============================================================================
 export async function logout(rawToken, repo = defaultRepo) {
   if (!rawToken) return { revoked: 0 };
 
@@ -436,6 +479,11 @@ export async function logoutAll(userId, repo = defaultRepo) {
 
 // --- helpers for routes ---
 
+
+
+// ============================================================================
+// HELPERS FOR THE ROUTES
+// ============================================================================
 export function setRefreshCookie(res, token) {
   res.cookie(COOKIE_NAME, token, cookieOptions());
 }

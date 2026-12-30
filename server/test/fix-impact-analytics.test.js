@@ -26,6 +26,11 @@ import {
 } from '../src/modules/analytics/schemas.js';
 import { buildPdf, computeKpis } from '../src/modules/analytics/service.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
 const readRepoFile = (rel) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
@@ -48,6 +53,15 @@ async function captureQueries(fn, mockRows = []) {
 
 // ── #14: Impact CSV formula neutralization, UTF-8 BOM, Cache-Control: no-store ──
 
+
+
+// ============================================================================
+// TESTS FOR THE IMPACT MAP AND ANALYTICS NUMBERS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#14: impact csvCell neutralizes leading formula triggers while preserving safe numbers', () => {
   assert.equal(csvCell('=HYPERLINK("http://evil")'), '"\'=HYPERLINK(""http://evil"")"');
   assert.equal(csvCell('+cmd|\' /C calc\'!A0'), '"\'+cmd|\' /C calc\'!A0"');

@@ -6,6 +6,11 @@
  */
 import { useEffect, useRef } from 'react';
 
+
+
+// ============================================================================
+// CARD THAT TILTS WITH THE MOUSE (ONLY DECORATION)
+// ============================================================================
 const MAX_DEG = 5;
 
 export function useVelocityTilt() {

@@ -27,12 +27,18 @@ import { localDigits } from '../lib/format.js';
 import { notificationLook, notificationTarget } from './targets.js';
 import NotificationItem, { cleanBody, collapse, groupByDay } from './NotificationItem.jsx';
 
+
+
+// ============================================================================
+// SETTINGS AND SHARED VALUES
+// ============================================================================
 // Live updates arrive over a WebSocket (/api/ws). These only matter when it is down.
 const FALLBACK_POLL_MS = 60_000;
 const BURST_MS = 400;
 const EVENT = 'alokdaar:notifications-changed';
 
 /** Any screen can ask the bell/pop-ups to re-check right away (after read / read-all). */
+// Call it after an action that marks something as read, so the bell is correct at once.
 export function refreshNotifications() {
   window.dispatchEvent(new Event(EVENT));
 }
@@ -40,6 +46,11 @@ export function refreshNotifications() {
 const Ctx = createContext({ unread: 0, refresh: () => {} });
 export const useLiveNotifications = () => useContext(Ctx);
 
+
+
+// ============================================================================
+// RECEIVE LIVE NOTIFICATIONS
+// ============================================================================
 /** Read / unread for every id of a (collapsed) row. */
 async function setRead(n, read) {
   let res;
@@ -69,6 +80,7 @@ export function LiveNotificationsProvider({ role, children }) {
     navigate(target || `/${role}/notifications`);
   }, [navigate, role]);
 
+  // Shows one message, or one summary when many arrive together.
   const announce = useCallback((items) => {
     if (!items.length || onCenter.current) return;
     if (items.length === 1) {
@@ -107,6 +119,7 @@ export function LiveNotificationsProvider({ role, children }) {
   // load, after every (re)connect (to pick up what arrived while offline), when a
   // screen calls refreshNotifications(), and on a slow timer only while the
   // socket is down.
+  // Asks the server once for everything newer than the last one we have.
   const sync = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
@@ -273,6 +286,12 @@ export function LiveNotificationsProvider({ role, children }) {
   return <Ctx.Provider value={{ unread, refresh: sync, live }}>{children}</Ctx.Provider>;
 }
 
+
+
+// ============================================================================
+// BELL IN THE HEADER
+// COPY ME: a drop-down panel with a list: open state, click outside to close, load when opened.
+// ============================================================================
 export function NotificationBell({ role }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -343,6 +362,12 @@ export function NotificationBell({ role }) {
 
   const label = unread > 0 ? t('live.bellUnread', { count: unread }) : t('nav.notifications');
   const groups = items ? groupByDay(collapse(items)) : [];
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="relative" ref={box}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="true" aria-expanded={open} aria-label={label} title={label}

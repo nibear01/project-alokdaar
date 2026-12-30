@@ -10,6 +10,11 @@
  *   - Throws ApiError carrying the server's `{ error, code, details }` shape.
  */
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const BASE = import.meta.env.VITE_API_BASE || '/api';
 
 // Unauthenticated auth endpoints that should never trigger a 401 refresh-and-retry.
@@ -30,6 +35,12 @@ export function shouldSkipAuthRefresh(path) {
   return NO_REFRESH_AUTH_PATHS.has(clean);
 }
 
+
+
+// ============================================================================
+// LOGIN TOKEN KEPT IN MEMORY
+// ============================================================================
+// The token is not in localStorage, because any script on the page could read it there.
 let accessToken = null;
 let currentUserId = null;
 let lastRefreshed = null; // { data, at }
@@ -37,6 +48,11 @@ let refreshing = null; // shared promise so parallel 401s trigger one refresh
 let onSessionExpired = () => {};
 let onUserChanged = () => {};
 
+
+
+// ============================================================================
+// KEEP SEVERAL BROWSER TABS IN STEP
+// ============================================================================
 const AUTH_CHANNEL_NAME = 'alokdaar:auth';
 const REFRESH_LOCK_NAME = 'alokdaar:auth:refresh';
 const CROSS_TAB_FRESH_MS = 10_000;
@@ -75,6 +91,7 @@ if (typeof BroadcastChannel !== 'undefined') {
   }
 }
 
+// Called after login, refresh and logout.
 export function setAccessToken(token, userId = undefined) {
   accessToken = token;
   if (!token) {
@@ -101,6 +118,12 @@ export function setUserChangedHandler(fn) {
   onUserChanged = fn;
 }
 
+
+
+// ============================================================================
+// ERROR TYPE AND URL BUILDER
+// ============================================================================
+// Every failed request throws this. err.code is the short code from the server.
 export class ApiError extends Error {
   constructor(status, body) {
     super(body?.error || `Request failed (${status})`);
@@ -110,6 +133,7 @@ export class ApiError extends Error {
   }
 }
 
+// Skips empty filters, so ?search=&page=1 becomes ?page=1.
 function buildUrl(path, query) {
   const url = `${BASE}${path}`;
   if (!query) return url;
@@ -121,6 +145,11 @@ function buildUrl(path, query) {
   return qs ? `${url}?${qs}` : url;
 }
 
+
+
+// ============================================================================
+// TOKEN FOR LIVE NOTIFICATIONS
+// ============================================================================
 /**
  * A token good for at least `minSeconds` more, for the live-notification socket
  * (it is sent as the socket's first message, never in the URL). Refreshes first
@@ -150,6 +179,11 @@ export function socketUrl() {
   return `${proto}//${window.location.host}${BASE}/ws`;
 }
 
+
+
+// ============================================================================
+// GET A NEW TOKEN WHEN THE OLD ONE EXPIRES
+// ============================================================================
 async function performRefreshFetch() {
   const r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include' });
   if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null));
@@ -193,6 +227,7 @@ async function coordinatedRefresh() {
   return run();
 }
 
+// If ten requests fail together, they all wait for the same one refresh.
 export async function refreshAccessToken() {
   if (!refreshing) {
     refreshing = coordinatedRefresh().finally(() => {
@@ -202,6 +237,13 @@ export async function refreshAccessToken() {
   return refreshing;
 }
 
+
+
+// ============================================================================
+// MAIN FUNCTION: CALL THE SERVER
+// COPY ME: call the server from any page:
+//          const data = await api('/my-feature', { method: 'POST', body: { name } });
+// ============================================================================
 /**
  * @param {string} path  e.g. '/discovery/programs'
  * @param {{ method?, body?, query?, raw?, auth? }} opts
@@ -248,6 +290,12 @@ export async function api(path, opts = {}, retried = false) {
   return data;
 }
 
+
+
+// ============================================================================
+// DOWNLOAD A FILE
+// COPY ME: a "Download CSV / PDF" button: downloadFile('/path', filters, 'name.csv').
+// ============================================================================
 /** Download a CSV (or any file) from an authenticated endpoint. */
 export async function downloadFile(path, query, filename) {
   const res = await api(path, { query, raw: true });

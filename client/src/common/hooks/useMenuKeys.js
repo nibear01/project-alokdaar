@@ -6,6 +6,11 @@
  */
 import { useEffect, useRef } from 'react';
 
+
+
+// ============================================================================
+// ARROW KEYS AND ESCAPE FOR MENUS
+// ============================================================================
 export function useMenuKeys(open, menuRef, close) {
   const closeRef = useRef(close);
   closeRef.current = close;

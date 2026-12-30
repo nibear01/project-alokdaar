@@ -19,6 +19,15 @@ import {
   resolveRange,
 } from '../src/modules/analytics/service.js';
 
+
+
+// ============================================================================
+// TESTS FOR FILTERS, DATE RANGES, TOTALS AND EXPORT OF THE ANALYTICS PAGE
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('filters: comma lists become typed arrays, blanks become empty', () => {
   const f = filtersSchema.parse({ program_ids: '3, 7,3', districts: 'Dhaka,Kurigram,Dhaka' });
   assert.deepEqual(f.program_ids, [3, 7, 3]);

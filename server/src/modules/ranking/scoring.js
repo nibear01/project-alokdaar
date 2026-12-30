@@ -14,6 +14,11 @@
  * no per-program magic numbers in code. Missing keys fall back to defaults.
  */
 
+
+
+// ============================================================================
+// DEFAULT SETTINGS
+// ============================================================================
 // LIVE-EDIT change how merit / need / attendance is normalised: change the default here. A programme's own saved
 // scoring_config wins over these. Limits are in ranking/schemas.js scoringSchema.
 // Scores already saved change only at the next re-rank (saving weights, or a new submission).
@@ -50,6 +55,12 @@ export function resolveScoringConfig(stored) {
   return cfg;
 }
 
+
+
+// ============================================================================
+// SCORE PARTS, EACH FROM 0 TO 100
+// ============================================================================
+// Keeps a number between 0 and 100, so one very high value cannot break the ranking.
 function clamp(n, min = 0, max = 100) {
   return Math.min(max, Math.max(min, n));
 }
@@ -91,15 +102,24 @@ export function needParts(household, config) {
   };
 }
 
+// Returns 0 when there is no household record.
 export function needScore(household, config) {
   return needParts(household, config)?.need ?? 0;
 }
 
+
+
+// COPY ME: a simple new score part: turn the value into 0-100 and use clamp().
 export function attendanceScore(attendancePct, config) {
   if (attendancePct === null || attendancePct === undefined) return 0;
   return clamp((Number(attendancePct) / config.attendance_max) * 100);
 }
 
+
+
+// ============================================================================
+// FINAL SCORE
+// ============================================================================
 // Example with weights 40/40/20: merit 90, need 50, attendance 80 → (40*90 + 40*50 + 20*80) / 100 = 72.
 // LIVE-EDIT add a fourth ranking factor:
 // 1. migration: column in program_weights AND its CHECK weights_sum_100 (001_init.sql)
@@ -113,6 +133,7 @@ export function attendanceScore(attendancePct, config) {
  * @param {object} [storedConfig] — program scoring_config (raw, from DB)
  * @returns {{score: number, breakdown: object}}
  */
+// Each part is multiplied by its weight and added. The breakdown is kept to show "Why this rank?".
 export function computeScore(inputs, weights, storedConfig) {
   const config = resolveScoringConfig(storedConfig);
   const merit = meritScore(inputs.cgpa, config, inputs.grade_scale);

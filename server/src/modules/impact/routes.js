@@ -3,8 +3,16 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as repo from './repository.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -15,6 +23,8 @@ function handle(fn) {
   };
 }
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -27,6 +37,12 @@ function validate(schema, data) {
   return result.data;
 }
 
+
+
+// ============================================================================
+// FILTERS
+// COPY ME: a from / to date filter where "from" may not be after "to".
+// ============================================================================
 // LIVE-EDIT new map filter: add it here, pass it on in BOTH routes below (summary and districts/:district), use it in SCOPE
 // or filterParams in repository.js, then add the control and the query key in ImpactMap.jsx.
 export const summarySchema = z.object({
@@ -40,6 +56,11 @@ export const summarySchema = z.object({
   path: ['from'],
 });
 
+
+
+// ============================================================================
+// CSV
+// ============================================================================
 /** Quote every cell; neutralize leading spreadsheet formula triggers (=, +, -, @, tab, CR). */
 export function csvCell(v) {
   let s = v === null || v === undefined ? '' : String(v);
@@ -48,6 +69,7 @@ export function csvCell(v) {
 }
 
 // The headings and the values must stay in the same order. The \uFEFF at the start makes Excel read Bangla correctly.
+// First the header line, then one line per district.
 export function buildImpactCsv(rows) {
   const lines = [
     'district,students_supported,funds_committed_bdt,funds_disbursed_bdt,funds_raised_bdt,unfunded_eligible,donations',
@@ -59,6 +81,11 @@ export function buildImpactCsv(rows) {
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
+
+
+// ============================================================================
+// KEEP THE PUBLIC NUMBERS FOR A FEW MINUTES
+// ============================================================================
 const PUBLIC_CACHE_TTL_MS = Math.max(0, Number(process.env.IMPACT_PUBLIC_CACHE_MS || 5 * 60 * 1000));
 let publicCache = null; // { data, expiresAt }
 let publicInFlight = null;
@@ -103,6 +130,11 @@ export function clearPublicImpactCache() {
   publicInFlight = null;
 }
 
+
+
+// ============================================================================
+// PUBLIC NUMBERS FOR THE LANDING PAGE
+// ============================================================================
 /** GET /api/impact/public — landing headline numbers + public open programmes, cached (FR-IM-06) */
 router.get('/impact/public', handle(async (_req, res) => {
   const payload = await loadPublicImpact();
@@ -113,6 +145,11 @@ router.get('/impact/public', handle(async (_req, res) => {
   res.json(payload);
 }));
 
+
+
+// ============================================================================
+// MAP DATA FOR PROVIDERS AND ADMINS
+// ============================================================================
 /** GET /api/impact/summary — per-district tile-map data + CSV (FR-IM-01/04) */
 router.get(
   '/impact/summary',
@@ -162,6 +199,11 @@ router.get(
   }),
 );
 
+
+
+// ============================================================================
+// FILTER LIST AND OVERVIEW
+// ============================================================================
 /** GET /api/impact/providers — provider filter for admins */
 router.get(
   '/impact/providers',

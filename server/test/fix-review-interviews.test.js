@@ -1,6 +1,11 @@
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
 process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
 process.env.GOOGLE_REFRESH_TOKEN = 'test-refresh';
@@ -71,6 +76,15 @@ after(() => {
 
 /* ── #9 & #83: Applications findDetail / getDetail ──────────────────────── */
 
+
+
+// ============================================================================
+// TESTS FOR REVIEW QUEUE, DECISIONS, WAITLIST AND INTERVIEWS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#9 & #83: findDetail excludes drafts and selects p.seats_available', async () => {
   pool.query = async (sql, params) => {
     poolQueries.push({ sql: String(sql), params });

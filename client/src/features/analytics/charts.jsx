@@ -16,6 +16,11 @@ import {
 import { Card, cx } from '../../common/components/ui.jsx';
 import { formatNumber, formatTaka, formatTakaShort, localDigits } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// COLOURS AND LABELS
+// ============================================================================
 // LIVE-EDIT chart colours: change them here (the PDF has its own colours in C, server analytics/service.js).
 export const COLORS = {
   applications: '#4A7A35',
@@ -37,6 +42,12 @@ export function periodLabel(period, granularity, lang, long = false) {
   return d.toLocaleDateString(locale, opts);
 }
 
+
+
+// ============================================================================
+// FRAME AROUND A CHART
+// COPY ME: a box for any chart, with a "show as table" button.
+// ============================================================================
 /** Card with a title, a one-line subtitle and an optional "show as table" toggle. */
 export function ChartCard({ title, subtitle, table, children, className, legend }) {
   const { t } = useTranslation('analytics');
@@ -78,6 +89,11 @@ export function LegendRow({ items }) {
   );
 }
 
+
+
+// ============================================================================
+// BAR CHART OVER TIME
+// ============================================================================
 function TooltipBox({ active, payload, label, granularity, lang, money }) {
   if (!active || !payload?.length) return null;
   return (
@@ -94,6 +110,9 @@ function TooltipBox({ active, payload, label, granularity, lang, money }) {
   );
 }
 
+
+
+// COPY ME: a bar chart: <TimeBars data={rows} series={[{ key, name, color }]} granularity="month" />.
 // LIVE-EDIT extra bars in a chart: pass another { key, name, color } in "series"; key is a field of the rows from repository.js series().
 /**
  * Bars over time. `series` = [{ key, name, color }]; one series → no legend,
@@ -164,6 +183,12 @@ export function SeriesTable({ data, columns, granularity }) {
   );
 }
 
+
+
+// ============================================================================
+// HORIZONTAL BARS
+// COPY ME: a simple bar per row without a chart library: a div with width in percent.
+// ============================================================================
 /** Horizontal bars: approval rate per programme (only programmes with decisions). */
 export function ApprovalBars({ rows }) {
   const { t } = useTranslation('analytics');

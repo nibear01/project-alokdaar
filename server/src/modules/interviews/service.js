@@ -10,6 +10,13 @@ import {
   zonedToDate,
 } from "../../lib/time.js";
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -18,6 +25,7 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+// Only the provider who owns the programme, or an admin, may continue.
 function assertProvider(context, actor) {
   if (!["provider", "admin"].includes(actor.role))
     throw err("Providers and admins only", "FORBIDDEN", 403);
@@ -43,6 +51,11 @@ function generateMeetLink() {
 
 // --- weekly slot templates (FR-RS-06) ---
 
+
+
+// ============================================================================
+// WEEKLY FREE SLOTS
+// ============================================================================
 // Weekly times are optional: without any, availableSlots() offers office hours by itself.
 // Checks in order: owner → doesn't pass midnight → no overlap on that day → save. Each slot has its own length.
 // LIVE-EDIT new rule (e.g. no slots on Friday: weekday 5, 0 = Sunday): throw err(message, CODE, 409) before repo.createSlot.
@@ -121,17 +134,30 @@ export async function removeSlot(slotId, actor) {
   return { deleted: true };
 }
 
+
+
+// ============================================================================
+// WHICH TIMES ARE STILL FREE?
+// ============================================================================
 // LIVE-EDIT offer slots further ahead: the dialog asks for 21 days (ScheduleInterviewDialog.jsx); this is the server's maximum.
 const MAX_SLOT_RANGE_DAYS = 31;
 const MAX_SLOT_RANGE_MS = MAX_SLOT_RANGE_DAYS * 24 * 3600 * 1000;
 const BLOCKED_APP_STATUSES = ["rejected", "withdrawn", "approved", "waitlisted", "draft"];
 
+
+
+// ============================================================================
+// AUTOMATIC OFFICE HOURS (USED WHEN THERE ARE NO WEEKLY TIMES)
+// ============================================================================
 // LIVE-EDIT automatic interview hours (Dhaka time): used when a programme has no weekly times of its own.
 const AUTO_WEEKDAYS = [0, 1, 2, 3, 4]; // Sunday–Thursday (0 = Sunday)
 const AUTO_HOURS = [["10:00", "13:00"], ["14:00", "17:00"]]; // lunch break 1–2 PM
 const AUTO_NOTICE_MS = 24 * 3600 * 1000; // give the student at least a day's notice
 const DEFAULT_MINUTES = 30;
 
+
+
+// COPY ME: a list of start times between an opening and a closing hour.
 /**
  * Office-hour start times on one day, back to back: 10:00, 10:30, … for 30-minute interviews.
  * Any length works: starts are rounded up to 5 minutes (37 min → 10:00, 10:40, …), and one
@@ -156,6 +182,9 @@ function autoTimesFor(date, minutes) {
   return startsIn([AUTO_HOURS[0][0], AUTO_HOURS.at(-1)[1]]);
 }
 
+
+
+// COPY ME: the "do these two times clash?" check for any booking.
 /** Two time ranges overlap when each one starts before the other ends. */
 function overlaps(startMs, minutes, busy) {
   const busyStart = new Date(busy.slot_start).getTime();
@@ -165,12 +194,19 @@ function overlaps(startMs, minutes, busy) {
   );
 }
 
+
+
+// ============================================================================
+// LIST THE FREE TIMES
+// ============================================================================
 /**
  * Free interview times. The provider doesn't have to set anything up:
  *   source "weekly" — the programme's own weekly times, if it has any that are still free
  *   source "auto"   — otherwise office hours (AUTO_WEEKDAYS / AUTO_HOURS)
  * Past times and times that clash with the provider's or student's interviews are left out.
  */
+// A weekly time is only "Sunday 16:30", so it is turned into real dates here. Times that are
+// in the past or already taken are left out.
 export async function availableSlots(
   programId,
   actor,
@@ -265,6 +301,13 @@ async function slotLengthAt(programId, slotStart) {
 
 // --- schedule interview (FR-RS-06) ---
 
+
+
+// ============================================================================
+// SCHEDULE AN INTERVIEW
+// COPY ME: a booking: lock the people involved, check for conflicts inside the transaction, then insert.
+//          Without the lock two people could book the same time.
+// ============================================================================
 // Checks in order: owner → shortlisted → in the future → no live interview yet (INTERVIEW_EXISTS) → no clash (SLOT_CONFLICT).
 // LIVE-EDIT allow interviews for another status: change the context.status check below. (BLOCKED_APP_STATUSES above is the matching list for rescheduling.)
 export async function schedule(applicationId, actor, input) {
@@ -426,6 +469,11 @@ export async function schedule(applicationId, actor, input) {
 
 // --- list (FR-RS-07) ---
 
+
+
+// ============================================================================
+// INTERVIEW LISTS
+// ============================================================================
 export async function listForProgram(programId, actor, bucket) {
   const { query } = await import("../../config/db.js");
   const { rows } = await query(
@@ -448,6 +496,11 @@ export async function listMine(actor) {
 
 // --- reschedule by provider (FR-RS-07) ---
 
+
+
+// ============================================================================
+// PROVIDER MOVES AN INTERVIEW
+// ============================================================================
 export async function reschedule(interviewId, actor, input) {
   const iv = await repo.findById(interviewId);
   if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);
@@ -626,6 +679,11 @@ export async function reschedule(interviewId, actor, input) {
 
 // --- student requests another slot (FR-RS-09) ---
 
+
+
+// ============================================================================
+// STUDENT ASKS FOR ANOTHER TIME
+// ============================================================================
 export async function requestSlot(interviewId, actor, input) {
   const { getClient } = await import("../../config/db.js");
   const client = await getClient();
@@ -693,6 +751,12 @@ export async function requestSlot(interviewId, actor, input) {
 
 // --- provider marks outcome (FR-RS-07 no-show / past handling) ---
 
+
+
+// ============================================================================
+// INTERVIEW RESULT
+// COPY ME: mark something as completed / no-show / cancelled.
+// ============================================================================
 export async function setStatus(interviewId, actor, input) {
   const iv = await repo.findById(interviewId);
   if (!iv) throw err("Interview not found", "INTERVIEW_NOT_FOUND", 404);

@@ -10,6 +10,11 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// PAGE, TEXTS AND ROUTES
+// ============================================================================
 const RenewalsQueue = lazy(() => import('./RenewalsQueue.jsx'));
 
 registerLocales('renewals', en, bn);

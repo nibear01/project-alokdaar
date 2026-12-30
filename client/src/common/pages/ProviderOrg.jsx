@@ -13,9 +13,19 @@ import Dialog from '../components/Dialog.jsx';
 import Icon from '../components/Icon.jsx';
 import { DISTRICTS, districtLabel } from '../lib/districts.js';
 
+
+
+// ============================================================================
+// FIELDS
+// ============================================================================
 export const ORG_TYPES = ['ngo', 'trust', 'university', 'company', 'government', 'individual'];
 const FIELDS = ['name', 'phone', 'org_type', 'registration_no', 'district', 'address', 'website', 'contact_name', 'about'];
 
+
+
+// ============================================================================
+// ORGANISATION CARD
+// ============================================================================
 function Row({ label, children }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
@@ -54,6 +64,13 @@ export function OrgCard({ profile, loading, onEdit }) {
   );
 }
 
+
+
+// ============================================================================
+// EDIT FORM
+// COPY ME: a new organisation field: add it to FIELDS, add an input below, then the server file
+//          profiles/providerProfile.js and a migration.
+// ============================================================================
 export function EditOrgDialog({ open, onClose, profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -85,6 +102,12 @@ export function EditOrgDialog({ open, onClose, profile, onSaved }) {
   };
 
   const about = (form.about || '').trim().length;
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog open={open} onClose={onClose} size="lg" icon="layers" title={t('profile.org.editTitle')}
       footer={(

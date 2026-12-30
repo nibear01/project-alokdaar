@@ -3,6 +3,11 @@ import { sendEmail } from '../services/email.js';
 import * as sms from '../services/sms.js';
 import { publishNotification } from '../realtime/publish.js';
 
+
+
+// ============================================================================
+// WAIT UNTIL THE DATABASE ROW IS SAVED
+// ============================================================================
 const DEFAULT_COMMIT_WAIT_MS = [0, 50, 150, 400];
 
 function sleep(ms) {
@@ -12,6 +17,8 @@ function sleep(ms) {
   });
 }
 
+// The email is sent only if the notification row really exists. If the transaction was rolled
+// back the row never appears, and no wrong email goes out.
 async function waitForCommittedRow(dbQuery, inAppId, delays) {
   if (!inAppId) return true;
   for (const ms of delays) {
@@ -26,6 +33,11 @@ async function waitForCommittedRow(dbQuery, inAppId, delays) {
   return false;
 }
 
+
+
+// ============================================================================
+// SEND THE EMAIL AND THE SMS
+// ============================================================================
 async function dispatchExternal({
   inAppId,
   emailRowId,
@@ -77,6 +89,13 @@ async function dispatchExternal({
   return { email: emailStatus, sms: smsStatus };
 }
 
+
+
+// ============================================================================
+// NOTIFY ONE USER
+// COPY ME: tell a user about anything: await notify(client, { userId, kind: 'my_kind', title, body });
+//          To open the right page on click, also add the kind in client notifications/targets.js.
+// ============================================================================
 /**
  * Notification fan-out (ARCHITECTURE §5.7): in-app always; email (nodemailer, services/email.js)
  * and SMS (BulkSMSBD/Twilio) honour the user's notification_preferences and are
@@ -162,6 +181,11 @@ export async function notify(
   return { in_app: 'sent', email: emailInitial, sms: smsInitial };
 }
 
+
+
+// ============================================================================
+// NOTIFY EVERY ADMIN
+// ============================================================================
 /**
  * Every admin gets the notification (help-desk tickets, documents waiting for
  * verification, newly published programmes). Same fan-out rules as notify().
@@ -172,6 +196,12 @@ export async function notifyAdmins(client, payload) {
   return rows.length;
 }
 
+
+
+// ============================================================================
+// NOTIFY AFTER THE WORK IS SAVED
+// COPY ME: the easiest way in a new feature: call it once, after COMMIT, with a list of messages.
+// ============================================================================
 /**
  * Fire-and-forget fan-out after the caller's transaction has committed, on its own
  * connection: a slow email/SMS gateway never delays the response, and a failed send

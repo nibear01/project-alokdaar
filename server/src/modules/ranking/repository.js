@@ -1,5 +1,10 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// WEIGHTS (MERIT, NEED, ATTENDANCE)
+// ============================================================================
 // Used until a provider saves weights. LIVE-EDIT: also change DEFAULTS in RankingWeights.jsx and the column defaults (new migration).
 export const DEFAULT_WEIGHTS = { merit: 40, need: 40, attendance: 20 };
 
@@ -13,6 +18,9 @@ export async function getWeights(programId) {
   return { merit, need, attendance };
 }
 
+
+
+// COPY ME: "insert or update" in one query: INSERT ... ON CONFLICT ... DO UPDATE.
 export async function upsertWeights(programId, weights) {
   const { rows } = await query(
     `INSERT INTO program_weights (program_id, merit, need, attendance)
@@ -28,6 +36,11 @@ export async function upsertWeights(programId, weights) {
   return { merit, need, attendance };
 }
 
+
+
+// ============================================================================
+// EXTRA SCORING SETTINGS
+// ============================================================================
 /** Per-program normalization params (empty object = defaults). */
 export async function getScoringConfig(programId) {
   const { rows } = await query(
@@ -46,6 +59,11 @@ export async function saveScoringConfig(programId, config) {
   return rows[0]?.scoring_config ?? {};
 }
 
+
+
+// ============================================================================
+// READ THE INPUTS AND SAVE THE RANKS
+// ============================================================================
 /**
  * All rankable applications for a program with their latest scoring inputs.
  * Withdrawn students are excluded from ranking.
@@ -94,6 +112,11 @@ export async function saveRankedScores(programId, ranked) {
   }
 }
 
+
+
+// ============================================================================
+// STUDENT ALREADY HAS ANOTHER SCHOLARSHIP
+// ============================================================================
 /** Re-check the duplicate-aid flag on every application of these students (after an approval / withdrawal). */
 export async function refreshDuplicateAidForStudents(studentIds) {
   const ids = [...new Set(studentIds.filter(Boolean).map(Number))];

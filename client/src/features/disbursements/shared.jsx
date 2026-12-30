@@ -22,6 +22,13 @@ import { Button, Card, Field, Input, Pill, Select, Textarea, cx } from '../../co
 import { useProgressAction } from '../../common/hooks/useProgressAction.js';
 import { formatDate, formatTaka } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// LABELS AND HELPERS
+// COPY ME: a new payment method: add it here, to method.* in both locale files, to the two zod enums in
+//          server disbursements/routes.js and to the DB enum payout_method in a new migration.
+// ============================================================================
 export const METHODS = ['bkash', 'nagad', 'bank', 'cash'];
 
 /** Today in Dhaka as YYYY-MM-DD (date inputs + "overdue"). */
@@ -30,6 +37,7 @@ export function todayIso() {
 }
 export const isoDay = (v) => (v ? String(v).slice(0, 10) : '');
 
+// Keeps the date valid: 31 January plus one month is 28 (or 29) February.
 function addMonths(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -44,6 +52,12 @@ export function useErrorText() {
   return (err) => t(`disbursements:errors.${err?.code}`, { defaultValue: err?.message || String(err) });
 }
 
+
+
+// ============================================================================
+// INSTALLMENT STATUS
+// ============================================================================
+// "overdue" is not saved in the database. It is worked out here from the due date.
 export function installmentState(i) {
   if (i.status === 'paid') return 'paid';
   if (i.status === 'void') return 'void';
@@ -64,6 +78,12 @@ export function MethodLabel({ method }) {
   return <>{t(`disbursements:method.${method}`, { defaultValue: method })}</>;
 }
 
+
+
+// ============================================================================
+// AWARD LETTER CARD
+// COPY ME: download a PDF and copy a link.
+// ============================================================================
 /** Award letter card: issued date, PDF download, verify link (copy + open). */
 export function AwardCard({ applicationId, award, className }) {
   const { t } = useTranslation();
@@ -112,6 +132,12 @@ export function AwardCard({ applicationId, award, className }) {
 
 /* ── Dialog plumbing ─────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// SHARED BY ALL POP-UPS
+// COPY ME: any pop-up that saves something: const { busy, error, run } = useSubmit(onDone);
+// ============================================================================
 function useSubmit(onDone) {
   const toast = useToast();
   const errorText = useErrorText();
@@ -133,6 +159,9 @@ function useSubmit(onDone) {
   return { busy, error, run };
 }
 
+
+
+// COPY ME: a required "why?" text with a minimum length.
 function ReasonField({ id, value, onChange, label, placeholder }) {
   const { t } = useTranslation();
   const short = value.trim().length > 0 && value.trim().length < 5;
@@ -150,6 +179,12 @@ function FormError({ children }) {
 
 /* ── Create schedule ─────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// POP-UP: CREATE THE SCHEDULE
+// COPY ME: a form where rows can be added and removed.
+// ============================================================================
 export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, onClose, onDone }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState('equal');
@@ -177,6 +212,11 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
   );
   const setRow = (i, key, value) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Dialog open={open} onClose={onClose} size="lg" title={t('disbursements:schedule.title')} icon="calendar"
       footer={<>
@@ -242,6 +282,12 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
 
 /* ── Change / add one installment ────────────────────────────────────── */
 
+
+
+// ============================================================================
+// POP-UP: CHANGE OR ADD ONE INSTALLMENT
+// COPY ME: the smallest pop-up form here (amount and date). Start from this one.
+// ============================================================================
 export function InstallmentDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();
   const [amount, setAmount] = useState(() => { const v = target?.installment?.amount ?? target?.defaultAmount; return v ? String(Number(v)) : ''; });
@@ -279,6 +325,11 @@ export function InstallmentDialog({ target, onClose, onDone }) {
 
 /* ── Record a payment ────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// POP-UP: RECORD A PAYMENT
+// ============================================================================
 export function PayDialog({ installment, fundLeft, onClose, onDone }) {
   const { t } = useTranslation();
   const [method, setMethod] = useState('bkash');
@@ -329,6 +380,11 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
 
 /* ── Correct a payment (edit with reason) ────────────────────────────── */
 
+
+
+// ============================================================================
+// POP-UP: CORRECT A PAYMENT
+// ============================================================================
 export function EditPaymentDialog({ payment, onClose, onDone }) {
   const { t } = useTranslation();
   const [method, setMethod] = useState(payment?.method || 'bkash');
@@ -377,6 +433,11 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
 
 /* ── Void a payment ──────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// POP-UP: VOID A PAYMENT
+// ============================================================================
 export function VoidDialog({ payment, onClose, onDone }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');

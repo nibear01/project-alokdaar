@@ -1,6 +1,12 @@
 import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 
+
+
+// ============================================================================
+// SECRET KEYS
+// ============================================================================
+// The server must not run with the example secret, because then anyone could make a valid token.
 function accessSecret() {
   const s = process.env.JWT_SECRET;
   if (!s || s.includes('change-me')) {
@@ -17,6 +23,12 @@ function refreshSecret() {
   return s;
 }
 
+
+
+// ============================================================================
+// CREATE TOKENS
+// ============================================================================
+// The access token is short (15 minutes) and carries the user id, role and name.
 export function signAccessToken(user) {
   return jwt.sign(
     { sub: String(user.id), role: user.role, name: user.name },
@@ -32,6 +44,12 @@ export function signRefreshToken(userId, sessionId) {
   });
 }
 
+
+
+// ============================================================================
+// CHECK TOKENS
+// ============================================================================
+// jwt.verify throws when the token is changed or expired. The caller answers 401 then.
 export function verifyAccessToken(token) {
   return jwt.verify(token, accessSecret());
 }

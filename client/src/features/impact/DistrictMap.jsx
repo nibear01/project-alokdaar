@@ -17,16 +17,27 @@ import { DISTRICT_SHAPES, VIEWBOX } from './bdDistricts.js';
 
 export { DISTRICT_SHAPES };
 
+
+
+// ============================================================================
+// COLOURS
+// ============================================================================
 const FILL = ['fill-map-0', 'fill-map-1', 'fill-map-2', 'fill-map-3', 'fill-map-4', 'fill-map-5'];
 const SWATCH = ['bg-map-0', 'bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4', 'bg-map-5'];
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** 0 → lightest, max → darkest; 6 steps. */
+// Turns a number into one of 6 colour steps, compared with the highest number.
 export function bucketOf(value, max) {
   if (!value || !max) return 0;
   return Math.min(5, Math.max(1, Math.ceil((value / max) * 5)));
 }
 
+
+
+// ============================================================================
+// LEGEND AND MAP CREDIT
+// ============================================================================
 export function Legend({ className }) {
   const { t } = useTranslation();
   return (
@@ -50,6 +61,12 @@ export function MapAttribution({ className }) {
   );
 }
 
+
+
+// ============================================================================
+// THE MAP
+// COPY ME: colour the 64 districts by any number: pass `values` as a Map of district name to number.
+// ============================================================================
 /**
  * @param values      Map<lower-case district name, number>
  * @param selected    district name
@@ -73,6 +90,11 @@ export default function DistrictMap({
     if (box) setHover({ name, x: e.clientX - box.left, y: e.clientY - box.top });
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={wrap} className={cx('relative mx-auto w-full', className || 'max-w-[500px]')}>
       <svg viewBox={VIEWBOX} className={cx('h-auto w-full', loading && 'animate-pulse')} role={interactive ? 'group' : 'img'}

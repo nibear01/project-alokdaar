@@ -15,6 +15,11 @@ import { FullPageSpinner } from "../../common/components/Feedback.jsx";
 import en from "./locales/en.json";
 import bn from "./locales/bn.json";
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const Campaigns = lazy(() => import("./Campaigns.jsx"));
 const CampaignDetail = lazy(() => import("./CampaignDetail.jsx"));
 const Checkout = lazy(() => import("./Checkout.jsx"));
@@ -25,6 +30,11 @@ const MyImpact = lazy(() => import("./MyImpact.jsx"));
 const DonationsReceived = lazy(() => import("./DonationsReceived.jsx"));
 const RenewDonation = lazy(() => import("./RenewDonation.jsx"));
 
+
+
+// ============================================================================
+// TEXTS AND LOGIN CHECK
+// ============================================================================
 registerLocales("donations", en, bn);
 
 /** Any signed-in role may open a receipt (the API checks it is theirs). */
@@ -38,6 +48,12 @@ function SignedIn({ children }) {
   return children;
 }
 
+
+
+// ============================================================================
+// ROUTES FOR EACH AREA
+// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// ============================================================================
 export default {
   public: [
     { path: "donate", element: <Campaigns /> }, // R2-1

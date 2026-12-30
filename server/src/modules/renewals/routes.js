@@ -13,9 +13,18 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Passes errors from async routes to the central error handler (Express 4 does not do it by itself).
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 
+// Checks the data with zod first. Wrong data gives 400 before any service code runs.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -36,14 +45,22 @@ const decisionSchema = z.object({
   decision: z.enum(['renew', 'hold', 'terminate']),
   note: z.string().trim().max(500).optional(),
 });
+// Turns the :id in the URL (text) into a number and refuses things like "abc", 0 or -5.
 const idParam = (v) => {
   const id = Number(v);
   if (!Number.isInteger(id) || id <= 0) throw Object.assign(new Error('Invalid id'), { status: 400, code: 'INVALID_INPUT' });
   return id;
 };
 
+// Guards: logged in AND a provider. An admin gets 403 here on purpose (see the top of the file).
 const ngo = [authJwt, requireRole('provider')];
 
+
+
+// ============================================================================
+// PROVIDER: RENEWAL QUEUE AND DECISION
+// COPY ME: a "review queue" feature: one GET for the list and one POST /:id/decision for the answer.
+// ============================================================================
 router.get('/renewals', ...ngo, handle(async (req, res) => {
   res.json(await service.listForProvider(req.user, validate(listSchema, req.query)));
 }));
@@ -52,6 +69,11 @@ router.post('/renewals/:id/decision', ...ngo, handle(async (req, res) => {
   res.json(await service.decide(req.user, idParam(req.params.id), validate(decisionSchema, req.body)));
 }));
 
+
+
+// ============================================================================
+// STUDENT: MY RENEWALS
+// ============================================================================
 router.get('/me/renewals', authJwt, requireRole('student'), handle(async (req, res) => {
   res.json(await service.listMine(req.user));
 }));

@@ -22,6 +22,11 @@ import { formatDateTime } from '../../common/lib/format.js';
 import UploadDialog from './UploadDialog.jsx';
 import { DocStatusPill, fieldValue, formatBytes } from './vaultUi.jsx';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
 /** Fields the server actually compares with the profile (services/ocr.js compareToProfile). */
 export const COMPARED = ['full_name', 'date_of_birth', 'cgpa', 'institution', 'monthly_income'];
 
@@ -30,6 +35,12 @@ export function eventLabel(t, note) {
   return t(`vault:event.${key}`, { defaultValue: note || '' });
 }
 
+
+
+// ============================================================================
+// SHOW THE FILE
+// COPY ME: show a picture or PDF inside the page.
+// ============================================================================
 export function FilePreview({ doc }) {
   const { t } = useTranslation();
   const rawUrl = typeof doc.file_url === 'string' ? doc.file_url.trim() : '';
@@ -72,6 +83,11 @@ export function FilePreview({ doc }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function DocumentDetail() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -101,6 +117,11 @@ export default function DocumentDetail() {
   const needsConfirm = d.status === 'action_required';
   const allChosen = mismatch.every((m) => choices[m.field]);
 
+
+
+  // ==========================================================================
+  // CONFIRM THE DATA AND DELETE THE FILE
+  // ==========================================================================
   const confirm = async () => {
     setSaving(true); setSaveError(null);
     try {
@@ -125,6 +146,11 @@ export default function DocumentDetail() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <button type="button" onClick={() => navigate('/student/vault')} className="mb-2 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">

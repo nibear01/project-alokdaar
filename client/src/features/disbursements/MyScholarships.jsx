@@ -19,6 +19,12 @@ import { Button, Card, PageHeader, Pill, ProgressBar, StatCard, StatusPill, cx }
 import { formatDate, formatDateTime, formatNumber, formatTaka, pct } from '../../common/lib/format.js';
 import { AwardCard, InstallmentBadge, MethodLabel, installmentState, useErrorText } from './shared.jsx';
 
+
+
+// ============================================================================
+// "I RECEIVED IT" POP-UP
+// COPY ME: an "Are you sure?" pop-up that sends one request.
+// ============================================================================
 function ConfirmDialog({ payment, onClose, onDone }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -52,6 +58,11 @@ function ConfirmDialog({ payment, onClose, onDone }) {
   );
 }
 
+
+
+// ============================================================================
+// ONE SCHOLARSHIP
+// ============================================================================
 function ScholarshipCard({ sc, installments, history, onConfirm }) {
   const { t } = useTranslation();
   const live = installments.filter((i) => i.status !== 'void');
@@ -107,6 +118,11 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function MyScholarships() {
   const { t } = useTranslation();
   const { data, error, loading, reload } = useApi('/me/payments');

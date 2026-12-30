@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { outcome, isConfigured } from '../src/services/shurjopay.js';
 import { activeProvider } from '../src/modules/donations/service.js';
 
+
+
+// ============================================================================
+// TESTS FOR SHURJOPAY RESULT CODES
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('ShurjoPay verification codes map to our outcomes', () => {
   assert.equal(outcome({ sp_code: '1000' }), 'paid');
   assert.equal(outcome({ sp_code: 1000 }), 'paid');

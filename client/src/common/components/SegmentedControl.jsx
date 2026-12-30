@@ -7,6 +7,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// SWITCH BETWEEN A FEW OPTIONS (SLIDING PILL)
+// COPY ME: tabs or a small choice: pass options, value and onChange.
+// ============================================================================
 export default function SegmentedControl({
   options,
   value,
@@ -21,6 +27,7 @@ export default function SegmentedControl({
   const [pill, setPill] = useState(null);
   const mountedRef = useRef(false);
 
+  // Measures the chosen button, so the green pill has the right place and width.
   const measure = () => {
     const idx = options.findIndex((o) => o.value === value);
     const btn = btnRefs.current[idx];
@@ -63,6 +70,11 @@ export default function SegmentedControl({
 
   const isTabs = mode === 'tabs';
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div
       ref={wrapRef}

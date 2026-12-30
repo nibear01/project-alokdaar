@@ -1,5 +1,10 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// LOOKUPS
+// ============================================================================
 export async function findApplicationOwner(applicationId) {
   const { rows } = await query(
     `SELECT a.id, a.student_id, p.provider_id
@@ -27,6 +32,11 @@ export async function documentsByIds(ids) {
   return rows;
 }
 
+
+
+// ============================================================================
+// TICKETS AND MESSAGES
+// ============================================================================
 export async function insertTicket(client, data) {
   const { rows } = await client.query(
     `INSERT INTO tickets (user_id, category, subject, priority, application_id, chat_transcript)
@@ -38,6 +48,9 @@ export async function insertTicket(client, data) {
   return rows[0];
 }
 
+
+
+// COPY ME: a chat / comments table.
 export async function insertMessage(client, { ticketId, authorId, body, internal = false, attachments = [] }) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -74,6 +87,11 @@ export async function messagesFor(ticketId, { includeInternal }) {
   return rows;
 }
 
+
+
+// ============================================================================
+// LISTS
+// ============================================================================
 export async function listMine(userId, { status, page, limit }) {
   const where = ['t.user_id = $1'];
   const params = [userId];
@@ -137,6 +155,11 @@ export async function inboxCounts() {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// STATUS, ASSIGN, RATING
+// ============================================================================
 export async function setStatus(client, id, status) {
   const { rows } = await client.query(
     `UPDATE tickets

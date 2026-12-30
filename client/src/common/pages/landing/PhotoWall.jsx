@@ -11,6 +11,11 @@ import Icon from '../../components/Icon.jsx';
 import { localDigits } from '../../lib/format.js';
 import { ALL_PHOTOS, WALL_PHOTOS } from './photos.js';
 
+
+
+// ============================================================================
+// SMALL PARTS: ARROW BUTTON STYLE AND PHOTO CREDIT
+// ============================================================================
 const ROUND = 'inline-flex h-10 w-10 items-center justify-center rounded-full border border-forest/20 bg-surface text-forest transition-colors hover:border-forest hover:bg-forest hover:text-white disabled:pointer-events-none disabled:opacity-40';
 
 function Credit({ photo }) {
@@ -26,6 +31,12 @@ function Credit({ photo }) {
   );
 }
 
+
+
+// ============================================================================
+// FULL-SIZE PHOTO POP-UP
+// COPY ME: a pop-up with next / previous that also works with the arrow keys.
+// ============================================================================
 function Viewer({ index, setIndex }) {
   const { t } = useTranslation();
   const open = index !== null;
@@ -60,6 +71,12 @@ function Viewer({ index, setIndex }) {
   );
 }
 
+
+
+// ============================================================================
+// ROW OF PHOTOS THAT YOU CAN DRAG
+// COPY ME: a row that scrolls sideways with arrows and mouse drag.
+// ============================================================================
 export default function PhotoWall() {
   const { t } = useTranslation();
   const [index, setIndex] = useState(null);
@@ -68,6 +85,7 @@ export default function PhotoWall() {
   const drag = useRef(null);
   const moved = useRef(false);
 
+  // Checks if the row is at the start or the end, so the right arrow button can be switched off.
   const measure = () => {
     const el = track.current;
     if (el) setEnds({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 });
@@ -101,6 +119,11 @@ export default function PhotoWall() {
     };
   }, []);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <section className="bg-amber py-14" aria-labelledby="photo-wall-title">
       <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 md:px-8">

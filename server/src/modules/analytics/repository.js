@@ -11,6 +11,11 @@
 import { query } from '../../config/db.js';
 import { APP_TIME_ZONE } from '../../lib/time.js';
 
+
+
+// ============================================================================
+// SHARED FILTERS
+// ============================================================================
 const TZ = APP_TIME_ZONE.replace(/'/g, '');
 
 const PROGRAM_SCOPE = `
@@ -26,6 +31,7 @@ const inRange = (col) => `${col} >= ($4::date::timestamp AT TIME ZONE '${TZ}')
 const bucket = (col) => `date_trunc($6::text, ${col} AT TIME ZONE '${TZ}')`;
 
 /** Applications in scope (not drafts), with their region. */
+// A piece of SQL that several queries below reuse.
 const APPS = `
   SELECT a.id, a.program_id, a.status, a.submitted_at, ${REGION} AS region
   FROM applications a
@@ -33,8 +39,15 @@ const APPS = `
   LEFT JOIN student_profiles sp ON sp.user_id = a.student_id
   WHERE ${PROGRAM_SCOPE} AND ${REGION_SCOPE} AND a.status <> 'draft'`;
 
+// Always the same six values in the same order ($1 to $6), so all queries can share the filters.
 const params = (s) => [s.providerId, s.programIds, s.districts, s.from, s.to, s.granularity];
 
+
+
+// ============================================================================
+// NUMBERS OVER TIME
+// COPY ME: a chart over time: generate_series makes every week/month, so empty ones show 0.
+// ============================================================================
 // generate_series makes every week/month in the range, so a period with no activity shows as 0 instead of being missing.
 // LIVE-EDIT new line on the time charts: add a WITH block grouped by bucket(…), LEFT JOIN it to buckets, and COALESCE it to 0.
 /** Counts per period: submitted applications, approvals, rejections, payouts. */
@@ -83,6 +96,11 @@ export async function series(s) {
   return rows;
 }
 
+
+
+// ============================================================================
+// NUMBERS FOR EACH PROGRAMME AND REGION
+// ============================================================================
 /**
  * One row per programme in scope:
  *   - applications, approved, rejected, disbursed: scoped to provider, programmes, region, AND date range.
@@ -198,6 +216,11 @@ export async function byRegion(s) {
   return rows;
 }
 
+
+
+// ============================================================================
+// FILTER CHOICES AND PERMISSION CHECK
+// ============================================================================
 /** Filter choices: programmes and regions the caller can see. */
 export async function options(providerId) {
   const [programs, districts] = await Promise.all([
@@ -239,6 +262,11 @@ export async function foreignProgramIds(providerId, ids) {
 
 // ── Saved report configurations ──────────────────────────────────────────
 
+
+
+// ============================================================================
+// SAVED REPORTS
+// ============================================================================
 const REPORT_COLS = 'id, name, filters, created_at, updated_at';
 
 export async function listReports(ownerId) {
@@ -257,6 +285,9 @@ export async function getReport(ownerId, id) {
   return rows[0] || null;
 }
 
+
+
+// COPY ME: save something for one user only: owner_id is in every WHERE.
 export async function createReport(ownerId, name, filters) {
   const { rows } = await query(
     `INSERT INTO report_configs (owner_id, name, filters) VALUES ($1, $2, $3)

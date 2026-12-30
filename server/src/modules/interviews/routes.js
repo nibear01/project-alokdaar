@@ -12,8 +12,16 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -26,6 +34,11 @@ function handle(fn) {
 
 // --- weekly slot templates (FR-RS-06) ---
 
+
+
+// ============================================================================
+// WEEKLY FREE SLOTS
+// ============================================================================
 router.get(
   '/programs/:id/slots',
   authJwt,
@@ -35,6 +48,9 @@ router.get(
   }),
 );
 
+
+
+// COPY ME: add / list / delete for a small sub-list of a programme.
 router.post(
   '/programs/:id/slots',
   authJwt,
@@ -66,6 +82,11 @@ router.get(
 
 // --- scheduling (FR-RS-06) ---
 
+
+
+// ============================================================================
+// SCHEDULE AN INTERVIEW
+// ============================================================================
 router.post(
   '/applications/:id/interview',
   authJwt,
@@ -111,6 +132,11 @@ router.get(
 
 // --- list (FR-RS-07) ---
 
+
+
+// ============================================================================
+// INTERVIEW LISTS
+// ============================================================================
 router.get(
   '/programs/:id/interviews',
   authJwt,
@@ -132,6 +158,11 @@ router.get(
 
 // --- reschedule / outcomes (FR-RS-07) ---
 
+
+
+// ============================================================================
+// RESCHEDULE AND RESULT
+// ============================================================================
 router.post(
   '/interviews/:id/reschedule',
   authJwt,
@@ -154,6 +185,12 @@ router.post(
 
 // --- student slot request (FR-RS-09) ---
 
+
+
+// ============================================================================
+// STUDENT ASKS FOR ANOTHER TIME
+// COPY ME: a "student sends a request to the provider" feature.
+// ============================================================================
 router.post(
   '/interviews/:id/request-slot',
   authJwt,

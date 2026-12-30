@@ -13,9 +13,17 @@ import { Router } from 'express';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as calendar from '../../services/calendar.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+// Makes text safe to put into the HTML page.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Builds the small HTML page that the admin sees after connecting Google.
 function page(res, status, title, body) {
   res.status(status)
     .set('Cache-Control', 'no-store')
@@ -30,6 +38,11 @@ textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #E7E2D6;
 <body><main><h1>${esc(title)}</h1>${body}</main></body></html>`);
 }
 
+
+
+// ============================================================================
+// ADMIN: STATUS AND LINK
+// ============================================================================
 router.get('/google/status', authJwt, requireRole('admin'), (_req, res) => {
   res.json({
     configured: calendar.isConfigured(),
@@ -47,6 +60,11 @@ router.get('/google/connect-url', authJwt, requireRole('admin'), (req, res, next
   }
 });
 
+
+
+// ============================================================================
+// GOOGLE SENDS THE ADMIN BACK HERE
+// ============================================================================
 router.get('/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
   if (error) return page(res, 400, 'Google connection cancelled', `<p>Google returned <code>${esc(error)}</code>. Run <code>npm run google:connect</code> again.</p>`);

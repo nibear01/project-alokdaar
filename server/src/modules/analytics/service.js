@@ -4,6 +4,13 @@ import { addDays, zonedDate } from '../../lib/time.js';
 import * as repo from './repository.js';
 import { MAX_RANGE_DAYS } from './schemas.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function httpError(status, code, message, details) {
   const err = new Error(message);
   err.status = status;
@@ -15,6 +22,11 @@ function httpError(status, code, message, details) {
 const daysBetween = (a, b) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
+
+
+// ============================================================================
+// DATE RANGE
+// ============================================================================
 // LIVE-EDIT default period when no dates are sent: -182. Weekly or monthly bars: the 92-day limit below.
 /**
  * Fill in the date range (default: the last 6 months, Dhaka time) and pick
@@ -32,8 +44,17 @@ export function resolveRange(f, today = zonedDate(Date.now())) {
   return { from, to, days, granularity };
 }
 
+
+
+// ============================================================================
+// TOTALS AND PERCENTAGES
+// ============================================================================
+// Gives null instead of dividing by zero.
 const rate = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null);
 
+
+
+// COPY ME: a new number card: add one line to the object that is returned here.
 // approval rate = approved / (approved + rejected): undecided applications are left out. rate() returns null when there is nothing to divide by.
 // LIVE-EDIT new KPI: 1. return the column in repository.js byProgram  2. sum it here  3. buildCsv, and tiles in buildPdf
 // 4. a <StatCard> in Analytics.jsx  5. kpi.* in the analytics locales.
@@ -69,6 +90,11 @@ const withRates = (row) => ({
   ...(row.total_fund !== undefined ? { utilization: rate(row.disbursed_to_date, row.total_fund) } : {}),
 });
 
+
+
+// ============================================================================
+// DASHBOARD
+// ============================================================================
 // Security: the provider id comes from the login token, never from the query, so a provider can't read another's figures (403).
 /** Providers may only ask for their own programmes. */
 async function scopeFor(user, filters) {
@@ -117,6 +143,11 @@ export async function options(user) {
 
 // ── CSV ──────────────────────────────────────────────────────────────────
 
+
+
+// ============================================================================
+// CSV
+// ============================================================================
 /** Quote every cell; neutralise spreadsheet formulas (=, +, -, @ at the start). */
 export function csvCell(v) {
   let s = v === null || v === undefined ? '' : String(v);
@@ -173,6 +204,11 @@ export function buildCsv(report, meta = {}) {
 
 // ── PDF ──────────────────────────────────────────────────────────────────
 
+
+
+// ============================================================================
+// PDF: COLOURS AND SMALL HELPERS
+// ============================================================================
 const C = {
   ink: '#1f2a24',
   muted: '#5f6b64',
@@ -201,6 +237,12 @@ function niceMax(v) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 
+
+
+// ============================================================================
+// PDF: CHART AND TABLE
+// COPY ME: a bar chart in any pdfkit PDF.
+// ============================================================================
 function barChart(doc, { x, y, w, h, title, rows, value, format, color, granularity }) {
   doc.font('Helvetica-Bold').fontSize(10).fillColor(C.ink).text(title, x, y, { width: w, lineBreak: false });
   const top = y + 18;
@@ -247,6 +289,9 @@ function fit(doc, text, width) {
   return `${t.trimEnd()}...`;
 }
 
+
+
+// COPY ME: a table in any pdfkit PDF. It starts a new page when the space is used up.
 function table(doc, { x, y, columns, rows, bottom }) {
   const rowH = 16;
   const totalW = columns.reduce((a, c) => a + c.w, 0);
@@ -284,6 +329,11 @@ function table(doc, { x, y, columns, rows, bottom }) {
   return cy;
 }
 
+
+
+// ============================================================================
+// PDF: PUT THE REPORT TOGETHER
+// ============================================================================
 /** Render the report to a PDF Buffer (A4 portrait). */
 export function buildPdf(report, meta = {}) {
   return new Promise((resolve, reject) => {
@@ -418,6 +468,12 @@ export async function exportMeta(user, report) {
 
 // ── Saved report configurations ──────────────────────────────────────────
 
+
+
+// ============================================================================
+// SAVED REPORTS
+// ============================================================================
+// 23505 is the Postgres code for "this value already exists".
 const isUniqueViolation = (err) => err && err.code === '23505';
 
 export const listReports = (user) => repo.listReports(user.id);

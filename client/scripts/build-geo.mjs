@@ -18,6 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+
+// ============================================================================
+// READ THE FILE NAMES FROM THE COMMAND LINE
+// ============================================================================
 const [adm2Path, adm3Path, adm0Path] = process.argv.slice(2);
 if (!adm2Path || !adm3Path || !adm0Path) {
   console.error('usage: node build-geo.mjs <ADM2.geojson> <ADM3.geojson> <ADM0.geojson>');
@@ -25,6 +30,11 @@ if (!adm2Path || !adm3Path || !adm0Path) {
 }
 const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/geo');
 
+
+
+// ============================================================================
+// FIX DISTRICT NAMES
+// ============================================================================
 // geoBoundaries spelling → the app's spelling (common/lib/districts.js)
 const RENAME = {
   Barisal: 'Barishal', Bogra: 'Bogura', Brahamanbaria: 'Brahmanbaria', Chittagong: 'Chattogram',
@@ -34,6 +44,11 @@ const RENAME = {
 
 /* ── geometry helpers ─────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// MAKE THE SHAPES SIMPLER (SMALLER FILES)
+// ============================================================================
 function sqSegDist(p, a, b) {
   let [x, y] = a;
   let dx = b[0] - x;
@@ -97,6 +112,11 @@ function simplifyGeometry(geom, tol, minArea) {
   return out.length === 1 ? { type: 'Polygon', coordinates: out[0] } : { type: 'MultiPolygon', coordinates: out };
 }
 
+
+
+// ============================================================================
+// IS A POINT INSIDE A SHAPE?
+// ============================================================================
 function pointInRing([x, y], ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
@@ -111,6 +131,11 @@ function pointInGeometry(pt, geom) {
   return polys.some((poly) => pointInRing(pt, poly[0]) && !poly.slice(1).some((h) => pointInRing(pt, h)));
 }
 
+
+
+// ============================================================================
+// MIDDLE POINT FOR THE LABELS
+// ============================================================================
 /** Area-weighted centroid of the largest polygon (good enough for labels and heat points). */
 function centroid(geom) {
   const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
@@ -129,6 +154,11 @@ function centroid(geom) {
 
 /* ── build ─────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// READ, CHANGE AND WRITE THE MAP FILES
+// ============================================================================
 const adm2 = JSON.parse(fs.readFileSync(adm2Path, 'utf8'));
 const adm3 = JSON.parse(fs.readFileSync(adm3Path, 'utf8'));
 

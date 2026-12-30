@@ -23,6 +23,11 @@ import { displayName, formatNumber } from '../../common/lib/format.js';
 import { formatGrade } from '../../common/lib/grades.js';
 import { ProgrammeSelect, ScoreBar, scoreParts, useAreaBase, useProgrammes } from './shared.jsx';
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 // LIVE-EDIT rows per page: change PAGE (the server allows at most 100).
 // LIVE-EDIT new tab: add [key, { filter }] to TABS; its label comes from status.<key> in the locales.
 // LIVE-EDIT new quick reject reason: add a key to REJECT_CHIPS and to review:decide.chip.* and chipLabel.* in both locales.
@@ -39,6 +44,11 @@ const TABS = [
 ];
 export const REJECT_CHIPS = ['income', 'catchment', 'cgpa', 'documents'];
 
+
+
+// ============================================================================
+// OPEN THE FIRST PROGRAMME
+// ============================================================================
 /** No programme in the URL → pick the first open one. */
 export function ReviewQueueIndex() {
   const { t } = useTranslation();
@@ -55,6 +65,12 @@ export function ReviewQueueIndex() {
   return <EmptyState title={t('review:queue.noProgrammes')} action={<Button to={`${base}/programmes`}>{t('nav.programmes')}</Button>} />;
 }
 
+
+
+// ============================================================================
+// THE REVIEW QUEUE
+// COPY ME: a table with tabs, search, pages, tick boxes and one action for all chosen rows.
+// ============================================================================
 export default function ReviewQueue() {
   const { programId } = useParams();
   const { t } = useTranslation();
@@ -79,6 +95,11 @@ export default function ReviewQueue() {
   const [exportProgress, setExportProgress] = useState(null);
   const [result, setResult] = useState(null);
 
+
+
+  // ==========================================================================
+  // TAB, SEARCH AND PAGE (KEPT IN THE URL)
+  // ==========================================================================
   const syncUrl = (nextTab, nextQ, nextPage) => {
     const next = new URLSearchParams();
     if (nextTab && nextTab !== 'all') next.set('tab', nextTab);
@@ -109,13 +130,28 @@ export default function ReviewQueue() {
 
   useEffect(() => { setSelected([]); }, [tab, query, programId, page]);
 
+
+
+  // ==========================================================================
+  // CHOOSE ROWS
+  // ==========================================================================
   const rows = data?.applications || [];
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1;
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+
+
+  // COPY ME: a "select all" tick box.
   const toggleAll = () => setSelected((s) => (s.length === rows.length ? [] : rows.map((r) => Number(r.id))));
 
   const selectedNames = rows.filter((r) => selected.includes(Number(r.id))).map((r) => displayName(r.student.name));
 
+
+
+  // ==========================================================================
+  // ACTIONS FOR THE CHOSEN ROWS
+  // COPY ME: one request for many chosen rows.
+  // ==========================================================================
   // The server handles each applicant separately, so some can be skipped: res.counts has updated and skipped.
   const bulk = async (decision, ids = selected) => {
     setBusy(true);
@@ -159,12 +195,20 @@ export default function ReviewQueue() {
     );
   };
 
+
+
+  // ==========================================================================
+  // EXPORT TO CSV
+  // ==========================================================================
   const escapeCsvCell = (v) => {
     let s = String(v ?? '');
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
 
+
+
+  // COPY ME: make a CSV in the browser, page by page, with progress.
   // LIVE-EDIT new CSV column: add the heading to the first array and the value at the same position in the row array.
   const exportShortlist = async () => {
     if (exportState === 'working') return;
@@ -211,6 +255,11 @@ export default function ReviewQueue() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

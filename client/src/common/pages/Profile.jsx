@@ -25,6 +25,11 @@ import { EditProfileDialog, RequestStatus } from './ProfileChange.jsx';
 import { EditOrgDialog, OrgCard } from './ProviderOrg.jsx';
 import ProfileCompletion, { completionItems, completionPercent } from '../components/ProfileCompletion.jsx';
 
+
+
+// ============================================================================
+// SMALL PIECES
+// ============================================================================
 function Row({ label, children }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
@@ -34,6 +39,9 @@ function Row({ label, children }) {
   );
 }
 
+
+
+// COPY ME: a titled box with an icon and a button.
 function SectionCard({ icon, title, action, children }) {
   return (
     <Card className="p-6">
@@ -55,6 +63,12 @@ function deviceName(ua = '') {
   return [browser, os].filter(Boolean).join(' · ') || null;
 }
 
+
+
+// ============================================================================
+// MY PROFILE PAGE
+// ============================================================================
+// useApi(null) loads nothing. So `student ? '/me/profile' : null` loads only for students.
 export default function Profile() {
   const { t, i18n } = useTranslation();
   const { user, refreshUser } = useAuth();
@@ -102,6 +116,11 @@ export default function Profile() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('profile.title')} subtitle={t('profile.subtitle')} />

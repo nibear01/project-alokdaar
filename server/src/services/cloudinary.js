@@ -7,6 +7,11 @@ import crypto from 'crypto';
  * the documents module accepts a direct file_url instead (never in production).
  */
 
+
+
+// ============================================================================
+// SETTINGS AND SIGNATURE
+// ============================================================================
 export function isConfigured() {
   return Boolean(
     process.env.CLOUDINARY_CLOUD_NAME &&
@@ -15,6 +20,8 @@ export function isConfigured() {
   );
 }
 
+// Cloudinary accepts an upload only with a signature made from our secret. The browser gets the
+// signature but never the secret.
 function sign(params) {
   const toSign = Object.keys(params)
     .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
@@ -27,6 +34,13 @@ function sign(params) {
     .digest('hex');
 }
 
+
+
+// ============================================================================
+// LET THE BROWSER UPLOAD A FILE
+// COPY ME: allow another file type or size: change it here, in documents/schemas.js and in client
+//          vault/vaultUi.jsx (ACCEPTED and MAX_BYTES).
+// ============================================================================
 const ALLOWED_FORMATS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -54,6 +68,11 @@ export function signUpload({ folder, publicId, resourceType = 'auto', type = 'pr
   };
 }
 
+
+
+// ============================================================================
+// LINKS TO PRIVATE FILES
+// ============================================================================
 /**
  * Short-lived signed URL using Cloudinary's private_download_url endpoint, which
  * genuinely enforces `expires_at` server-side. `attachment=false` renders PDFs and
@@ -97,6 +116,11 @@ export function isPrivateUrl(fileUrl) {
   return typeof fileUrl === 'string' && /\/(?:private|authenticated)\//i.test(fileUrl);
 }
 
+
+
+// ============================================================================
+// CHECK THE UPLOADED FILE
+// ============================================================================
 /**
  * Verify a newly uploaded asset's actual size and format via Cloudinary's Admin API
  * so the server does not trust client-declared `file_size_bytes` or `mime_type`.
@@ -134,6 +158,11 @@ export async function verifyUploadedAsset(publicId, { type = 'private', resource
   return { ok: true, bytes: meta.bytes, format: fmt || null, type: meta.type || type };
 }
 
+
+
+// ============================================================================
+// SAFE FILE NAMES
+// ============================================================================
 /** Strict safety check on Cloudinary public IDs (no traversal or URL metacharacters). */
 export function isValidPublicId(publicId) {
   if (typeof publicId !== 'string' || !publicId) return false;
@@ -159,6 +188,11 @@ export function urlFor(publicId, { type = 'upload' } = {}) {
   return `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/${type}/${publicId}`;
 }
 
+
+
+// ============================================================================
+// PICTURES FOR OCR
+// ============================================================================
 /**
  * Signed delivery URL for a transformed OCR rendition (works for private assets).
  * Uses Cloudinary's SHA-1 delivery signature (`s--...--`) over the transformation + publicId.
@@ -189,6 +223,11 @@ export function ocrUrlsFor(publicId, { pdf = false, max = 6, privateAsset = fals
   return Array.from({ length: pages }, (_, i) => ocrUrlFor(publicId, i + 1, { privateAsset }));
 }
 
+
+
+// ============================================================================
+// DELETE A FILE
+// ============================================================================
 /** Best-effort destroy on replace/delete; never throws (timeout 10s). */
 export async function destroy(publicId, { type = 'private' } = {}) {
   if (!isConfigured() || !publicId) return { skipped: true };

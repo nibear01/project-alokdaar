@@ -15,12 +15,22 @@ import { verifyAccessToken } from '../utils/tokens.js';
  * Tune with RATE_LIMIT_API_MAX / RATE_LIMIT_HEAVY_MAX; RATE_LIMIT_ENABLED=false turns both off.
  */
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const enabled = process.env.RATE_LIMIT_ENABLED !== 'false';
 const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
 
 // Never throttle the health check (Render pings it) or the payment gateway's webhook.
 const EXEMPT = new Set(['/api/health', '/api/donations/ipn']);
 
+
+
+// ============================================================================
+// WHO IS COUNTED
+// ============================================================================
 /**
  * Count a signed-in user by account, not IP: behind Render's proxies (and the static
  * site's /api rewrite) many people can arrive from the same address. Anonymous
@@ -39,6 +49,11 @@ function clientKey(req) {
   return `ip:${req.ip}`;
 }
 
+
+
+// ============================================================================
+// THE LIMITERS
+// ============================================================================
 const base = {
   standardHeaders: true,
   legacyHeaders: false,
@@ -53,6 +68,9 @@ export const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please slow down and try again shortly', code: 'RATE_LIMITED' },
 });
 
+
+
+// COPY ME: a new limiter: copy this block and change windowMs (time) and max (how many requests).
 export const heavyLimiter = rateLimit({
   ...base,
   windowMs: 60 * 1000,

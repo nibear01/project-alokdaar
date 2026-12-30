@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// REVIEW QUEUE FILTERS
+// ============================================================================
 // Filters accepted by the review queue. LIVE-EDIT new filter or sort: add it here, then in repository.js queueForProgram,
 // then send it from ReviewQueue.jsx.
 export const queueQuerySchema = z.object({
@@ -13,6 +18,12 @@ export const queueQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+
+
+// ============================================================================
+// DECISIONS
+// COPY ME: a form where one field is required only for some choices: use refine() / superRefine().
+// ============================================================================
 // LIVE-EDIT change the remarks length: edit min/max here, in bulkDecideSchema, and the "< 3" checks in DecisionDialogs.jsx.
 // superRefine is for rules that depend on two fields (reject needs remarks).
 /** FR-RS-05 decision modals */
@@ -53,6 +64,11 @@ export const bulkDecideSchema = z.object({
   }
 });
 
+
+
+// ============================================================================
+// WITHDRAW AND WAITLIST
+// ============================================================================
 /** FR-DA-05 withdraw (before deadline for pre-decision states) */
 export const withdrawSchema = z.object({
   reason: z.string().trim().max(1000).optional(),
@@ -71,6 +87,11 @@ export const promoteSchema = z.object({
   committed_amount: z.number().nonnegative().optional(),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

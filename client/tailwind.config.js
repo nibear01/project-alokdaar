@@ -5,6 +5,13 @@
  */
 /** @type {import('tailwindcss').Config} */
 export default {
+
+
+
+  // ==========================================================================
+  // COLOURS, FONTS AND SHADOW OF THE WHOLE APP
+  // COPY ME: a new colour: add it under colors, then use it as bg-name, text-name or border-name.
+  // ==========================================================================
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {

@@ -1,5 +1,11 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// READ DOCUMENTS
+// ============================================================================
+// Replaced and deleted files stay in the table for history. This filter hides them everywhere.
 const ACTIVE = 'superseded_at IS NULL AND deleted_at IS NULL';
 
 /** Student profile values OCR compares against (users + latest academic/household). */
@@ -56,6 +62,11 @@ export async function findActive(studentId, kind, client, { forUpdate = false } 
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// ADD, REPLACE, DELETE
+// ============================================================================
 export async function insertDocument(client, data) {
   const { rows } = await client.query(
     `INSERT INTO documents
@@ -77,6 +88,7 @@ export async function insertDocument(client, data) {
   return rows[0];
 }
 
+// The old file is marked as replaced, not deleted, so the history stays complete.
 export async function supersede(client, id) {
   await client.query(
     `UPDATE documents SET superseded_at = now(), updated_at = now() WHERE id = $1`,
@@ -84,6 +96,9 @@ export async function supersede(client, id) {
   );
 }
 
+
+
+// COPY ME: "soft delete": set deleted_at instead of using DELETE.
 export async function softDelete(id) {
   const { rows } = await query(
     `UPDATE documents SET deleted_at = now(), updated_at = now()
@@ -93,6 +108,11 @@ export async function softDelete(id) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// OCR RESULT AND ADMIN DECISION
+// ============================================================================
 export async function saveOcrResult(id, { provider, fields, mismatch, status }) {
   const { rows } = await query(
     `UPDATE documents
@@ -127,6 +147,11 @@ export async function decide(client, id, { status, reviewerId, rejectReason }) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// HISTORY
+// ============================================================================
 export async function insertEvent(client, { documentId, from, to, actorId, note }) {
   const run = client ? client.query.bind(client) : query;
   await run(
@@ -149,6 +174,12 @@ export async function eventsFor(documentId) {
   return rows;
 }
 
+
+
+// ============================================================================
+// ADMIN QUEUE
+// COPY ME: an admin list with filters, sorting and pages.
+// ============================================================================
 /** Admin verification queue (FR-DV-05): filters + pagination, oldest first by default. */
 export async function queue(filters) {
   const where = [ACTIVE];
@@ -201,6 +232,9 @@ export async function findStuckProcessing(minutes = 15, limit = 50) {
   return rows;
 }
 
+
+
+// COPY ME: the numbers for cards on top of a page: count(*) FILTER (WHERE ...).
 /** Queue header counts (Figma H1-8 stat cards). */
 export async function queueCounts() {
   const { rows } = await query(

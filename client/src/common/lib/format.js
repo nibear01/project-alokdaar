@@ -5,6 +5,11 @@
  */
 import i18n from '../i18n/index.js';
 
+
+
+// ============================================================================
+// NUMBERS AND BANGLA DIGITS
+// ============================================================================
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 
 const isBn = () => i18n.language === 'bn';
@@ -23,10 +28,19 @@ function groupIndian(n, decimals = 0) {
   });
 }
 
+
+
+// COPY ME: show any number: formatNumber(1200).
 export function formatNumber(n, decimals = 0) {
   return localDigits(groupIndian(n, decimals));
 }
 
+
+
+// ============================================================================
+// MONEY
+// COPY ME: show any amount: formatTaka(5000).
+// ============================================================================
 /** ৳ amount, e.g. formatTaka(820000) → "৳8,20,000". */
 export function formatTaka(n) {
   return `৳${formatNumber(Math.round(Number(n || 0)))}`;
@@ -40,6 +54,11 @@ export function formatTakaShort(n) {
   return formatTaka(v);
 }
 
+
+
+// ============================================================================
+// DATES AND TIMES
+// ============================================================================
 /**
  * Date-times (interviews, deadlines with a clock time) are shown in Bangladesh time, the
  * zone providers enter slots in — the same moment reads the same for everyone, even on
@@ -58,6 +77,9 @@ function parseDateValue(value) {
   return { date: new Date(value), dateOnly: false };
 }
 
+
+
+// COPY ME: show a date: formatDate(row.created_at). With the time: formatDateTime(...).
 export function formatDate(value, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
   if (!value) return '—';
   const { date, dateOnly } = parseDateValue(value);
@@ -95,11 +117,17 @@ export function formatClock(hhmm) {
 }
 
 /** Whole days until a date (negative when past). */
+// Useful for "3 days left".
 export function daysUntil(value) {
   if (!value) return null;
   return Math.ceil((new Date(value).getTime() - Date.now()) / 86400000);
 }
 
+
+
+// ============================================================================
+// CODES SHOWN TO USERS
+// ============================================================================
 /** "APP-2026-004812" style id from a numeric application id + date. */
 export function appCode(id, date) {
   const year = date ? new Date(date).getFullYear() : new Date().getFullYear();

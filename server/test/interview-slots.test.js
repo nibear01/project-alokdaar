@@ -9,6 +9,12 @@ process.env.DATABASE_URL ||= 'postgres://test:test@localhost:5432/test';
 const { pool } = await import('../src/config/db.js');
 const service = await import('../src/modules/interviews/service.js');
 
+
+
+// ============================================================================
+// SETUP: PRETEND DATABASE
+// COPY ME: a test without a real database: replace pool.query before each test and put it back after.
+// ============================================================================
 const provider = { id: 3, role: 'provider' };
 const real = pool.query;
 let weekly;
@@ -26,6 +32,11 @@ beforeEach(() => {
 });
 afterEach(() => { pool.query = real; });
 
+
+
+// ============================================================================
+// TESTS
+// ============================================================================
 // 2 January 2028 is a Sunday; times below are UTC (Dhaka is +6).
 const range = { from: '2028-01-01T18:00:00Z', to: '2028-01-08T18:00:00Z' };
 const starts = (r) => r.slots.map((s) => s.slot_start.slice(0, 16));

@@ -6,6 +6,11 @@
 import { useTranslation } from 'react-i18next';
 import { cx } from './ui.jsx';
 
+
+
+// ============================================================================
+// BANGLA / ENGLISH BUTTONS
+// ============================================================================
 export default function LangToggle({ className, dark = false }) {
   const { i18n, t } = useTranslation();
   const isBn = i18n.language === 'bn';

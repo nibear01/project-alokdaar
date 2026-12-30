@@ -11,7 +11,17 @@ import { z } from 'zod';
 import { query } from '../../config/db.js';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 export const ORG_TYPES = ['ngo', 'trust', 'university', 'company', 'government', 'individual'];
+
+
+
+// COPY ME: a new organisation field: add it here, in the schema, in load(), in a migration and in client
+//          common/pages/ProviderOrg.jsx.
 export const ORG_FIELDS = ['org_type', 'registration_no', 'district', 'address', 'website', 'about', 'contact_name'];
 
 const text = (max) =>
@@ -32,15 +42,23 @@ export const providerProfileSchema = z.object({
   contact_name: text(120),
 });
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
 /** Pick only organisation fields explicitly provided in the request payload (#32). */
 export function pickOrgUpdateKeys(rawBody, parsed) {
   const raw = rawBody && typeof rawBody === 'object' ? rawBody : {};
   return ORG_FIELDS.filter((k) => Object.prototype.hasOwnProperty.call(raw, k) && parsed[k] !== undefined);
 }
 
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 const provider = [authJwt, requireRole('provider')];
 
+// Reads the user and the organisation details together. EXISTS gives true/false for the progress bar.
 async function load(userId) {
   const { rows } = await query(
     `SELECT u.name, u.email, u.phone,
@@ -55,6 +73,12 @@ async function load(userId) {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// READ AND SAVE
+// ============================================================================
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 export const router = Router();
 
 router.get('/provider-profile', ...provider, handle(async (req, res) => {

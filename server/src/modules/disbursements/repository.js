@@ -1,6 +1,14 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// INSTALLMENTS
+// COPY ME: load a row together with its owner, so the service can check permission first.
+// ============================================================================
 /** Application + programme + student context for installment/award operations. */
+// forUpdate adds FOR UPDATE, which locks the row until the transaction ends.
+// It is used when we are going to change something based on what we read here.
 export async function appContext(applicationId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -18,6 +26,8 @@ export async function appContext(applicationId, client, { forUpdate = false } = 
   return rows[0] || null;
 }
 
+// "AND NOT d.voided" is inside the JOIN and not in the WHERE. In the WHERE it would remove
+// installments that have no payment yet. Here they stay in the list with empty payment columns.
 export async function installmentsFor(applicationId) {
   const { rows } = await query(
     `SELECT i.*, d.id AS disbursement_id, d.amount AS paid_amount, d.method, d.ref, d.paid_at,
@@ -31,6 +41,7 @@ export async function installmentsFor(applicationId) {
   return rows;
 }
 
+// Saves the installments one by one, inside the caller's transaction.
 export async function insertInstallments(client, applicationId, items) {
   const out = [];
   for (const it of items) {
@@ -44,6 +55,7 @@ export async function insertInstallments(client, applicationId, items) {
   return out;
 }
 
+// One installment with its application and programme, everything disburse() needs for its checks.
 export async function installmentContext(installmentId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -59,6 +71,12 @@ export async function installmentContext(installmentId, client, { forUpdate = fa
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// DISBURSEMENTS
+// ============================================================================
+// Same idea, but starting from a payment. Used by void, edit and confirm receipt.
 export async function disbursementContext(disbursementId, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -77,6 +95,11 @@ export async function disbursementContext(disbursementId, client) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// LEDGER (HASH CHAIN)
+// ============================================================================
 /** Append one entry to the chain. Caller holds the advisory lock. */
 export async function appendLedger(client, { entryType, disbursementId, payload, prevHash, hash }) {
   const { rows } = await client.query(
@@ -87,6 +110,8 @@ export async function appendLedger(client, { entryType, disbursementId, payload,
   return rows[0];
 }
 
+// The hash of the newest entry. The next entry has to continue from it.
+// null = the ledger is still empty, and then GENESIS is used.
 export async function lastLedgerHash(client) {
   const { rows } = await client.query(
     `SELECT hash FROM ledger_entries ORDER BY id DESC LIMIT 1`,
@@ -94,6 +119,7 @@ export async function lastLedgerHash(client) {
   return rows[0]?.hash ?? null;
 }
 
+// The whole ledger, oldest first. The order matters, because each entry depends on the one before.
 export async function allLedgerEntries(client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -104,6 +130,7 @@ export async function allLedgerEntries(client) {
 }
 
 /** Provider/admin ledger view with business context. */
+// Provider: only own programmes. Admin: providerId is null, so that filter is not added.
 export async function ledgerView({ program_id, page, limit }, providerId) {
   const where = ['TRUE'];
   const params = [];
@@ -129,6 +156,7 @@ export async function ledgerView({ program_id, page, limit }, providerId) {
 }
 
 /** Public ledger: confirmation only, no student PII (ARCHITECTURE §8). */
+// Anyone can see this, so there are no names here: only the month, programme, district and amount.
 export async function publicLedger({ program_id, page, limit }) {
   const where = ['TRUE'];
   const params = [];
@@ -157,6 +185,11 @@ export async function publicLedger({ program_id, page, limit }) {
   return rows;
 }
 
+
+
+// ============================================================================
+// STUDENT PAYMENTS
+// ============================================================================
 /** Student payment history across all their applications (M5.12). */
 export async function paymentsForStudent(studentId) {
   const { rows } = await query(
@@ -174,6 +207,14 @@ export async function paymentsForStudent(studentId) {
   return rows;
 }
 
+
+
+// ============================================================================
+// AWARD LETTERS
+// ============================================================================
+// An application can have only one letter. If two requests come together, the second one gets the
+// existing letter back. DO UPDATE changes nothing here, it is needed because RETURNING gives
+// no row with DO NOTHING.
 export async function upsertAwardLetter(applicationId, code, issuedBy) {
   const { rows } = await query(
     `INSERT INTO award_letters (application_id, code, issued_by)
@@ -192,6 +233,7 @@ export async function awardByApplication(applicationId) {
   return rows[0] || null;
 }
 
+// Finds an award from the code in the QR. Also tells if the scholarship was ended later.
 export async function awardByCode(code) {
   const { rows } = await query(
     `SELECT al.code, al.issued_at, a.status AS application_status,
@@ -211,7 +253,13 @@ export async function awardByCode(code) {
 
 // ----------------------------------------------- FR-M3-01 completion (edits, verify, screens)
 
+
+
+// ============================================================================
+// DATA FOR THE PAYMENT SCREENS
+// ============================================================================
 /** Every payment row, for the integrity cross-check (optionally one provider's only). */
+// "$1::bigint IS NULL OR ..." = if no provider is given, take everything.
 export async function allDisbursements(providerId = null, client = null) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(
@@ -260,7 +308,13 @@ export async function ledgerForApplication(applicationId) {
   return rows;
 }
 
+
+
+// COPY ME: a search list: q is matched with ILIKE, and providerId limits it to the caller's own rows.
 /** Approved scholars with their schedule progress (provider: own programmes). */
+// FILTER (WHERE ...) counts only the matching rows, so one query gives paid, overdue, on hold together.
+// Overdue uses the Dhaka date, because the server may be running in another time zone.
+// Scholars without a schedule come first, as they are the ones that still need work.
 export async function scholars({ program_id, q }, providerId) {
   const { rows } = await query(
     `SELECT a.id AS application_id, a.decided_at, u.name AS student_name,
@@ -294,6 +348,9 @@ export async function scholars({ program_id, q }, providerId) {
   return rows;
 }
 
+
+
+// COPY ME: a totals query for summary cards (sum / count with FILTER).
 /** Programme funds: budget, disbursed so far, what the approved schedules still need. */
 export async function fundSummary(providerId) {
   const { rows } = await query(

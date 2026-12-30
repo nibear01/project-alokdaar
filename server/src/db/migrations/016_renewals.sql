@@ -7,6 +7,11 @@
 --    and the next installment is held until the provider (NGO) decides.
 -- 3. installments: hold flags (status enum unchanged so existing code keeps working).
 
+
+
+-- ============================================================================
+-- HISTORY OF RESULTS AND HOUSEHOLD CHANGES
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS record_history (
   id           BIGSERIAL PRIMARY KEY,
   student_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -20,6 +25,11 @@ CREATE TABLE IF NOT EXISTS record_history (
 );
 CREATE INDEX IF NOT EXISTS idx_record_history_student ON record_history (student_id, created_at DESC);
 
+
+
+-- ============================================================================
+-- START THE HISTORY FOR ROWS THAT ALREADY EXIST
+-- ============================================================================
 -- existing records start their history with a 'create' entry
 INSERT INTO record_history (student_id, record_type, record_id, action, after, actor_id, created_at)
 SELECT student_id, 'academic', id, 'create',
@@ -34,6 +44,11 @@ SELECT student_id, 'household', id, 'create',
        student_id, created_at
 FROM household_records;
 
+
+
+-- ============================================================================
+-- RENEWALS
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS renewals (
   id                 BIGSERIAL PRIMARY KEY,
   application_id     BIGINT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
@@ -55,6 +70,11 @@ CREATE TABLE IF NOT EXISTS renewals (
 CREATE INDEX IF NOT EXISTS idx_renewals_status ON renewals (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_renewals_record ON renewals (academic_record_id);
 
+
+
+-- ============================================================================
+-- HOLD FLAG ON INSTALLMENTS
+-- ============================================================================
 ALTER TABLE installments
   ADD COLUMN IF NOT EXISTS on_hold         BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS hold_reason     TEXT,

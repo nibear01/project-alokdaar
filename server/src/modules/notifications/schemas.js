@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 /** GET /api/notifications */
 export const listQuerySchema = z.object({
   unread: z.enum(['true', 'false']).optional(),
@@ -18,6 +23,11 @@ export const preferencesSchema = z
     message: 'Nothing to update',
   });
 
+
+
+// ============================================================================
+// SMS FROM A PHONE
+// ============================================================================
 /**
  * POST /api/notifications/sms/inbound — gateway webhook. Field names differ per
  * provider, so accept the common aliases and normalise in the service.
@@ -36,6 +46,11 @@ export const inboundSmsSchema = z
     text: d.text ?? d.message ?? d.body ?? '',
   }));
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -48,6 +63,11 @@ export function validate(schema, data) {
   return result.data;
 }
 
+
+
+// ============================================================================
+// LIVE UPDATES
+// ============================================================================
 /** GET /api/notifications/poll?after=<id> */
 export const pollQuerySchema = z.object({
   after: z.coerce.number().int().min(0).optional(),

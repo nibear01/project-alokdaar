@@ -13,8 +13,15 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Passes errors from async routes to the central error handler (Express 4 does not do it by itself).
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -25,7 +32,12 @@ function handle(fn) {
   };
 }
 
+
+
+// COPY ME: a page that works for guests AND logged-in users.
 /** Attach req.user when a valid token is present; stay anonymous otherwise. */
+// Like authJwt, but it never refuses. Guests can donate too, so a missing or wrong token
+// only means "treat this person as a guest".
 function authOptional(req, _res, next) {
   const [scheme, token] = (req.headers.authorization || '').split(' ');
   if (scheme === 'Bearer' && token) {
@@ -41,6 +53,13 @@ function authOptional(req, _res, next) {
 
 // ---- public campaign pages ----
 
+
+
+// ============================================================================
+// CAMPAIGNS, ORDERS, RECEIPTS AND LISTS
+// COPY ME: a new endpoint: copy one router.get/post block, change the path, the role in requireRole()
+//          and the service function. Delete authJwt only if the page is public.
+// ============================================================================
 /** GET /api/campaigns — cards + general fund (FR-DN-01) */
 router.get(
   '/campaigns',
@@ -78,6 +97,7 @@ router.post(
   async (req, res) => {
     const client = service.primaryClientUrl();
     const tranId = typeof req.body?.tran_id === 'string' ? req.body.tran_id.slice(0, 64) : '';
+    // We look the order up in our own database first. An unknown tran_id just goes back to the donate page.
     const donation = tranId ? await service.findForReturn(tranId).catch(() => null) : null;
     if (!donation) return res.redirect(303, `${client}/donate`);
     try {
@@ -87,11 +107,14 @@ router.post(
       // The verifying screen keeps polling; the IPN can still confirm it.
       console.error('[donations] SSLCommerz return failed:', e.cause?.code || e.message);
     }
+    // 303 changes the gateway's POST into a normal GET. The donor lands on the status page, which keeps asking
+    // the server for the result.
     return res.redirect(303, `${client}/donate/status/${donation.id}?tran_id=${encodeURIComponent(donation.tran_id)}`);
   },
 );
 
 /** POST /api/donations/order — signed-in or guest (FR-DN-03) */
+// authOptional and not authJwt, because guests may donate. req.user ?? null = null for a guest.
 router.post(
   '/donations/order',
   authOptional,
@@ -102,6 +125,8 @@ router.post(
 );
 
 /** POST /api/donations/ipn — SSLCommerz webhook; urlencoded or JSON (FR-DN-09) */
+// Called by the gateway's server, not by the donor's browser, so there is no login here.
+// That is safe because handleIpn() asks the gateway itself before it believes anything.
 router.post(
   '/donations/ipn',
   handle(async (req, res) => {
@@ -163,6 +188,7 @@ router.get(
 );
 
 /** POST /api/donations/:id/recurring/pause|resume|cancel (FR-DN-06) */
+// The three routes are the same except for the last word, so a loop makes them.
 for (const action of ['pause', 'resume', 'cancel']) {
   router.post(
     `/donations/:id/recurring/${action}`,
@@ -222,6 +248,7 @@ router.get(
   handle(async (req, res) => {
     const filters = validate(providerQuerySchema, req.query);
     const result = await service.providerReceived(req.user, filters);
+    // One route, two answers: a CSV download here, JSON below.
     if (result.csv !== undefined) {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="donations.csv"');

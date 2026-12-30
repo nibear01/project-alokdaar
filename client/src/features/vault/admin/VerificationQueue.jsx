@@ -16,8 +16,16 @@ import { Button, Card, Chip, PageHeader, Pill, SearchInput, StatCard } from '../
 import { formatDateTime, formatNumber } from '../../../common/lib/format.js';
 import { DocStatusPill, KINDS } from '../vaultUi.jsx';
 
+
+
+// ============================================================================
+// ADMIN: LIST OF DOCUMENTS TO CHECK
+// ============================================================================
 const hoursSince = (d) => Math.floor((Date.now() - new Date(d).getTime()) / 36e5);
 
+
+
+// COPY ME: an admin table with filters, sorting, search and pages.
 export default function VerificationQueue() {
   const { t } = useTranslation();
   const [kind, setKind] = useState('');
@@ -31,8 +39,14 @@ export default function VerificationQueue() {
   const c = data?.counts || {};
   const items = data?.items || [];
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  // Every filter change also goes back to page 1, because page 5 may not exist any more.
   const set = (fn) => (v) => { fn(v); setPage(1); };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

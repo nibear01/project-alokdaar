@@ -2,8 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { splitChanges } from '../src/modules/profiles/changeRequests.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const current = { name: 'Nusrat Jahan', phone: '+8801712345678', district: 'Kurigram', upazila: null, education_level: 'undergraduate', institution: 'BRAC University' };
 
+
+
+// ============================================================================
+// TESTS FOR WHICH PROFILE CHANGES NEED APPROVAL
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('filling an empty field applies directly', () => {
   const r = splitChanges(current, { upazila: 'Sadar' });
   assert.deepEqual(r.direct, { upazila: 'Sadar' });

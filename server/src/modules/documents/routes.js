@@ -10,8 +10,16 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -24,7 +32,13 @@ function handle(fn) {
 
 // ---- admin queue (before /:id) ----
 
+
+
+// ============================================================================
+// ADMIN: VERIFICATION QUEUE
+// ============================================================================
 /** GET /api/documents/queue — verification queue + counts (FR-DV-05) */
+// '/queue' must stay above '/:id'. Otherwise Express would read "queue" as an id.
 router.get(
   '/queue',
   authJwt,
@@ -37,6 +51,11 @@ router.get(
 
 // ---- student vault ----
 
+
+
+// ============================================================================
+// STUDENT: MY DOCUMENTS
+// ============================================================================
 /** GET /api/documents — my vault + progress (FR-DV-04) */
 router.get(
   '/',
@@ -58,6 +77,9 @@ router.post(
   }),
 );
 
+
+
+// COPY ME: save an uploaded file.
 /** POST /api/documents — register upload, kick OCR (FR-DV-01/02) */
 router.post(
   '/',
@@ -104,6 +126,11 @@ router.delete(
 
 // ---- admin decisions ----
 
+
+
+// ============================================================================
+// ADMIN: VERIFY OR REJECT
+// ============================================================================
 /** POST /api/documents/:id/verify (FR-DV-05) */
 router.post(
   '/:id/verify',
@@ -115,6 +142,9 @@ router.post(
   }),
 );
 
+
+
+// COPY ME: a reject action that needs a reason.
 /** POST /api/documents/:id/reject — reason required (FR-DV-05, RULES §2) */
 router.post(
   '/:id/reject',

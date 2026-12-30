@@ -18,6 +18,11 @@ import { SCHOOL_LEVELS, TERTIARY_LEVELS } from '../../lib/grades.js';
 import { recheckIdentityDocument } from '../documents/service.js';
 import { applyFields, currentProfile, identitySchema, splitChanges } from './changeRequests.js';
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 const LEVELS = [...SCHOOL_LEVELS, ...TERTIARY_LEVELS];
 const text = (min, max) => z.string().trim().min(min).max(max);
 
@@ -31,6 +36,13 @@ export const onboardingSchema = z.object({
   institution: text(2, 200).nullable().optional(),
 });
 
+
+
+// ============================================================================
+// SAVE THE SETUP FORM
+// ============================================================================
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function fail(status, code, message, details) {
   const e = new Error(message);
   e.status = status;
@@ -118,6 +130,12 @@ export async function runOnboarding(userId, rawBody, deps = {}) {
   return { onboarded: true, request };
 }
 
+
+
+// ============================================================================
+// ROUTE
+// ============================================================================
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
 router.post('/onboarding', authJwt, requireRole('student'), async (req, res, next) => {

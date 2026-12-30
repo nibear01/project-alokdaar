@@ -12,6 +12,11 @@ import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Select, cx } from '../../common/components/ui.jsx';
 import { localDigits } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// SCORE PARTS AND LINKS
+// ============================================================================
 // The order here is the order of the sliders, the bar segments and scoreParts().
 // LIVE-EDIT bar colours: change PART_COLORS. New part: see the steps above computeScore in server ranking/scoring.js.
 export const PART_KEYS = ['merit', 'need', 'attendance'];
@@ -23,6 +28,11 @@ export function useAreaBase() {
   return user?.role === 'admin' ? '/admin' : '/provider';
 }
 
+
+
+// ============================================================================
+// WORK WITH THE SCORE
+// ============================================================================
 /** Normalised 0–100 inputs + weighted points per part from a stored breakdown. */
 export function scoreParts(breakdown) {
   const b = breakdown || {};
@@ -39,6 +49,12 @@ export function rescore(breakdown, weights) {
   return scoreParts(breakdown).reduce((sum, p) => sum + (p.normalized * Number(weights[p.key] || 0)) / 100, 0);
 }
 
+
+
+// ============================================================================
+// SCORE BAR
+// COPY ME: a coloured bar made of several parts.
+// ============================================================================
 /** Colour-coded breakdown bar with 2px white gaps + earned points legend (UX-35). */
 export function ScoreBar({ breakdown, showLegend = true, className }) {
   const { t } = useTranslation();
@@ -65,12 +81,20 @@ export function ScoreBar({ breakdown, showLegend = true, className }) {
   );
 }
 
+
+
+// ============================================================================
+// CHOOSE A PROGRAMME
+// ============================================================================
 /** Programmes owned by the provider (or all, for admin). */
 export function useProgrammes() {
   const { user } = useAuth();
   return useApi('/programs', { mine: user?.role === 'provider' ? 'true' : undefined, limit: 100 });
 }
 
+
+
+// COPY ME: a drop-down list filled from the API.
 export function ProgrammeSelect({ value, onChange, className, includeAll = false }) {
   const { t } = useTranslation();
   const { data } = useProgrammes();

@@ -5,6 +5,11 @@ import { WebSocket } from 'ws';
 import { createHub } from '../src/realtime/hub.js';
 import { directDatabaseUrl } from '../src/realtime/index.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 // Tokens in these tests: "user-<id>" is valid, "expiring" expires in ~0.3 s, anything else is rejected.
 function verify(token) {
   if (token === 'expiring') return { userId: 9, exp: (Date.now() + 300) / 1000 };
@@ -38,6 +43,15 @@ function connect(url, headers) {
   return { ws, next, closed, open };
 }
 
+
+
+// ============================================================================
+// TESTS FOR LIVE NOTIFICATIONS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('a socket that signs in gets only its own user\'s messages', async () => {
   const { hub, url, stop } = await start();
   const a = connect(url); const b = connect(url);

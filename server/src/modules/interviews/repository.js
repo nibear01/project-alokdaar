@@ -2,6 +2,11 @@ import { query } from '../../config/db.js';
 
 // --- weekly slot templates ---
 
+
+
+// ============================================================================
+// WEEKLY FREE SLOTS
+// ============================================================================
 export async function createSlot(programId, { weekday, start_time, end_time, duration_minutes }) {
   const { rows } = await query(
     `INSERT INTO interview_slots (program_id, weekday, start_time, end_time, duration_minutes)
@@ -27,6 +32,12 @@ export async function deleteSlot(id) {
 
 // --- conflict detection (provider OR student overlap) ---
 
+
+
+// ============================================================================
+// IS THIS TIME ALREADY TAKEN?
+// COPY ME: overlap check for any booking: A starts before B ends AND A ends after B starts.
+// ============================================================================
 export async function findConflicts({ slotStart, durationMinutes, providerId, studentId, excludeId, client = null }) {
   const exec = client ? client.query.bind(client) : query;
   const { rows } = await exec(
@@ -45,6 +56,7 @@ export async function findConflicts({ slotStart, durationMinutes, providerId, st
 }
 
 /** Every live interview of the provider or student between two instants (for listing free times). */
+// Same overlap rule, but for a whole range of days: one query instead of one for every time.
 export async function findBusy({ from, to, providerId, studentId, excludeId }) {
   const { rows } = await query(
     `SELECT i.id, i.slot_start, i.duration_minutes
@@ -72,6 +84,11 @@ export async function lockParticipants(client, providerId, studentId) {
 
 // --- application context for scheduling ---
 
+
+
+// ============================================================================
+// APPLICATION DATA NEEDED FOR AN INTERVIEW
+// ============================================================================
 export async function findContext(applicationId) {
   const { rows } = await query(
     `SELECT a.id AS application_id, a.program_id, a.student_id, a.status,
@@ -107,6 +124,11 @@ export async function findContextForUpdate(client, applicationId) {
 
 // --- interviews ---
 
+
+
+// ============================================================================
+// INTERVIEWS
+// ============================================================================
 export async function createInterview(client, {
   programId, applicationId, slotStart, durationMinutes, mode, meetLink, notes, createdBy, calendarEventId,
 }) {
@@ -171,6 +193,11 @@ export async function updateInterview(client, id, fields) {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// INTERVIEW LISTS
+// ============================================================================
 // An interview stays in "upcoming" until it ends, so Join Meet is still there while it runs.
 export async function listByProgram(programId, bucket) {
   const { rows } = await query(

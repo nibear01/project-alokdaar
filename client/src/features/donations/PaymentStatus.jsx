@@ -21,9 +21,20 @@ import Icon from '../../common/components/Icon.jsx';
 import { formatDateTime, formatTaka } from '../../common/lib/format.js';
 import { recallTran } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// HOW OFTEN AND HOW LONG WE ASK THE SERVER
+// ============================================================================
 const POLL_MS = 2500;
 const GIVE_UP_MS = 90000;
 
+
+
+// ============================================================================
+// WAIT FOR THE PAYMENT RESULT
+// COPY ME: wait for something slow: ask again every few seconds and stop after a time limit.
+// ============================================================================
 export default function PaymentStatus() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -66,6 +77,11 @@ export default function PaymentStatus() {
     return () => { alive = false; clearTimeout(timer); };
   }, [check, pollRun]);
 
+
+
+  // ==========================================================================
+  // BUTTONS
+  // ==========================================================================
   // Dev-only: stand in for the SSLCommerz IPN when no sandbox keys exist.
   const simulate = async () => {
     setSimulating(true);
@@ -102,6 +118,12 @@ export default function PaymentStatus() {
     setPollRun((n) => n + 1);
   };
 
+
+
+  // ==========================================================================
+  // TEXT AND COLOUR FOR EACH RESULT
+  // COPY ME: a page with several results: one object per result instead of many if-else lines.
+  // ==========================================================================
   const views = {
     verifying: {
       icon: <span className="h-10 w-10 animate-spin rounded-full border-4 border-leaf border-r-transparent" aria-hidden />,
@@ -136,6 +158,11 @@ export default function PaymentStatus() {
   };
   const v = views[phase];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="flex min-h-[70vh] items-center justify-center bg-sage px-4 py-12">
       <Card className="w-full max-w-md p-8 text-center" aria-live="polite">

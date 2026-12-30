@@ -15,6 +15,11 @@ import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, cx } from '../../common/components/ui.jsx';
 import { formatDate, formatTaka } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// ONE LINE OF THE RESULT
+// ============================================================================
 function Row({ label, children }) {
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-b border-line py-3 text-sm last:border-0">
@@ -24,6 +29,12 @@ function Row({ label, children }) {
   );
 }
 
+
+
+// ============================================================================
+// PUBLIC CHECK PAGE
+// COPY ME: a public page that checks a code from the URL.
+// ============================================================================
 export default function VerifyAward() {
   const { t } = useTranslation();
   const { code } = useParams();

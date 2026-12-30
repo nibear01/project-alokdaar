@@ -9,8 +9,16 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -21,6 +29,11 @@ function handle(fn) {
   };
 }
 
+
+
+// ============================================================================
+// LIST AND LIVE UPDATES
+// ============================================================================
 /** GET /api/notifications — my center + unread badge (FR-M2-03) */
 router.get(
   '/',
@@ -43,6 +56,13 @@ router.get(
 
 /** GET /api/notifications/preferences */
 router.get(
+
+
+
+  // ==========================================================================
+  // EMAIL AND SMS SETTINGS
+  // COPY ME: on/off settings of a user: GET reads them, PUT saves them.
+  // ==========================================================================
   '/preferences',
   authJwt,
   handle(async (req, res) => {
@@ -60,6 +80,11 @@ router.put(
   }),
 );
 
+
+
+// ============================================================================
+// READ AND UNREAD
+// ============================================================================
 /** POST /api/notifications/read-all */
 router.post(
   '/read-all',
@@ -87,6 +112,11 @@ router.post(
   }),
 );
 
+
+
+// ============================================================================
+// SMS FROM A PHONE
+// ============================================================================
 /**
  * POST /api/notifications/sms/inbound — SMS gateway webhook (no JWT; shared
  * secret via SMS_WEBHOOK_SECRET in header/body, required in production).

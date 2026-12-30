@@ -5,6 +5,15 @@ import { scoreStudent } from '../src/modules/dropout/scoring.js';
 import { attachmentSchema } from '../src/modules/tickets/routes.js';
 import { ownFolder, registerUpload } from '../src/modules/documents/service.js';
 
+
+
+// ============================================================================
+// TESTS FOR BUGS THAT WERE FIXED AND MUST NOT COME BACK
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('dropout: HSC GPA → first university CGPA is not a "drop"', () => {
   const r = scoreStudent([
     { term: 'HSC 2023', cgpa: 5, grade_scale: 5 },

@@ -6,6 +6,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, addMinutesToTime, formatInAppZone, weekdayOf, zonedDate, zonedToDate } from '../src/lib/time.js';
 
+
+
+// ============================================================================
+// TESTS FOR BANGLADESH TIME
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('time: a Dhaka wall-clock time becomes the right instant (16:30 BST = 10:30 UTC)', () => {
   assert.equal(zonedToDate('2026-12-13', '16:30').toISOString(), '2026-12-13T10:30:00.000Z');
   assert.equal(zonedToDate('2026-12-13', '00:15:00').toISOString(), '2026-12-12T18:15:00.000Z');

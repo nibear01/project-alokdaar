@@ -61,5 +61,7 @@
   "noteOptional": "Note to the student (optional)",
   "emptyTitle": "No renewals here yet",
   "emptyBody": "When a scholar with an approved scholarship uploads a new semester result, it appears here.",
-  "legend": "Installments: green = paid · red ⏸ = on hold · crossed out = void. The student is notified of every decision."
+  "legend": "Installments: green = paid · red ⏸ = on hold · crossed out = void. The student is notified of every decision.",
+  "groupCount_one": "{{count}} request",
+  "groupCount_other": "{{count}} requests"
 }

@@ -1,8 +1,18 @@
 -- 014_tickets_ai.sql — Help desk tickets + AI surfaces (M6.12–M6.15, FR-AI-01..04)
 
+
+
+-- ============================================================================
+-- TICKET STATUS AND PRIORITY
+-- ============================================================================
 CREATE TYPE ticket_status AS ENUM ('open', 'in_progress', 'resolved', 'closed');
 CREATE TYPE ticket_priority AS ENUM ('low', 'normal', 'high');
 
+
+
+-- ============================================================================
+-- TICKETS
+-- ============================================================================
 CREATE TABLE tickets (
   id              BIGSERIAL PRIMARY KEY,
   user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -22,9 +32,19 @@ CREATE TABLE tickets (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 CREATE INDEX idx_tickets_inbox ON tickets (status, priority, created_at);
 CREATE INDEX idx_tickets_user ON tickets (user_id, created_at DESC);
 
+
+
+-- ============================================================================
+-- MESSAGES IN A TICKET
+-- ============================================================================
 CREATE TABLE ticket_messages (
   id          BIGSERIAL PRIMARY KEY,
   ticket_id   BIGINT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
@@ -37,5 +57,10 @@ CREATE TABLE ticket_messages (
 
 CREATE INDEX idx_ticket_messages ON ticket_messages (ticket_id, created_at);
 
+
+
+-- ============================================================================
+-- SAVED AI SUMMARY OF A STATEMENT
+-- ============================================================================
 -- cached reviewer summary + originality flag (H2-7, used inside N1-3)
 ALTER TABLE applications ADD COLUMN IF NOT EXISTS ai_summary JSONB;

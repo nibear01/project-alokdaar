@@ -5,6 +5,11 @@
  */
 import { useEffect, useState } from 'react';
 
+
+
+// ============================================================================
+// KEEP A MENU FOR A MOMENT SO IT CAN FADE OUT
+// ============================================================================
 export function usePresence(open, ms = 100) {
   const [shown, setShown] = useState(open);
   useEffect(() => {

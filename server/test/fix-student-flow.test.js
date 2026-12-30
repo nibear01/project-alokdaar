@@ -19,8 +19,13 @@ import {
 } from '../src/modules/discovery/service.js';
 import { mapDuplicateTermError, termField } from '../src/modules/records/routes.js';
 import { evaluateRenewal, renewalThreshold } from '../src/modules/renewals/rules.js';
-import { normalizeRenewalInstallments } from '../src/modules/renewals/service.js';
+import { lockedMessage, normalizeRenewalInstallments, openForNewTerm } from '../src/modules/renewals/service.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..', '..');
 
@@ -28,6 +33,15 @@ const repeatWords = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(
 
 /* ── #57: Grades, Eligibility & Renewals dual-scale + 0 = no minimum ──── */
 
+
+
+// ============================================================================
+// TESTS FOR ELIGIBILITY, STATEMENT, RESULTS AND RENEWALS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#57 gradeCriteriaError checks dual-scale renewal thresholds on mixed-level programmes', () => {
   // Mixed-level (no education_levels restriction) with only renewal_min_cgpa
   assert.match(
@@ -193,7 +207,7 @@ test('#59 mapDuplicateTermError converts Postgres 23505 to 409 DUPLICATE_TERM', 
   const dup = mapDuplicateTermError(Object.assign(new Error('duplicate key'), { code: '23505' }), '2026-spring');
   assert.equal(dup.status, 409);
   assert.equal(dup.code, 'DUPLICATE_TERM');
-  assert.match(dup.message, /2026-spring/);
+  assert.match(dup.message, /Spring 2026/);
 
   const other = Object.assign(new Error('other'), { code: '22P02' });
   assert.equal(mapDuplicateTermError(other, '2026-spring'), other);
@@ -283,4 +297,36 @@ test('#27, #51, #53, #54, #55, #56, #58, #59, #75, #110 client fixes present in 
 
   const renewalsUiSrc = fs.readFileSync(path.join(rootDir, 'client/src/features/renewals/RenewalsQueue.jsx'), 'utf8');
   assert.match(renewalsUiSrc, /_none/, 'RenewalsQueue must avoid 0 held installments released toast copy');
+});
+
+/* ── One renewal at a time; locked-result messages follow the decision ── */
+
+test('openForNewTerm refuses a newer term while an earlier renewal is undecided', async () => {
+  const sqls = [];
+  const client = {
+    query: async (sql) => {
+      sqls.push(sql);
+      if (sql.includes('academic_term_key(term) >')) return { rows: [] }; // this is the newest term
+      if (sql.includes("r.status IN ('pending', 'on_hold')")) return { rows: [{ term: '2026-spring', program_title: 'Merit Fund' }] };
+      return { rows: [] };
+    },
+  };
+  await assert.rejects(
+    () => openForNewTerm(client, { student: { id: 3, name: 'S' }, record: { id: 9, term: '2026-summer', cgpa: 3.5, grade_scale: 4 } }),
+    (e) => e.status === 409 && e.code === 'RENEWAL_PENDING' && /Spring 2026/.test(e.message) && /Summer 2026/.test(e.message),
+  );
+  assert.ok(!sqls.some((q) => q.includes('INSERT INTO renewals')), 'no renewal opened');
+
+  // Back-filling an older term never opens renewals, so it is not blocked.
+  const older = { query: async (sql) => (sql.includes('academic_term_key(term) >') ? { rows: [{ 1: 1 }] } : assert.fail('should stop early')) };
+  const out = await openForNewTerm(older, { student: { id: 3 }, record: { id: 8, term: '2025-fall' } });
+  assert.deepEqual(out.renewals, []);
+});
+
+test('lockedMessage describes the renewal outcome instead of always "submitted"', () => {
+  const lock = (status) => ({ status, program_title: 'Merit Fund' });
+  assert.match(lockedMessage('2026-summer', lock('renewed')), /Summer 2026 result has already been used to renew "Merit Fund"/);
+  assert.match(lockedMessage('2026-summer', lock('pending')), /waiting for a renewal decision/);
+  assert.match(lockedMessage('2026-summer', lock('on_hold')), /on hold/);
+  assert.match(lockedMessage('2026-summer', lock('terminated')), /ended the scholarship/);
 });

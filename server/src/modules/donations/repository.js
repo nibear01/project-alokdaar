@@ -1,6 +1,14 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// CAMPAIGN PAGES
+// COPY ME: a public list with pages.
+// ============================================================================
 /** Public campaign cards: open programs + funding progress (FR-DN-01). */
+// fund_raised comes from the programme row. donor_count counts each person once: 'u:' + user id for
+// accounts and 'g:' + donation id for guests, because guests have no id of their own.
 export async function listCampaigns({ closing_soon, page, limit }) {
   const where = [`p.status = 'open'`];
   if (closing_soon === 'true') {
@@ -24,6 +32,7 @@ export async function listCampaigns({ closing_soon, page, limit }) {
   return rows;
 }
 
+// Draft programmes are not public, so they are "not found" here.
 export async function campaignDetail(programId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.description, p.location_district, p.deadline, p.status,
@@ -64,6 +73,7 @@ export async function recentDonations(programId, limit = 8) {
   }));
 }
 
+// Donations without a programme (program_id IS NULL) belong to the general fund.
 export async function generalFundStats() {
   const { rows } = await query(
     `SELECT COALESCE(sum(amount), 0) AS raised,
@@ -78,6 +88,13 @@ export async function findUserContact(userId) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// DONATION RECORD: CREATE, FIND, CONFIRM
+// COPY ME: a plain INSERT ... RETURNING *.
+// ============================================================================
+// Saved as "pending" by the database default. No money is counted yet, only confirm() does that.
 export async function insert(data) {
   const { rows } = await query(
     `INSERT INTO donations
@@ -103,12 +120,14 @@ export async function setGatewayPayload(id, payload) {
   );
 }
 
+// tran_id is our own order number. The gateway sends it back so we can find the donation again.
 export async function findByTranId(tranId, client) {
   const run = client ? client.query.bind(client) : query;
   const { rows } = await run(`SELECT * FROM donations WHERE tran_id = $1`, [tranId]);
   return rows[0] || null;
 }
 
+// ->> reads one value as text out of the JSON column.
 export async function findBySpOrderId(spOrderId) {
   const { rows } = await query(
     `SELECT * FROM donations WHERE gateway_payload->>'sp_order_id' = $1 ORDER BY id DESC LIMIT 1`,
@@ -117,6 +136,7 @@ export async function findBySpOrderId(spOrderId) {
   return rows[0] || null;
 }
 
+// One donation with its receipt, programme and account name. Permission is checked in the service.
 export async function findById(id) {
   const { rows } = await query(
     `SELECT d.*, r.receipt_no, r.issued_at AS receipt_issued_at, p.title AS program_title,
@@ -132,7 +152,13 @@ export async function findById(id) {
   return rows[0] || null;
 }
 
+
+
+// COPY ME: add money exactly once: the status check in WHERE makes a repeated gateway message harmless.
 /** Confirm inside a tx: donation row (idempotent), fund increment, receipt. */
+// This is the only place where a donation becomes real money in the system.
+// The WHERE accepts only pending/failed rows. If the gateway calls twice, the second call
+// changes 0 rows, returns null, and the fund does not go up again.
 export async function confirm(client, donation, { valId, payload }) {
   const { rows } = await client.query(
     `UPDATE donations
@@ -147,12 +173,14 @@ export async function confirm(client, donation, { valId, payload }) {
     [donation.id, valId ?? null, payload ? JSON.stringify(payload) : null],
   );
   if (!rows[0]) return null; // raced — already processed
+  // Only the donation is added to the fund. The tip is for Alokdaar and is not included.
   if (donation.program_id) {
     await client.query(
       `UPDATE programs SET fund_raised = fund_raised + $2, updated_at = now() WHERE id = $1`,
       [donation.program_id, donation.amount],
     );
   }
+  // The id is filled with zeros to 6 digits, for example RCP-2026-000042.
   const receiptNo = `RCP-${new Date().getFullYear()}-${String(donation.id).padStart(6, '0')}`;
   await client.query(
     `INSERT INTO receipts (donation_id, receipt_no) VALUES ($1, $2)
@@ -162,6 +190,7 @@ export async function confirm(client, donation, { valId, payload }) {
   return { ...rows[0], receipt_no: receiptNo };
 }
 
+// Only a pending donation can fail. A confirmed one can never be turned back by a late message.
 export async function markFailed(tranId, payload) {
   const { rows } = await query(
     `UPDATE donations
@@ -173,6 +202,13 @@ export async function markFailed(tranId, payload) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// DONOR PAGES
+// ============================================================================
+// A monthly gift is one "first" donation, and later months point to it with renewal_of.
+// So its last payment = the newest among itself and everything that points to it.
 export async function listMine(donorId, { page, limit }) {
   const { rows } = await query(
     `SELECT d.id, d.program_id, p.title AS program_title, d.amount, d.tip_amount,
@@ -197,6 +233,7 @@ export async function listMine(donorId, { page, limit }) {
   return rows;
 }
 
+// Monthly gifts that are still active or paused, for the top of the My donations page.
 export async function listMineRecurring(donorId) {
   const { rows } = await query(
     `SELECT d.id, d.program_id, p.title AS program_title, d.amount, d.tip_amount,
@@ -217,6 +254,8 @@ export async function listMineRecurring(donorId) {
   return rows;
 }
 
+// Totals over ALL confirmed donations, not only the page that is shown.
+// -1 stands for the general fund, because DISTINCT count would skip NULL.
 export async function listMineSummary(donorId) {
   const { rows } = await query(
     `SELECT COALESCE(sum(amount), 0) AS total_given,
@@ -229,6 +268,12 @@ export async function listMineSummary(donorId) {
   return rows[0] || { total_given: 0, confirmed_count: 0, programmes_count: 0 };
 }
 
+
+
+// ============================================================================
+// MONTHLY GIVING AND IMPACT
+// ============================================================================
+// donor_id in the WHERE = only your own. A cancelled gift cannot be started again.
 export async function setRecurringState(donorId, id, state) {
   const { rows } = await query(
     `UPDATE donations
@@ -242,6 +287,9 @@ export async function setRecurringState(donorId, id, state) {
 }
 
 /** Donor "My impact" (FR-DN-07): anonymised outcomes in programs I funded. */
+// WITH makes named temporary results: first my programmes, then the approved students in them.
+// The average grade is shown only for 3 or more students. With fewer, a donor could guess
+// whose grade it is. GPA out of 5 is scaled to 4 here, only so that an average is possible.
 export async function donorImpact(donorId) {
   const { rows } = await query(
     `WITH my_programs AS (
@@ -274,10 +322,16 @@ export async function donorImpact(donorId) {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// PROVIDER: DONATIONS RECEIVED
+// ============================================================================
 /**
  * Provider dashboard: totals + rows for the received-donations table (FR-DN-08).
  * providerId null = platform-wide (admin).
  */
+// Anonymous donors: the name and email are removed in SQL already, so they never leave the database.
 export async function providerDonations(providerId, f) {
   const where = [`d.status = 'confirmed'`];
   const params = [];
@@ -286,6 +340,7 @@ export async function providerDonations(providerId, f) {
   if (f.from) { params.push(f.from); where.push(`d.confirmed_at >= $${params.length}`); }
   if (f.to) { params.push(f.to); where.push(`d.confirmed_at <= $${params.length}`); }
   let pagination = '';
+  // A CSV export must contain everything, so it gets no LIMIT.
   if (f.format !== 'csv') {
     params.push(f.limit, (f.page - 1) * f.limit);
     pagination = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
@@ -314,6 +369,11 @@ export async function providerDonations(providerId, f) {
   return rows;
 }
 
+
+
+// ============================================================================
+// USED BY THE TIMED JOBS
+// ============================================================================
 /**
  * Pending ShurjoPay orders older than 2 minutes for background reconciliation.
  * Abandoned checkouts stay pending forever, so orders take turns: the last day's
@@ -370,6 +430,7 @@ export async function dueRecurringSeries(limit = 200) {
   return rows;
 }
 
+// Remembers that the reminder was sent, so the donor does not get it again the next day.
 export async function markReminded(id) {
   await query(`UPDATE donations SET last_reminded_at = now(), updated_at = now() WHERE id = $1`, [id]);
 }

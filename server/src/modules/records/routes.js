@@ -4,7 +4,7 @@ import { getClient, query } from '../../config/db.js';
 import { notifyAfterCommit } from '../../lib/notify.js';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import { gradeName, scaleForLevel } from '../../lib/grades.js';
-import { openForNewTerm, recordLock } from '../renewals/service.js';
+import { lockedMessage, openForNewTerm, recordLock, termLabel } from '../renewals/service.js';
 import { rerankProgram } from '../ranking/service.js';
 import { recompute as recomputeDropout } from '../dropout/service.js';
 
@@ -30,8 +30,15 @@ import { recompute as recomputeDropout } from '../dropout/service.js';
  */
 const router = Router();
 
+
+
+// ============================================================================
+// SMALL HELPERS
+// ============================================================================
+// Passes errors from async routes to the central error handler (Express 4 does not do it by itself).
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
 
+// Same as err() in the other files: an error with an HTTP status and a code.
 function fail(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -40,31 +47,47 @@ function fail(message, code, status = 400, details) {
   return e;
 }
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) throw fail('Validation failed', 'VALIDATION_ERROR', 400, result.error.flatten().fieldErrors);
   return result.data;
 }
 
+// Turns the :id in the URL (text) into a number and refuses anything that is not a positive whole number.
 const idParam = (v) => {
   const id = Number(v);
   if (!Number.isInteger(id) || id <= 0) throw fail('Invalid id', 'INVALID_INPUT');
   return id;
 };
 
+
+
+// ============================================================================
+// TERM NAMES AND FORM RULES (ZOD)
+// ============================================================================
 /**
  * Terms are "YYYY-spring|summer|fall" (the client's year + season picker). Stray
  * spaces/case are normalised ("2028- Spring" → "2028-spring"); anything else, or a
  * term that has not started yet, is rejected so ordering and renewals stay sane.
  */
 const SEASON_ORDER = { spring: 1, summer: 2, fall: 3 };
+// Makes one number out of year + season, for example 2026 summer = 20262.
+// Then "is this term in the future?" is just a > between two numbers.
 export function currentTermKey(now = new Date()) {
   const m = now.getMonth(); // Jan–Apr spring, May–Aug summer, Sep–Dec fall
   return now.getFullYear() * 10 + (m < 4 ? 1 : m < 8 ? 2 : 3);
 }
+
+
+
+// COPY ME: a new input field: add it to the schema here, to the INSERT/UPDATE below, to a new migration
+//          and to the form in client/src/features/discovery/records/MyRecords.jsx.
 export const termField = z
   .string()
   .trim()
+  // Cleans the text first (" 2026 - Spring" becomes "2026-spring"), then superRefine checks it.
   .transform((s) => s.toLowerCase().replace(/\s*-\s*/, '-').replace(/\s+/g, ''))
   .superRefine((s, ctx) => {
     const m = s.match(/^(\d{4})-(spring|summer|fall)$/);
@@ -86,15 +109,24 @@ const householdSchema = z.object({
   earners: z.number().int().min(0).max(30),
   monthly_income: z.number().min(0).max(10_000_000),
   source: z.string().trim().max(200).nullable().optional(),
+// refine checks two fields together: more earners than family members is impossible.
 }).refine((d) => d.earners <= d.family_size, { message: 'Earning members cannot exceed family size', path: ['earners'] });
 
+// Every route here needs a logged-in student.
 const student = [authJwt, requireRole('student')];
 
+
+
+// ============================================================================
+// WORK THAT FOLLOWS EVERY SAVE
+// ============================================================================
 /**
  * Records feed stored scores: re-rank the student's open applications (merit + need
  * score) and refresh their dropout-risk case after every change. Runs after the
  * response, best effort — a scoring hiccup never fails the student's save.
  */
+// Notice there is no await where this is called. The student gets the reply at once and the scores
+// are updated in the background. The .catch only logs, so an error here cannot break the save.
 function refreshDerived(studentId) {
   (async () => {
     const { rows } = await query(
@@ -107,9 +139,21 @@ function refreshDerived(studentId) {
   })().catch((e) => console.error('[records] refresh scores failed', studentId, e.message));
 }
 
+
+
+// ============================================================================
+// CHANGE HISTORY
+// ============================================================================
+// Keep only the fields that matter for the history (no ids or dates).
+// "r && (...)" returns r itself when it is empty, so it does not crash on a missing record.
 const academicSnap = (r) => r && ({ term: r.term, cgpa: r.cgpa, grade_scale: r.grade_scale, attendance_pct: r.attendance_pct, institution: r.institution });
 const householdSnap = (r) => r && ({ family_size: r.family_size, earners: r.earners, monthly_income: r.monthly_income, source: r.source });
 
+
+
+// COPY ME: keep a before/after copy of any edited record.
+// Writes who changed what, with the values before and after. Runs in the same transaction as the change.
+// $1 is used twice in the query: the student is both the owner and the one who made the change.
 async function logHistory(client, { studentId, type, recordId, action, before, after }) {
   await client.query(
     `INSERT INTO record_history (student_id, record_type, record_id, action, before, after, actor_id)
@@ -118,7 +162,14 @@ async function logHistory(client, { studentId, type, recordId, action, before, a
   );
 }
 
+
+
+// ============================================================================
+// TRANSACTION HELPER
+// COPY ME: any action that writes to more than one table: tx(async (client) => { ... }) commits or rolls back.
+// ============================================================================
 /** Run fn inside a transaction; returns its result. */
+// BEGIN, run the work, COMMIT. If anything throws: ROLLBACK, so no half-saved data is left.
 async function tx(fn) {
   const client = await getClient();
   try {
@@ -134,6 +185,11 @@ async function tx(fn) {
   }
 }
 
+
+
+// ============================================================================
+// CHECKS USED BY SEVERAL ROUTES
+// ============================================================================
 /** The scale is decided by the server, never the client (SSC/HSC → GPA/5, otherwise CGPA/4). */
 function assertGrade(cgpa, scale) {
   if (cgpa != null && cgpa > scale) {
@@ -142,16 +198,20 @@ function assertGrade(cgpa, scale) {
   }
 }
 
+// Refuses to touch a result that was already used for a renewal. This stops a student from
+// sending a good grade, getting renewed, and then changing it.
 async function assertUnlocked(client, record) {
   const lock = await recordLock(client, record.id);
   if (lock) {
-    throw fail(
-      `The ${record.term} result was submitted for renewal of "${lock.program_title}" and is locked. Contact the provider if it is wrong.`,
-      'RECORD_LOCKED', 409, { renewal_id: lock.id },
-    );
+    throw fail(lockedMessage(record.term, lock), 'RECORD_LOCKED', 409, { renewal_id: lock.id });
   }
 }
 
+
+
+// COPY ME: "is this row mine?" check: 404 when it belongs to somebody else.
+// Finds the record, locks it, and checks that it belongs to this student.
+// Someone else's record gives 404 and not 403, so nobody can find out which ids exist.
 async function ownAcademic(client, id, studentId) {
   const { rows } = await client.query('SELECT * FROM academic_records WHERE id = $1 FOR UPDATE', [id]);
   if (!rows[0] || Number(rows[0].student_id) !== Number(studentId)) throw fail('Record not found', 'NOT_FOUND', 404);
@@ -163,11 +223,17 @@ async function ownHousehold(client, id, studentId) {
   return rows[0];
 }
 
+
+
+// ============================================================================
+// READ ALL MY RECORDS
+// ============================================================================
 /** GET /api/me/records — full academic history + household snapshots + change log */
 router.get('/records', ...student, handle(async (req, res) => {
   const [academic, household, history] = await Promise.all([
     query(`SELECT ar.id, ar.term, ar.cgpa, ar.attendance_pct, ar.institution, ar.grade_scale, ar.created_at, ar.updated_at,
-                  EXISTS (SELECT 1 FROM renewals r WHERE r.academic_record_id = ar.id) AS locked
+                  EXISTS (SELECT 1 FROM renewals r WHERE r.academic_record_id = ar.id) AS locked,
+                  ARRAY(SELECT DISTINCT r.status FROM renewals r WHERE r.academic_record_id = ar.id) AS renewal_statuses
            FROM academic_records ar WHERE ar.student_id = $1 ORDER BY academic_term_key(ar.term), ar.created_at`, [req.user.id]),
     query(`SELECT id, family_size, earners, monthly_income, source, created_at, updated_at
            FROM household_records WHERE student_id = $1 ORDER BY created_at DESC, id DESC`, [req.user.id]),
@@ -177,13 +243,22 @@ router.get('/records', ...student, handle(async (req, res) => {
   res.json({ academic: academic.rows, household: household.rows, history: history.rows });
 }));
 
+
+
+// ============================================================================
+// ACADEMIC RESULTS: ADD, EDIT, DELETE
+// ============================================================================
+// The database has a unique rule on (student, term). This changes its technical error into a clear message.
 export function mapDuplicateTermError(err, term) {
   if (err?.code === '23505') {
-    return fail(`You already have a record for ${term}`, 'DUPLICATE_TERM', 409);
+    return fail(`You already have a record for ${termLabel(term)}`, 'DUPLICATE_TERM', 409);
   }
   return err;
 }
 
+
+
+// COPY ME: a full add / edit / delete set: copy these three routes, the schema and ownAcademic().
 /** POST /api/me/academic — add a term (semester result upload; same term = edit if unlocked) */
 router.post('/academic', ...student, handle(async (req, res) => {
   const d = validate(academicSchema, req.body);
@@ -194,6 +269,7 @@ router.post('/academic', ...student, handle(async (req, res) => {
         client.query('SELECT * FROM academic_records WHERE student_id = $1 AND term = $2 FOR UPDATE', [req.user.id, d.term]),
         client.query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]),
       ]);
+      // prev exists = the student already has this term, so this is an edit and not a new record.
       const prev = existing[0];
       // an existing term keeps the scale it was entered on; a new term follows the education level
       const scale = Number(prev?.grade_scale ?? scaleForLevel(profile[0]?.education_level));
@@ -201,6 +277,7 @@ router.post('/academic', ...student, handle(async (req, res) => {
 
       if (prev) {
         await assertUnlocked(client, prev);
+        // COALESCE($4, institution) = use the new institution, or keep the old one if none was sent.
         const { rows } = await client.query(
           `UPDATE academic_records SET cgpa = $2, attendance_pct = $3, institution = COALESCE($4, institution), updated_at = now()
            WHERE id = $1 RETURNING *`,
@@ -226,8 +303,10 @@ router.post('/academic', ...student, handle(async (req, res) => {
     throw mapDuplicateTermError(e, d.term);
   }
 
+  // Only now, after the transaction is saved: send the notifications and refresh the scores.
   notifyAfterCommit(out.notices);
   refreshDerived(req.user.id);
+  // 201 = a new record was created, 200 = an existing one was changed.
   res.status(out.created ? 201 : 200).json({
     record: { ...out.record, locked: out.renewals.length > 0 },
     renewals: out.renewals.map((r) => ({ id: r.id, application_id: r.application_id, status: r.status, threshold: r.threshold, below_threshold: r.below_threshold })),
@@ -245,9 +324,10 @@ router.put('/academic/:id', ...student, handle(async (req, res) => {
       const prev = await ownAcademic(client, id, req.user.id);
       await assertUnlocked(client, prev);
       assertGrade(d.cgpa, Number(prev.grade_scale));
+      // Only when the term itself is changed we have to check that the new term is not already used.
       if (d.term !== prev.term) {
         const { rows: clash } = await client.query('SELECT 1 FROM academic_records WHERE student_id = $1 AND term = $2 AND id <> $3', [req.user.id, d.term, id]);
-        if (clash.length) throw fail(`You already have a record for ${d.term}`, 'DUPLICATE_TERM', 409);
+        if (clash.length) throw fail(`You already have a record for ${termLabel(d.term)}`, 'DUPLICATE_TERM', 409);
       }
       const { rows } = await client.query(
         `UPDATE academic_records SET term = $2, cgpa = $3, attendance_pct = $4, institution = $5, updated_at = now()
@@ -285,7 +365,14 @@ router.delete('/academic/:id', ...student, handle(async (req, res) => {
   res.json({ deleted: id });
 }));
 
+
+
+// ============================================================================
+// HOUSEHOLD INFORMATION: ADD, EDIT, DELETE
+// COPY ME: the simplest add / edit / delete set in the project. Start from this one in the exam.
+// ============================================================================
 /** POST /api/me/household — append a new snapshot (history kept) */
+// Always adds a new row. The newest one is "current" and the older ones stay as history.
 router.post('/household', ...student, handle(async (req, res) => {
   const d = validate(householdSchema, req.body);
   const record = await tx(async (client) => {

@@ -28,6 +28,11 @@ import {
   ApprovalBars, COLORS, ChartCard, LegendRow, SeriesTable, TimeBars, UtilizationBars,
 } from './charts.jsx';
 
+
+
+// ============================================================================
+// DATE RANGES
+// ============================================================================
 // LIVE-EDIT new period (e.g. '7d'): add it here, a case in presetRange below, the preset enum in server analytics/schemas.js
 // storedFilters, and filters.presets.* in the locales. TOP_N = programmes shown in the per-programme charts.
 const PRESETS = ['30d', '3m', '6m', '12m', 'custom'];
@@ -58,6 +63,9 @@ export function shiftDate(iso, { days = 0, months = 0 }) {
   return d.toISOString().slice(0, 10);
 }
 
+
+
+// COPY ME: a new quick range (for example "1 week"): add it to PRESETS, add a case here and its text.
 /** Preset → concrete from/to (inclusive). */
 export function presetRange(preset, today = dhakaToday()) {
   switch (preset) {
@@ -85,6 +93,12 @@ export function rangeProblem(from, to) {
   return days > MAX_RANGE_DAYS ? 'tooLong' : null;
 }
 
+
+
+// ============================================================================
+// FILTERS IN THE PAGE ADDRESS (URL)
+// COPY ME: keep filters in the URL, so refresh, back and sharing the link all work.
+// ============================================================================
 /** URL search params ⇄ filter object. */
 function readFilters(sp) {
   const preset = PRESETS.includes(sp.get('preset')) ? sp.get('preset') : (sp.get('from') ? 'custom' : DEFAULT_PRESET);
@@ -140,6 +154,11 @@ function fromStored(s, id) {
 
 const sameFilters = (a, b) => JSON.stringify(toStored(a)) === JSON.stringify(toStored(b));
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function Analytics() {
   const { t, i18n } = useTranslation('analytics');
   const lang = i18n.language;
@@ -201,6 +220,11 @@ export default function Analytics() {
   const fundedPrograms = d ? d.by_program.filter((p) => p.total_fund > 0)
     .sort((a, b) => (b.utilization ?? 0) - (a.utilization ?? 0) || b.fund_raised - a.fund_raised) : [];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div>
       <PageHeader
@@ -352,6 +376,11 @@ export default function Analytics() {
 
 /* ── Filters ─────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// FILTER BAR
+// ============================================================================
 function FilterBar({ filters, range, options, onChange, onReset, lang }) {
   const { t } = useTranslation('analytics');
   // Users can edit "from" and "to" in either order (including shifting a window >3 years).
@@ -378,6 +407,12 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
   };
 
   const active = filters.program || filters.district || filters.preset !== DEFAULT_PRESET || filters.granularity !== 'auto';
+
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="mb-4 p-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_0.8fr_auto] lg:items-end">
@@ -437,6 +472,12 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
 
 /* ── Saved reports ───────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// SAVED REPORTS
+// COPY ME: save / rename / delete for a small list.
+// ============================================================================
 function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDeleted, lang, programs }) {
   const { t } = useTranslation('analytics');
   const toast = useToast();
@@ -503,6 +544,11 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
     return `${rangeText} · ${prog} · ${region}`;
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="mb-6 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -597,8 +643,16 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
 
 /* ── Tables ──────────────────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// TABLES
+// ============================================================================
 const rateText = (v) => (v === null || v === undefined ? '—' : `${localDigits(v)}%`);
 
+
+
+// COPY ME: a table with totals or percentages.
 function ProgrammeTable({ rows, showProvider }) {
   const { t } = useTranslation('analytics');
   return (
@@ -687,6 +741,11 @@ function RegionTable({ rows, lang }) {
   );
 }
 
+
+
+// ============================================================================
+// LOADING STATE
+// ============================================================================
 function LoadingBody() {
   return (
     <div className="space-y-5">

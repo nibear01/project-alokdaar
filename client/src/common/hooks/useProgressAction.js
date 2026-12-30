@@ -6,6 +6,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+
+
+// ============================================================================
+// STATE FOR PROGRESSBUTTON
+// ============================================================================
+// busy stops a double click from sending the request two times.
 export function useProgressAction() {
   const [state, setState] = useState('idle');
   const busy = useRef(false);

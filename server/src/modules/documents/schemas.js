@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { isSafeHttpUrl } from '../../services/ocr.js';
 
+
+
+// ============================================================================
+// ALLOWED DOCUMENTS AND FILES
+// ============================================================================
 export const DOCUMENT_KINDS = [
   'birth_certificate',
   'transcript',
@@ -16,6 +21,11 @@ const mime = z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 const fileName = z.string().trim().min(1).max(255);
 const fileSize = z.number().int().positive().max(MAX_FILE_BYTES);
 
+
+
+// ============================================================================
+// RULES FOR EVERY REQUEST
+// ============================================================================
 /** POST /api/documents/upload-sign */
 export const uploadSignSchema = z.object({
   kind,
@@ -59,6 +69,9 @@ export const confirmSchema = z.object({
     .refine((r) => Object.keys(r).length > 0, { message: 'At least one resolution required' }),
 });
 
+
+
+// COPY ME: a required reason text with a minimum length.
 /** POST /api/documents/:id/reject — remarks required (RULES §2 Documents) */
 export const rejectSchema = z.object({
   reason: z.string().trim().min(5).max(1000),
@@ -75,6 +88,11 @@ export const queueQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+
+
+// ============================================================================
+// RUN A SCHEMA
+// ============================================================================
 export function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {

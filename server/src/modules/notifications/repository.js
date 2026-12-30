@@ -1,5 +1,11 @@
 import { query } from '../../config/db.js';
 
+
+
+// ============================================================================
+// CATEGORIES
+// COPY ME: a new notification type: add its kind to one of these lines so the right filter shows it.
+// ============================================================================
 /**
  * Notification categories for the center's filter chips, by kind prefix
  * (kinds look like "application_approved:42"). Anything else is "other".
@@ -12,6 +18,11 @@ export const CATEGORY_SQL = `CASE
   WHEN kind LIKE 'ticket%' THEN 'support'
   ELSE 'other' END`;
 
+
+
+// ============================================================================
+// LISTS AND COUNTS
+// ============================================================================
 /** In-app notification center rows (email/SMS rows are delivery logs, not shown). */
 export async function listForUser(userId, { unread, category, page, limit }) {
   const where = [`user_id = $1`, `channel = 'in_app'`];
@@ -46,6 +57,7 @@ export async function unreadCount(userId) {
   return rows[0].unread;
 }
 
+// AND user_id = $2 makes sure that a user can only change their own notifications.
 export async function markRead(userId, id) {
   const { rows } = await query(
     `UPDATE notifications SET read_at = COALESCE(read_at, now())
@@ -87,6 +99,11 @@ export async function markAllRead(userId) {
   return rowCount;
 }
 
+
+
+// ============================================================================
+// EMAIL AND SMS SETTINGS
+// ============================================================================
 export async function getPreferences(userId) {
   const { rows } = await query(
     `SELECT COALESCE(p.email_enabled, TRUE) AS email_enabled,
@@ -116,6 +133,11 @@ export async function upsertPreferences(userId, { email_enabled, sms_enabled }) 
   return rows[0];
 }
 
+
+
+// ============================================================================
+// SMS STATUS QUESTION
+// ============================================================================
 /** STATUS <application_id> lookup: application + owning student's phone. */
 export async function applicationForShortcode(applicationId) {
   const { rows } = await query(
@@ -129,6 +151,11 @@ export async function applicationForShortcode(applicationId) {
   return rows[0] || null;
 }
 
+
+
+// ============================================================================
+// LIVE UPDATES
+// ============================================================================
 /** In-app rows newer than `afterId` (for the live pop-ups), oldest first, capped. */
 export async function newerThan(userId, afterId, limit = 5) {
   const { rows } = await query(

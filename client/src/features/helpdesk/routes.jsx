@@ -10,11 +10,21 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const Assistant = lazy(() => import('./Assistant.jsx'));
 const TicketThread = lazy(() => import('./TicketThread.jsx'));
 const HelpdeskInbox = lazy(() => import('./admin/HelpdeskInbox.jsx'));
 const KnowledgeAdmin = lazy(() => import('./admin/KnowledgeAdmin.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// ============================================================================
 registerLocales('helpdesk', en, bn);
 
 export default {

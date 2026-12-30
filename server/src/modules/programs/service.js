@@ -13,6 +13,13 @@ import { notifyAfterCommit } from '../../lib/notify.js';
  * closed is read-only. RULES: "Auto-close when deadline passes or fund exhausted."
  */
 
+
+
+// ============================================================================
+// WHICH STATUS CHANGE IS ALLOWED
+// COPY ME: a new action (for example "archive"): add archive: { from: ['closed'], to: 'archived' } here,
+//          the word in the list in routes.js and the value in the program_status enum (new migration).
+// ============================================================================
 // State machine: each action lists the statuses it may start from and the one it ends in.
 // LIVE-EDIT allow an action from another status: change "from". A brand-new status also needs a migration
 // (ALTER TYPE program_status ADD VALUE …), listProgramsQuerySchema, ACTIONS in Programmes.jsx and status.* in the locales.
@@ -24,6 +31,7 @@ const TRANSITIONS = {
   close: { from: ['open', 'paused'], to: 'closed' },
 };
 
+// Builds an error with an HTTP status and a short code that the client can translate.
 function lifecycleError(message, code, status = 400, details) {
   const err = new Error(message);
   err.status = status;
@@ -32,6 +40,11 @@ function lifecycleError(message, code, status = 400, details) {
   return err;
 }
 
+
+
+// ============================================================================
+// RULES FOR EDITING A PROGRAMME
+// ============================================================================
 /**
  * Edit rules (FR-M1-02). Drafts: anything. Open/paused: editable, but never in a way
  * that breaks commitments already made to applicants. Closed: read-only.
@@ -48,6 +61,7 @@ function assertFutureDeadline(deadline) {
   }
 }
 
+// Checks the deadline only when it really changed, so saving an old programme still works.
 function deadlineChanged(program, input) {
   return Boolean(input.deadline)
     && (!program.deadline || new Date(input.deadline).getTime() !== new Date(program.deadline).getTime());
@@ -98,6 +112,11 @@ function assertGradeCriteria(criteria) {
   if (message) throw lifecycleError(message, 'GRADE_CRITERIA_INVALID', 400, { criteria: [message] });
 }
 
+
+
+// ============================================================================
+// CREATE AND READ
+// ============================================================================
 export async function createProgram(providerId, input) {
   assertFutureDeadline(input.deadline);
   assertGradeCriteria(input.criteria);
@@ -110,6 +129,9 @@ export async function getProgram(id) {
   return program;
 }
 
+
+
+// COPY ME: "only the owner may do this" check for any provider feature.
 /** Provider must own the program (admins pass through). */
 export async function getOwnedProgram(id, actor) {
   const program = await getProgram(id);
@@ -119,6 +141,11 @@ export async function getOwnedProgram(id, actor) {
   return program;
 }
 
+
+
+// ============================================================================
+// UPDATE
+// ============================================================================
 export async function updateProgram(id, actor, input) {
   const { getClient } = await import('../../config/db.js');
   const client = await getClient();
@@ -149,6 +176,11 @@ export async function updateProgram(id, actor, input) {
   }
 }
 
+
+
+// ============================================================================
+// PUBLISH, PAUSE, RESUME, CLOSE
+// ============================================================================
 export async function transition(id, actor, action) {
   const rule = TRANSITIONS[action];
   if (!rule) throw lifecycleError('Unknown lifecycle action', 'UNKNOWN_ACTION', 404);
@@ -206,6 +238,11 @@ export async function transition(id, actor, action) {
   return updated;
 }
 
+
+
+// ============================================================================
+// LIST
+// ============================================================================
 export async function listPrograms(actor, query) {
   const filters = {
     status: query.status,

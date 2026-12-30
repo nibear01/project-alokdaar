@@ -32,6 +32,11 @@ import { realtimeStats, startRealtime } from './realtime/index.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { apiLimiter, heavyLimiter } from './middleware/rateLimit.js';
 
+
+
+// ============================================================================
+// READ SETTINGS AND STOP EARLY IF THEY ARE UNSAFE
+// ============================================================================
 dotenv.config();
 
 // Deploy guard: several dev-only fallbacks (simulated payment IPN, direct document
@@ -46,6 +51,13 @@ if (process.env.NODE_ENV === 'production' && !(process.env.CLOUDINARY_CLOUD_NAME
   console.warn('[server] CLOUDINARY_* not set: document uploads (and their OCR) are disabled on this instance.');
 }
 
+
+
+// ============================================================================
+// BASIC APP SETUP (SECURITY, BODY PARSING, LOGGING)
+// ============================================================================
+// Everything passed to app.use() runs in this order for every request, so the order matters:
+// security headers, then CORS, then body parsing, and only then the routes.
 const app = express();
 const PORT = process.env.PORT || 4000;
 
@@ -64,6 +76,12 @@ app.use(express.urlencoded({ extended: false })); // SSLCommerz IPN posts form-e
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
+
+
+// ============================================================================
+// LIMIT HOW MANY REQUESTS ONE USER CAN SEND
+// COPY ME: a slow or costly endpoint: add one line with heavyLimiter for its URL.
+// ============================================================================
 // Rate limits: a generous cap on every /api call, a tight one on the endpoints that
 // burn CPU or money (document upload → OCR, AI assistant). See middleware/rateLimit.js.
 app.use('/api', apiLimiter);
@@ -71,6 +89,14 @@ app.post('/api/documents', heavyLimiter);
 app.post('/api/assistant/chat', heavyLimiter);
 app.get('/api/applications/:id/ai-summary', heavyLimiter);
 
+
+
+// ============================================================================
+// CONNECT EVERY MODULE TO ITS URL
+// COPY ME: a new module: import its router at the top of this file, then add one line here:
+//          app.use('/api/my-feature', myFeatureRoutes);
+// ============================================================================
+// The path here is joined with the path inside the module. '/api/auth' + '/login' = /api/auth/login.
 app.use('/api/auth', authRoutes);
 // Google Calendar connect + OAuth callback (Module 2). Mounted before the /api-wide routers
 // so Google's browser redirect to /api/integrations/google/callback is never auth-gated.
@@ -96,6 +122,12 @@ app.use('/api', disbursementRoutes);
 app.use('/api', ticketRoutes);
 app.use('/api/admin/knowledge', knowledgeRoutes);
 
+
+
+// ============================================================================
+// HEALTH CHECK AND API INFO PAGE
+// ============================================================================
+// Render calls this URL to see if the server and the database are alive.
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -250,9 +282,21 @@ app.get('/api', (_req, res) => {
   });
 });
 
+
+
+// ============================================================================
+// ERRORS (MUST STAY AFTER ALL ROUTES)
+// ============================================================================
+// If no route above matched, notFound answers 404. errorHandler turns every error into JSON.
+// A route added below this line would never be reached.
 app.use(notFound);
 app.use(errorHandler);
 
+
+
+// ============================================================================
+// START THE SERVER, THE TIMED JOBS AND LIVE NOTIFICATIONS
+// ============================================================================
 const server = app.listen(PORT, () => {
   console.log(`[server] http://localhost:${PORT} (${process.env.NODE_ENV || 'development'})`);
   startJobs();

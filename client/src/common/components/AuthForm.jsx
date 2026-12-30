@@ -10,6 +10,11 @@ import { forwardRef } from 'react';
 import { Input, PasswordInput, cx } from './ui.jsx';
 import Icon from './Icon.jsx';
 
+
+
+// ============================================================================
+// TITLE
+// ============================================================================
 export function AuthHeader({ title, subtitle, invalid = false }) {
   return (
     <div className="text-center">
@@ -19,6 +24,11 @@ export function AuthHeader({ title, subtitle, invalid = false }) {
   );
 }
 
+
+
+// ============================================================================
+// INPUT BOXES
+// ============================================================================
 /** Border, size and focus ring shared by every auth input (and the code boxes). */
 export const authInputClass = (invalid) => cx(
   '!rounded-2xl !border-2 !py-3 !text-base transition-colors focus:!ring-4',
@@ -35,6 +45,12 @@ export const AuthPassword = forwardRef(function AuthPassword({ invalid, classNam
   return <PasswordInput ref={ref} aria-invalid={invalid || undefined} className={cx(authInputClass(invalid), className)} {...rest} />;
 });
 
+
+
+// ============================================================================
+// LABEL, INPUT AND ERROR TOGETHER
+// COPY ME: a field on a login-style page.
+// ============================================================================
 /** Label + control + one line under it: the red error, or else the hint. */
 export function AuthField({ label, htmlFor, error, hint, extra, children }) {
   return (
@@ -53,6 +69,11 @@ export function AuthField({ label, htmlFor, error, hint, extra, children }) {
   );
 }
 
+
+
+// ============================================================================
+// BOTTOM LINE OF THE CARD
+// ============================================================================
 /** The bottom strip under a full-width divider, like the code page's "Resend code". */
 export function AuthFooter({ children }) {
   return (

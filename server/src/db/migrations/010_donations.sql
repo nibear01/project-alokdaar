@@ -2,12 +2,27 @@
 -- RULES §2 Money: fund_raised increments ONLY after IPN validation; receipts only
 -- for confirmed donations; idempotency on tran_id/val_id.
 
+
+
+-- ============================================================================
+-- DONATION STATUSES
+-- ============================================================================
 CREATE TYPE donation_status AS ENUM ('pending', 'confirmed', 'failed', 'cancelled');
 CREATE TYPE recurring_status AS ENUM ('active', 'paused', 'cancelled');
 
+
+
+-- ============================================================================
+-- NEW PROGRAMME COLUMNS
+-- ============================================================================
 ALTER TABLE programs
   ADD COLUMN IF NOT EXISTS fund_raised NUMERIC(14, 2) NOT NULL DEFAULT 0;
 
+
+
+-- ============================================================================
+-- DONATIONS
+-- ============================================================================
 CREATE TABLE donations (
   id               BIGSERIAL PRIMARY KEY,
   donor_id         BIGINT REFERENCES users(id) ON DELETE SET NULL,  -- NULL = guest
@@ -32,10 +47,20 @@ CREATE TABLE donations (
     CHECK (recurring OR recurring_state IS NULL)
 );
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 CREATE INDEX idx_donations_donor ON donations (donor_id, created_at DESC);
 CREATE INDEX idx_donations_program ON donations (program_id, status);
 CREATE INDEX idx_donations_status_time ON donations (status, created_at DESC);
 
+
+
+-- ============================================================================
+-- RECEIPTS
+-- ============================================================================
 -- receipt only on confirm (printable client-side from JSON; PDF in M5.11 scope)
 CREATE TABLE receipts (
   id          BIGSERIAL PRIMARY KEY,

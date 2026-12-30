@@ -7,19 +7,38 @@
 import { pool } from '../config/db.js';
 import { hashPassword } from '../utils/crypto.js';
 
+
+
+// ============================================================================
+// DEMO ACCOUNTS
+// ============================================================================
 const PASSWORD = process.env.SEED_PASSWORD || 'Alokdaar123!dev';
 
+
+
+// COPY ME: another demo account: add one line to this list.
 const USERS = [
   { role: 'admin', name: 'Demo Admin', email: 'admin@alokdaar.local' },
   { role: 'provider', name: 'Demo Provider (Shikkha Trust)', email: 'provider@alokdaar.local' },
   { role: 'student', name: 'Demo Student (Nusrat Jahan)', email: 'student@alokdaar.local', phone: '+8801712345678' },
 ];
 
+
+
+// ============================================================================
+// SAFETY: NEVER RUN ON THE LIVE SITE
+// ============================================================================
 if (process.env.NODE_ENV === 'production') {
   console.error('[seed] refusing to run in production');
   process.exit(1);
 }
 
+
+
+// ============================================================================
+// INSERT THE ACCOUNTS
+// ============================================================================
+// ON CONFLICT DO NOTHING means the script can run many times without making copies.
 const hash = await hashPassword(PASSWORD);
 for (const u of USERS) {
   const { rows } = await pool.query(

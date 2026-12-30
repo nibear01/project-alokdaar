@@ -1,3 +1,6 @@
+// ============================================================================
+// EDUCATION LEVELS
+// ============================================================================
 /**
  * Grade scales in Bangladesh (FR-M1-03 records · FR-DA-02 eligibility · FR-RS-02 ranking).
  *
@@ -16,6 +19,11 @@ const norm = (s) => String(s ?? '').trim().toLowerCase();
 export const isSchoolLevel = (level) => SCHOOL_LEVELS.includes(norm(level));
 export const isTertiaryLevel = (level) => TERTIARY_LEVELS.includes(norm(level));
 
+
+
+// ============================================================================
+// WHICH SCALE (4 OR 5) BELONGS TO A LEVEL
+// ============================================================================
 /** 5 for SSC/HSC, otherwise 4 (also when the level is not set yet — the stricter cap). */
 export function scaleForLevel(level) {
   return isSchoolLevel(level) ? 5 : 4;
@@ -25,6 +33,11 @@ export function gradeName(scale) {
   return Number(scale) === 5 ? 'GPA' : 'CGPA';
 }
 
+
+
+// ============================================================================
+// CHECK THE GRADE RULES OF A PROGRAMME
+// ============================================================================
 /** Which groups of students a programme admits, from criteria.education_levels (empty = all). */
 export function admittedGroups(levels) {
   const list = Array.isArray(levels) ? levels.map(norm).filter(Boolean) : [];
@@ -36,6 +49,9 @@ export function admittedGroups(levels) {
   };
 }
 
+
+
+// COPY ME: a rule that depends on two fields: return a message when wrong and null when fine.
 /**
  * Validate a programme's grade thresholds against the levels it admits.
  * Returns an error message, or null when the criteria are consistent.

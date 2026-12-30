@@ -23,8 +23,14 @@ import SegmentedControl from '../../common/components/SegmentedControl.jsx';
 import { displayName, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { AmountChips, GATEWAY_NAMES, PRESET_AMOUNTS, PaymentOptions, chosenGateway, rememberTran } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// CHECKOUT FORM
+// ============================================================================
 const TIP_PRESETS = [0, 5, 10];
 
+// The fund does not grow here. That happens on the server after the gateway confirms the payment.
 export default function Checkout() {
   const { id } = useParams();
   const general = id === 'general';
@@ -35,6 +41,11 @@ export default function Checkout() {
   const campaign = useApi(general ? null : `/campaigns/${id}`);
   const gateways = useApi('/donations/gateways');
 
+
+
+  // ==========================================================================
+  // FORM VALUES
+  // ==========================================================================
   const initial = Number(params.get('amount')) || 1000;
   const [recurring, setRecurring] = useState(params.get('frequency') === 'monthly');
   const [amountInput, setAmountInput] = useState(String(initial));
@@ -50,6 +61,11 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(null);
 
+
+
+  // ==========================================================================
+  // VALUES WORKED OUT FROM THE FORM
+  // ==========================================================================
   const simulated = Boolean(gateways.data?.simulated);
   const provider = chosenGateway(gateways, picked);
   const gatewayName = provider ? GATEWAY_NAMES[provider] : null;
@@ -65,6 +81,12 @@ export default function Checkout() {
   const ownProgramme = Boolean(c && user?.role === 'provider' && Number(c.provider_id) === Number(user.id));
   const share = c && Number(c.amount_per_student) ? (effective / Number(c.amount_per_student)) * 100 : 0;
 
+
+
+  // ==========================================================================
+  // CHECK THE FORM AND START THE PAYMENT
+  // COPY ME: check the fields, show errors under them, send the order, then go to the gateway page.
+  // ==========================================================================
   const pay = async (e) => {
     e.preventDefault();
     const errs = {};
@@ -96,6 +118,11 @@ export default function Checkout() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 md:px-8">
       <Link to={general ? '/donate' : `/donate/${id}`} className="inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">

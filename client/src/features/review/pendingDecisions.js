@@ -1,3 +1,6 @@
+// ============================================================================
+// DECISIONS THAT WAIT FOR "UNDO"
+// ============================================================================
 /**
  * FEATURE: ③ Application Review & Smart Selection
  * PURPOSE: Decisions waiting out their Undo window. Every decision (single or bulk) is
@@ -6,6 +9,7 @@
  */
 const pending = new Set();
 const pendingAppIds = new Set();
+// The browser warns before closing the tab while a decision is still waiting to be sent.
 const guardUnload = (e) => { if (pending.size) { e.preventDefault(); e.returnValue = ''; } };
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', guardUnload);
 
@@ -13,6 +17,12 @@ export function isDecisionPending(appId) {
   return appId != null && pendingAppIds.has(String(appId));
 }
 
+
+
+// ============================================================================
+// WAIT, THEN SEND
+// COPY ME: Undo for any action: it gives back a cancel() function that the Undo button calls.
+// ============================================================================
 /**
  * Run `send` after `ms` unless cancelled. The applicants stay marked as pending until
  * `send` settles or `cancel()` is called; `onClear` runs at that point.

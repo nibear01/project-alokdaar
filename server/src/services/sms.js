@@ -4,6 +4,11 @@
  * caller can run without gateway credentials.
  */
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 export function isConfigured() {
   const p = (process.env.SMS_PROVIDER || '').toLowerCase();
   if (p === 'bulksmsbd') {
@@ -19,7 +24,13 @@ export function isConfigured() {
   return false;
 }
 
+
+
+// ============================================================================
+// PHONE NUMBERS
+// ============================================================================
 /** Normalize Bangladeshi numbers to 8801XXXXXXXXX; leaves other formats as digits. */
+// 017..., +88017... and 88017... are the same number, so they are changed to one form first.
 export function normalizePhone(raw) {
   const digits = String(raw || '').replace(/[^\d]/g, '');
   if (digits.startsWith('008801') && digits.length === 15) return digits.slice(2);
@@ -36,6 +47,12 @@ export function samePhone(a, b) {
   return na.length >= 10 && na === nb;
 }
 
+
+
+// ============================================================================
+// THE TWO SMS SERVICES
+// COPY ME: another SMS service: copy one of these functions, then add it to isConfigured() and send().
+// ============================================================================
 async function sendBulkSmsBd(to, body) {
   const params = new URLSearchParams({
     api_key: process.env.BULKSMSBD_API_KEY,
@@ -74,6 +91,11 @@ async function sendTwilio(to, body) {
   return { provider: 'twilio', response: await res.json() };
 }
 
+
+
+// ============================================================================
+// SEND AN SMS
+// ============================================================================
 /**
  * Send one SMS. Never throws — returns { sent } | { skipped } | { failed }.
  * @returns {Promise<{sent?: true, skipped?: true, failed?: true, error?: string}>}

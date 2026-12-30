@@ -26,6 +26,11 @@ import {
 } from '../src/modules/assistant/service.js';
 import { knowledge, answerQuestion } from '../src/services/knowledge.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const ENV_KEYS = [
   'NODE_ENV',
   'CLOUDINARY_CLOUD_NAME',
@@ -74,6 +79,15 @@ function makeFakeClient(handler) {
 
 /* ── #1: file_url scheme/SSRF validation & Cloudinary URL derivation ──── */
 
+
+
+// ============================================================================
+// TESTS FOR DOCUMENTS, NOTIFICATIONS, DROPOUT AND HELP DESK
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#1: registerSchema rejects non-http(s) and private/loopback/metadata file_url', () => {
   const base = {
     kind: 'transcript',

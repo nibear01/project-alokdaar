@@ -7,6 +7,13 @@
  */
 import { DISTRICTS } from '../lib/districts.js';
 
+
+
+// ============================================================================
+// WHICH FIELDS EACH DOCUMENT HAS
+// COPY ME: a new document kind: add its fields here, a block in parseFields(), the kind in
+//          documents/schemas.js, and the DB enum document_kind in a new migration.
+// ============================================================================
 const FIELD_LABELS = {
   // The birth_certificate slot also takes an NID: both identify the student.
   birth_certificate: ['full_name', 'birth_certificate_no', 'date_of_birth', 'father_name', 'mother_name'],
@@ -15,6 +22,11 @@ const FIELD_LABELS = {
   institution_id: ['full_name', 'institution', 'student_id_no'],
 };
 
+
+
+// ============================================================================
+// WHICH OCR ENGINE RUNS
+// ============================================================================
 /**
  * Which OCR engine runs (OCR_PROVIDER in .env):
  *   vision    — Google Vision (needs GOOGLE_VISION_API_KEY + billing on the GCP project)
@@ -37,6 +49,11 @@ export function isConfigured() {
 
 /* ── Tesseract (local) ─────────────────────────────────────────────── */
 
+
+
+// ============================================================================
+// FREE LOCAL ENGINE (TESSERACT)
+// ============================================================================
 // One worker for the whole process: loading the language models takes a few
 // seconds, recognising a page after that is ~1–3 s. Models are downloaded once
 // (internet needed the first time) and cached in server/.ocr-cache.
@@ -62,6 +79,12 @@ async function tesseractWorker() {
   return workerPromise;
 }
 
+
+
+// ============================================================================
+// ONLY OPEN SAFE LINKS
+// ============================================================================
+// A link to an inside address (like 127.0.0.1) could make our server read its own private network.
 function isPrivateIpv4(a, b) {
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
@@ -124,6 +147,11 @@ export function isSafeHttpUrl(raw) {
   return true;
 }
 
+
+
+// ============================================================================
+// READ THE TEXT OF EVERY PAGE
+// ============================================================================
 async function tesseractText(fileUrl) {
   if (!isSafeHttpUrl(fileUrl)) throw new Error('Blocked unsafe OCR URL');
   const res = await fetch(fileUrl, { signal: AbortSignal.timeout(20_000) });
@@ -165,6 +193,11 @@ export function warmUp() {
     .catch((e) => console.warn('[ocr] tesseract failed to load:', e.message));
 }
 
+
+
+// ============================================================================
+// GOOGLE VISION ENGINE
+// ============================================================================
 /** Pull raw text via the Vision REST API (API-key auth). */
 async function visionText(fileUrl) {
   if (!isSafeHttpUrl(fileUrl)) throw new Error('Blocked unsafe OCR URL');
@@ -191,10 +224,18 @@ async function visionText(fileUrl) {
   return r?.fullTextAnnotation?.text || '';
 }
 
+
+
+// ============================================================================
+// READ DATES, DISTRICTS AND IDENTITY FIELDS
+// ============================================================================
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
 const toAsciiDigits = (s) => s.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
+
+
+// COPY ME: understand a date in many formats.
 /** "15 Mar 2004", "15/03/2004", "15-03-2004", "2004-03-15" → "2004-03-15". */
 export function parseDate(raw) {
   if (!raw) return undefined;
@@ -269,6 +310,11 @@ export function parseIdentity(rawText) {
   return out;
 }
 
+
+
+// ============================================================================
+// READ THE FIELDS OF EACH DOCUMENT
+// ============================================================================
 /** Best-effort field extraction from raw OCR text, per document kind. */
 /**
  * The student's final CGPA. A grade sheet repeats "CGPA" after every semester
@@ -367,6 +413,11 @@ export function parseFields(kind, text) {
   return fields;
 }
 
+
+
+// ============================================================================
+// DEMO MODE WITHOUT REAL OCR
+// ============================================================================
 /** Deterministic dev extraction built from profile values (see module docblock). */
 function devExtract(kind, fileName, profile) {
   const wantMismatch = /mismatch/i.test(fileName || '');
@@ -394,6 +445,11 @@ function devExtract(kind, fileName, profile) {
   return fields;
 }
 
+
+
+// ============================================================================
+// MAIN FUNCTION
+// ============================================================================
 /**
  * Extract OCR fields for a document.
  * @returns {{ provider: 'google_vision'|'tesseract'|'dev', fields: object, text?: string }}
@@ -417,6 +473,11 @@ export async function extract({ kind, fileUrl, fileUrls, fileName, profile }) {
   return { provider: 'dev', fields: devExtract(kind, fileName, profile) };
 }
 
+
+
+// ============================================================================
+// COMPARE WITH THE STUDENT'S PROFILE
+// ============================================================================
 /**
  * Compare OCR fields to the student's stored profile (users + latest academic/household).
  * Returns [{ field, document_value, profile_value, resolution: null }] — empty when all match.

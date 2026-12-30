@@ -17,6 +17,12 @@ import { AuthField, AuthFooter, AuthHeader, AuthInput, AuthPassword } from '../c
 import { Banner } from '../components/Feedback.jsx';
 import AuthLayout from '../layouts/AuthLayout.jsx';
 
+
+
+// ============================================================================
+// SIGN-UP FORM
+// COPY ME: a new sign-up field: add it to form in useState, to validate(), and copy one field in the JSX.
+// ============================================================================
 const ROLES = ['student', 'provider', 'donor'];
 
 export default function Register() {
@@ -29,6 +35,7 @@ export default function Register() {
   const [shake, setShake] = useState(0);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  // Quick check in the browser. The server checks everything again, because this can be skipped.
   const validate = () => {
     const e = {};
     if (form.name.trim().length < 2) e.name = t('register.err.name');
@@ -81,6 +88,11 @@ export default function Register() {
     if (k === 'email' && taken) setFailure(null);
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <AuthLayout>
       <AuthHeader title={t('register.title')} subtitle={t('register.subtitle')} />

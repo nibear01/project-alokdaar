@@ -22,10 +22,21 @@ import { formatDate, formatDateTime, formatTaka } from '../../common/lib/format.
 import { formatGrade, gradeName } from '../../common/lib/grades.js';
 import { formatTerm } from '../../common/lib/terms.js';
 
+
+
+// ============================================================================
+// COLOURS, FILTERS AND BUTTONS
+// ============================================================================
 const TONE = { pending: 'warn', on_hold: 'bad', renewed: 'good', terminated: 'neutral' };
 const FILTERS = ['', 'on_hold', 'pending', 'renewed', 'terminated'];
+// Which buttons are shown for each status. A finished renewal has no buttons.
 const ACTIONS = { pending: ['renew', 'hold', 'terminate'], on_hold: ['renew', 'terminate'], renewed: ['hold', 'terminate'], terminated: [] };
 
+
+
+// ============================================================================
+// INSTALLMENTS OF ONE STUDENT
+// ============================================================================
 function Installments({ list }) {
   const { t } = useTranslation();
   const items = list || [];
@@ -45,6 +56,12 @@ function Installments({ list }) {
   );
 }
 
+
+
+// ============================================================================
+// POP-UP: DECIDE
+// COPY ME: a decision pop-up where a reason is needed only for some choices.
+// ============================================================================
 function DecisionDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -97,6 +114,12 @@ function DecisionDialog({ target, onClose, onDone }) {
   );
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// COPY ME: a review page with filters, groups and action buttons.
+// ============================================================================
 export default function RenewalsQueue() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
@@ -104,7 +127,15 @@ export default function RenewalsQueue() {
   const { data, error, loading, reload } = useApi('/renewals', status ? { status } : undefined);
   const counts = data?.counts || {};
   const rows = data?.renewals || [];
+  // One card per programme, in the order the server sorted the rows.
+  // Groups the rows by programme, so each programme gets one card.
+  const programs = [...rows.reduce((m, r) => m.set(r.program_id, [...(m.get(r.program_id) || []), r]), new Map()).values()];
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('renewals:title')} subtitle={t('renewals:subtitle')} />
@@ -128,7 +159,13 @@ export default function RenewalsQueue() {
         <EmptyState icon="graduation" title={t('renewals:emptyTitle')} body={t('renewals:emptyBody')} />
       )}
       {!error && !loading && rows.length > 0 && (
-        <Card className="overflow-x-auto">
+        <div className="space-y-5">
+        {programs.map((group) => (
+        <Card key={group[0].program_id} className="overflow-x-auto">
+          <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
+            <h2 className="font-semibold [overflow-wrap:anywhere]">{group[0].program_title}</h2>
+            <span className="shrink-0 text-xs text-muted">{t('renewals:groupCount', { count: group.length })}</span>
+          </div>
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="label-caps border-b border-line text-left">
               <th className="px-4 py-3">{t('renewals:col.scholar')}</th>
@@ -139,14 +176,13 @@ export default function RenewalsQueue() {
               <th className="px-4 text-right">{t('renewals:col.decide')}</th>
             </tr></thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => {
+              {group.map((r) => {
                 const canDecide = (r.application_status == null || r.application_status === 'approved') && !r.scholarship_terminated;
                 const actions = canDecide ? (ACTIONS[r.status] || []) : [];
                 return (
                 <tr key={r.id} className={cx(r.status === 'on_hold' && 'bg-danger-soft/30')}>
                   <td className="px-4 py-3">
                     <Link to={`/provider/applicants/${r.application_id}`} className="font-medium hover:text-leaf">{r.student_name}</Link>
-                    <p className="text-xs text-muted">{r.program_title}</p>
                   </td>
                   <td>
                     <p className="font-medium">{formatTerm(r.term)}</p>
@@ -178,6 +214,8 @@ export default function RenewalsQueue() {
             </tbody>
           </table>
         </Card>
+        ))}
+        </div>
       )}
       <p className="mt-3 text-xs text-muted">{t('renewals:legend')}</p>
       <DecisionDialog key={target ? `${target.renewal.id}-${target.decision}` : 'none'} target={target}

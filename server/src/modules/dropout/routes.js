@@ -3,8 +3,16 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -15,6 +23,8 @@ function handle(fn) {
   };
 }
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -27,6 +37,11 @@ function validate(schema, data) {
   return result.data;
 }
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 const recomputeSchema = z.object({ student_id: z.coerce.number().int().positive().optional() });
 const listSchema = z.object({
   level: z.enum(['low', 'medium', 'high']).optional(),
@@ -37,6 +52,12 @@ const listSchema = z.object({
 const noteSchema = z.object({ body: z.string().trim().min(2).max(2000) });
 const statusSchema = z.object({ status: z.enum(['open', 'monitoring', 'resolved']) });
 
+
+
+// ============================================================================
+// ROUTES
+// ============================================================================
+// The same two checks for all routes here. ...guard puts both of them into the route.
 const guard = [authJwt, requireRole('provider', 'admin')];
 
 /** POST /api/dropout/recompute — re-score all (or one) students (FR-M3-05) */
@@ -54,6 +75,9 @@ router.get('/cases/:id', ...guard, handle(async (req, res) => {
   res.json(await service.getCase(req.user, Number(req.params.id)));
 }));
 
+
+
+// COPY ME: add a note to something.
 /** POST /api/dropout/cases/:id/notes — follow-up note */
 router.post('/cases/:id/notes', ...guard, handle(async (req, res) => {
   res.status(201).json(await service.addNote(req.user, Number(req.params.id), validate(noteSchema, req.body)));

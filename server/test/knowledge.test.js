@@ -6,12 +6,26 @@ import {
   DEFAULT_DIR, answerQuestion, buildIndex, loadBundle, parseConcept, search, sections, tokens,
 } from '../src/services/knowledge.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const concepts = loadBundle();
 const index = buildIndex(concepts);
 const top = (q, opts = {}) => search(index, q, { role: 'student', ...opts })[0]?.id;
 
 // ---- OKF v0.2 conformance (§11) ----
 
+
+
+// ============================================================================
+// TESTS FOR HELP ARTICLES AND THEIR SEARCH
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('every concept has frontmatter with a non-empty type (OKF §11)', () => {
   assert.ok(concepts.length >= 30);
   for (const c of concepts) assert.ok(c.type.trim(), `${c.id} has no type`);

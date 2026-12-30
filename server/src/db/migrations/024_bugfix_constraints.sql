@@ -1,6 +1,11 @@
 -- 024_bugfix_constraints.sql — auth session grace window & expiry (#5, #108),
 -- allow re-applying after withdrawal (#25), and fix programs seat trigger + checks (#119).
 
+
+
+-- ============================================================================
+-- LOGIN SESSIONS: OLD TOKEN AND EXPIRY TIME
+-- ============================================================================
 -- #5 & #108: Track previous refresh token hash + rotation timestamp for multi-tab
 -- grace window, and store explicit session expiry so expired sessions drop out.
 ALTER TABLE auth_sessions
@@ -19,6 +24,11 @@ CREATE INDEX IF NOT EXISTS idx_auth_sessions_active_expiry
   ON auth_sessions (user_id, expires_at)
   WHERE revoked_at IS NULL;
 
+
+
+-- ============================================================================
+-- A STUDENT MAY APPLY AGAIN AFTER WITHDRAWING
+-- ============================================================================
 -- #25: Drop unconditional UNIQUE (program_id, student_id) from 003_programs_apps.sql
 -- so the partial unique index uniq_applications_active (WHERE status <> 'withdrawn')
 -- from 012_discovery.sql actually permits students to re-apply after withdrawing.
@@ -29,6 +39,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_applications_active
   ON applications (program_id, student_id)
   WHERE status <> 'withdrawn';
 
+
+
+-- ============================================================================
+-- TRIGGER: CORRECT FREE SEATS
+-- ============================================================================
 -- #119: Fix sync_seats_available() so UPDATE OF seats adjusts seats_available
 -- when callers update seats without explicitly recalculating seats_available,
 -- and add non-negative CHECK constraints (NOT VALID so legacy rows don't break deploy).
@@ -54,6 +69,12 @@ CREATE TRIGGER trg_programs_seats
   BEFORE INSERT OR UPDATE OF seats ON programs
   FOR EACH ROW EXECUTE FUNCTION sync_seats_available();
 
+
+
+-- ============================================================================
+-- NUMBERS MAY NOT BE NEGATIVE
+-- COPY ME: add a CHECK rule only if it does not exist yet, so the file is safe to run on any database.
+-- ============================================================================
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'programs_seats_nonneg') THEN

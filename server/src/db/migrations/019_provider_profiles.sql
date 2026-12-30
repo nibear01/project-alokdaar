@@ -4,6 +4,12 @@
 -- should be described: type, registration, where it is, what it does, who to
 -- contact. Drives the provider's "profile complete" meter on My profile.
 
+
+
+-- ============================================================================
+-- ORGANISATION DETAILS
+-- COPY ME: extra details for one kind of user (one row per user).
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS provider_profiles (
   user_id          BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   org_type         TEXT CHECK (org_type IN ('ngo', 'trust', 'university', 'company', 'government', 'individual')),

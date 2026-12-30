@@ -10,6 +10,11 @@
  * model that supports generateContent, and log the switch once.
  */
 
+
+
+// ============================================================================
+// SETTINGS
+// ============================================================================
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_MODEL = 'gemini-flash-latest';
 
@@ -23,6 +28,11 @@ export function currentModel() {
   return activeModel || process.env.GEMINI_MODEL || DEFAULT_MODEL;
 }
 
+
+
+// ============================================================================
+// CLEAR ERROR MESSAGE
+// ============================================================================
 /** Error with the HTTP status and Google's own message (never the key). */
 async function httpError(res, what) {
   let detail = '';
@@ -32,10 +42,16 @@ async function httpError(res, what) {
   return e;
 }
 
+
+
+// ============================================================================
+// CHOOSE A MODEL
+// ============================================================================
 /**
  * Pick the best available Flash text model from the API's list: stable before
  * preview, full before lite, newest version first. Returns null if none.
  */
+// Google removes old models. This picks a newer flash model so the chat keeps working.
 export function pickFlashModel(models) {
   const usable = models
     .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
@@ -65,6 +81,11 @@ async function listModels() {
   return (await res.json()).models || [];
 }
 
+
+
+// ============================================================================
+// ASK THE MODEL
+// ============================================================================
 async function callModel(model, prompt, system, history = []) {
   const turns = Array.isArray(history)
     ? history
@@ -89,6 +110,10 @@ async function callModel(model, prompt, system, history = []) {
   });
 }
 
+
+
+// COPY ME: use AI for something new: const text = await generate('prompt'); always inside try/catch, and
+//          keep an answer without AI for when it fails.
 /** One-shot or multi-turn text generation. Throws on HTTP/parse errors — callers catch and log. */
 export async function generate(prompt, { system, history } = {}) {
   let model = currentModel();

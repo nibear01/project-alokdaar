@@ -2,8 +2,22 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { pickFlashModel } from '../src/services/gemini.js';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 const m = (name, methods = ['generateContent']) => ({ name: `models/${name}`, supportedGenerationMethods: methods });
 
+
+
+// ============================================================================
+// TESTS FOR CHOOSING AN AI MODEL
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('pickFlashModel prefers the rolling alias, then stable full Flash, newest first', () => {
   assert.equal(pickFlashModel([m('gemini-3.5-flash'), m('gemini-flash-latest'), m('gemini-3.1-flash-lite')]), 'gemini-flash-latest');
   assert.equal(pickFlashModel([m('gemini-3.1-flash-lite'), m('gemini-3.5-flash'), m('gemini-2.5-flash'), m('gemini-3.6-flash-preview')]), 'gemini-3.5-flash');

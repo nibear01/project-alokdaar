@@ -1,6 +1,11 @@
 import { query } from '../../config/db.js';
 import { APP_TIME_ZONE } from '../../lib/time.js';
 
+
+
+// ============================================================================
+// SHARED FILTERS
+// ============================================================================
 const TZ = APP_TIME_ZONE.replace(/'/g, '');
 
 // Shared filter params for the map queries:
@@ -14,6 +19,12 @@ const DISTRICT = `COALESCE(NULLIF(btrim(sp.district), ''), NULLIF(btrim(p.locati
 const PROG_DISTRICT = `COALESCE(NULLIF(btrim(p.location_district), ''), 'Unknown')`;
 const filterParams = ({ program_id = null, provider_id = null, from = null, to = null }) => [program_id, provider_id, from, to];
 
+
+
+// ============================================================================
+// NUMBERS FOR EACH DISTRICT
+// COPY ME: a report grouped by something: count(*) FILTER (...) for each number, then GROUP BY.
+// ============================================================================
 // Three separate totals (apps, paid, dons) are joined at the end; joining the tables directly would count money twice.
 // LIVE-EDIT new measure on the map:
 // 1. compute it in one of the WITH blocks and add it to the final SELECT (and to districtDetail for the panel)
@@ -86,6 +97,11 @@ export async function byDistrict(filters) {
   return rows;
 }
 
+
+
+// ============================================================================
+// ONE DISTRICT
+// ============================================================================
 /** Upazila breakdown + programmes in one district, with the same filters and scope (FR-IM-03/04). */
 export async function districtDetail(district, filters) {
   const params = [...filterParams(filters), district];
@@ -143,6 +159,11 @@ export async function districtDetail(district, filters) {
   return { upazilas, programs };
 }
 
+
+
+// ============================================================================
+// FILTER LIST
+// ============================================================================
 /** Providers with at least one non-draft programme (admin's provider filter). */
 export async function providers() {
   const { rows } = await query(
@@ -155,6 +176,11 @@ export async function providers() {
   return rows;
 }
 
+
+
+// ============================================================================
+// PUBLIC NUMBERS
+// ============================================================================
 /** Headline numbers for the public landing section (FR-IM-06). */
 export async function publicSummary() {
   const { rows } = await query(
@@ -202,6 +228,11 @@ export async function publicOpenPrograms() {
   return rows;
 }
 
+
+
+// ============================================================================
+// OVERVIEW FOR THE DASHBOARD
+// ============================================================================
 /** Analytics overview (M6.8 base): status funnel, weekly donations, programme progress. */
 export async function overview(providerId) {
   const params = [providerId];

@@ -5,6 +5,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import jwt from 'jsonwebtoken';
 
+
+
+// ============================================================================
+// TEST HELPERS AND SAMPLE DATA
+// ============================================================================
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-access-secret-value-for-unit-tests';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-value-for-unit-tests';
 
@@ -32,6 +37,15 @@ function makeTxRepo(overrides = {}) {
 
 // ── #4: Auth OTP PII disclosure & enumeration ──────────────────────────────
 
+
+
+// ============================================================================
+// TESTS FOR LOGIN, EMAIL CODES AND SESSIONS
+// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+//          expected value in assert.
+// ============================================================================
+// Each test runs real code with small sample data and compares the answer with the
+// expected one. Run all tests from the project folder with: npm test
 test('#4: verifyOtp returns generic error for unknown and already-verified emails without leaking PII', async () => {
   const unknownRepo = makeTxRepo({
     findUserByEmailForUpdate: async () => null,

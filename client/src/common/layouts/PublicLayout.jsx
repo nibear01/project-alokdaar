@@ -14,6 +14,11 @@ import LangToggle from '../components/LangToggle.jsx';
 import ErrorBoundary from '../components/ErrorBoundary.jsx';
 import { PageSpinner } from '../components/Feedback.jsx';
 
+
+
+// ============================================================================
+// FOOTER LINKS FOR EACH ROLE
+// ============================================================================
 function donorFooterLinks(role) {
   if (role === 'donor') return { impact: '/donor/my-impact', receipts: '/donor/donations' };
   if (role === 'provider') return { impact: '/provider/my-impact', receipts: '/provider/my-giving' };
@@ -22,6 +27,11 @@ function donorFooterLinks(role) {
   return { impact: '/login', receipts: '/login' };
 }
 
+
+
+// ============================================================================
+// FRAME OF THE PUBLIC PAGES: HEADER, CONTENT, FOOTER
+// ============================================================================
 export default function PublicLayout() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -49,6 +59,9 @@ export default function PublicLayout() {
     return () => clearInterval(timer);
   }, [location.pathname, location.hash]);
 
+
+
+  // COPY ME: a new link in the top menu: add one line to this list.
   const links = [
     { to: '/student/scholarships', label: t('nav.scholarships') },
     { to: '/donate', label: t('nav.donate') },
@@ -65,6 +78,11 @@ export default function PublicLayout() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div className="flex min-h-screen flex-col">
       <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#141E17]/95 text-white backdrop-blur-md">

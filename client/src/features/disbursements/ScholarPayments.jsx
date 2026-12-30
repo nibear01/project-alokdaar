@@ -22,8 +22,16 @@ import {
   ScheduleDialog, VoidDialog, installmentState, isoDay, todayIso,
 } from './shared.jsx';
 
+
+
+// ============================================================================
+// PAGE FOR ONE SCHOLAR
+// ============================================================================
 const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
 
+
+
+// COPY ME: a page with several pop-ups: one `dialog` value in state says which one is open.
 export default function ScholarPayments() {
   const { t } = useTranslation();
   const { applicationId } = useParams();
@@ -31,6 +39,7 @@ export default function ScholarPayments() {
   const { data, error, loading, reload } = useApi(`/applications/${applicationId}/installments`);
   const [dialog, setDialog] = useState(null); // { kind, ...payload }
   const close = () => setDialog(null);
+  // After a successful save: close the pop-up and load the page again.
   const done = () => { setDialog(null); reload(); };
 
   const back = (
@@ -47,6 +56,11 @@ export default function ScholarPayments() {
   const nextSeq = installments.reduce((m, i) => Math.max(m, Number(i.seq)), 0) + 1;
   const lastDue = live.length ? isoDay(live[live.length - 1].due_date) : todayIso();
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       {back}

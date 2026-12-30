@@ -11,9 +11,18 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+
+
+// ============================================================================
+// SETUP
+// ============================================================================
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+// All routes in this file are for admins only, so the check is written once here.
 router.use(authJwt, requireRole('admin'));
 
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 const handle = (fn) => async (req, res, next) => {
   try {
     await fn(req, res);
@@ -22,6 +31,8 @@ const handle = (fn) => async (req, res, next) => {
   }
 };
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -34,6 +45,11 @@ function validate(schema, data) {
   return result.data;
 }
 
+
+
+// ============================================================================
+// FORM RULES
+// ============================================================================
 const articleSchema = z.object({
   lang: z.enum(['en', 'bn']),
   title: z.string().trim().min(3).max(200),
@@ -43,8 +59,16 @@ const articleSchema = z.object({
   body: z.string().trim().min(20).max(20000),
   published: z.boolean().optional().default(true),
 });
+// Checks that the id in the URL is a positive whole number.
 const idOf = (req) => validate(z.coerce.number().int().positive(), req.params.id);
 
+
+
+// ============================================================================
+// ROUTES
+// COPY ME: the shortest full add / edit / delete module in the project. Copy knowledge/routes.js and service.js,
+//          change the schema, the table and the columns, and mount it in server/src/index.js.
+// ============================================================================
 router.get('/', handle(async (req, res) => {
   const { lang } = validate(z.object({ lang: z.enum(['en', 'bn']).optional() }), req.query);
   res.json(await service.list({ lang }));

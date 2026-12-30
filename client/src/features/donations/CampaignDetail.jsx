@@ -19,6 +19,11 @@ import Dialog from '../../common/components/Dialog.jsx';
 import { displayName, formatDate, formatDateTime, formatNumber, formatTaka, initials } from '../../common/lib/format.js';
 import { AmountChips, FundingRing } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// HELPER: "5 MINUTES AGO"
+// ============================================================================
 function timeAgo(date, t) {
   const mins = Math.max(1, Math.round((Date.now() - new Date(date).getTime()) / 60000));
   if (mins < 60) return t('donations:donate.minsAgo', { count: mins, n: formatNumber(mins) });
@@ -27,6 +32,11 @@ function timeAgo(date, t) {
   return formatDate(date);
 }
 
+
+
+// ============================================================================
+// THE PAGE
+// ============================================================================
 export default function CampaignDetail() {
   const { id } = useParams();
   const { t } = useTranslation();
@@ -48,8 +58,14 @@ export default function CampaignDetail() {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
   const closed = c.status !== 'open';
+  // A provider cannot donate to their own programme. The server checks this too.
   const own = user?.role === 'provider' && Number(c.provider_id) === Number(user.id);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <Photo className="h-56 md:h-64">

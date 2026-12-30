@@ -1,5 +1,10 @@
 -- 006_waitlist.sql — waitlist positions for programs (FR-RS-08)
 
+
+
+-- ============================================================================
+-- WAITLIST WITH A POSITION FOR EACH APPLICATION
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS waitlist (
   id             BIGSERIAL PRIMARY KEY,
   program_id     BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,

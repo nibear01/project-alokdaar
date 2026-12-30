@@ -19,8 +19,16 @@ import Icon from '../../common/components/Icon.jsx';
 import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { useGivingPaths } from './donationUi.jsx';
 
+
+
+// ============================================================================
+// MY DONATIONS AND MONTHLY GIFTS
+// ============================================================================
 const PAGE_SIZE = 20;
 
+
+
+// COPY ME: a history page with total cards, a table and page buttons.
 export default function MyDonations() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -41,6 +49,7 @@ export default function MyDonations() {
   const monthly = recurring.filter((d) => d.recurring_state === 'active').reduce((s, d) => s + Number(d.amount), 0);
   const pages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
 
+  // Pause, resume or cancel a monthly gift. All three use this one function.
   const act = async (d, action) => {
     setBusy(`${d.id}:${action}`);
     try {
@@ -57,6 +66,11 @@ export default function MyDonations() {
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader title={t('nav.myDonations')} subtitle={t('donations:mine.subtitle')}

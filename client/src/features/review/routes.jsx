@@ -11,6 +11,11 @@ import { registerLocales } from '../../common/i18n/index.js';
 import en from './locales/en.json';
 import bn from './locales/bn.json';
 
+
+
+// ============================================================================
+// LOAD EACH PAGE ONLY WHEN IT IS OPENED
+// ============================================================================
 const ProgrammeList = lazy(() => import('./Programmes.jsx').then((m) => ({ default: m.ProgrammeList })));
 const ProgrammeForm = lazy(() => import('./Programmes.jsx').then((m) => ({ default: m.ProgrammeForm })));
 const ReviewQueue = lazy(() => import('./ReviewQueue.jsx'));
@@ -22,6 +27,12 @@ const InterviewsIndex = lazy(() => import('./Interviews.jsx').then((m) => ({ def
 const Waitlist = lazy(() => import('./Waitlist.jsx'));
 const StudentInterviews = lazy(() => import('./StudentInterviews.jsx'));
 
+
+
+// ============================================================================
+// TEXTS AND ROUTES
+// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// ============================================================================
 registerLocales('review', en, bn);
 
 // LIVE-EDIT new page: create the component, add a lazy() import above and a path here. For a sidebar link,

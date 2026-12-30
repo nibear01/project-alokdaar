@@ -15,6 +15,11 @@
  */
 import { useEffect, useState } from 'react';
 
+
+
+// ============================================================================
+// COLOURS AND LINE STYLE
+// ============================================================================
 const INK = '#1F2A22';
 const LINE = { stroke: INK, strokeOpacity: 0.28, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' };
 const PAPER = '#FBF9F3';
@@ -22,6 +27,11 @@ const PAPER = '#FBF9F3';
 /** CSS custom properties for a moving part. */
 const vars = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`--${k}`, v]));
 
+
+
+// ============================================================================
+// SKY: CLOUDS, BIRDS, KITE
+// ============================================================================
 function Cloud({ x, y, s = 1, dur, delay }) {
   return (
     <g className="scene-drift" transform={`translate(${x} ${y})`} style={vars({ y: `${y}px`, dur, delay })}>
@@ -55,6 +65,11 @@ function Kite({ x, y }) {
   );
 }
 
+
+
+// ============================================================================
+// GROUND: TREES, SCHOOL, FIELDS, RIVER
+// ============================================================================
 function Tree({ x, y = 700, s = 1, delay = '0s' }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -135,6 +150,11 @@ function River() {
   );
 }
 
+
+
+// ============================================================================
+// MOVING THINGS: RICKSHAW, STUDENTS, SMALL DRAWINGS
+// ============================================================================
 function Rickshaw() {
   const wheel = (cx, r) => (
     <g transform={`translate(${cx} ${-r})`}>
@@ -194,6 +214,12 @@ function Doodle({ x, y, kind, delay }) {
   );
 }
 
+
+
+// ============================================================================
+// PUT THE WHOLE PICTURE TOGETHER
+// COPY ME: know if the screen is small: a media query inside a hook.
+// ============================================================================
 /** On phones the card covers the middle of the scene, so show its left side instead
  *  (school, flag, trees and the students walking by). */
 function useNarrow() {

@@ -15,8 +15,16 @@ import { useVelocityTilt } from '../../common/hooks/useVelocityTilt.js';
 import { Button, Card, ProgressBar, cx } from '../../common/components/ui.jsx';
 import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// AMOUNTS AND FUNDING RING
+// ============================================================================
 export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
 
+
+
+// COPY ME: a round "65% funded" picture.
 /** Circular % funded indicator (Figma "65%" ring). */
 export function FundingRing({ pct = 0, size = 64, className }) {
   const r = 26;
@@ -33,6 +41,9 @@ export function FundingRing({ pct = 0, size = 64, className }) {
   );
 }
 
+
+
+// COPY ME: quick amount buttons (500, 1000, ...).
 export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = false }) {
   return (
     <div className="flex flex-wrap gap-2" role="group">
@@ -48,6 +59,11 @@ export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = 
   );
 }
 
+
+
+// ============================================================================
+// CAMPAIGN CARD
+// ============================================================================
 export function CampaignCard({ campaign: c, primary = false }) {
   const { t } = useTranslation();
   const tiltRef = useVelocityTilt();
@@ -58,6 +74,11 @@ export function CampaignCard({ campaign: c, primary = false }) {
   const circ = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, Number(pctVal || 0)));
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={tiltRef} className="h-full will-change-transform">
     <Card className="group flex h-full flex-col overflow-hidden transition-shadow duration-300 hover:shadow-md">
@@ -154,7 +175,13 @@ export function CampaignCard({ campaign: c, primary = false }) {
   );
 }
 
+
+
+// ============================================================================
+// REMEMBER THE PAYMENT NUMBER OF A GUEST
+// ============================================================================
 /* Guests poll /donations/:id/status with their tran_id — remember it for this tab. */
+// sessionStorage belongs to this one tab and is empty again after the tab is closed.
 const KEY = (id) => `alokdaar.tran.${id}`;
 export function rememberTran(id, tranId) {
   try { sessionStorage.setItem(KEY(id), tranId); } catch { /* storage blocked — the id stays in the URL */ }
@@ -163,6 +190,11 @@ export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
 }
 
+
+
+// ============================================================================
+// LINKS FOR EACH ROLE
+// ============================================================================
 /**
  * Where the signed-in user's own giving pages live. Donors: /donor; students:
  * /student; providers and admins: "My giving" (their /donations page is the
@@ -176,6 +208,12 @@ export function useGivingPaths() {
   return { donations: `${base}/donations`, impact: `${base}/my-impact` };
 }
 
+
+
+// ============================================================================
+// CHOOSE THE PAYMENT SERVICE
+// COPY ME: a new payment service: add its name here and in GATEWAYS in server donations/service.js.
+// ============================================================================
 export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
 
 /**

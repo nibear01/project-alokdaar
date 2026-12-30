@@ -19,6 +19,12 @@ import { formatDate, formatNumber } from '../../common/lib/format.js';
 import UploadDialog from './UploadDialog.jsx';
 import { DocStatusPill, KINDS, formatBytes } from './vaultUi.jsx';
 
+
+
+// ============================================================================
+// MY DOCUMENTS
+// COPY ME: a page with a fixed list of slots, each empty or filled.
+// ============================================================================
 export default function MyVault() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -44,6 +50,11 @@ export default function MyVault() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
       <PageHeader

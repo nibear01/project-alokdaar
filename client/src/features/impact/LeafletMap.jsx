@@ -21,6 +21,11 @@ import { cx } from '../../common/components/ui.jsx';
 import { districtLabel } from '../../common/lib/districts.js';
 import { localDigits } from '../../common/lib/format.js';
 
+
+
+// ============================================================================
+// SETTINGS AND COLOURS
+// ============================================================================
 const BD_BOUNDS = L.latLngBounds([20.4, 87.9], [26.75, 92.8]);
 const SCALE = ['#E3EDD9', '#C7DDB8', '#A9C89A', '#7FA86A', '#4A7A35', '#1F2A22']; // tailwind map-0…5
 const NEED_SCALE = ['#FCEFD0', '#F7DC9A', '#F0B429', '#D69E1E', '#B4682A', '#8A3B22'];
@@ -29,6 +34,11 @@ const HEAT = {
   need: { 0.2: '#F7DC9A', 0.45: '#F0B429', 0.7: '#D2691E', 1: '#8A3B22' },
 };
 
+
+
+// ============================================================================
+// NAMES AND COLOUR STEPS
+// ============================================================================
 export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Student-entered upazila → key that matches the boundary data ("Sadar" → "<district>sadar"). */
 export function upazilaKey(name, district) {
@@ -44,6 +54,11 @@ function bucket(v, max) {
 
 const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+
+
+// ============================================================================
+// LOAD THE MAP SHAPES ONCE
+// ============================================================================
 /** Fetch a static geo file once per session. */
 const geoCache = new Map();
 function loadGeo(url) {
@@ -56,6 +71,11 @@ function loadGeo(url) {
   return geoCache.get(url);
 }
 
+
+
+// ============================================================================
+// THE MAP
+// ============================================================================
 /**
  * @param values          Map<normName(district), number>
  * @param upazilaValues   Map<upazilaKey, number> for the selected district
@@ -78,6 +98,7 @@ export default function LeafletMap({
   const [full, setFull] = useState(false);
 
   // Latest props for Leaflet event handlers (they are bound once).
+  // Map events are connected only once. They read the newest values from this ref.
   const live = useRef({});
   live.current = { values, formatValue, onSelect, lang, selected, upazilaValues };
 
@@ -331,6 +352,11 @@ export default function LeafletMap({
     return <div className="flex h-[420px] items-center justify-center rounded-2xl bg-cream text-sm text-muted">{loadError.message}</div>;
   }
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={shell} className={cx('relative', full ? 'bg-cream p-3' : 'isolate z-0')}>
       <div

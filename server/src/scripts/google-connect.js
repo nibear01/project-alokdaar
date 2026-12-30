@@ -14,9 +14,20 @@ import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+
+// ============================================================================
+// LOAD SERVER/.ENV FIRST
+// ============================================================================
+// calendar.js is imported after this line because it reads the settings while loading.
 dotenv.config({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.env') });
 const calendar = await import('../services/calendar.js');
 
+
+
+// ============================================================================
+// PRINT THE LINK TO OPEN
+// ============================================================================
 try {
   const url = calendar.consentUrl({ gmail: process.argv.includes('--gmail') });
   console.log('\nRedirect URI this link uses (must be listed on your OAuth client):');

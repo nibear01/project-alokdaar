@@ -9,6 +9,13 @@ import ErrorBoundary from '../common/components/ErrorBoundary.jsx';
 import RouteManager from '../common/components/RouteManager.jsx';
 import AppRoutes from './router.jsx';
 
+
+
+// ============================================================================
+// WRAP THE WHOLE APP IN ITS PROVIDERS
+// ============================================================================
+// Order matters: a component can only use something (login, toasts, routes) if it is inside the
+// provider of it.
 export default function App() {
   return (
     <BrowserRouter>

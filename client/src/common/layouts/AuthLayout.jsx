@@ -11,6 +11,11 @@ import { Card, Logo, cx } from '../components/ui.jsx';
 import LangToggle from '../components/LangToggle.jsx';
 import AuthScene from './AuthScene.jsx';
 
+
+
+// ============================================================================
+// FRAME OF THE LOGIN PAGES
+// ============================================================================
 /** Wrap a sign-in screen's card content. */
 export default function AuthLayout({ children, wide = false }) {
   const { t } = useTranslation();

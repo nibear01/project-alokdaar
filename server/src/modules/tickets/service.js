@@ -2,9 +2,16 @@ import { getClient } from '../../config/db.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';
 import * as repo from './repository.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
 /** Same display code as the client (helpdesk/helpdeskUi.jsx ticketCode). */
 const code = (id, date) => `TKT-${new Date(date || Date.now()).getFullYear()}-${String(id).padStart(5, '0')}`;
 
+// Builds an error with an HTTP status and a short code. The service throws it, the error handler
+// turns it into the JSON reply, and the client can translate the code into a message.
 function err(message, code, status = 400, details) {
   const e = new Error(message);
   e.status = status;
@@ -13,6 +20,11 @@ function err(message, code, status = 400, details) {
   return e;
 }
 
+
+
+// ============================================================================
+// ATTACHMENTS
+// ============================================================================
 /**
  * Vault attachments are stored as { document_id, name }, never as a link: file links
  * expire after 15 minutes. Only the owner's current documents can be attached.
@@ -44,6 +56,11 @@ async function withAvailability(messages) {
   }));
 }
 
+
+
+// ============================================================================
+// CREATE AND READ TICKETS
+// ============================================================================
 /** Create a ticket (H2-2) — optionally carrying the assistant chat transcript. */
 export async function create(user, data) {
   if (data.application_id != null) {
@@ -112,7 +129,13 @@ export async function getTicket(user, id) {
   return { ticket: t, messages };
 }
 
+
+
+// ============================================================================
+// REPLY
+// ============================================================================
 /** Reply (owner or admin). Owner reply on a resolved ticket reopens it. */
+// internal = true is a note for admins only. The student never gets to see it.
 export async function reply(user, id, { body, internal = false, attachments = [] }) {
   const t = await repo.findTicket(id);
   if (!t) throw err('Ticket not found', 'NOT_FOUND', 404);
@@ -159,6 +182,11 @@ export async function reply(user, id, { body, internal = false, attachments = []
   }
 }
 
+
+
+// ============================================================================
+// ADMIN ACTIONS AND RATING
+// ============================================================================
 /** Admin: open | in_progress | resolved | closed; resolve notifies + asks for a rating. */
 export async function setStatus(admin, id, { status }) {
   const t = await repo.findTicket(id);
@@ -199,6 +227,9 @@ export async function assign(admin, id, { assignee_id }) {
   return { ticket: row };
 }
 
+
+
+// COPY ME: a 1 to 5 star rating by the user.
 /** Satisfaction rating after resolve (H2-4). */
 export async function rate(user, id, { rating, comment }) {
   const row = await repo.rate(id, user.id, rating, comment);
@@ -208,6 +239,11 @@ export async function rate(user, id, { rating, comment }) {
   return { ticket: row };
 }
 
+
+
+// ============================================================================
+// ADMIN INBOX
+// ============================================================================
 export async function inbox(admin, filters) {
   const rows = await repo.inbox({ ...filters, meId: admin.id });
   const total = rows.length ? Number(rows[0].total_count) : 0;

@@ -16,10 +16,20 @@ import { formatDate, formatNumber, formatTaka } from '../../common/lib/format.js
 import { districtLabel } from '../../common/lib/districts.js';
 import { normName } from './LeafletMap.jsx';
 
+
+
+// ============================================================================
+// WHAT CAN BE SHOWN
+// ============================================================================
 // LIVE-EDIT measures in the upazila table: each must be returned by districtDetail (server) and named in impact:panel.m.*.
 const MEASURES = ['funds_disbursed', 'funds_committed', 'unfunded_eligible'];
 const MONEY = new Set(['funds_disbursed', 'funds_committed']);
 
+
+
+// ============================================================================
+// DETAILS OF THE CHOSEN DISTRICT
+// ============================================================================
 export default function DistrictPanel({ district, row, detail, base, canCreate, onClose }) {
   const { t, i18n } = useTranslation();
   const [measure, setMeasure] = useState('funds_disbursed');
@@ -31,6 +41,11 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
   const isUnknown = normName(district) === 'unknown';
   const name = isUnknown ? t('impact:panel.unknown') : districtLabel(district, i18n.language);
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <Card className="p-5">
       <nav className="flex items-center gap-1 text-xs text-muted" aria-label={t('impact:panel.breadcrumb')}>

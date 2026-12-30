@@ -4,8 +4,11 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+// Checking the whole ledger is heavy work and this route needs no login,
+// so one address can only call it 20 times per minute.
 const publicVerifyLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 20,
@@ -14,6 +17,12 @@ const publicVerifyLimiter = rateLimit({
   message: { error: 'Too many verification checks, please wait a moment', code: 'RATE_LIMITED' },
 });
 
+
+
+// ============================================================================
+// HELPERS EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Passes errors from async routes to the central error handler (Express 4 does not do it by itself).
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -24,6 +33,7 @@ function handle(fn) {
   };
 }
 
+// Checks the data with zod. Wrong data gives 400 VALIDATION_ERROR, before any service code runs.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -36,6 +46,9 @@ function validate(schema, data) {
   return result.data;
 }
 
+// Money: above 0, at most 1 crore, and at most 2 decimal places (paisa).
+// We compare with 1e-6 and not with === 0, because computers store decimals slightly wrong
+// (for example 1.1 * 100 = 110.00000000000001).
 const bdt = z.number().positive().max(10_000_000).refine(
   (v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
   { message: 'Amount may have at most 2 decimal places' },
@@ -43,6 +56,7 @@ const bdt = z.number().positive().max(10_000_000).refine(
 const day = z.string().refine(service.isValidCalendarDate, {
   message: 'Invalid calendar date (expected YYYY-MM-DD)',
 });
+// There are two ways to make a schedule: "months" (same amount every month) or "custom" (own list).
 const scheduleSchema = z
   .object({
     months: z.number().int().min(1).max(36).optional(),
@@ -55,11 +69,14 @@ const scheduleSchema = z
   })
   .refine((d) => d.months || d.custom?.length, { message: 'months or custom[] required' });
 const disburseSchema = z.object({
+  // The allowed payment methods. To add a new one, the same list in editPaymentSchema, METHODS in the
+  // client (disbursements/shared.jsx) and the database type all have to match.
   method: z.enum(['bkash', 'nagad', 'bank', 'cash']),
   ref: z.string().trim().min(3).max(100),
   amount: bdt.optional(),
   note: z.string().trim().max(500).optional(),
 });
+// A reason is always required, because it is written in the ledger forever.
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
 const editPaymentSchema = z.object({
   amount: bdt.optional(),
@@ -81,8 +98,15 @@ const pageSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+// Guards for the money routes: logged in AND a provider or admin.
+// Whether it is the provider's OWN programme is checked later, in the service.
 const mgmt = [authJwt, requireRole('provider', 'admin')];
 
+
+
+// ============================================================================
+// INSTALLMENT SCHEDULE: CREATE, READ, EDIT
+// ============================================================================
 /** POST /api/applications/:id/installments — schedule (approved apps; FR-M3-01) */
 router.post('/applications/:id/installments', ...mgmt, handle(async (req, res) => {
   res.status(201).json(await service.createSchedule(req.user, Number(req.params.id),
@@ -117,6 +141,14 @@ router.patch('/disbursements/:id', ...mgmt, handle(async (req, res) => {
     validate(editPaymentSchema, req.body)));
 }));
 
+
+
+// ============================================================================
+// PAYMENTS: PAY, VOID, CONFIRM RECEIPT
+// COPY ME: a new payment method (for example "rocket"): add it to both zod enums above, to the
+//          payout_method enum in a new migration, to METHODS in client disbursements/shared.jsx,
+//          and to method.* in the disbursements locale files.
+// ============================================================================
 /** POST /api/installments/:id/disburse — record payment + chain entry (M5.9/10) */
 router.post('/installments/:id/disburse', ...mgmt, handle(async (req, res) => {
   res.status(201).json(await service.disburse(req.user, Number(req.params.id),
@@ -135,6 +167,11 @@ router.post('/disbursements/:id/confirm-receipt', authJwt, requireRole('student'
     res.json(await service.confirmReceipt(req.user, Number(req.params.id)));
   }));
 
+
+
+// ============================================================================
+// STUDENT PAYMENTS AND THE LEDGER
+// ============================================================================
 /** GET /api/me/payments — student payment history (M5.12) */
 router.get('/me/payments', authJwt, requireRole('student'), handle(async (req, res) => {
   res.json(await service.myPayments(req.user));
@@ -148,6 +185,9 @@ router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
   res.json(await service.verify(req.user));
 }));
 
+
+
+// COPY ME: a public page: leave out authJwt and return only data that anyone may see.
 /** GET /api/ledger/public — anonymised, no auth (trust & transparency band) */
 router.get('/ledger/public', handle(async (req, res) => {
   res.json(await service.publicLedger(validate(pageSchema, req.query)));
@@ -159,12 +199,20 @@ router.get('/ledger/public/verify', publicVerifyLimiter, handle(async (_req, res
   res.json(await service.publicVerify());
 }));
 
+
+
+// ============================================================================
+// AWARD LETTER AND PUBLIC VERIFICATION
+// ============================================================================
 /** POST /api/applications/:id/award-letter — issue (idempotent) (M5.11) */
 router.post('/applications/:id/award-letter', ...mgmt, handle(async (req, res) => {
   const result = await service.issueAward(req.user, Number(req.params.id));
   res.status(result.created ? 201 : 200).json(result);
 }));
 
+
+
+// COPY ME: a PDF download: set Content-Type and Content-Disposition, then send the buffer.
 /** GET /api/applications/:id/award-letter[?format=pdf] — summary, or the PDF with its QR */
 router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) => {
   const result = await service.awardLetter(req.user, Number(req.params.id), req.query.format);

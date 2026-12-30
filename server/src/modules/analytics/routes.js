@@ -14,9 +14,18 @@ import {
   updateReportSchema,
 } from './schemas.js';
 
+
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+// Every route in this file needs a login as provider or admin.
 router.use(authJwt, requireRole('provider', 'admin'));
 
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -27,6 +36,8 @@ function handle(fn) {
   };
 }
 
+// Checks the request data against a zod schema before the service sees it.
+// Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
@@ -41,6 +52,11 @@ function validate(schema, data) {
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 
+
+
+// ============================================================================
+// DASHBOARD AND EXPORT
+// ============================================================================
 /** GET /api/analytics/options — programmes and districts for the filter bar */
 router.get('/options', handle(async (req, res) => {
   res.json(await service.options(req.user));
@@ -52,6 +68,9 @@ router.get('/dashboard', handle(async (req, res) => {
   res.json(await service.dashboard(req.user, filters));
 }));
 
+
+
+// COPY ME: download the same data as CSV or PDF.
 /** GET /api/analytics/export?format=csv|pdf&…same filters */
 router.get('/export', handle(async (req, res) => {
   const { format } = validate(exportSchema, { format: req.query.format });
@@ -71,6 +90,11 @@ router.get('/export', handle(async (req, res) => {
   return res.send(service.buildCsv(report, meta));
 }));
 
+
+
+// ============================================================================
+// SAVED REPORTS
+// ============================================================================
 /** Saved report configurations (owner only) */
 router.get('/reports', handle(async (req, res) => {
   res.json({ reports: await service.listReports(req.user) });

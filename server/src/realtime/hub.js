@@ -19,6 +19,11 @@
  */
 import { WebSocketServer } from 'ws';
 
+
+
+// ============================================================================
+// WEBSOCKET HUB: WHO IS ONLINE AND HOW TO REACH THEM
+// ============================================================================
 export function createHub({
   verify,                  // (token) => { userId, exp? }  — throws when invalid
   allowedOrigins = null,   // array of origins, or null to allow any
@@ -30,6 +35,7 @@ export function createHub({
   let wss = null;
   let beat = null;
 
+  // One user can have several tabs open, so every user id has a SET of sockets.
   const add = (userId, ws) => {
     if (!sockets.has(userId)) sockets.set(userId, new Set());
     sockets.get(userId).add(ws);
@@ -40,8 +46,10 @@ export function createHub({
     set.delete(ws);
     if (!set.size) sockets.delete(ws.userId);
   };
+  // Sends only when the socket is still open, because sending on a closed one would fail.
   const json = (ws, msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
 
+  // A new socket must send its token first. Without a valid token in time it is closed (4401).
   function onConnection(ws, req) {
     const origin = req.headers.origin;
     if (allowedOrigins && origin && !allowedOrigins.includes(origin)) {
