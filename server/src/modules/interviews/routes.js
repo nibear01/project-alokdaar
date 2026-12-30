@@ -12,8 +12,19 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -26,6 +37,14 @@ function handle(fn) {
 
 // --- weekly slot templates (FR-RS-06) ---
 
+
+
+
+
+
+// ============================================================================
+// WEEKLY FREE SLOTS
+// ============================================================================
 router.get(
   '/programs/:id/slots',
   authJwt,
@@ -35,6 +54,10 @@ router.get(
   }),
 );
 
+
+
+
+// COPY ME: add / list / delete for a small sub-list of a programme.
 router.post(
   '/programs/:id/slots',
   authJwt,
@@ -45,6 +68,10 @@ router.post(
   }),
 );
 
+
+
+
+// DELETE /api/slots/:id (only for: provider, admin). The work is done in service.removeSlot().
 router.delete(
   '/slots/:id',
   authJwt,
@@ -54,6 +81,10 @@ router.delete(
   }),
 );
 
+
+
+
+// GET /api/programs/:id/slots/available (only for: provider, admin). The work is done in service.availableSlots().
 router.get(
   '/programs/:id/slots/available',
   authJwt,
@@ -66,6 +97,14 @@ router.get(
 
 // --- scheduling (FR-RS-06) ---
 
+
+
+
+
+
+// ============================================================================
+// SCHEDULE AN INTERVIEW
+// ============================================================================
 router.post(
   '/applications/:id/interview',
   authJwt,
@@ -77,11 +116,16 @@ router.post(
   }),
 );
 
+
+
+
+// GET /api/applications/:id/interview.
 router.get(
   '/applications/:id/interview',
   authJwt,
   handle(async (req, res) => {
     const { pool } = await import('../../config/db.js');
+
     const { rows } = await pool.query(
       `SELECT i.*, p.title AS program_title
        FROM interviews i
@@ -91,23 +135,38 @@ router.get(
        ORDER BY i.slot_start DESC`,
       [Number(req.params.id)],
     );
-    if (req.user.role === 'student') {
-      const { rows: own } = await pool.query(`SELECT student_id FROM applications WHERE id = $1`, [
-        Number(req.params.id),
-      ]);
-      if (!own[0] || Number(own[0].student_id) !== req.user.id) {
+
+    // Students see their own; providers only applications to their own programmes; admins all.
+    if (req.user.role !== 'admin') {
+      const { rows: own } = await pool.query(
+        `SELECT a.student_id, p.provider_id FROM applications a JOIN programs p ON p.id = a.program_id WHERE a.id = $1`,
+        [Number(req.params.id)],
+      );
+
+      const owner = req.user.role === 'student' ? own[0]?.student_id : own[0]?.provider_id;
+
+      if (!own[0] || Number(owner) !== req.user.id) {
         const e = new Error('Not your application');
         e.status = 403;
         e.code = 'FORBIDDEN';
         throw e;
       }
     }
+
     res.json({ interviews: rows });
   }),
 );
 
 // --- list (FR-RS-07) ---
 
+
+
+
+
+
+// ============================================================================
+// INTERVIEW LISTS
+// ============================================================================
 router.get(
   '/programs/:id/interviews',
   authJwt,
@@ -118,6 +177,10 @@ router.get(
   }),
 );
 
+
+
+
+// GET /api/interviews/mine (only for: student). The work is done in service.listMine().
 router.get(
   '/interviews/mine',
   authJwt,
@@ -129,6 +192,14 @@ router.get(
 
 // --- reschedule / outcomes (FR-RS-07) ---
 
+
+
+
+
+
+// ============================================================================
+// RESCHEDULE AND RESULT
+// ============================================================================
 router.post(
   '/interviews/:id/reschedule',
   authJwt,
@@ -139,6 +210,10 @@ router.post(
   }),
 );
 
+
+
+
+// POST /api/interviews/:id/status (only for: provider, admin). The work is done in service.setStatus().
 router.post(
   '/interviews/:id/status',
   authJwt,
@@ -151,6 +226,15 @@ router.post(
 
 // --- student slot request (FR-RS-09) ---
 
+
+
+
+
+
+// ============================================================================
+// STUDENT ASKS FOR ANOTHER TIME
+// COPY ME: a "student sends a request to the provider" feature.
+// ============================================================================
 router.post(
   '/interviews/:id/request-slot',
   authJwt,
@@ -160,5 +244,8 @@ router.post(
     res.json(await service.requestSlot(Number(req.params.id), req.user, input));
   }),
 );
+
+
+
 
 export default router;

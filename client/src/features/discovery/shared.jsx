@@ -6,23 +6,39 @@
  *          eligibility badge (exact failed criterion), programme card (grid +
  *          list variants), bookmark toggle, document-kind labels.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import Icon from '../../common/components/Icon.jsx';
-import { Button, Card, Photo, Pill, cx } from '../../common/components/ui.jsx';
+import { Button, Card, Pill, cx } from '../../common/components/ui.jsx';
 import { useToast } from '../../common/components/Feedback.jsx';
 import { displayName, formatDate, formatNumber, formatTaka } from '../../common/lib/format.js';
 import { districtLabel } from '../../common/lib/districts.js';
 
+
+
+
+
+
+// ============================================================================
+// ELIGIBILITY TEXTS AND BADGES
+// COPY ME: a new eligibility rule: add one case here for the text the student sees when it fails.
+// ============================================================================
 /** Translate the engine's fail reason into the UI language, keeping the exact rule. */
 export function failReason(check, t, lang) {
   if (!check || check.pass) return null;
   if (check.actual == null) return t(`discovery:elig.missing.${check.criterion}`);
+
   switch (check.criterion) {
     case 'min_cgpa':
       return t('discovery:elig.fail.min_cgpa', { have: check.actual, need: check.required });
+    case 'min_gpa':
+      return t('discovery:elig.fail.min_gpa', { have: check.actual, need: check.required });
+    case 'grade_scale': // result on the other scale — GPA/5 and CGPA/4 are never converted
+      return t('discovery:elig.fail.grade_scale', {
+        need: check.required.name, needScale: check.required.scale, have: check.actual.name, haveScale: check.actual.scale,
+      });
     case 'max_household_income':
       return t('discovery:elig.fail.max_household_income', { have: formatTaka(check.actual), need: formatTaka(check.required) });
     case 'districts':
@@ -34,6 +50,9 @@ export function failReason(check, t, lang) {
   }
 }
 
+
+
+
 /** Green "Eligible" pill, or red pill naming the first failed rule (FR-DA-02). */
 export function EligibilityBadge({ eligibility, className, block = false }) {
   const { t, i18n } = useTranslation();
@@ -42,6 +61,7 @@ export function EligibilityBadge({ eligibility, className, block = false }) {
     return <Pill tone="good" icon="check" className={cx(block && 'w-full justify-start rounded-lg py-1', className)}>{t('discovery:elig.eligible')}</Pill>;
   }
   const failed = eligibility.checks.find((c) => !c.pass);
+
   return (
     <Pill tone="bad" icon="x" className={cx(block && 'w-full justify-start whitespace-normal rounded-lg py-1', className)}>
       {t('discovery:elig.notEligible')}: {failReason(failed, t, i18n.language)}
@@ -49,25 +69,49 @@ export function EligibilityBadge({ eligibility, className, block = false }) {
   );
 }
 
+
+
+
 export function DaysLeftPill({ days }) {
   const { t } = useTranslation();
   if (days == null) return null;
+  if (days < 0) return <Pill tone="neutral">{t('discovery:card.closed')}</Pill>;
   return <Pill tone={days <= 7 ? 'warn' : 'neutral'}>{t('discovery:card.daysLeft', { count: days, n: formatNumber(days) })}</Pill>;
 }
 
+
+
+
+
+
+// ============================================================================
+// BOOKMARK BUTTON
+// COPY ME: a like / save button: change it on screen at once, and change it back if the request fails.
+// ============================================================================
 /** Bookmark toggle that updates optimistically and reports via toast. */
 export function BookmarkButton({ program, onChange, className, withLabel = false }) {
   const { t } = useTranslation();
   const toast = useToast();
+  // Remembered while the page is open (changing one redraws it): saved, busy.
   const [saved, setSaved] = useState(Boolean(program.bookmarked));
   const [busy, setBusy] = useState(false);
 
+
+  // Runs when the page opens and when program.id, program.bookmarked changes.
+  useEffect(() => {
+    setSaved(Boolean(program.bookmarked));
+  }, [program.id, program.bookmarked]);
+
+
+  // Sends POST/PATCH /api/discovery/bookmarks/{id} to the server.
   const toggle = async (e) => {
     e.preventDefault();
     e.stopPropagation();
     setBusy(true);
     const next = !saved;
     setSaved(next);
+
+    // Try it; if the server refuses, show the message.
     try {
       await api(`/discovery/bookmarks/${program.id}`, { method: next ? 'PUT' : 'DELETE' });
       onChange?.(next);
@@ -80,6 +124,8 @@ export function BookmarkButton({ program, onChange, className, withLabel = false
     }
   };
 
+
+  // What is shown on the screen: button "Remove bookmark" / "Save": runs toggle().
   return (
     <button
       type="button"
@@ -95,7 +141,18 @@ export function BookmarkButton({ program, onChange, className, withLabel = false
   );
 }
 
+
+
+
+
+
+// ============================================================================
+// PROGRAMME CARD
+// ============================================================================
 function amountLine(p, t) {
+
+
+  // What is shown on the screen.
   return (
     <div>
       <p className="font-display text-xl font-semibold">{formatTaka(p.amount_per_student)}</p>
@@ -104,6 +161,10 @@ function amountLine(p, t) {
   );
 }
 
+
+
+
+// COPY ME: a card for any item in a grid or a list.
 /** Grid card (Figma R1-1) or compact list row. */
 export function ProgrammeCard({ program: p, view = 'grid' }) {
   const { t, i18n } = useTranslation();
@@ -112,9 +173,11 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
   const eyebrow = [displayName(p.provider_name), p.location_district && districtLabel(p.location_district, i18n.language)].filter(Boolean).join(' · ');
 
   if (view === 'list') {
+
+
+    // What is shown on the screen: card that shows "View programme" / "See why".
     return (
       <Card className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-28" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{eyebrow}</p>
           <Link to={detail} className="mt-0.5 block font-semibold hover:underline">{p.title}</Link>
@@ -123,6 +186,8 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
             <DaysLeftPill days={p.days_left} />
           </div>
         </div>
+
+        {/* Button "View programme" / "See why". */}
         <div className="flex items-center gap-4">
           {amountLine(p, t)}
           <BookmarkButton program={p} className="border border-line shadow-none" />
@@ -132,13 +197,20 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
     );
   }
 
+
+  // What is shown on the screen: card that shows "seats · … left".
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <Photo className="h-28">
-        <BookmarkButton program={p} className="absolute right-3 top-3" />
-      </Photo>
+    <Card className="flex flex-col overflow-hidden transition-shadow hover:shadow-md">
+
+      {/* Slim status strip instead of a placeholder photo: green = you qualify. */}
+      <span className={cx('h-1.5', eligible ? 'bg-leaf' : 'bg-line')} aria-hidden />
+
+      {/* The part that shows "seats · … left". */}
       <div className="flex flex-1 flex-col p-5">
-        <p className="eyebrow">{eyebrow}</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="eyebrow min-w-0 pt-1.5">{eyebrow}</p>
+          <BookmarkButton program={p} className="-mr-1 -mt-1 shrink-0 border border-line shadow-none" />
+        </div>
         <Link to={detail} className="mt-1 text-lg font-semibold leading-snug hover:underline">{p.title}</Link>
         <div className="mt-3 flex items-end justify-between">
           {amountLine(p, t)}
@@ -148,11 +220,14 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
           </div>
         </div>
         <EligibilityBadge eligibility={p.eligibility} block className="mt-3" />
+
+        {/* The part that shows "Closes …". */}
         <div className="mt-3 flex items-center justify-between text-sm">
           <span className="text-muted">{t('discovery:card.closes', { date: formatDate(p.deadline, { day: 'numeric', month: 'short' }) })}</span>
           <DaysLeftPill days={p.days_left} />
         </div>
         <Button className="mt-4 w-full" variant={eligible ? 'primary' : 'outline'} to={detail}>
+          {/* Two versions: the first if `eligible`, otherwise the second. */}
           {eligible ? t('discovery:card.view') : t('discovery:card.seeWhy')}
         </Button>
       </div>

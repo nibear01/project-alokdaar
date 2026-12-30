@@ -2,7 +2,7 @@
 
 Owner: Hemel (22299367). Implements ARCHITECTURE §5.7. `lib/notify.js` now resolves the
 real recipient (email/phone from `users`), honours `notification_preferences`
-(in-app always on), uses SendGrid REST + BulkSMSBD/Twilio behind `services/sms.js`
+(in-app always on), sends email through nodemailer (`services/email.js`) + BulkSMSBD/Twilio behind `services/sms.js`
 with timeouts, and supports `dedupHours` so scheduled reminders never double-send.
 Without gateway keys every external channel records `skipped` — fully runnable in dev.
 
@@ -40,6 +40,10 @@ x-webhook-secret: <SMS_WEBHOOK_SECRET>     # enforced only when the env var is s
 
 Student-side "unfinished application" reminders join `tick()` once M2 adds
 drafts/bookmarks. Last run per job is recorded in `job_runs`.
+
+With several API copies, only one runs each 15-minute round: the first to tick claims the
+`__scheduler_lease` row in `job_runs`, and the others skip while it's under 10 minutes old.
+If that copy dies, another claims the lease on its next tick.
 
 ## Migration
 

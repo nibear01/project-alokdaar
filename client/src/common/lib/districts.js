@@ -1,3 +1,6 @@
+// ============================================================================
+// ALL 64 DISTRICTS
+// ============================================================================
 /**
  * OWNER: Common (shared by all members)
  * PURPOSE: The 64 districts of Bangladesh with division and Bangla name.
@@ -79,10 +82,29 @@ export const DISTRICTS = [
   { name: "Cox's Bazar", bn: 'কক্সবাজার', division: 'Chattogram' },
 ];
 
+
+
+
+
+
+// ============================================================================
+// LISTS MADE FROM IT
+// ============================================================================
 export const DIVISIONS = [...new Set(DISTRICTS.map((d) => d.division))];
 
+
+
+// COPY ME: a new level: add it here, in server/src/lib/grades.js and in the locale files.
 export const EDUCATION_LEVELS = ['ssc', 'hsc', 'diploma', 'undergraduate', 'postgraduate'];
 
+
+
+
+
+
+// ============================================================================
+// DISTRICT NAME IN THE CHOSEN LANGUAGE
+// ============================================================================
 /** Localised district name; falls back to the stored English name. */
 export function districtLabel(name, lang) {
   if (lang !== 'bn') return name;

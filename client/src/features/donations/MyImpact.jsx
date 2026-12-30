@@ -13,9 +13,21 @@ import { Button, Card, PageHeader, StatCard } from '../../common/components/ui.j
 import { ErrorState, SkeletonRows } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { formatNumber, formatTaka, localDigits } from '../../common/lib/format.js';
+import { useGivingPaths } from './donationUi.jsx';
 
+
+
+
+
+
+// ============================================================================
+// ONE BAR
+// ============================================================================
 function CgpaBar({ label, value }) {
   const v = Number(value || 0);
+
+
+  // What is shown on the screen.
   return (
     <div>
       <div className="flex justify-between text-sm"><span>{label}</span><strong className="font-display">{localDigits(v.toFixed(2))}</strong></div>
@@ -24,8 +36,19 @@ function CgpaBar({ label, value }) {
   );
 }
 
+
+
+
+
+
+// ============================================================================
+// WHAT MY DONATIONS DID
+// ============================================================================
 export default function MyImpact() {
+  const paths = useGivingPaths();
   const { t } = useTranslation();
+
+  // Load the data from the server: GET /api/donations/impact
   const { data, error, loading, reload } = useApi('/donations/impact');
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const i = data?.impact;
@@ -33,16 +56,27 @@ export default function MyImpact() {
   const latest = Number(i?.avg_cgpa_latest_term || 0);
   const delta = latest - first;
 
+
+  // What is shown on the screen.
   return (
     <>
-      <PageHeader title={t('nav.myImpact')} subtitle={t('donations:impact.subtitle')} actions={<Button variant="outline" to="/student/donations">{t('nav.myDonations')}</Button>} />
+      {/* Page title "My impact", with the button "My donations" beside it. */}
+      <PageHeader title={t('nav.myImpact')} subtitle={t('donations:impact.subtitle')} actions={<Button variant="outline" to={paths.donations}>{t('nav.myDonations')}</Button>} />
+
       {loading || !i ? <SkeletonRows rows={4} /> : (
         <>
+          {/* COPY ME (number cards): Number cards: "Total given", "Students supported", "Districts reached". */}
+          {/* Also copy from this page: i. */}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard label={t('donations:impact.given')} value={formatTaka(i.total_given)} />
             <StatCard label={t('donations:impact.students')} value={formatNumber(i.students_supported)} />
             <StatCard label={t('donations:impact.districts')} value={formatNumber(i.districts_reached)} />
           </div>
+          {/* END OF COPY (number cards) */}
+
+
+
+          {/* Card that shows "Average CGPA of students you funded". */}
           <Card className="mt-6 grid gap-8 p-6 md:grid-cols-[1fr_1.2fr] md:p-8">
             <div>
               <p className="eyebrow">{t('donations:impact.cohort')}</p>
@@ -50,6 +84,7 @@ export default function MyImpact() {
                 {localDigits(first.toFixed(1))} <Icon name="chevronRight" className="inline h-8 w-8 text-amber" /> {localDigits(latest.toFixed(1))}
               </p>
               <p className="mt-2 text-sm text-muted">
+                {/* Two versions: the first if `first && latest`, otherwise the second. */}
                 {first && latest ? t(delta >= 0 ? 'donations:impact.up' : 'donations:impact.down', { delta: localDigits(Math.abs(delta).toFixed(2)) }) : t('donations:impact.noData')}
               </p>
             </div>

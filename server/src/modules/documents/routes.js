@@ -10,8 +10,19 @@ import {
 } from './schemas.js';
 import * as service from './service.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -24,7 +35,16 @@ function handle(fn) {
 
 // ---- admin queue (before /:id) ----
 
+
+
+
+
+
+// ============================================================================
+// ADMIN: VERIFICATION QUEUE
+// ============================================================================
 /** GET /api/documents/queue — verification queue + counts (FR-DV-05) */
+// '/queue' must stay above '/:id'. Otherwise Express would read "queue" as an id.
 router.get(
   '/queue',
   authJwt,
@@ -37,6 +57,14 @@ router.get(
 
 // ---- student vault ----
 
+
+
+
+
+
+// ============================================================================
+// STUDENT: MY DOCUMENTS
+// ============================================================================
 /** GET /api/documents — my vault + progress (FR-DV-04) */
 router.get(
   '/',
@@ -46,6 +74,9 @@ router.get(
     res.json(await service.listMine(req.user));
   }),
 );
+
+
+
 
 /** POST /api/documents/upload-sign — presigned Cloudinary params (FR-DV-01) */
 router.post(
@@ -58,6 +89,10 @@ router.post(
   }),
 );
 
+
+
+
+// COPY ME: save an uploaded file.
 /** POST /api/documents — register upload, kick OCR (FR-DV-01/02) */
 router.post(
   '/',
@@ -70,6 +105,9 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/documents/:id — detail + verification history (student own / admin) */
 router.get(
   '/:id',
@@ -79,6 +117,9 @@ router.get(
     res.json(await service.getDocument(req.user, Number(req.params.id)));
   }),
 );
+
+
+
 
 /** POST /api/documents/:id/confirm — resolve OCR mismatches → pending (FR-DV-02) */
 router.post(
@@ -92,6 +133,9 @@ router.post(
   }),
 );
 
+
+
+
 /** DELETE /api/documents/:id — soft delete own document (FR-DV-01) */
 router.delete(
   '/:id',
@@ -104,6 +148,14 @@ router.delete(
 
 // ---- admin decisions ----
 
+
+
+
+
+
+// ============================================================================
+// ADMIN: VERIFY OR REJECT
+// ============================================================================
 /** POST /api/documents/:id/verify (FR-DV-05) */
 router.post(
   '/:id/verify',
@@ -115,6 +167,10 @@ router.post(
   }),
 );
 
+
+
+
+// COPY ME: a reject action that needs a reason.
 /** POST /api/documents/:id/reject — reason required (FR-DV-05, RULES §2) */
 router.post(
   '/:id/reject',
@@ -126,5 +182,8 @@ router.post(
     res.json({ document });
   }),
 );
+
+
+
 
 export default router;

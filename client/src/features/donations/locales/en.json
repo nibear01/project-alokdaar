@@ -10,6 +10,8 @@
     "donateAmount": "Donate {{amount}}",
     "howItWorks": "How it works",
     "thisMonth": "This month on Alokdaar",
+    "raisedSoFar": "Raised so far on Alokdaar",
+    "updatedToday": "Updated today",
     "raised": "raised so far",
     "studentsSupported": "students supported",
     "fundThis": "Fund this campaign",
@@ -27,7 +29,7 @@
     "give": "Give",
     "how1": "Choose a programme",
     "how1Body": "Every campaign is a real programme run by a verified provider, with seats and a deadline.",
-    "how2": "Pay with SSLCommerz",
+    "how2": "Pay with SSLCommerz or ShurjoPay",
     "how2Body": "bKash, Nagad, cards or bank. The fund only grows once the gateway confirms your payment.",
     "how3": "See where it went",
     "how3Body": "Disbursements are written to a tamper-evident ledger. Your impact page shows anonymised results.",
@@ -61,10 +63,20 @@
     "closed": "Campaign closed",
     "donateToThis": "Donate to this campaign",
     "provider": "Provider",
+    "providerRole": "Provider",
+    "perStudentLabel": "per student",
+    "districtLabel": "District",
+    "nationwide": "Nationwide",
     "verifiedProvider": "Verified provider",
     "publicLedger": "Public ledger",
     "publicLedgerBody": "The latest anonymised ledger entries. Each row carries the start of its chain hash.",
-    "ledgerEmpty": "No disbursements recorded yet."
+    "entryType": {
+      "disbursement": "Payment",
+      "edit": "Correction",
+      "void": "Void"
+    },
+    "ledgerEmpty": "No disbursements recorded yet.",
+    "emptyBody": "Every open campaign is fully funded right now. The general fund sends your gift where it is needed most."
   },
   "checkout": {
     "title": "Your donation",
@@ -84,35 +96,56 @@
     "emailRequired": "Enter a valid email",
     "anonymous": "Donate anonymously (your name is hidden from the campaign page)",
     "tip": "Add a 5% tip to keep Alokdaar running",
+    "tipTitle": "Optional tip for Alokdaar",
+    "tipOptional": "Optional",
+    "tipOther": "Other",
+    "tipCustomLabel": "Custom tip amount (৳)",
     "summary": "Order summary",
     "donation": "Donation",
-    "tipLine": "Tip (5%)",
+    "tipLine": "Tip",
     "total": "Total",
-    "pay": "Pay with SSLCommerz",
-    "methods": "bKash · Nagad · Card · Bank",
-    "ipnNote": "Your donation is credited to the campaign only after SSLCommerz confirms the payment server-to-server.",
-    "closedHint": "This campaign is no longer accepting donations — try the general fund."
+    "pay": "Pay with {{gateway}}",
+    "ipnNote": "Your donation is credited to the campaign only after {{gateway}} confirms the payment server-to-server.",
+    "closedHint": "This campaign is no longer accepting donations — try the general fund.",
+    "paymentOption": "Payment option",
+    "paymentOptionHint": "Choose the gateway you want to pay through. Both accept bKash, Nagad and cards.",
+    "gateway": {
+      "sslcommerz": "bKash · Nagad · Rocket · Visa/Mastercard · Net banking",
+      "shurjopay": "bKash · Nagad · Rocket · Upay · Visa/Mastercard · Net banking"
+    },
+    "gatewayUnavailable": "Unavailable right now",
+    "pickGateway": "Choose a payment option",
+    "payGeneric": "Continue to payment",
+    "paySimulated": "Continue (test payment)",
+    "simulatedNote": "Test mode: no payment gateway is set up on this server, so the payment is simulated.",
+    "theGateway": "the payment gateway",
+    "gatewayDownHint": "Try again in a few minutes, or choose the other payment option.",
+    "monthlyNote": "Monthly gifts: each month we'll remind you (in-app and by email) with a link to pay that month's gift. Pause or cancel any time from My donations.",
+    "ownProgramme": "This is your own programme, so you can't donate to it. You can give to other campaigns or the general fund."
   },
   "status": {
     "verifyingTitle": "Verifying your payment",
-    "verifyingBody": "We're waiting for SSLCommerz to confirm the payment. This usually takes a few seconds — please keep this page open.",
+    "verifyingBody": "We're waiting for the payment gateway to confirm the payment. This usually takes a few seconds — please keep this page open.",
     "successTitle": "Thank you!",
     "successBody": "Your {{amount}} donation to {{program}} is confirmed and has been added to the fund.",
     "pendingTitle": "Payment pending",
     "pendingBody": "We haven't received the gateway's confirmation yet. Nothing has been credited — we'll email you once it arrives.",
     "failedTitle": "Payment failed",
     "failedBody": "The payment was cancelled or declined. You have not been charged.",
+    "cancelledTitle": "Payment cancelled",
+    "cancelledBody": "You cancelled the payment before completing it. You have not been charged.",
     "amount": "Amount",
     "type": "Type",
     "receiptNo": "Receipt no.",
     "confirmedAt": "Confirmed",
     "ref": "Transaction ref",
     "viewReceipt": "View receipt",
-    "receiptEmailed": "Your receipt has been emailed to you.",
+    "receiptEmailed": "We've also emailed you a link to this receipt.",
     "checkAgain": "Check again",
     "tryAgain": "Try again",
     "simulate": "Simulate gateway confirmation (dev only)",
-    "backToCampaigns": "Back to campaigns"
+    "backToCampaigns": "Back to campaigns",
+    "downloadPdf": "Download receipt (PDF)"
   },
   "receipt": {
     "title": "Donation receipt",
@@ -125,7 +158,8 @@
     "date": "Date",
     "ref": "Transaction ref",
     "download": "Download PDF",
-    "footer": "This receipt was issued after the payment gateway confirmed the transaction. Disbursements from this programme are recorded on Alokdaar's public hash-chained ledger."
+    "footer": "This receipt was issued after the payment gateway confirmed the transaction. Disbursements from this programme are recorded on Alokdaar's public hash-chained ledger.",
+    "print": "Print"
   },
   "mine": {
     "subtitle": "Your gifts, receipts and monthly plans.",
@@ -138,7 +172,11 @@
     "activePlans_other": "{{n}} active plans",
     "recurring": "Monthly donations",
     "since": "since {{date}}",
-    "state": { "active": "Active", "paused": "Paused", "cancelled": "Cancelled" },
+    "state": {
+      "active": "Active",
+      "paused": "Paused",
+      "cancelled": "Cancelled"
+    },
     "pause": "Pause",
     "resume": "Resume",
     "cancel": "Cancel plan",
@@ -153,7 +191,15 @@
     "programme": "Programme",
     "status": "Status",
     "receipt": "Receipt",
-    "emptyTitle": "You haven't donated yet"
+    "emptyTitle": "You haven't donated yet",
+    "dueBanner": "This month's gift of {{amount}} to {{program}} is due.",
+    "payNow": "Pay this month",
+    "nextDue": "next due {{date}}",
+    "monthsPaid_one": "{{n}} month paid",
+    "monthsPaid_other": "{{n}} months paid",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}"
   },
   "impact": {
     "subtitle": "What your donations achieved — anonymised, never a student's private data.",
@@ -171,6 +217,7 @@
   "received": {
     "title": "Donations received",
     "subtitle": "Confirmed donations to your programmes.",
+    "subtitleAdmin": "Confirmed donations to every programme on the platform.",
     "programme": "Programme",
     "allProgrammes": "All programmes",
     "from": "From",
@@ -181,6 +228,22 @@
     "splitHint": "{{n}} monthly donations",
     "donors": "Donors",
     "donor": "Donor",
-    "empty": "No donations in this range."
+    "empty": "No donations in this range.",
+    "emptyBody": "Gifts appear here as soon as a donor gives to one of these programmes.",
+    "seeCampaigns": "See public campaigns"
+  },
+  "renew": {
+    "title": "Pay this month's gift",
+    "subtitle": "Your monthly gift goes to the same programme as before. Choose how to pay.",
+    "giftTo": "Monthly gift to",
+    "thisMonth": "This month",
+    "monthsPaid": "Months paid",
+    "due": "Due",
+    "includesTip": "Includes {{amount}} donation + {{tip}} tip.",
+    "early": "This month's gift isn't due until {{date}}. You can still pay it now.",
+    "notActive": "This monthly gift is paused or cancelled. Resume it from My donations to keep giving.",
+    "closed": "The programme this gift supports has closed, so it can no longer take donations.",
+    "otherCampaigns": "See other campaigns",
+    "signIn": "Sign in to pay your monthly gift."
   }
 }

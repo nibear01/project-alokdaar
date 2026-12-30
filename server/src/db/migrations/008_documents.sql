@@ -3,14 +3,26 @@
 --                             → pending (admin queue) → verified | rejected(reason)
 -- Re-upload/replace creates a NEW row that supersedes the old one (history preserved).
 
+
+
+-- ============================================================================
+-- ALLOWED DOCUMENT KINDS AND STATUSES
+-- ============================================================================
 CREATE TYPE document_kind AS ENUM (
   'birth_certificate', 'transcript', 'income_certificate', 'institution_id'
 );
 
+
+-- New type document_status: only these values are allowed.
 CREATE TYPE document_status AS ENUM (
   'processing', 'action_required', 'pending', 'verified', 'rejected'
 );
 
+
+
+-- ============================================================================
+-- DOCUMENTS
+-- ============================================================================
 CREATE TABLE documents (
   id                    BIGSERIAL PRIMARY KEY,
   student_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -48,18 +60,36 @@ CREATE TABLE documents (
     CHECK (status <> 'rejected' OR reject_reason IS NOT NULL)
 );
 
+
+
+-- ============================================================================
+-- ONLY ONE ACTIVE DOCUMENT PER KIND
+-- COPY ME: "only one active row": a UNIQUE INDEX with WHERE checks only the rows that match the WHERE.
+-- ============================================================================
 -- one ACTIVE document per (student, kind); history rows keep superseded_at/deleted_at
 CREATE UNIQUE INDEX uniq_documents_active
   ON documents (student_id, kind)
   WHERE superseded_at IS NULL AND deleted_at IS NULL;
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 -- admin queue: oldest pending first; filters by status/kind
 CREATE INDEX idx_documents_queue
   ON documents (status, created_at)
   WHERE superseded_at IS NULL AND deleted_at IS NULL;
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_documents_student ON documents (student_id, created_at DESC);
 
+
+
+-- ============================================================================
+-- DOCUMENT HISTORY
+-- ============================================================================
 -- verification history (Figma H1-1 "Verification history", H1-9 audit trail)
 CREATE TABLE document_events (
   id           BIGSERIAL PRIMARY KEY,

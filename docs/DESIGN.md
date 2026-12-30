@@ -9,7 +9,7 @@ Visual system and screen inventory derived from the Assignment 02 Figma boards i
 | `--bg` | Cream `#F6F3EA` | Page background |
 | `--surface` | White `#FFFFFF` | Cards, panels |
 | `--surface-dark` | Deep green `#1F2A22` | Sidebars, footer, dark cards |
-| `--primary` | Amber `#F0B429` / `#F5C518` | Primary CTAs, highlights |
+| `--primary` | Amber `#F0B429` / `#F5C518` | Single most important action on a screen (`variant="amber"`). Normal actions use forest green (`#1F2A22`), secondary actions use outline (`border-control`). |
 | `--primary-text` | Near-black on amber | Button labels |
 | `--accent-green` | Sage `#8FBC8F` → `#5F8F5F` | Heroes, progress, map scale low→high |
 | `--success` | Soft green panel | Eligible, verified, success |
@@ -167,3 +167,26 @@ Review queue, Ranking weights, Applicant detail, Interviews, Waitlist, Donations
 - Focus rings on interactive elements; keyboard reachable dialogs.
 - Form errors adjacent to field + summary; don’t rely on colour alone (icon + text).
 - `aria` labels on icon-only buttons; map tiles have district names in accessible list fallback.
+
+## 8. Motion
+
+Build details for each interaction are in `docs/UI_UX_ISSUES.md` (MI-01 to MI-10).
+
+- Motion explains a change or confirms an action. It never delays the task.
+- Durations: 140 ms for menus and presses, 220 ms for switches, pills and loading handoffs, 600 ms only for the chatbot icon fill.
+- No animation library. Build shared interactions once in `common/` and reuse them.
+- Follow `prefers-reduced-motion` in both CSS and JavaScript. Pointer effects are for mouse users only.
+- Progress and success must be real: no invented percentages, and no success animation before the server confirms.
+
+| Interaction | Approved use |
+|---|---|
+| Toggle squash | Switches in notification settings |
+| Hold to confirm | Permanent actions only, with a two-click alternative. Actions with Undo do not use it |
+| Magnetic button | The two landing hero buttons |
+| Tap pill glide | Single-choice pill switches |
+| Skeleton handoff | Card grids, lists and dashboards |
+| Button to progress | Uploads and exports, never payments |
+| Origin-aware menu | Row, account and notification menus |
+| Search expand | Header search: icon on phones, full field on larger screens |
+| Velocity tilt | Campaign cards, 5 degrees at most |
+| Liquid chatbot icon | The floating student chat button. It stays still until hovered, focused or opened |

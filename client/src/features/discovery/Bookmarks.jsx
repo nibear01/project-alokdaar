@@ -11,22 +11,44 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
-import { Button, Card, PageHeader, Photo, cx } from '../../common/components/ui.jsx';
+import { Button, Card, PageHeader, Photo, Pill, cx } from '../../common/components/ui.jsx';
 import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
 import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 
+
+
+
+
+
+// ============================================================================
+// SAVED PROGRAMMES
+// COPY ME: a small "my saved items" page with a remove button.
+// ============================================================================
 export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
+
+  // Load the data from the server: GET /api/discovery/bookmarks
   const { data, error, loading, reload, setData } = useApi('/discovery/bookmarks');
   const items = data?.items || [];
-  const closingThisWeek = items.filter((p) => p.days_left != null && p.days_left <= 7).length;
 
+
+  const isOpen = (p) =>
+    (p.status == null || p.status === 'open') &&
+    !p.expired &&
+    (!p.deadline || new Date(p.deadline).getTime() > Date.now());
+
+
+  const closingThisWeek = items.filter((p) => isOpen(p) && p.days_left != null && p.days_left >= 0 && p.days_left <= 7).length;
+
+
+  // Sends DELETE /api/discovery/bookmarks/{id} to the server.
   const remove = async (id) => {
     const before = data;
     setData({ items: items.filter((p) => p.id !== id) });
+
     try {
       await api(`/discovery/bookmarks/${id}`, { method: 'DELETE' });
       toast(t('discovery:bookmark.removed'));
@@ -36,42 +58,71 @@ export default function Bookmarks() {
     }
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <>
+      {/* Page title "Bookmarked". */}
       <PageHeader
         title={t('discovery:bookmarks.title')}
         subtitle={data ? t('discovery:bookmarks.subtitle', { saved: formatNumber(items.length), closing: formatNumber(closingThisWeek) }) : ' '}
       />
+
+      {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonRows rows={3} />}
       {!error && !loading && items.length === 0 && (
         <EmptyState icon="bookmark" title={t('discovery:bookmarks.emptyTitle')} body={t('discovery:bookmarks.emptyBody')}
           action={<Button to="/student/scholarships">{t('nav.findScholarships')}</Button>} />
       )}
+
+
+
+      {/* COPY ME (list): One card for every item in `items`. */}
+      {/* Also copy from this page: items, isOpen, remove. */}
       <div className="space-y-3">
         {items.map((p) => {
-          const eligible = p.eligibility?.eligible;
+          const eligible = Boolean(p.eligibility?.eligible);
+          const open = isOpen(p);
+          const canApply = eligible && open;
           const applied = Boolean(p.application_id);
+          const isDraft = p.application_status === 'draft';
+          const appHref = isDraft ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`;
+
+
+          // What is shown on the screen: buttons: "Continue draft" / "View application", "Apply", "Remove".
           return (
-            <Card key={p.id} className={cx('flex flex-col gap-4 p-4 sm:flex-row sm:items-center', !eligible && 'bg-surface/60')}>
+            <Card key={p.id} className={cx('flex flex-col gap-4 p-4 sm:flex-row sm:items-center', !canApply && !applied && 'bg-surface/60')}>
               <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-24" />
+
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${p.location_district}` : ''}</p>
-                <Link to={`/student/scholarships/${p.id}`} className={cx('mt-0.5 block text-lg font-semibold hover:underline', !eligible && 'text-forest/60')}>{p.title}</Link>
+                <Link to={`/student/scholarships/${p.id}`} className={cx('mt-0.5 block text-lg font-semibold hover:underline', !canApply && !applied && 'text-forest/60')}>{p.title}</Link>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <EligibilityBadge eligibility={p.eligibility} />
-                  <DaysLeftPill days={p.days_left} />
+
+                  {/* Two versions: the first if `!open`, otherwise the second. */}
+                  {!open ? <Pill tone="neutral">{t('discovery:card.closed')}</Pill> : <DaysLeftPill days={p.days_left} />}
                 </div>
               </div>
+
+              {/* Buttons: "Continue draft" / "View application", "Apply", "Remove". */}
               <div className="flex gap-2">
                 {applied ? (
-                  <Button size="sm" variant="outline" to={`/student/applications/${p.application_id}`}>{t('discovery:bookmarks.viewApplication')}</Button>
+                  <Button size="sm" variant="outline" to={appHref}>
+                    {isDraft ? t('discovery:detail.continueDraft') : t('discovery:bookmarks.viewApplication')}
+                  </Button>
                 ) : (
-                  <Button size="sm" disabled={!eligible} to={eligible ? `/student/apply/${p.id}` : undefined}
-                    className={!eligible ? 'pointer-events-none opacity-40' : ''} aria-disabled={!eligible}>
+                  <Button size="sm" disabled={!canApply} to={canApply ? `/student/apply/${p.id}` : undefined}
+                    className={!canApply ? 'pointer-events-none opacity-40' : ''} aria-disabled={!canApply}>
                     {t('discovery:bookmarks.apply')}
                   </Button>
                 )}
+
+                {/* Button "Remove": runs remove(). */}
                 <Button size="sm" variant="outline" onClick={() => remove(p.id)}>
                   <Icon name="bookmark" className="h-3.5 w-3.5 fill-amber text-amber-dark" /> {t('discovery:bookmarks.remove')}
                 </Button>
@@ -80,6 +131,7 @@ export default function Bookmarks() {
           );
         })}
       </div>
+      {/* END OF COPY (list) */}
     </>
   );
 }

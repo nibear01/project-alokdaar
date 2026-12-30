@@ -18,8 +18,19 @@ import {
   validate as validateQueue,
 } from '../applications/schemas.js';
 
+// All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
 
+
+
+
+
+
+// ============================================================================
+// HELPER EVERY ROUTE FILE NEEDS
+// ============================================================================
+// Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
+// so without this a failed request would hang. next(err) sends the error to middleware/error.js.
 function handle(fn) {
   return async (req, res, next) => {
     try {
@@ -30,6 +41,15 @@ function handle(fn) {
   };
 }
 
+
+
+
+
+
+// ============================================================================
+// PROGRAMMES: CREATE, LIST, OPEN, EDIT
+// COPY ME: a normal create / list / open / edit set of routes.
+// ============================================================================
 /** POST /api/programs — provider creates a draft (FR-M1-02) */
 router.post(
   '/',
@@ -42,10 +62,14 @@ router.post(
   }),
 );
 
+
+
+
 /** GET /api/programs — list (provider: own; admin: all; mine= query) */
 router.get(
   '/',
   authJwt,
+  requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const query = validate(listProgramsQuerySchema, req.query);
     const result = await service.listPrograms(req.user, query);
@@ -53,16 +77,26 @@ router.get(
   }),
 );
 
+
+
+
 /** GET /api/programs/:id */
 router.get(
   '/:id',
   authJwt,
+  requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const program = await service.getOwnedProgram(Number(req.params.id), req.user);
     res.json({ program });
   }),
 );
 
+
+
+
+// FLOW of every request here: authJwt (401) → requireRole (403) → validate with zod (400) → service (rules) → repository (SQL).
+// handle() passes any thrown error to the error middleware, which sends { error, code, details }.
+// NOTE: the API also edits open/paused programmes, within the limits in service.js assertEditable().
 /** PATCH /api/programs/:id — draft only */
 router.patch(
   '/:id',
@@ -75,6 +109,17 @@ router.patch(
   }),
 );
 
+
+
+
+
+
+// ============================================================================
+// PUBLISH, PAUSE, RESUME, CLOSE
+// COPY ME: several actions with the same code: add the word to this list and to TRANSITIONS in service.js.
+// ============================================================================
+// One loop makes four POST routes. The rules for each action are in service.js TRANSITIONS.
+// LIVE-EDIT new action: add its name here AND in TRANSITIONS, then in ACTIONS (Programmes.jsx) and the locale files.
 /** POST /api/programs/:id/publish | pause | resume | close */
 for (const action of ['publish', 'pause', 'resume', 'close']) {
   router.post(
@@ -88,6 +133,14 @@ for (const action of ['publish', 'pause', 'resume', 'close']) {
   );
 }
 
+
+
+
+
+
+// ============================================================================
+// WAITLIST
+// ============================================================================
 /** GET /api/programs/:id/waitlist — ordered waitlist (FR-RS-08) */
 router.get(
   '/:id/waitlist',
@@ -97,6 +150,9 @@ router.get(
     res.json(await applicationService.listWaitlist(Number(req.params.id), req.user));
   }),
 );
+
+
+
 
 /** PUT /api/programs/:id/waitlist/reorder — full new order (FR-RS-08) */
 router.put(
@@ -109,6 +165,9 @@ router.put(
   }),
 );
 
+
+
+
 /** POST /api/programs/:id/waitlist/:applicationId/promote — manual promote (FR-RS-08) */
 router.post(
   '/:id/waitlist/:applicationId/promote',
@@ -116,16 +175,26 @@ router.post(
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const input = validateQueue(promoteSchema, req.body ?? {});
+
     const result = await applicationService.promoteFromWaitlist(
       Number(req.params.id),
       Number(req.params.applicationId),
       req.user,
       input,
     );
+
     res.json(result);
   }),
 );
 
+
+
+
+
+
+// ============================================================================
+// REVIEW QUEUE
+// ============================================================================
 /** POST /api/programs/:id/bulk-decide — bulk shortlist/reject (FR-RS-01) */
 router.post(
   '/:id/bulk-decide',
@@ -137,6 +206,9 @@ router.post(
     res.json(result);
   }),
 );
+
+
+
 
 /** GET /api/programs/:id/applications — review queue (FR-RS-01) */
 router.get(
@@ -150,6 +222,14 @@ router.get(
   }),
 );
 
+
+
+
+
+
+// ============================================================================
+// RANKING WEIGHTS
+// ============================================================================
 /** GET /api/programs/:id/weights — weights + scoring config — FR-RS-02 */
 router.get(
   '/:id/weights',
@@ -162,6 +242,9 @@ router.get(
   }),
 );
 
+
+
+
 /** PUT /api/programs/:id/weights — Σ=100, optional scoring config, re-ranks — FR-RS-02 */
 router.put(
   '/:id/weights',
@@ -169,12 +252,17 @@ router.put(
   requireRole('provider', 'admin'),
   handle(async (req, res) => {
     const { scoring, ...weights } = validateRanking(weightsPutSchema, req.body);
+
     const result = await rankingService.saveWeightsAndRerank(Number(req.params.id), req.user, {
       weights,
       scoring,
     });
+
     res.json(result);
   }),
 );
+
+
+
 
 export default router;

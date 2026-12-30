@@ -17,18 +17,45 @@ import { DISTRICT_SHAPES, VIEWBOX } from './bdDistricts.js';
 
 export { DISTRICT_SHAPES };
 
+
+
+
+
+
+// ============================================================================
+// COLOURS
+// ============================================================================
 const FILL = ['fill-map-0', 'fill-map-1', 'fill-map-2', 'fill-map-3', 'fill-map-4', 'fill-map-5'];
 const SWATCH = ['bg-map-0', 'bg-map-1', 'bg-map-2', 'bg-map-3', 'bg-map-4', 'bg-map-5'];
-const norm = (s) => String(s || '').trim().toLowerCase();
+
+
+
+
+const norm = (s) => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+
+
+
 
 /** 0 → lightest, max → darkest; 6 steps. */
+// Turns a number into one of 6 colour steps, compared with the highest number.
 export function bucketOf(value, max) {
   if (!value || !max) return 0;
   return Math.min(5, Math.max(1, Math.ceil((value / max) * 5)));
 }
 
+
+
+
+
+
+// ============================================================================
+// LEGEND AND MAP CREDIT
+// ============================================================================
 export function Legend({ className }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen: one block for every item in `SWATCH`.
   return (
     <div className={cx('flex items-center gap-1.5 text-[11px] text-muted', className)}>
       <span>{t('impact:legend.low')}</span>
@@ -38,9 +65,15 @@ export function Legend({ className }) {
   );
 }
 
+
+
+
 /** Credit line required by the boundary data licence. */
 export function MapAttribution({ className }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen.
   return (
     <p className={cx('text-[10px] text-muted', className)}>
       {t('impact:legend.source')}{' '}
@@ -50,6 +83,15 @@ export function MapAttribution({ className }) {
   );
 }
 
+
+
+
+
+
+// ============================================================================
+// THE MAP
+// COPY ME: colour the 64 districts by any number: pass `values` as a Map of district name to number.
+// ============================================================================
 /**
  * @param values      Map<lower-case district name, number>
  * @param selected    district name
@@ -57,32 +99,44 @@ export function MapAttribution({ className }) {
  * @param loading     pulsing silhouette while data loads
  */
 export default function DistrictMap({
-  values = new Map(), selected, onSelect, formatValue = String, decorative = false, loading = false, showLabels = true, className,
+  values = new Map(), selected, onSelect, formatValue = String, decorative = false, loading = false, showLabels = true, scaleMax, baseFill = 'fill-map-0', className,
 }) {
   const { i18n } = useTranslation();
   const wrap = useRef(null);
+  // Remembered while the page is open (changing one redraws it): hover.
   const [hover, setHover] = useState(null); // { name, x, y }
-  const max = Math.max(0, ...values.values());
+  const max = scaleMax ?? Math.max(0, ...values.values());
   const interactive = !decorative && !loading;
 
   // Draw the selected district last so its outline sits on top of its neighbours.
   const shapes = [...DISTRICT_SHAPES].sort(([a], [b]) => (norm(a) === norm(selected) ? 1 : norm(b) === norm(selected) ? -1 : 0));
+
 
   const moveTip = (name) => (e) => {
     const box = wrap.current?.getBoundingClientRect();
     if (box) setHover({ name, x: e.clientX - box.left, y: e.clientY - box.top });
   };
 
+
+
+  // ==========================================================================
+  // WHAT THE USER SEES ON THE SCREEN
+  // ==========================================================================
   return (
     <div ref={wrap} className={cx('relative mx-auto w-full', className || 'max-w-[500px]')}>
+      {/* One block for every item in `shapes`. */}
       <svg viewBox={VIEWBOX} className={cx('h-auto w-full', loading && 'animate-pulse')} role={interactive ? 'group' : 'img'}
         aria-label={decorative || loading ? 'Map of Bangladesh' : undefined} aria-hidden={decorative || undefined}>
         {shapes.map(([name, code, d]) => {
+          // b is the colour step: a higher value gives a darker green.
           const v = values.get(norm(name)) || 0;
           const b = decorative ? 2 : loading ? 0 : bucketOf(v, max);
           const isSel = !decorative && norm(selected) === norm(name);
           const label = `${districtLabel(name, i18n.language)}: ${formatValue(v)}`;
           const select = () => onSelect?.(name);
+
+
+          // What is shown on the screen.
           return (
             <g
               key={code}
@@ -99,7 +153,7 @@ export default function DistrictMap({
             >
               <path
                 d={d}
-                className={cx(isSel ? 'fill-forest' : FILL[b], 'transition-colors')}
+                className={cx(isSel ? 'fill-forest' : b === 0 ? baseFill : FILL[b], 'transition-colors')}
                 stroke={isSel ? '#F0B429' : '#FFFFFF'}
                 strokeWidth={isSel ? 3 : 1}
                 strokeLinejoin="round"
@@ -108,12 +162,17 @@ export default function DistrictMap({
             </g>
           );
         })}
+
         {/* Labels in their own top layer so neighbouring shapes never cover them. */}
         {showLabels && !loading && (
           <g pointerEvents="none" aria-hidden>
+            {/* One block for every item in `DISTRICT_SHAPES`. */}
             {DISTRICT_SHAPES.map(([name, code, , lx, ly]) => {
               const b = decorative ? 2 : bucketOf(values.get(norm(name)) || 0, max);
               const isSel = !decorative && norm(selected) === norm(name);
+
+
+              // What is shown on the screen.
               return (
                 <text key={code} x={lx} y={ly} textAnchor="middle" dominantBaseline="central"
                   className={cx('select-none font-sans text-[9px] font-semibold', isSel || b >= 4 ? 'fill-white' : 'fill-forest/70')}>
@@ -126,7 +185,7 @@ export default function DistrictMap({
       </svg>
 
       {hover && (
-        <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lg"
+        <div className="pointer-events-none select-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lg"
           style={{ left: hover.x, top: hover.y - 10 }}>
           <p className="font-semibold">{districtLabel(hover.name, i18n.language)}</p>
           <p className="opacity-80">{formatValue(values.get(norm(hover.name)) || 0)}</p>

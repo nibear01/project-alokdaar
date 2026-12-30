@@ -1,6 +1,11 @@
 -- 004_academic_household.sql — scoring inputs for ranking (FR-M1-03, FR-RS-02)
 -- Contract per ARCHITECTURE §4. CREATE IF NOT EXISTS so Rafi's M2.9 work can extend safely.
 
+
+
+-- ============================================================================
+-- RESULTS OF A STUDENT (ONE ROW PER TERM)
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS academic_records (
   id           BIGSERIAL PRIMARY KEY,
   student_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -13,6 +18,11 @@ CREATE TABLE IF NOT EXISTS academic_records (
   UNIQUE (student_id, term)
 );
 
+
+
+-- ============================================================================
+-- HOUSEHOLD INFORMATION
+-- ============================================================================
 CREATE TABLE IF NOT EXISTS household_records (
   id             BIGSERIAL PRIMARY KEY,
   student_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -24,12 +34,26 @@ CREATE TABLE IF NOT EXISTS household_records (
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 CREATE INDEX IF NOT EXISTS idx_academic_student_term
   ON academic_records (student_id, term DESC);
+
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX IF NOT EXISTS idx_household_student
   ON household_records (student_id, created_at DESC);
 
+
+
+-- ============================================================================
+-- VIEWS: THE NEWEST ROW OF EACH STUDENT
+-- ============================================================================
 -- latest academic row per student (for scoring)
+-- A view is a saved SELECT. DISTINCT ON keeps only the first (newest) row for each student.
 CREATE OR REPLACE VIEW latest_academic AS
 SELECT DISTINCT ON (student_id)
   student_id, term, cgpa, attendance_pct, institution

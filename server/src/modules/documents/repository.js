@@ -1,23 +1,44 @@
 import { query } from '../../config/db.js';
 
+
+
+
+
+
+// ============================================================================
+// READ DOCUMENTS
+// ============================================================================
+// Replaced and deleted files stay in the table for history. This filter hides them everywhere.
 const ACTIVE = 'superseded_at IS NULL AND deleted_at IS NULL';
 
+
+
+
 /** Student profile values OCR compares against (users + latest academic/household). */
+// Database: reads users, latest_academic, latest_household, student_profiles.
 export async function studentProfile(studentId) {
   const { rows } = await query(
     `SELECT u.id, u.name, u.email, u.phone,
             la.cgpa, la.institution,
-            lh.monthly_income
+            lh.monthly_income,
+            to_char(sp.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+            sp.father_name, sp.mother_name
      FROM users u
      LEFT JOIN latest_academic la ON la.student_id = u.id
      LEFT JOIN latest_household lh ON lh.student_id = u.id
+     LEFT JOIN student_profiles sp ON sp.user_id = u.id
      WHERE u.id = $1`,
     [studentId],
   );
+
   return rows[0] || null;
 }
 
+
+
+
 /** Vault list for one student (active docs only) — FR-DV-04. */
+// Database: reads documents.
 export async function listForStudent(studentId) {
   const { rows } = await query(
     `SELECT id, kind, status, file_name, mime_type, file_size_bytes,
@@ -28,30 +49,53 @@ export async function listForStudent(studentId) {
      ORDER BY kind`,
     [studentId],
   );
+
   return rows;
 }
 
-export async function findById(id, client) {
+
+
+
+// Database: reads documents, users.
+export async function findById(id, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
+
   const { rows } = await run(
     `SELECT d.*, u.name AS student_name, u.email AS student_email
      FROM documents d
      JOIN users u ON u.id = d.student_id
-     WHERE d.id = $1`,
+     WHERE d.id = $1${forUpdate ? ' FOR UPDATE OF d' : ''}`,
     [id],
   );
+
   return rows[0] || null;
 }
 
-export async function findActive(studentId, kind) {
-  const { rows } = await query(
+
+
+
+// Database: reads documents.
+export async function findActive(studentId, kind, client, { forUpdate = false } = {}) {
+  const run = client ? client.query.bind(client) : query;
+
+  const { rows } = await run(
     `SELECT * FROM documents
-     WHERE student_id = $1 AND kind = $2 AND ${ACTIVE}`,
+     WHERE student_id = $1 AND kind = $2 AND ${ACTIVE}${forUpdate ? ' FOR UPDATE' : ''}`,
     [studentId, kind],
   );
+
   return rows[0] || null;
 }
 
+
+
+
+
+
+// ============================================================================
+// ADD, REPLACE, DELETE
+// ============================================================================
+// Database: adds rows to documents.
 export async function insertDocument(client, data) {
   const { rows } = await client.query(
     `INSERT INTO documents
@@ -70,9 +114,15 @@ export async function insertDocument(client, data) {
       data.supersedes_id ?? null,
     ],
   );
+
   return rows[0];
 }
 
+
+
+
+// The old file is marked as replaced, not deleted, so the history stays complete.
+// Database: changes documents.
 export async function supersede(client, id) {
   await client.query(
     `UPDATE documents SET superseded_at = now(), updated_at = now() WHERE id = $1`,
@@ -80,15 +130,30 @@ export async function supersede(client, id) {
   );
 }
 
+
+
+
+// COPY ME: "soft delete": set deleted_at instead of using DELETE.
+// Database: changes documents.
 export async function softDelete(id) {
   const { rows } = await query(
     `UPDATE documents SET deleted_at = now(), updated_at = now()
      WHERE id = $1 RETURNING id`,
     [id],
   );
+
   return rows[0] || null;
 }
 
+
+
+
+
+
+// ============================================================================
+// OCR RESULT AND ADMIN DECISION
+// ============================================================================
+// Database: changes documents.
 export async function saveOcrResult(id, { provider, fields, mismatch, status }) {
   const { rows } = await query(
     `UPDATE documents
@@ -97,34 +162,55 @@ export async function saveOcrResult(id, { provider, fields, mismatch, status }) 
      RETURNING *`,
     [id, provider, JSON.stringify(fields), JSON.stringify(mismatch), status],
   );
+
   return rows[0] || null;
 }
 
+
+
+
+// Database: changes documents.
 export async function saveMismatchResolution(client, id, mismatch) {
   const { rows } = await client.query(
     `UPDATE documents
      SET mismatch = $2, mismatch_resolved_at = now(), status = 'pending', updated_at = now()
-     WHERE id = $1
+     WHERE id = $1 AND status = 'action_required' AND ${ACTIVE}
      RETURNING *`,
     [id, JSON.stringify(mismatch)],
   );
-  return rows[0];
+
+  return rows[0] || null;
 }
 
+
+
+
+// Database: changes documents.
 export async function decide(client, id, { status, reviewerId, rejectReason }) {
   const { rows } = await client.query(
     `UPDATE documents
      SET status = $2, reviewed_by = $3, reviewed_at = now(),
          reject_reason = $4, updated_at = now()
-     WHERE id = $1
+     WHERE id = $1 AND status IN ('pending', 'action_required') AND ${ACTIVE}
      RETURNING *`,
     [id, status, reviewerId, rejectReason ?? null],
   );
-  return rows[0];
+
+  return rows[0] || null;
 }
 
+
+
+
+
+
+// ============================================================================
+// HISTORY
+// ============================================================================
+// Database: adds rows to document_events.
 export async function insertEvent(client, { documentId, from, to, actorId, note }) {
   const run = client ? client.query.bind(client) : query;
+
   await run(
     `INSERT INTO document_events (document_id, from_status, to_status, actor_id, note)
      VALUES ($1, $2, $3, $4, $5)`,
@@ -132,6 +218,10 @@ export async function insertEvent(client, { documentId, from, to, actorId, note 
   );
 }
 
+
+
+
+// Database: reads document_events, users.
 export async function eventsFor(documentId) {
   const { rows } = await query(
     `SELECT e.id, e.from_status, e.to_status, e.note, e.created_at,
@@ -142,10 +232,21 @@ export async function eventsFor(documentId) {
      ORDER BY e.created_at`,
     [documentId],
   );
+
   return rows;
 }
 
+
+
+
+
+
+// ============================================================================
+// ADMIN QUEUE
+// COPY ME: an admin list with filters, sorting and pages.
+// ============================================================================
 /** Admin verification queue (FR-DV-05): filters + pagination, oldest first by default. */
+// Database: reads documents, users.
 export async function queue(filters) {
   const where = [ACTIVE];
   const params = [];
@@ -156,12 +257,15 @@ export async function queue(filters) {
   } else {
     where.push(`d.status IN ('pending', 'action_required')`);
   }
+
   if (filters.kind) {
     params.push(filters.kind);
     where.push(`d.kind = $${params.length}::document_kind`);
   }
+
   if (filters.mismatch === 'true') where.push(`jsonb_array_length(d.mismatch) > 0`);
   if (filters.mismatch === 'false') where.push(`jsonb_array_length(d.mismatch) = 0`);
+
   if (filters.search) {
     params.push(`%${filters.search}%`);
     where.push(`(u.name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
@@ -181,10 +285,34 @@ export async function queue(filters) {
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
+
   return rows;
 }
 
+
+
+
+// Database: reads documents.
+export async function findStuckProcessing(minutes = 15, limit = 50) {
+  const { rows } = await query(
+    `SELECT id, student_id, kind, updated_at
+     FROM documents
+     WHERE status = 'processing' AND ${ACTIVE}
+       AND updated_at < now() - make_interval(mins => $1)
+     ORDER BY updated_at ASC
+     LIMIT $2`,
+    [minutes, limit],
+  );
+
+  return rows;
+}
+
+
+
+
+// COPY ME: the numbers for cards on top of a page: count(*) FILTER (WHERE ...).
 /** Queue header counts (Figma H1-8 stat cards). */
+// Database: reads documents.
 export async function queueCounts() {
   const { rows } = await query(
     `SELECT
@@ -198,5 +326,6 @@ export async function queueCounts() {
      FROM documents
      WHERE ${ACTIVE}`,
   );
+
   return rows[0];
 }

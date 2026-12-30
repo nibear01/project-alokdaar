@@ -7,7 +7,7 @@ Auth module: `server/src/modules/auth/`. Base URL: `/api/auth`.
 | Access (JWT) | 15 min | `Authorization: Bearer <token>` header |
 | Refresh (JWT) | 7 days | `refreshToken` httpOnly cookie (`Path=/api/auth`) |
 
-Roles: `student` · `provider` · `admin` (admin cannot self-register).
+Roles: `student` · `provider` · `donor` · `admin` (admin cannot self-register). `donor` added 2026-12-18 (migration 023); donors land on `/donor/donations`.
 
 ---
 
@@ -52,7 +52,7 @@ Content-Type: application/json
 1. Pre-check email (friendly 409) — DB unique constraint is the race-condition backstop.
 2. Hash password (bcrypt, cost 12) → insert user (`email_verified = false`).
 3. Generate 6-digit OTP → store **SHA-256 hash** + 10 min expiry.
-4. Email OTP via SendGrid; if `SENDGRID_API_KEY` empty (dev), OTP is logged to console.
+4. Email OTP via nodemailer (`services/email.js`: Gmail API over HTTPS on Render, or SMTP); with no email credentials (dev), the OTP is logged to the console.
 
 ---
 
@@ -62,8 +62,12 @@ Content-Type: application/json
 POST /api/auth/verify-otp
 Content-Type: application/json
 
-{ "email": "naved@example.com", "otp": "633410" }
+{ "email": "naved@example.com", "otp": "633410", "password": "Secret123!" }
 ```
+
+The password is required since 2026-12-25: it ties the code to the registration that
+requested it. Before, anyone could re-register an unverified email with their own
+password, and the real owner's code would then verify the attacker's account.
 
 **200**
 ```json
@@ -246,7 +250,7 @@ Client                         API                         DB / Email
   │                             │ hash password (bcrypt)      │
   │                             │ insert user                 │──► users
   │                             │ hash OTP, set expiry        │
-  │                             │ send email                  │──► SendGrid (or console)
+  │                             │ send email                  │──► nodemailer → Gmail (or console)
   │◄──── 201 + user ────────────│                             │
   │                             │                             │
   │ POST /verify-otp            │                             │
@@ -280,11 +284,12 @@ Client                         API                         DB / Email
 
 - **Passwords:** bcrypt (12 rounds) — never SHA256/MD5 in production.
 - **OTP:** SHA-256 + server pepper (`JWT_SECRET`); single-use; 10 min; 5 attempts.
-- **Refresh tokens:** JWT with `sid`; only the SHA-256 hash is stored in `auth_sessions`.
-- **Cookie flags:** `HttpOnly` (no JS access), `Path=/api/auth` (not sent to other routes), `SameSite=Lax` (dev) / `None` + `Secure` (prod cross-site Vercel↔Render).
+- **Refresh tokens:** JWT with `sid`; only the SHA-256 hash is stored in `auth_sessions`. Rotation keeps the previous hash for a 15-second grace window, so two tabs refreshing at once don't trip reuse detection; sessions carry an explicit `expires_at` (migration 024).
+- **Client:** only an authentication failure signs the user out; network errors, 429 and 5xx keep the session and retry. Tabs share tokens with the user id attached, so a tab never runs requests as a different user.
+- **Cookie flags:** `HttpOnly` (no JS access), `Path=/api/auth` (not sent to other routes), `SameSite=Lax` (dev) / `None` + `Secure` (prod, when the client and API are on different sites).
 - **Enumeration:** login and resend-otp return the same shape whether or not the account exists.
 - **Rate limits:** register/login/verify 30 per 15 min/IP; resend 10 per 15 min/IP.
-- **Admin:** role rejected at register (`role` enum is student|provider only).
+- **Admin:** role rejected at register (`role` enum is student|provider|donor only).
 
 ## Related code
 
@@ -297,5 +302,5 @@ Client                         API                         DB / Email
 | `authJwt` / `requireRole` | `server/src/middleware/auth.js` |
 | JWT sign/verify | `server/src/utils/tokens.js` |
 | Password / OTP / token hashing | `server/src/utils/crypto.js` |
-| Email (SendGrid + dev console) | `server/src/services/email.js` |
+| Email (nodemailer: Gmail API / SMTP + dev console) | `server/src/services/email.js` |
 | Migration | `server/src/db/migrations/002_auth.sql` |

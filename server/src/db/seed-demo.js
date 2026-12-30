@@ -20,14 +20,35 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
+
+
+
+
+
+// ============================================================================
+// SETTINGS AND HELPERS
+// ============================================================================
 const API = process.env.SEED_API_URL || 'http://localhost:4000/api';
 const PASSWORD = process.env.SEED_PASSWORD || 'Alokdaar123!dev';
 const DAY = 86400000;
+
+
+
+
 const inDays = (n) => new Date(Date.now() + n * DAY).toISOString();
+
+
+
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+
+
+
+// Uses the real API instead of direct SQL, so the demo data follows the same rules as a real user.
 async function call(token, method, path, body, attempt = 1) {
   let res;
+
   try {
     res = await fetch(`${API}${path}`, {
       method,
@@ -43,27 +64,39 @@ async function call(token, method, path, body, attempt = 1) {
     await sleep(1500 * attempt);
     return call(token, method, path, body, attempt + 1);
   }
+
   const data = await res.json().catch(() => null);
+
   if (!res.ok) {
     const e = new Error(`${method} ${path} → ${res.status} ${data?.code}: ${data?.error}`);
     e.code = data?.code;
     throw e;
   }
+
   return data;
 }
 
+
+
+
 /** Insert (or reuse) a verified user and mint an access token for it. */
+// Makes a user who can log in at once, without the email code.
 async function ensureUser({ name, email, role, phone }) {
   const hash = await hashPassword(PASSWORD);
+
   await pool.query(
     `INSERT INTO users (name, email, password_hash, role, phone, email_verified)
      VALUES ($1, $2, $3, $4, $5, TRUE) ON CONFLICT (email) DO NOTHING`,
     [name, email, hash, role, phone ?? null],
   );
+
   const { rows } = await pool.query('SELECT id, name, role FROM users WHERE email = $1', [email]);
   const user = rows[0];
   return { ...user, token: signAccessToken(user) };
 }
+
+
+
 
 const STATEMENT = (name, goal) =>
   `My name is ${name}. I am the first person in my family to reach this level of study. ` +
@@ -72,10 +105,22 @@ const STATEMENT = (name, goal) =>
   `I want to become ${goal} and come back to my district to help other students from families like mine. ` +
   `I keep my attendance high and I tutor younger students in my village on weekends.`;
 
+
+
+
+
+
+// ============================================================================
+// DEMO PROGRAMMES
+// ============================================================================
 // ── Programmes ─────────────────────────────────────────────────────────────
 const RANGPUR_DIV = ['Rangpur', 'Kurigram', 'Nilphamari', 'Lalmonirhat', 'Gaibandha', 'Dinajpur', 'Thakurgaon', 'Panchagarh'];
 const ALL_DOCS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
 
+
+
+
+// COPY ME: more demo data: copy one entry and give it a new key.
 const PROGRAMS = [
   {
     key: 'stem', owner: 'shikkha',
@@ -89,7 +134,7 @@ const PROGRAMS = [
     key: 'hsc', owner: 'rahman',
     title: 'HSC Merit-cum-Need Grant',
     description: 'A one-time grant from the Rahman Family Foundation for strong HSC students from low-income families in Sylhet and beyond. Covers admission fees and the first semester of books.',
-    criteria: { min_cgpa: 3.5, max_household_income: 25000 },
+    criteria: { min_cgpa: 3.5, min_gpa: 4.38, max_household_income: 25000 }, // open to all levels → CGPA (/4) and GPA (/5)
     total_fund: 1250000, amount_per_student: 25000, seats: 50, required_docs: ['transcript', 'income_certificate'],
     deadline: inDays(18), location_district: 'Sylhet', education_level: 'hsc',
   },
@@ -127,6 +172,14 @@ const PROGRAMS = [
   },
 ];
 
+
+
+
+
+
+// ============================================================================
+// DEMO STUDENTS AND DONORS
+// ============================================================================
 // ── Students ───────────────────────────────────────────────────────────────
 // docs: kinds uploaded to the vault. apply: programme keys to submit to.
 const STUDENTS = [
@@ -139,12 +192,15 @@ const STUDENTS = [
   { email: 'mitu@alokdaar.local', name: 'Mitu Roy', district: 'Lalmonirhat', upazila: 'Patgram', level: 'undergraduate', inst: 'Carmichael College', terms: [[3.8, 95], [3.86, 96]], hh: [4, 1, 10000], docs: ALL_DOCS, apply: ['stem', 'firstgen'], goal: 'a chemist' },
   { email: 'shapla@alokdaar.local', name: 'Shapla Khatun', district: 'Kurigram', upazila: 'Chilmari', level: 'undergraduate', inst: 'Begum Rokeya University, Rangpur', terms: [[3.1, 93], [3.15, 92]], hh: [8, 1, 5500], docs: ALL_DOCS, apply: ['stem', 'flood'], goal: 'a nurse' },
   { email: 'jannat@alokdaar.local', name: 'Jannatul Ferdous', district: 'Dinajpur', upazila: 'Birganj', level: 'undergraduate', inst: 'Hajee Danesh University', terms: [[3.45, 87], [3.52, 90]], hh: [5, 1, 11000], docs: ALL_DOCS, apply: ['stem', 'firstgen'], goal: 'a software engineer' },
-  { email: 'rubel@alokdaar.local', name: 'Rubel Mia', district: 'Barishal', upazila: 'Bakerganj', level: 'hsc', inst: 'Barishal Zilla School', terms: [[3.9, 94], [3.95, 95]], hh: [6, 1, 9500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a marine engineer' },
-  { email: 'priya@alokdaar.local', name: 'Priya Das', district: 'Sylhet', upazila: 'Beanibazar', level: 'hsc', inst: 'MC College, Sylhet', terms: [[3.7, 91], [3.75, 92]], hh: [5, 1, 16000], docs: ALL_DOCS, apply: ['hsc'], goal: 'a lawyer' },
-  { email: 'sabbir@alokdaar.local', name: 'Sabbir Ahmed', district: 'Bhola', upazila: 'Char Fasson', level: 'hsc', inst: 'Bhola Government College', terms: [[3.6, 82], [3.65, 84]], hh: [7, 1, 7500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a fisheries scientist' },
+  { email: 'rubel@alokdaar.local', name: 'Rubel Mia', district: 'Barishal', upazila: 'Bakerganj', level: 'hsc', inst: 'Barishal Zilla School', terms: [[4.83, 94], [4.92, 95]], hh: [6, 1, 9500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a marine engineer' },
+  { email: 'priya@alokdaar.local', name: 'Priya Das', district: 'Sylhet', upazila: 'Beanibazar', level: 'hsc', inst: 'MC College, Sylhet', terms: [[4.5, 91], [4.58, 92]], hh: [5, 1, 16000], docs: ALL_DOCS, apply: ['hsc'], goal: 'a lawyer' },
+  { email: 'sabbir@alokdaar.local', name: 'Sabbir Ahmed', district: 'Bhola', upazila: 'Char Fasson', level: 'hsc', inst: 'Bhola Government College', terms: [[4.42, 82], [4.5, 84]], hh: [7, 1, 7500], docs: ALL_DOCS, apply: ['hsc', 'coastal'], goal: 'a fisheries scientist' },
   { email: 'nadia@alokdaar.local', name: 'Nadia Islam', district: 'Dhaka', upazila: 'Keraniganj', level: 'diploma', inst: 'Dhaka Polytechnic Institute', terms: [[3.3, 89], [3.4, 90]], hh: [4, 2, 22000], docs: ALL_DOCS, apply: ['diploma'], goal: 'a mechanical engineer' },
   { email: 'imran@alokdaar.local', name: 'Imran Hossain', district: 'Noakhali', upazila: 'Companiganj', level: 'diploma', inst: 'Feni Polytechnic Institute', terms: [[3.0, 79], [2.8, 72]], hh: [6, 1, 8000], docs: ALL_DOCS, apply: ['diploma'], goal: 'an electrician' },
 ];
+
+
+
 
 const DONORS = [
   ['Sabrina Chowdhury', 'sabrina.c@example.com', 5000],
@@ -157,22 +213,34 @@ const DONORS = [
   ['Rina Begum', 'rina@example.com', 1500],
 ];
 
+
+
+
+
+
+// ============================================================================
+// CREATE EVERYTHING, STEP BY STEP
+// ============================================================================
 async function main() {
   const marker = await pool.query("SELECT 1 FROM donations WHERE donor_email = 'kamal@example.com' LIMIT 1");
+
   if (marker.rows.length) {
     console.log('[seed-demo] demo data already complete — nothing to do');
     return;
   }
+
   await call(null, 'GET', '/health').catch(() => {
     throw new Error(`API not reachable at ${API} — start it with "npm run dev:server" first`);
   });
 
   // Users
   const admin = await ensureUser({ role: 'admin', name: 'Demo Admin', email: 'admin@alokdaar.local' });
+
   const providers = {
     shikkha: await ensureUser({ role: 'provider', name: 'Demo Provider (Shikkha Trust)', email: 'provider@alokdaar.local' }),
     rahman: await ensureUser({ role: 'provider', name: 'Rahman Family Foundation', email: 'rahman@alokdaar.local' }),
   };
+
   const students = [];
   for (const s of STUDENTS) {
     students.push({ ...s, user: await ensureUser({ role: 'student', name: s.name, email: s.email, phone: '+8801700000000' }) });
@@ -181,42 +249,55 @@ async function main() {
 
   // Programmes → publish
   const prog = {};
+
   for (const p of PROGRAMS) {
     const { key, owner, ...body } = p;
     const existing = await pool.query('SELECT id, status FROM programs WHERE title = $1 AND provider_id = $2', [p.title, providers[owner].id]);
     let id = existing.rows[0]?.id;
+
     if (!id) {
       const created = await call(providers[owner].token, 'POST', '/programs', body);
       id = created.program?.id ?? created.id;
     }
+
     if (!existing.rows[0] || existing.rows[0].status === 'draft') {
       await call(providers[owner].token, 'POST', `/programs/${id}/publish`);
     }
     prog[key] = { id: Number(id), owner };
   }
+
   console.log(`[seed-demo] ${PROGRAMS.length} programmes published`);
 
   // Student profiles, records, vault
   const adminDocs = [];
+
   for (const s of students) {
     const t = s.user.token;
-    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst });
+
+    // Re-runs: a profile the student has since changed (via an approved request) is left alone.
+    await call(t, 'PUT', '/me/profile', { district: s.district, upazila: s.upazila, education_level: s.level, institution: s.inst })
+      .catch((e) => { if (e.code !== 'NEEDS_APPROVAL') throw e; });
     const [t1, t2] = s.terms;
     await call(t, 'POST', '/me/academic', { term: '2025-fall', cgpa: t1[0], attendance_pct: t1[1], institution: s.inst });
     await call(t, 'POST', '/me/academic', { term: '2026-spring', cgpa: t2[0], attendance_pct: t2[1], institution: s.inst });
     await call(t, 'POST', '/me/household', { family_size: s.hh[0], earners: s.hh[1], monthly_income: s.hh[2], source: 'Self-declared' });
+
+    // Do this for every kind in `s.docs`.
     for (const kind of s.docs) {
       try {
         const doc = await call(t, 'POST', '/documents', {
           kind, file_name: `${kind}.pdf`, mime_type: 'application/pdf', file_size_bytes: 180000,
           file_url: `https://example.org/demo/${s.user.id}/${kind}.pdf`,
         });
+
         adminDocs.push(doc.document?.id ?? doc.id);
       } catch (e) {
+        // Checks. The function stops here with an error if one fails: DOCUMENT_EXISTS.
         if (e.code !== 'DOCUMENT_EXISTS') throw e; // re-run: keep the existing upload
       }
     }
   }
+
   await sleep(1500); // let the dev OCR pass settle
   let verified = 0;
   for (const id of adminDocs) {
@@ -226,13 +307,16 @@ async function main() {
 
   // Applications: draft → statement → submit
   const appIds = {}; // `${email}:${key}` → application id
+
   for (const s of students) {
     for (const key of s.apply) {
       const prior = await pool.query(
         "SELECT id FROM applications WHERE student_id = $1 AND program_id = $2 AND status NOT IN ('draft','withdrawn')",
         [s.user.id, prog[key].id],
       );
+
       if (prior.rows[0]) { appIds[`${s.email}:${key}`] = Number(prior.rows[0].id); continue; }
+
       try {
         const draft = await call(s.user.token, 'POST', '/discovery/applications', { program_id: prog[key].id });
         const id = draft.application?.id ?? draft.id;
@@ -244,6 +328,7 @@ async function main() {
       }
     }
   }
+
   console.log(`[seed-demo] ${Object.keys(appIds).length} applications submitted`);
 
   // Provider decisions on the STEM programme (Naved's review queue demo)
@@ -251,20 +336,26 @@ async function main() {
   await call(shikkha, 'PUT', `/programs/${prog.stem.id}/weights`, { merit: 32, need: 45, attendance: 23 });
   await call(shikkha, 'PUT', `/programs/${prog.firstgen.id}/weights`, { merit: 40, need: 40, attendance: 20 });
   const id = (email, key) => appIds[`${email}:${key}`];
+
+
   const decide = async (appId, body) => {
     if (!appId) return;
     try { await call(shikkha, 'POST', `/applications/${appId}/decide`, body); } catch (e) { console.log(`[seed-demo]   decide ${appId}: ${e.code}`); }
   };
+
+
   // First-Gen: approve Rakib so he shows as duplicate-aid in STEM
   await decide(id('rakib@alokdaar.local', 'firstgen'), { decision: 'approve', message: 'Congratulations!' });
   await decide(id('tania@alokdaar.local', 'firstgen'), { decision: 'shortlist' });
   await decide(id('student@alokdaar.local', 'firstgen'), { decision: 'shortlist' });
+
   // STEM
   await decide(id('mitu@alokdaar.local', 'stem'), { decision: 'shortlist' });
   await decide(id('arif@alokdaar.local', 'stem'), { decision: 'shortlist' });
   await decide(id('jannat@alokdaar.local', 'stem'), { decision: 'approve', message: 'Welcome to the 2026 cohort.' });
   await decide(id('fahim@alokdaar.local', 'stem'), { decision: 'waitlist', position: 1 });
   await decide(id('shapla@alokdaar.local', 'stem'), { decision: 'reject', remarks: 'Statement does not show a science-group HSC.' });
+
   // Flood fund: approve Nusrat so her dashboard shows aid
   await decide(id('student@alokdaar.local', 'flood'), { decision: 'approve' });
   await decide(id('arif@alokdaar.local', 'flood'), { decision: 'approve' });
@@ -274,8 +365,10 @@ async function main() {
     await call(shikkha, 'POST', `/programs/${prog.firstgen.id}/slots`, { weekday, start_time: '10:00', end_time: '13:00', duration_minutes: 30 }).catch(() => {});
     await call(shikkha, 'POST', `/programs/${prog.stem.id}/slots`, { weekday, start_time: '10:00', end_time: '13:00', duration_minutes: 30 }).catch(() => {});
   }
+
   const slot = new Date(Date.now() + 3 * DAY);
   slot.setUTCHours(5, 0, 0, 0); // 11:00 Dhaka
+
   for (const [email, key, offsetH] of [['student@alokdaar.local', 'firstgen', 0], ['mitu@alokdaar.local', 'stem', 1]]) {
     const appId = id(email, key);
     if (!appId) continue;
@@ -287,24 +380,33 @@ async function main() {
   // Donations (guest + Nusrat), confirmed through the dev IPN simulator
   const targets = [prog.stem.id, prog.stem.id, prog.hsc.id, prog.firstgen.id, prog.coastal.id, prog.flood.id, prog.stem.id, null];
   let confirmed = 0;
+
   for (let i = 0; i < DONORS.length; i++) {
     const [donor_name, donor_email, amount, anonymous] = DONORS[i];
+
     const order = await call(null, 'POST', '/donations/order', {
       program_id: targets[i], amount, tip_amount: Math.round(amount * 0.05),
       recurring: i % 3 === 0, anonymous: Boolean(anonymous), donor_name, donor_email,
     });
+
     await call(null, 'POST', `/donations/${order.donation_id}/dev-confirm`);
     confirmed++;
   }
+
   const nusrat = students[0].user.token;
+
   for (const [pid, amount, recurring] of [[prog.flood.id, 1000, false], [prog.stem.id, 500, true]]) {
     const order = await call(nusrat, 'POST', '/donations/order', { program_id: pid, amount, tip_amount: 0, recurring });
     await call(null, 'POST', `/donations/${order.donation_id}/dev-confirm`);
     confirmed++;
   }
+
   console.log(`[seed-demo] ${confirmed} donations confirmed`);
   console.log(`[seed-demo] done — sign in as student@ / provider@ / admin@alokdaar.local (password: SEED_PASSWORD or the README default)`);
 }
+
+
+
 
 main()
   .catch((e) => {

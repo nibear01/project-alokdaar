@@ -1,8 +1,18 @@
 -- 007_interviews.sql — weekly slots, interviews, notifications (FR-RS-06/07/09)
 
+
+
+-- ============================================================================
+-- INTERVIEW STATUS
+-- ============================================================================
 CREATE TYPE interview_status AS ENUM
   ('scheduled', 'reschedule_requested', 'completed', 'cancelled', 'no_show');
 
+
+
+-- ============================================================================
+-- WEEKLY FREE TIMES OF A PROVIDER
+-- ============================================================================
 -- Provider's weekly recurring availability templates (weekly slot picker)
 CREATE TABLE interview_slots (
   id                BIGSERIAL PRIMARY KEY,
@@ -15,8 +25,15 @@ CREATE TABLE interview_slots (
   CHECK (end_time > start_time)
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_interview_slots_program ON interview_slots (program_id, weekday);
 
+
+
+-- ============================================================================
+-- INTERVIEWS
+-- ============================================================================
 CREATE TABLE interviews (
   id                  BIGSERIAL PRIMARY KEY,
   program_id          BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
@@ -36,10 +53,20 @@ CREATE TABLE interviews (
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+
+-- ============================================================================
+-- INDEXES
+-- ============================================================================
 CREATE INDEX idx_interviews_program_slot ON interviews (program_id, slot_start);
 CREATE INDEX idx_interviews_application ON interviews (application_id);
 CREATE INDEX idx_interviews_status ON interviews (status);
 
+
+
+-- ============================================================================
+-- NOTIFICATIONS
+-- ============================================================================
 -- In-app / email / sms delivery log (ARCHITECTURE 5.7)
 CREATE TABLE notifications (
   id             BIGSERIAL PRIMARY KEY,

@@ -45,20 +45,20 @@ submit any application that needs documents** (only seeded demo students can).
 Folder: `features/vault/` · Figma: your boards H1-x / DESIGN.md screens 5.1–5.7, 5.10 ·
 API: `documents/api-flows/documents.md` (your own doc).
 
-- [ ] **5.1 Vault list** (`/student/vault`) — stats + one row per kind (birth certificate,
+- [x] **5.1 Vault list** (`/student/vault`) — stats + one row per kind (birth certificate,
       transcript, income certificate, institution ID) with status pills: processing /
       action_required / pending / verified / rejected. `GET /api/documents`.
-- [ ] **5.2 Upload** — kind, file, notes; client-side checks for PDF/JPG/PNG/WEBP ≤ 5 MB.
+- [x] **5.2 Upload** — kind, file, notes; client-side checks for PDF/JPG/PNG/WEBP ≤ 5 MB.
       Flow: `POST /documents/upload-sign` → if Cloudinary keys exist, POST the file to
       Cloudinary with the presigned fields, then `POST /documents` with `cloudinary_public_id`;
       if the response is `{ dev: true }`, register with a `file_url` instead (dev only).
       `409 DOCUMENT_EXISTS` → offer "Replace" (`replace: true`).
-- [ ] **5.3 "Reading your document…"** — poll `GET /documents/:id` while `status === 'processing'`.
-- [ ] **5.4 "Check what we read"** — for `action_required`: show extracted vs entered values and
+- [x] **5.3 "Reading your document…"** — poll `GET /documents/:id` while `status === 'processing'`.
+- [x] **5.4 "Check what we read"** — for `action_required`: show extracted vs entered values and
       `POST /documents/:id/confirm { resolutions }`. Demo trick: a file name containing
       `mismatch` forces one mismatch with the dev OCR.
-- [ ] **5.5 Error states** — no file / too large / wrong type / processing failed.
-- [ ] **5.6 Preview + replace / delete** · **5.7 Rejected → reason + re-upload**.
+- [x] **5.5 Error states** — no file / too large / wrong type / processing failed.
+- [x] **5.6 Preview + replace / delete** · **5.7 Rejected → reason + re-upload**.
 - [ ] **5.10 Mobile** — check at 390 px (no horizontal scroll).
 
 Already wired for you: the wizard's step 2 and the programme detail page link to
@@ -66,9 +66,9 @@ Already wired for you: the wizard's step 2 and the programme detail page link to
 
 ## 2. Admin document verification (M3.5 · FR-DV-05)
 
-- [ ] **5.8 Queue** (`/admin/documents`) — counts (pending / approved / rejected / mismatch),
+- [x] **5.8 Queue** (`/admin/documents`) — counts (pending / approved / rejected / mismatch),
       filters, oldest first. `GET /api/documents/queue`.
-- [ ] **5.9 Detail** — extracted fields, mismatch reasons, history; Verify / Reject (reason ≥ 5
+- [x] **5.9 Detail** — extracted fields, mismatch reasons, history; Verify / Reject (reason ≥ 5
       chars). `POST /documents/:id/verify|reject`.
 
 ## 3. Notification centre + preferences (M6.9 UI · FR-M2-03)
@@ -76,19 +76,19 @@ Already wired for you: the wizard's step 2 and the programme detail page link to
 API: `documents/api-flows/notifications.md`. Placeholder route lives in `features/helpdesk/`
 today — move it into its own folder (e.g. `features/notifications/`) if you prefer.
 
-- [ ] `/student/notifications` — list, unread filter, mark read / read all.
-- [ ] Preferences — email / SMS toggles (`GET/PUT /notifications/preferences`).
+- [x] `/student/notifications` — list, unread filter, mark read / read all.
+- [x] Preferences — email / SMS toggles (`GET/PUT /notifications/preferences`).
 - [ ] Optional: an unread-count bell in the top bar. That bar is shared code
       (`common/layouts/AppShell.jsx`) — agree the change with the team first.
 
 ## 4. AI assistant & help desk (M6.12–M6.16 · FR-AI-01..05)
 
-Backend is **not built yet** (you have `origin/feature/tickets-ai`). Placeholders:
+Backend **merged to main 2026-12-05** (`modules/tickets`, `modules/assistant`, see `documents/api-flows/tickets-ai.md`). Placeholders:
 `/student/assistant`, `/admin/helpdesk`.
 
-- [ ] Gemini assistant using live programme data + "Not the answer? Create a ticket".
-- [ ] Tickets: create (category, description, attachments), My tickets, thread, admin queue, resolve/close.
-- [ ] **AI reviewer (FR-AI-04):** Naved's applicant detail page already shows an "AI summary"
+- [x] Gemini assistant using live programme data + "Not the answer? Create a ticket".
+- [x] Tickets: create (category, description, attachments), My tickets, thread, admin queue, resolve/close.
+- [x] **AI reviewer (FR-AI-04):** Naved's applicant detail page already shows an "AI summary"
       panel that renders `application.ai_summary` (newline-separated lines). You only need
       to fill that column. The **originality flag** isn't shown yet — agree a field name
       with Naved and he will add it to the panel.
@@ -96,7 +96,7 @@ Backend is **not built yet** (you have `origin/feature/tickets-ai`). Placeholder
 
 ## 5. Also on your list
 
-- [ ] **Dropout risk UI (M6.11 · FR-M3-05)** — the API is done (`/api/dropout/*`, see
+- [x] **Dropout risk UI (M6.11 · FR-M3-05)** — the API is done (`/api/dropout/*`, see
       `impact-dropout.md`) but there is no screen. Needs a provider/admin page (cases,
       factors, notes, recommend programmes) in a feature-named folder, e.g. `features/dropout/`.
 - [ ] **M1.8** — CI now exists (`.github/workflows/ci.yml`: tests + client build). Remaining:
@@ -116,3 +116,13 @@ Backend is **not built yet** (you have `origin/feature/tickets-ai`). Placeholder
   (RULES §3) — that's what the graders look at.
 - Questions about the shared shell or conventions → Naved. Update `docs/TASKS.md`
   statuses (M3.4–M3.6, M6.9, M6.11–M6.16) as you go.
+
+---
+
+## Status (Hemel, 2026-12-05) — branch `feature/vault-helpdesk-ui`
+
+Done and browser-tested: §1 (5.1–5.7), §2, §3 (own folder `features/notifications/`), §4 (assistant, tickets, admin
+help desk), §5 dropout UI (`features/dropout/`, sidebar link for provider + admin). The bell in the shared top bar was
+**not** added (needs team agreement). For the AI panel: `application.ai_summary` is now newline text as your panel
+expects, and the originality flag is in **`application.ai_originality`** = `{ flagged, confidence, note, advisory }`.
+Still open: 5.10 / 6.8 checked only at desktop and narrow-pane widths, not on a phone; M1.8 branch protection; SendGrid.

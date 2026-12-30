@@ -6,8 +6,19 @@
 import { useTranslation } from 'react-i18next';
 import { Button, Card, PageHeader } from '../components/ui.jsx';
 
+
+
+
+
+
+// ============================================================================
+// PAGE NOT FOUND (404)
+// ============================================================================
 export function NotFound() {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen.
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
       <p className="font-display text-6xl font-bold text-sage">404</p>
@@ -18,11 +29,24 @@ export function NotFound() {
   );
 }
 
+
+
+
+
+
+// ============================================================================
+// PAGE THAT IS NOT BUILT YET
+// COPY ME: show something for a new menu item before its real page is ready.
+// ============================================================================
 /** <Placeholder title="Document vault" owner="Hemel Uddin Chowdhury (22299367)" /> */
 export function Placeholder({ titleKey, owner }) {
   const { t } = useTranslation();
+
+
+  // What is shown on the screen.
   return (
     <>
+      {/* Page title. */}
       <PageHeader title={t(titleKey)} />
       <Card className="p-8 text-sm text-muted">
         <p>{t('states.comingSoon')}</p>

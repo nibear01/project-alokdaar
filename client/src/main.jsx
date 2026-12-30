@@ -8,6 +8,14 @@ import './common/i18n/index.js';
 import App from './app/App.jsx';
 import './index.css';
 
+
+
+
+
+
+// ============================================================================
+// START THE REACT APP
+// ============================================================================
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

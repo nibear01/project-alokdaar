@@ -1,6 +1,11 @@
 -- 011_impact_dropout.sql — student profiles (district), dropout risk, impact base
 -- (M6.1 FR-IM-01, M6.11 FR-M3-05; student_profiles also unblocks Rafi's M2.9)
 
+
+
+-- ============================================================================
+-- STUDENT PROFILE
+-- ============================================================================
 -- Where a student lives — the impact map aggregates on this; falls back to
 -- programs.location_district when a student has no profile row yet.
 CREATE TABLE student_profiles (
@@ -12,9 +17,19 @@ CREATE TABLE student_profiles (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_student_profiles_district ON student_profiles (district);
 
+
+
+-- ============================================================================
+-- DROPOUT RISK CASES
+-- ============================================================================
 CREATE TYPE dropout_level AS ENUM ('low', 'medium', 'high');
+
+
+-- New type dropout_case_status: only these values are allowed.
 CREATE TYPE dropout_case_status AS ENUM ('open', 'monitoring', 'resolved');
 
 -- One case per student, re-scored in place by the recompute endpoint.
@@ -30,8 +45,16 @@ CREATE TABLE dropout_cases (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+
+-- Index: makes searching by these columns faster.
 CREATE INDEX idx_dropout_cases_level ON dropout_cases (level, status);
 
+
+
+-- ============================================================================
+-- NOTES ON A CASE
+-- COPY ME: a notes / comments table for another feature.
+-- ============================================================================
 CREATE TABLE dropout_notes (
   id         BIGSERIAL PRIMARY KEY,
   case_id    BIGINT NOT NULL REFERENCES dropout_cases(id) ON DELETE CASCADE,
