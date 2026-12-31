@@ -218,6 +218,22 @@ export async function bookmark(user, programId, on) {
 
   // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
+
+
+
+  // DRILL 5: a student cannot bookmark a programme after its deadline, but can still remove one.
+  // Uncomment the 3 code lines at the end.
+  // ME: this is how we use add the feature of deadline restriction on application,
+  // i.e. block students from bookmarking those programs whose deadline have passed
+  // and for this error to throw 3conditions must be met
+  // first of all the on==true, 2nd program must have a deadline i.e. program.deadline can not be Null
+  // and finally the brogram deadline must be at this moment or have passed
+  // if (on && program.deadline && new Date(program.deadline) <= new Date()) {
+  //   throw err('The deadline has passed', 'DEADLINE_PASSED', 409);
+  // }
+
+
+
   if (on) await repo.addBookmark(user.id, programId);
   else await repo.removeBookmark(user.id, programId);
   return { program_id: programId, bookmarked: on };
