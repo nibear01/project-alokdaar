@@ -444,6 +444,14 @@ export async function disburse(actor, installmentId, data) {
     const amount = data.amount ?? Number(inst.amount);
     const total = Number(inst.total_fund);
 
+    // DRILL 4 (1 of 2): a payment cannot be higher than the planned amount. Uncomment the 3 lines below.
+    // Also (2 of 2): in locales/en.json and bn.json, add this under FUND_EXHAUSTED:
+    //   "AMOUNT_TOO_HIGH": "You cannot pay more than the planned amount.",
+    //   "AMOUNT_TOO_HIGH": "আপনি পরিকল্পিত পরিমাণের বেশি পেমেন্ট করতে পারবেন না।",
+    // if (amount > Number(inst.amount)) {
+    //   throw err('You can not pay more than the planned amount', 'AMOUNT_TOO_HIGH', 409);
+    // }
+
     // total 0 means that no budget was set, so there is no limit to check.
     if (total > 0 && Number(inst.fund_disbursed) + amount > total) {
       throw err('Programme fund exhausted', 'FUND_EXHAUSTED', 409, {
