@@ -200,6 +200,14 @@ const householdSchema = z.object({
   source: z.string().trim().max(200).nullable().optional(),
 // refine checks two fields together: more earners than family members is impossible.
 }).refine((d) => d.earners <= d.family_size, { message: 'Earning members cannot exceed family size', path: ['earners'] });
+// DRILL 6: if there is income, at least one family member must be earning.
+// To use it: remove the ; at the end of the line above, then uncomment the next line.
+// .refine((d) => d.monthly_income === 0 || d.earners > 0, { message: 'you can not have zero earners with a non-zero income', path: ['earners'] });
+// ME: the redefine is setting separate conditions to function paths like parameters and messages for the validation errors.
+// It is used to ensure that the data being validated meets certain criteria, and if it does not,
+// it provides specific feedback about what is wrong.
+// In this case, it checks that the number of earners does not exceed the family size and
+// that if there is a non-zero monthly income, there must be at least one earner in the household.
 
 
 
