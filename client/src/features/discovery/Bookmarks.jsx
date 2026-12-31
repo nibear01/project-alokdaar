@@ -16,6 +16,8 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
 import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
+// DRILL 7 (1 of 5): a button that shows only open scholarships. Uncomment the import.
+// import { useState } from 'react';
 
 
 
@@ -33,6 +35,8 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
+  // DRILL 7 (2 of 5): remembers if the button is on or off.
+  // const [openOnly, setOpenOnly] = useState(false);
 
 
 
@@ -46,6 +50,11 @@ export default function Bookmarks() {
     (p.status == null || p.status === 'open') &&
     !p.expired &&
     (!p.deadline || new Date(p.deadline).getTime() > Date.now());
+
+
+
+  // DRILL 7 (3 of 5): the shorter list when the button is on.
+  // const shown = openOnly ? items.filter((item) => isOpen(item)) : items;
 
 
 
@@ -94,9 +103,17 @@ export default function Bookmarks() {
 
 
 
+      {/* DRILL 7 (4 of 5): the button. It is above the list, so it appears once. */}
+      {/* <Button size="sm" onClick={() => setOpenOnly(!openOnly)}>
+        {openOnly ? 'Show All' : 'Show Open Only'}
+      </Button> */}
+
+
+
       {/* COPY ME (list): One card for every item in `items`. */}
       {/* Also copy from this page: items, isOpen, remove. */}
       <div className="space-y-3">
+        {/* DRILL 7 (5 of 5): in the line below, change items.map to shown.map. */}
         {items.map((p) => {
           const eligible = Boolean(p.eligibility?.eligible);
           const open = isOpen(p);
