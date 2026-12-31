@@ -221,8 +221,13 @@ function useSubmit(onDone) {
 
 
 // COPY ME: a required "why?" text with a minimum length.
+// ME: The pop-up forms that change money ask for a reason here. The reason is written in the ledger forever,
+// so it has a minimum length. The user sees a warning if it is too short.
 function ReasonField({ id, value, onChange, label, placeholder }) {
   const { t } = useTranslation();
+  // DRILL 3 (3 of 6): show the warning below 15 characters. Swap with the line below.
+  // Also (6 of 6): change the words in locales/en.json and bn.json, key reasonMin: 5 -> 15 and ৫ -> ১৫.
+  // const short = value.trim().length > 0 && value.trim().length < 15;
   const short = value.trim().length > 0 && value.trim().length < 5;
 
   return (
@@ -512,6 +517,8 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
   const [reason, setReason] = useState('');
   const { busy, error, run } = useSubmit(onDone);
   if (!payment) return null;
+  // DRILL 3 (4 of 6): correcting a payment needs 15 characters. Swap with the line below.
+  // const valid = Number(amount) > 0 && ref.trim().length >= 3 && reason.trim().length >= 15;
   const valid = Number(amount) > 0 && ref.trim().length >= 3 && reason.trim().length >= 5;
 
 
@@ -591,6 +598,7 @@ export function VoidDialog({ payment, onClose, onDone }) {
     <Dialog open onClose={onClose} icon="alert" tone="bad" title={t('disbursements:voidPay.title', { seq: payment.seq })}
       footer={<>
         <Button variant="outline" onClick={onClose}>{t('actions.cancel')}</Button>
+        {/* DRILL 3 (5 of 6): voiding needs 15 characters. In the line below, change < 5 to < 15. */}
         <HoldButton onConfirm={submit} loading={busy} disabled={reason.trim().length < 5} label={t('disbursements:voidPay.submit')} />
       </>}>
       <p className="text-sm">{t('disbursements:voidPay.body')}</p>
