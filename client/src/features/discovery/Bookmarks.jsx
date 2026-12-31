@@ -22,6 +22,10 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // SAVED PROGRAMMES
 // COPY ME: a small "my saved items" page with a remove button.
@@ -30,9 +34,12 @@ export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
 
+
+
   // Load the data from the server: GET /api/discovery/bookmarks
   const { data, error, loading, reload, setData } = useApi('/discovery/bookmarks');
   const items = data?.items || [];
+
 
 
   const isOpen = (p) =>
@@ -41,13 +48,17 @@ export default function Bookmarks() {
     (!p.deadline || new Date(p.deadline).getTime() > Date.now());
 
 
+
   const closingThisWeek = items.filter((p) => isOpen(p) && p.days_left != null && p.days_left >= 0 && p.days_left <= 7).length;
+
 
 
   // Sends DELETE /api/discovery/bookmarks/{id} to the server.
   const remove = async (id) => {
     const before = data;
     setData({ items: items.filter((p) => p.id !== id) });
+
+
 
     try {
       await api(`/discovery/bookmarks/${id}`, { method: 'DELETE' });
@@ -71,6 +82,8 @@ export default function Bookmarks() {
         subtitle={data ? t('discovery:bookmarks.subtitle', { saved: formatNumber(items.length), closing: formatNumber(closingThisWeek) }) : ' '}
       />
 
+
+
       {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonRows rows={3} />}
@@ -93,10 +106,13 @@ export default function Bookmarks() {
           const appHref = isDraft ? `/student/apply/${p.id}` : `/student/applications/${p.application_id}`;
 
 
+
           // What is shown on the screen: buttons: "Continue draft" / "View application", "Apply", "Remove".
           return (
             <Card key={p.id} className={cx('flex flex-col gap-4 p-4 sm:flex-row sm:items-center', !canApply && !applied && 'bg-surface/60')}>
               <Photo className="h-20 w-full shrink-0 rounded-xl sm:w-24" />
+
+
 
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${p.location_district}` : ''}</p>
@@ -104,10 +120,14 @@ export default function Bookmarks() {
                 <div className="mt-2 flex flex-wrap gap-2">
                   <EligibilityBadge eligibility={p.eligibility} />
 
+
+
                   {/* Two versions: the first if `!open`, otherwise the second. */}
                   {!open ? <Pill tone="neutral">{t('discovery:card.closed')}</Pill> : <DaysLeftPill days={p.days_left} />}
                 </div>
               </div>
+
+
 
               {/* Buttons: "Continue draft" / "View application", "Apply", "Remove". */}
               <div className="flex gap-2">
@@ -121,6 +141,8 @@ export default function Bookmarks() {
                     {t('discovery:bookmarks.apply')}
                   </Button>
                 )}
+
+
 
                 {/* Button "Remove": runs remove(). */}
                 <Button size="sm" variant="outline" onClick={() => remove(p.id)}>

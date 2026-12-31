@@ -5,6 +5,10 @@ import { query } from '../../config/db.js';
 
 
 
+
+
+
+
 // ============================================================================
 // CAMPAIGN PAGES
 // COPY ME: a public list with pages.
@@ -19,6 +23,8 @@ export async function listCampaigns({ closing_soon, page, limit }) {
     where.push(`p.deadline IS NOT NULL AND p.deadline < now() + interval '14 days'`);
   }
   const params = [limit, (page - 1) * limit];
+
+
 
   const { rows } = await query(
     `SELECT p.id, p.title, p.description, p.location_district, p.deadline,
@@ -35,8 +41,16 @@ export async function listCampaigns({ closing_soon, page, limit }) {
     params,
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -53,8 +67,16 @@ export async function campaignDetail(programId) {
     [programId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -67,6 +89,12 @@ export function formatDonorLabel(rawName) {
   const initial = Array.from(parts[parts.length - 1])[0];
   return `${parts[0]} ${initial}.`;
 }
+
+
+
+
+
+
 
 
 
@@ -86,11 +114,19 @@ export async function recentDonations(programId, limit = 8) {
     [programId, limit],
   );
 
+
+
   return rows.map(({ anonymous, raw_name, ...r }) => ({
     ...r,
     donor_label: anonymous ? null : formatDonorLabel(raw_name),
   }));
 }
+
+
+
+
+
+
 
 
 
@@ -104,8 +140,16 @@ export async function generalFundStats() {
      FROM donations WHERE program_id IS NULL AND status = 'confirmed'`,
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -115,6 +159,10 @@ export async function findUserContact(userId) {
   const { rows } = await query(`SELECT name, email, phone FROM users WHERE id = $1`, [userId]);
   return rows[0] || null;
 }
+
+
+
+
 
 
 
@@ -142,8 +190,16 @@ export async function insert(data) {
     ],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -160,6 +216,12 @@ export async function setGatewayPayload(id, payload) {
 
 
 
+
+
+
+
+
+
 // tran_id is our own order number. The gateway sends it back so we can find the donation again.
 // Database: reads donations.
 export async function findByTranId(tranId, client) {
@@ -167,6 +229,12 @@ export async function findByTranId(tranId, client) {
   const { rows } = await run(`SELECT * FROM donations WHERE tran_id = $1`, [tranId]);
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -179,8 +247,16 @@ export async function findBySpOrderId(spOrderId) {
     [spOrderId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -200,8 +276,16 @@ export async function findById(id) {
     [id],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -226,7 +310,11 @@ export async function confirm(client, donation, { valId, payload }) {
     [donation.id, valId ?? null, payload ? JSON.stringify(payload) : null],
   );
 
+
+
   if (!rows[0]) return null; // raced — already processed
+
+
 
   // Only the donation is added to the fund. The tip is for Alokdaar and is not included.
   if (donation.program_id) {
@@ -236,8 +324,12 @@ export async function confirm(client, donation, { valId, payload }) {
     );
   }
 
+
+
   // The id is filled with zeros to 6 digits, for example RCP-2026-000042.
   const receiptNo = `RCP-${new Date().getFullYear()}-${String(donation.id).padStart(6, '0')}`;
+
+
 
   await client.query(
     `INSERT INTO receipts (donation_id, receipt_no) VALUES ($1, $2)
@@ -245,8 +337,16 @@ export async function confirm(client, donation, { valId, payload }) {
     [donation.id, receiptNo],
   );
 
+
+
   return { ...rows[0], receipt_no: receiptNo };
 }
+
+
+
+
+
+
 
 
 
@@ -262,8 +362,14 @@ export async function markFailed(tranId, payload) {
     [tranId, payload ? JSON.stringify(payload) : null],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
 
 
 
@@ -298,8 +404,16 @@ export async function listMine(donorId, { page, limit }) {
     [donorId, limit, (page - 1) * limit],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -324,8 +438,16 @@ export async function listMineRecurring(donorId) {
     [donorId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -343,8 +465,14 @@ export async function listMineSummary(donorId) {
     [donorId],
   );
 
+
+
   return rows[0] || { total_given: 0, confirmed_count: 0, programmes_count: 0 };
 }
+
+
+
+
 
 
 
@@ -366,8 +494,16 @@ export async function setRecurringState(donorId, id, state) {
     [id, donorId, state],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -407,8 +543,14 @@ export async function donorImpact(donorId) {
     [donorId],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
 
 
 
@@ -433,11 +575,15 @@ export async function providerDonations(providerId, f) {
   if (f.to) { params.push(f.to); where.push(`d.confirmed_at <= $${params.length}`); }
   let pagination = '';
 
+
+
   // A CSV export must contain everything, so it gets no LIMIT.
   if (f.format !== 'csv') {
     params.push(f.limit, (f.page - 1) * f.limit);
     pagination = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
   }
+
+
 
   const { rows } = await query(
     `SELECT d.id, d.confirmed_at, d.amount, d.recurring, r.receipt_no,
@@ -460,8 +606,14 @@ export async function providerDonations(providerId, f) {
     params,
   );
 
+
+
   return rows;
 }
+
+
+
+
 
 
 
@@ -489,8 +641,16 @@ export async function pendingShurjopayOrders(limit = 50) {
     [limit],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -500,6 +660,12 @@ export async function pendingShurjopayOrders(limit = 50) {
 export async function markReconcileChecked(id) {
   await query(`UPDATE donations SET updated_at = now() WHERE id = $1 AND status = 'pending'`, [id]);
 }
+
+
+
+
+
+
 
 
 
@@ -535,8 +701,16 @@ export async function dueRecurringSeries(limit = 200) {
     [limit],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -546,6 +720,12 @@ export async function dueRecurringSeries(limit = 200) {
 export async function markReminded(id) {
   await query(`UPDATE donations SET last_reminded_at = now(), updated_at = now() WHERE id = $1`, [id]);
 }
+
+
+
+
+
+
 
 
 
@@ -564,6 +744,8 @@ export async function seriesRoot(id) {
      WHERE d.id = $1 AND d.status = 'confirmed' AND d.recurring AND d.renewal_of IS NULL`,
     [id],
   );
+
+
 
   return rows[0] || null;
 }

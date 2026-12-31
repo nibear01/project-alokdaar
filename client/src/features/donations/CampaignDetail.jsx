@@ -24,6 +24,10 @@ import { AmountChips, FundingRing } from './donationUi.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // HELPER: "5 MINUTES AGO"
 // ============================================================================
@@ -40,6 +44,10 @@ function timeAgo(date, t) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // ============================================================================
@@ -49,22 +57,34 @@ export default function CampaignDetail() {
   const navigate = useNavigate();
   const toast = useToast();
   const { user } = useAuth();
+
+
+
   // Remembered while the page is open (changing one redraws it): amount, ledgerOpen.
   const [amount, setAmount] = useState(1000);
   const [ledgerOpen, setLedgerOpen] = useState(false);
 
+
+
   // Load the data from the server: GET /api/campaigns/{id}
   const { data, error, loading, reload } = useApi(`/campaigns/${id}`);
+
+
 
   // Load the data from the server: GET /api/ledger/public
   const ledger = useApi('/ledger/public', { program_id: id, limit: 8 });
 
+
+
   if (error) return <div className="mx-auto max-w-3xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-6xl space-y-4 px-4 py-10"><Skeleton className="h-48" /><Skeleton className="h-96" /></div>;
+
+
 
   const c = data.campaign;
   const entries = ledger.data?.items || ledger.data?.entries || [];
   const latest = entries[0];
+
 
 
   const share = async () => {
@@ -72,7 +92,10 @@ export default function CampaignDetail() {
   };
 
 
+
   const closed = c.status !== 'open';
+
+
 
   // A provider cannot donate to their own programme. The server checks this too.
   const own = user?.role === 'provider' && Number(c.provider_id) === Number(user.id);
@@ -92,6 +115,8 @@ export default function CampaignDetail() {
         </div>
       </Photo>
 
+
+
       {/* The part that shows "Why this campaign exists". */}
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 md:px-8 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">
@@ -100,12 +125,16 @@ export default function CampaignDetail() {
             <h2 className="text-2xl font-semibold">{t('donations:donate.why')}</h2>
             <p className="mt-3 whitespace-pre-line leading-relaxed text-forest/80">{c.description}</p>
 
+
+
             {/* The part that shows "seats open". */}
             <dl className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
               <div className="rounded-xl bg-cream px-4 py-3">
                 <dt className="text-xs font-medium text-muted">{t('donations:donate.seatsOpen')}</dt>
                 <dd className="mt-0.5 font-display text-xl font-semibold text-forest tabular-nums">{formatNumber(c.seats_available ?? c.seats)}</dd>
               </div>
+
+
 
               {/* The part that shows "per student". */}
               <div className="rounded-xl bg-cream px-4 py-3">
@@ -119,9 +148,13 @@ export default function CampaignDetail() {
             </dl>
           </Card>
 
+
+
           {/* Card "Where the money goes". */}
           <Card className="p-6">
             <h2 className="text-2xl font-semibold">{t('donations:donate.whereMoney')}</h2>
+
+
 
             {/* The part that shows "Student awards (… students × …)". */}
             <dl className="mt-4 divide-y divide-line text-sm">
@@ -134,6 +167,8 @@ export default function CampaignDetail() {
             </dl>
           </Card>
 
+
+
           {/* Card "Every disbursement is on the ledger". */}
           <Card className="border-leaf/20 bg-sage-soft p-6">
             <div className="flex flex-wrap items-center gap-3">
@@ -142,12 +177,16 @@ export default function CampaignDetail() {
             </div>
             <p className="mt-3 text-sm text-forest/80">{t('donations:donate.ledgerBody')}</p>
 
+
+
             {/* The part that shows "Open public ledger". */}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {latest && <span className="font-mono text-xs text-muted">{t('donations:donate.block', { n: formatNumber(ledger.data?.total ?? entries.length) })} · {latest.hash_prefix}…</span>}
               <Button size="sm" variant="outline" onClick={() => setLedgerOpen(true)}>{t('donations:donate.openLedger')}</Button>
             </div>
           </Card>
+
+
 
           {/* Card "Recent donations". */}
           <Card className="p-6">
@@ -174,6 +213,8 @@ export default function CampaignDetail() {
           </Card>
         </div>
 
+
+
         {/* Buttons: "Campaign closed" / "Donate to this campaign", "Share". */}
         <div className="space-y-5 lg:sticky lg:top-24 lg:self-start">
           <Card className="p-6 text-center">
@@ -182,12 +223,16 @@ export default function CampaignDetail() {
             <p className="text-xs text-muted">{t('donations:donate.raisedOf', { goal: formatTaka(c.progress.goal) })}</p>
             <ProgressBar value={c.progress.pct} className="mt-4" />
 
+
+
             {/* The part that shows "seats open". */}
             <div className="mt-4 grid grid-cols-2 text-left">
               <div><p className="font-display text-xl font-semibold">{formatNumber(c.seats_available ?? c.seats)}</p><p className="text-xs text-muted">{t('donations:donate.seatsOpen')}</p></div>
               <div><p className="font-display text-xl font-semibold">{c.progress.days_left != null ? formatNumber(c.progress.days_left) : '—'}</p><p className="text-xs text-muted">{t('donations:donate.daysLeft')}</p></div>
             </div>
             <div className="mt-5 flex justify-center"><AmountChips value={amount} onChange={setAmount} amounts={[1000, 5000, 10000]} /></div>
+
+
 
             {/* Button "Campaign closed" / "Donate to this campaign": runs navigate(). */}
             <Button variant="amber" className="mt-4 w-full" disabled={closed || own} onClick={() => navigate(`/donate/${c.id}/checkout?amount=${amount}`)}>
@@ -196,6 +241,8 @@ export default function CampaignDetail() {
             {own && <p className="mt-2 text-xs text-muted">{t('donations:checkout.ownProgramme')}</p>}
             <Button variant="outline" className="mt-2 w-full" onClick={share}>{t('donations:share')}</Button>
           </Card>
+
+
 
           {/* Card that shows "Provider". */}
           <Card className="p-5">
@@ -217,11 +264,14 @@ export default function CampaignDetail() {
         <p className="text-muted">{t('donations:donate.publicLedgerBody')}</p>
         {entries.length === 0 && <p className="mt-4 text-muted">{t('donations:donate.ledgerEmpty')}</p>}
 
+
+
         {/* One list item for every item in `entries`. */}
         <ul className="mt-4 divide-y divide-line">
           {entries.map((e, i) => {
             const tone = { disbursement: 'good', edit: 'warn', void: 'bad' }[e.entry_type] || 'neutral';
             const isVoid = e.entry_type === 'void';
+
 
 
             // What is shown on the screen.

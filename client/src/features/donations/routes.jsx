@@ -20,6 +20,10 @@ import bn from "./locales/bn.json";
 
 
 
+
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
@@ -38,10 +42,20 @@ const RenewDonation = lazy(() => import("./RenewDonation.jsx"));
 
 
 
+
+
+
+
 // ============================================================================
 // TEXTS AND LOGIN CHECK
 // ============================================================================
 registerLocales("donations", en, bn);
+
+
+
+
+
+
 
 
 
@@ -51,6 +65,8 @@ function SignedIn({ children }) {
   const { user, booting, sessionUnavailable } = useAuth();
   const location = useLocation();
 
+
+
   // Still loading: show grey placeholders.
   if (booting) return <FullPageSpinner />;
   if (!user && sessionUnavailable) return <SessionUnavailable />;
@@ -58,6 +74,10 @@ function SignedIn({ children }) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
 }
+
+
+
+
 
 
 

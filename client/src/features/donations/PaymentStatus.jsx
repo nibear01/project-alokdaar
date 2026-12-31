@@ -26,11 +26,19 @@ import { recallTran } from './donationUi.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // HOW OFTEN AND HOW LONG WE ASK THE SERVER
 // ============================================================================
 const POLL_MS = 2500;
 const GIVE_UP_MS = 90000;
+
+
+
+
 
 
 
@@ -48,6 +56,9 @@ export default function PaymentStatus() {
   const { user } = useAuth();
   const toast = useToast();
   const tranId = params.get('tran_id') || recallTran(id);
+
+
+
   // Remembered while the page is open (changing one redraws it): donation, phase, error, actionError, simulating,
   // pollRun.
   const [donation, setDonation] = useState(null);
@@ -58,16 +69,22 @@ export default function PaymentStatus() {
   const [pollRun, setPollRun] = useState(0);
   const started = useRef(Date.now());
 
+
+
   const check = useCallback(async () => {
     // Try it; if the server refuses, show the message.
     try {
       const d = await api(`/donations/${id}/status`, { query: { tran_id: tranId } });
       setDonation(d);
 
+
+
       if (d.status === 'confirmed') setPhase('confirmed');
       else if (d.status === 'failed') setPhase('failed');
       else if (d.status === 'cancelled') setPhase('cancelled');
       else if (Date.now() - started.current > GIVE_UP_MS) setPhase('pending');
+
+
 
       return d.status;
     } catch (err) {
@@ -78,16 +95,19 @@ export default function PaymentStatus() {
   }, [id, tranId]);
 
 
+
   // Runs when the page opens and when check, pollRun changes. The returned function cleans up.
   useEffect(() => {
     let timer;
     let alive = true;
 
 
+
     const loop = async () => {
       const status = await check();
       if (alive && status === 'pending' && Date.now() - started.current <= GIVE_UP_MS) timer = setTimeout(loop, POLL_MS);
     };
+
 
 
     loop();
@@ -104,6 +124,8 @@ export default function PaymentStatus() {
     setSimulating(true);
     setActionError(null);
 
+
+
     try {
       await api(`/donations/${id}/dev-confirm`, { method: 'POST' });
       await check();
@@ -116,12 +138,16 @@ export default function PaymentStatus() {
   };
 
 
+
   const pdf = useProgressAction();
+
 
 
   // Downloads the receipt as a PDF and shows the progress on the button.
   const downloadPdf = () => {
     setActionError(null);
+
+
 
     return pdf.run(
       () => downloadFile(
@@ -132,6 +158,7 @@ export default function PaymentStatus() {
       (err) => { setActionError(err.message); toast(err.message, 'bad'); },
     );
   };
+
 
 
   // Start checking the payment again from the beginning.
@@ -183,6 +210,8 @@ export default function PaymentStatus() {
     },
   };
 
+
+
   const v = views[phase];
 
 
@@ -200,6 +229,8 @@ export default function PaymentStatus() {
         <p className="mt-2 text-sm text-muted">{v.body}</p>
         {actionError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{actionError}</p>}
 
+
+
         {/* The part that shows "Amount". Only if `donation`. */}
         {donation && (
           <dl className="mt-6 space-y-1.5 rounded-xl bg-cream p-4 text-left text-xs">
@@ -210,6 +241,8 @@ export default function PaymentStatus() {
             {tranId && <div className="flex justify-between gap-3"><dt className="text-muted">{t('donations:status.ref')}</dt><dd className="truncate font-mono">{tranId}</dd></div>}
           </dl>
         )}
+
+
 
         {/* Buttons: "View receipt", "Check again", "Try again", "Simulate gateway confirmation (dev only)", "Back
             to campaigns". */}

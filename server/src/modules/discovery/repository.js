@@ -5,6 +5,10 @@ import { query } from '../../config/db.js';
 
 
 
+
+
+
+
 // ============================================================================
 // READ THE STUDENT'S DATA FOR THE ELIGIBILITY CHECK
 // ============================================================================
@@ -16,6 +20,8 @@ import { query } from '../../config/db.js';
 // Database: reads documents, users, latest_academic, latest_household, student_profiles.
 export async function studentSnapshot(studentId, client) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT u.id, u.name,
@@ -34,8 +40,14 @@ export async function studentSnapshot(studentId, client) {
     [studentId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
 
 
 
@@ -55,8 +67,16 @@ export async function openProviders() {
      GROUP BY u.id, u.name ORDER BY u.name`,
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -72,6 +92,8 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
   const where = [`p.status = 'open'`, `(p.deadline IS NULL OR p.deadline > now())`];
   const params = [studentId];
 
+
+
   // ILIKE = LIKE without caring about capital letters. % on both sides = "contains this text".
   if (f.search) {
     params.push(`%${f.search}%`);
@@ -79,10 +101,14 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
                  OR u.name ILIKE $${params.length})`);
   }
 
+
+
   // A programme matches a district if it is located there, OR lists it in its rules, OR has no district at all.
   if (f.district) {
     params.push(f.district);
     const n = params.length;
+
+
 
     where.push(`(
       LOWER(TRIM(COALESCE(p.location_district, ''))) = LOWER(TRIM($${n}))
@@ -102,7 +128,11 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
     )`);
   }
 
+
+
   if (f.provider_id) { params.push(f.provider_id); where.push(`p.provider_id = $${params.length}`); }
+
+
 
   // Level filter uses the eligible-levels list (criteria.education_levels), not the single
   // headline level: a diploma + undergraduate programme shows up for either. Programmes with
@@ -113,12 +143,18 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
                  OR p.criteria->'education_levels' ? $${params.length})`);
   }
 
+
+
   if (f.min_amount) { params.push(f.min_amount); where.push(`p.amount_per_student >= $${params.length}`); }
+
+
 
   if (f.deadline_within_days) {
     params.push(f.deadline_within_days);
     where.push(`p.deadline IS NOT NULL AND p.deadline > now() AND p.deadline <= now() + ($${params.length} || ' days')::interval`);
   }
+
+
 
   // The sort comes from this fixed list, because a column name cannot be sent as a $ parameter.
   // Putting the user's text there directly would be unsafe.
@@ -127,6 +163,8 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
     amount: 'p.amount_per_student DESC',
     newest: 'p.id DESC',
   }[f.sort] || 'p.deadline ASC NULLS LAST';
+
+
 
   const sql = `SELECT p.id, p.title, p.description, p.criteria, p.required_docs,
             p.amount_per_student, p.total_fund, p.fund_raised, p.seats, p.seats_available,
@@ -143,8 +181,16 @@ export function buildOpenProgramsQuery(studentId, f = {}) {
      ORDER BY ${order}, p.id
      LIMIT 200`;
 
+
+
   return { sql, params };
 }
+
+
+
+
+
+
 
 
 
@@ -155,6 +201,12 @@ export async function openPrograms(studentId, f) {
   const { rows } = await query(sql, params);
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -180,15 +232,14 @@ export async function programForStudent(studentId, programId) {
     [studentId, programId],
   );
 
+
+
   return rows[0] || null;
 }
 
+
+
 // ---- bookmarks (FR-DA-03) ----
-
-
-
-
-
 
 // ============================================================================
 // BOOKMARKS
@@ -207,6 +258,12 @@ export async function addBookmark(studentId, programId) {
 
 
 
+
+
+
+
+
+
 // Database: deletes from bookmarks.
 export async function removeBookmark(studentId, programId) {
   const { rowCount } = await query(
@@ -214,8 +271,16 @@ export async function removeBookmark(studentId, programId) {
     [studentId, programId],
   );
 
+
+
   return rowCount;
 }
+
+
+
+
+
+
 
 
 
@@ -238,15 +303,14 @@ export async function listBookmarks(studentId) {
     [studentId],
   );
 
+
+
   return rows;
 }
 
+
+
 // ---- applications, student side (FR-DA-04..06) ----
-
-
-
-
-
 
 // ============================================================================
 // APPLICATIONS: CREATE, READ, SAVE, SUBMIT, DELETE
@@ -261,8 +325,16 @@ export async function insertDraft(client, { programId, studentId }) {
     [programId, studentId],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -293,8 +365,16 @@ export async function findOwn(studentId, applicationId) {
     [applicationId, studentId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -315,8 +395,16 @@ export async function findOwnForUpdate(client, studentId, applicationId) {
     [applicationId, studentId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -326,6 +414,8 @@ export async function findOwnForUpdate(client, studentId, applicationId) {
 // Database: changes applications.
 export async function saveStatement(applicationId, statement, client) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `UPDATE applications
@@ -337,8 +427,16 @@ export async function saveStatement(applicationId, statement, client) {
     [applicationId, statement],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -354,8 +452,16 @@ export async function submit(client, applicationId) {
     [applicationId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -368,8 +474,14 @@ export async function deleteDraft(studentId, applicationId) {
     [applicationId, studentId],
   );
 
+
+
   return rowCount;
 }
+
+
+
+
 
 
 
@@ -387,6 +499,8 @@ export async function listOwn(studentId, { status, page, limit }) {
   const params = [studentId];
   if (status) { params.push(status); where.push(`a.status = $${params.length}::application_status`); }
   params.push(limit, (page - 1) * limit);
+
+
 
   const { rows } = await query(
     `SELECT a.id, a.status, a.submitted_at, a.decided_at, a.rank,
@@ -412,8 +526,16 @@ export async function listOwn(studentId, { status, page, limit }) {
     params,
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -429,8 +551,16 @@ export async function eventsFor(applicationId) {
     [applicationId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -440,6 +570,8 @@ export async function eventsFor(applicationId) {
 // Database: adds rows to application_events.
 export async function insertEvent(client, { applicationId, from, to, actorId, actorRole, note }) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   await run(
     `INSERT INTO application_events

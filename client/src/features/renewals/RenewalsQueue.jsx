@@ -27,6 +27,10 @@ import { formatTerm } from '../../common/lib/terms.js';
 
 
 
+
+
+
+
 // ============================================================================
 // COLOURS, FILTERS AND BUTTONS
 // ============================================================================
@@ -40,6 +44,10 @@ const ACTIONS = { pending: ['renew', 'hold', 'terminate'], on_hold: ['renew', 't
 
 
 
+
+
+
+
 // ============================================================================
 // INSTALLMENTS OF ONE STUDENT
 // ============================================================================
@@ -47,6 +55,7 @@ function Installments({ list }) {
   const { t } = useTranslation();
   const items = list || [];
   if (!items.length) return <span className="text-xs text-muted">{t('renewals:noSchedule')}</span>;
+
 
 
   // What is shown on the screen: one block for every item in `items`.
@@ -71,6 +80,10 @@ function Installments({ list }) {
 
 
 
+
+
+
+
 // ============================================================================
 // POP-UP: DECIDE
 // COPY ME: a decision pop-up where a reason is needed only for some choices.
@@ -78,6 +91,9 @@ function Installments({ list }) {
 function DecisionDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();
   const toast = useToast();
+
+
+
   // Remembered while the page is open (changing one redraws it): note, busy, error.
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,10 +103,13 @@ function DecisionDialog({ target, onClose, onDone }) {
   const needsReason = decision !== 'renew' || r.below_threshold;
 
 
+
   // Sends POST /api/renewals/{id}/decision to the server.
   const submit = async () => {
     setBusy(true);
     setError(null);
+
+
 
     try {
       const res = await api(`/renewals/${r.id}/decision`, { method: 'POST', body: { decision, note: note.trim() || undefined } });
@@ -109,6 +128,7 @@ function DecisionDialog({ target, onClose, onDone }) {
   };
 
 
+
   // What is shown on the screen: pop-up window. Buttons: "Cancel".
   return (
     <Dialog open onClose={onClose} title={t(`renewals:dialog.${decision}.title`, { name: r.student_name })}
@@ -121,12 +141,16 @@ function DecisionDialog({ target, onClose, onDone }) {
       </>}>
       <p className="text-sm">{t(`renewals:dialog.${decision}.body`, { program: r.program_title, term: formatTerm(r.term) })}</p>
 
+
+
       {/* The part that shows "Result". */}
       <div className="mt-3 rounded-xl bg-cream p-3 text-sm">
         <p><span className="text-muted">{t('renewals:col.result')}:</span> <b>{formatGrade(r.grade, r.grade_scale)}</b> {gradeName(r.grade_scale)}
           {r.threshold != null && <> · <span className="text-muted">{t('renewals:min')}</span> {Number(r.threshold).toFixed(2)}</>}</p>
         {r.below_threshold && <p className="mt-1 flex items-center gap-1 text-xs text-danger"><Icon name="alert" className="h-3.5 w-3.5" />{t('renewals:belowWarn')}</p>}
       </div>
+
+
 
       {/* Field "Reason (required, at least 5 characters)" / "Note to the student (optional)". */}
       <Field className="mt-4" htmlFor="renewal-note" label={needsReason ? t('renewals:reasonRequired') : t('renewals:noteOptional')} error={error}>
@@ -142,20 +166,31 @@ function DecisionDialog({ target, onClose, onDone }) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // COPY ME: a review page with filters, groups and action buttons.
 // ============================================================================
 export default function RenewalsQueue() {
   const { t } = useTranslation();
+
+
+
   // Remembered while the page is open (changing one redraws it): status, target.
   const [status, setStatus] = useState('');
   const [target, setTarget] = useState(null);
+
+
 
   // Load the data from the server: GET /api/renewals
   const { data, error, loading, reload } = useApi('/renewals', status ? { status } : undefined);
   const counts = data?.counts || {};
   const rows = data?.renewals || [];
+
+
 
   // One card per programme, in the order the server sorted the rows.
   // Groups the rows by programme, so each programme gets one card.
@@ -194,6 +229,8 @@ export default function RenewalsQueue() {
         ))}
       </div>
 
+
+
       {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && loading && <SkeletonRows rows={5} />}
@@ -216,6 +253,8 @@ export default function RenewalsQueue() {
             <span className="shrink-0 text-xs text-muted">{t('renewals:groupCount', { count: group.length })}</span>
           </div>
 
+
+
           {/* Table with the columns "Scholar", "Semester", "Result", "Status", "Installments", "Decision". */}
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="label-caps border-b border-line text-left">
@@ -227,11 +266,14 @@ export default function RenewalsQueue() {
               <th className="px-4 text-right">{t('renewals:col.decide')}</th>
             </tr></thead>
 
+
+
             {/* One table row for every item in `group`. */}
             <tbody className="divide-y divide-line">
               {group.map((r) => {
                 const canDecide = (r.application_status == null || r.application_status === 'approved') && !r.scholarship_terminated;
                 const actions = canDecide ? (ACTIONS[r.status] || []) : [];
+
 
 
                 // What is shown on the screen.
@@ -253,6 +295,8 @@ export default function RenewalsQueue() {
                     {r.decision_note && <p className="mt-1 max-w-[220px] truncate text-xs text-muted" title={r.decision_note}>“{r.decision_note}”</p>}
                   </td>
                   <td><Installments list={r.installments} /></td>
+
+
 
                   <td className="px-4 text-right">
                     {/* One button for every item in `actions`. */}
@@ -280,6 +324,8 @@ export default function RenewalsQueue() {
 
 
       <p className="mt-3 text-xs text-muted">{t('renewals:legend')}</p>
+
+
 
       {/* Pop-up window. */}
       <DecisionDialog key={target ? `${target.renewal.id}-${target.decision}` : 'none'} target={target}

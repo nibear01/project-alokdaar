@@ -11,6 +11,10 @@ import { assertPayable } from '../renewals/service.js';
 
 
 
+
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
@@ -28,10 +32,20 @@ function err(message, code, status = 400, details) {
 
 
 
+
+
+
+
 // ============================================================================
 // LINKS AND DATES
 // ============================================================================
 const LEDGER_LOCK = 471_0001; // advisory lock key: serialises chain appends
+
+
+
+
+
+
 
 
 
@@ -47,6 +61,12 @@ export function primaryClientUrl(raw = process.env.PUBLIC_APP_URL || process.env
 
 
 
+
+
+
+
+
+
 /** True iff `s` is a real YYYY-MM-DD calendar date (rejects 2026-02-31, 2026-13-01, etc.). */
 export function isValidCalendarDate(s) {
   // Line 1 checks only the shape (4-2-2 digits). The rest checks that the day really exists:
@@ -55,9 +75,17 @@ export function isValidCalendarDate(s) {
   const [y, m, d] = s.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
 
+
+
   // Months start from 0 in JavaScript (January = 0), that is why we use m - 1.
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
+
+
+
+
+
+
 
 
 
@@ -66,6 +94,8 @@ export function isValidCalendarDate(s) {
 /** Add `n` calendar months to a YYYY-MM-DD date in UTC, clamping month-end days without rollover. */
 export function addMonthsIso(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
+
+
 
   // Day 0 of the next month = the last day of this month. So 31 January + 1 month gives 28 February.
   const first = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -77,11 +107,23 @@ export function addMonthsIso(iso, n) {
 
 
 
+
+
+
+
+
+
 /** Today's YYYY-MM-DD in Asia/Dhaka. */
 export function todayDhakaIso(now = new Date()) {
   // 'sv-SE' (Sweden) is used only because its date format is already YYYY-MM-DD.
   return now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Dhaka' });
 }
+
+
+
+
+
+
 
 
 
@@ -99,6 +141,10 @@ function assertNotPast(iso, field = 'due_date') {
 
 
 
+
+
+
+
 // ============================================================================
 // PERMISSION CHECK
 // COPY ME: "only the owner or an admin" check for a new feature.
@@ -108,18 +154,17 @@ function assertNotPast(iso, field = 'due_date') {
 function assertProviderOwns(ctx, actor) {
   if (actor.role === 'admin') return;
 
+
+
   // Checks. The function stops here with an error if one fails: FORBIDDEN.
   if (actor.role !== 'provider' || Number(ctx.provider_id) !== actor.id) {
     throw err('Not your programme', 'FORBIDDEN', 403);
   }
 }
 
+
+
 // ----------------------------------------------- installments (M5.9)
-
-
-
-
-
 
 // ============================================================================
 // INSTALLMENT SCHEDULE: CREATE, READ, EDIT, ADD
@@ -127,6 +172,8 @@ function assertProviderOwns(ctx, actor) {
 /** Create the schedule for an approved application: N monthly, or a custom list. */
 export async function createSchedule(actor, applicationId, data) {
   const ctx = await repo.appContext(applicationId);
+
+
 
   // Checks. The function stops here with an error if one fails: NOT_FOUND, NOT_APPROVED, SCHOLARSHIP_TERMINATED.
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
@@ -139,6 +186,8 @@ export async function createSchedule(actor, applicationId, data) {
   }
   let items;
 
+
+
   // Way 1: the provider typed every installment. Way 2 (else): the same amount every month.
   if (data.custom?.length) {
     for (const c of data.custom) {
@@ -149,6 +198,8 @@ export async function createSchedule(actor, applicationId, data) {
       assertNotPast(c.due_date);
     }
 
+
+
     items = data.custom.map((c, i) => ({ seq: i + 1, amount: c.amount, due_date: c.due_date }));
   } else {
     // No amount given = use the programme's amount per student.
@@ -156,11 +207,15 @@ export async function createSchedule(actor, applicationId, data) {
     if (!amount || amount <= 0) throw err('No amount per installment', 'AMOUNT_REQUIRED', 400);
     const startIso = data.start_date || todayDhakaIso();
 
+
+
     // Checks. The function stops here with an error if one fails: VALIDATION_ERROR.
     if (!isValidCalendarDate(startIso)) {
       throw err(`Invalid start_date: ${startIso}`, 'VALIDATION_ERROR', 400);
     }
     assertNotPast(startIso, 'start_date');
+
+
 
     items = Array.from({ length: data.months }, (_, i) => ({
       seq: i + 1,
@@ -169,16 +224,24 @@ export async function createSchedule(actor, applicationId, data) {
     }));
   }
 
+
+
   const client = await getClient();
+
+
 
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
 
+
+
     // Lock the application row so concurrent double-submits return 409 instead of a unique-constraint 500.
     // After this lock a second request has to wait here, then it finds cnt > 0 and gets the 409 below.
     await client.query('SELECT id FROM applications WHERE id = $1 FOR UPDATE', [applicationId]);
     const existing = await client.query('SELECT count(*)::int AS cnt FROM installments WHERE application_id = $1', [applicationId]);
+
+
 
     // Checks. The function stops here with an error if one fails: INSTALLMENTS_EXIST.
     if (existing.rows[0]?.cnt > 0) {
@@ -187,7 +250,11 @@ export async function createSchedule(actor, applicationId, data) {
       });
     }
 
+
+
     const rows = await repo.insertInstallments(client, applicationId, items);
+
+
 
     // Tell the user with a notification.
     await notify(client, {
@@ -197,6 +264,8 @@ export async function createSchedule(actor, applicationId, data) {
       title: `Payment schedule for ${ctx.program_title}`,
       body: `${rows.length} installments scheduled, first due ${rows[0].due_date instanceof Date ? rows[0].due_date.toISOString().slice(0, 10) : rows[0].due_date}.`,
     });
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -213,10 +282,18 @@ export async function createSchedule(actor, applicationId, data) {
 
 
 
+
+
+
+
+
+
 // Everything for one scholar's payment page: fund, award, installments, payments and ledger.
 // A student can open only their own, a provider only their own programme's.
 export async function schedule(actor, applicationId) {
   const ctx = await repo.appContext(applicationId);
+
+
 
   // Checks. The function stops here with an error if one fails: NOT_FOUND, FORBIDDEN.
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
@@ -226,6 +303,8 @@ export async function schedule(actor, applicationId) {
   }
   if (actor.role === 'provider') assertProviderOwns(ctx, actor);
 
+
+
   const [installments, payments, award, trail] = await Promise.all([
     repo.installmentsFor(applicationId),
     repo.paymentsForApplication(applicationId),
@@ -234,10 +313,14 @@ export async function schedule(actor, applicationId) {
     actor.role === 'student' ? Promise.resolve([]) : repo.ledgerForApplication(applicationId),
   ]);
 
+
+
   // Voided payments stay in the list as history but must not be counted in the totals.
   // Cancelled payments stay in the list but do not count in the totals.
   const live = payments.filter((p) => !p.voided);
   const total = Number(ctx.total_fund);
+
+
 
   return {
     application: {
@@ -270,8 +353,20 @@ export async function schedule(actor, applicationId) {
 
 
 
+
+
+
+
+
+
 // A date can come as a Date object or as text. This always gives YYYY-MM-DD.
 const isoDay = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+
+
+
+
+
 
 
 
@@ -283,12 +378,16 @@ export async function editInstallment(actor, installmentId, data) {
   }
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     const inst = await repo.installmentContext(installmentId, client, { forUpdate: true });
     if (!inst) throw err('Installment not found', 'NOT_FOUND', 404);
     assertProviderOwns(inst, actor);
+
+
 
     // Checks. The function stops here with an error if one fails: NOT_APPROVED, INVALID_STATUS.
     if (inst.application_status !== 'approved') {
@@ -298,10 +397,14 @@ export async function editInstallment(actor, installmentId, data) {
       throw err('Only unpaid installments can be changed — correct a paid one by editing its payment', 'INVALID_STATUS', 409);
     }
 
+
+
     // only a CHANGED date is checked (pg gives DATE as local-midnight Date, so format in local time), so fixing the amount of an already-overdue installment still works
     if (data.due_date !== undefined && data.due_date !== (inst.due_date instanceof Date ? inst.due_date.toLocaleDateString('sv-SE') : String(inst.due_date).slice(0, 10))) {
       assertNotPast(data.due_date);
     }
+
+
 
     const { rows } = await client.query(
       // COALESCE($2, amount) = use the new value, or keep the old one if nothing was sent.
@@ -310,10 +413,14 @@ export async function editInstallment(actor, installmentId, data) {
       [installmentId, data.amount ?? null, data.due_date ?? null],
     );
 
+
+
     // 0 rows changed = it was paid by someone else in the meantime.
     if (!rows[0]) {
       throw err('Only unpaid installments can be changed — correct a paid one by editing its payment', 'INVALID_STATUS', 409);
     }
+
+
 
     // Tell the user with a notification.
     await notify(client, {
@@ -323,6 +430,8 @@ export async function editInstallment(actor, installmentId, data) {
       title: `Payment schedule updated — ${inst.program_title}`,
       body: `Installment ${inst.seq} is now ৳${Number(rows[0].amount)}, due ${isoDay(rows[0].due_date)}.`,
     });
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -339,6 +448,12 @@ export async function editInstallment(actor, installmentId, data) {
 
 
 
+
+
+
+
+
+
 /** Add one more installment to an existing schedule (next sequence number). */
 export async function addInstallment(actor, applicationId, data) {
   if (!isValidCalendarDate(data.due_date)) {
@@ -347,6 +462,8 @@ export async function addInstallment(actor, applicationId, data) {
   assertNotPast(data.due_date);
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
@@ -354,10 +471,14 @@ export async function addInstallment(actor, applicationId, data) {
     if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
     assertProviderOwns(ctx, actor);
 
+
+
     // Checks. The function stops here with an error if one fails: NOT_APPROVED, SCHOLARSHIP_TERMINATED,
     // NO_SCHEDULE, TOO_MANY.
     if (ctx.status !== 'approved') throw err('Installments can only be added to approved scholarships', 'NOT_APPROVED', 409);
     if (ctx.renewal_terminated) throw err('This scholarship was ended at renewal', 'SCHOLARSHIP_TERMINATED', 409);
+
+
 
     const { rows: stats } = await client.query(
       `SELECT count(*)::int AS cnt, COALESCE(max(seq), 0)::int AS max_seq
@@ -365,13 +486,21 @@ export async function addInstallment(actor, applicationId, data) {
       [applicationId],
     );
 
+
+
     if (!stats[0] || stats[0].cnt === 0) throw err('Create the schedule first', 'NO_SCHEDULE', 409);
+
+
 
     // The new one goes at the end: highest number so far + 1.
     const seq = Number(stats[0].max_seq) + 1;
     if (seq > 60) throw err('Too many installments', 'TOO_MANY', 409);
 
+
+
     const [row] = await repo.insertInstallments(client, applicationId, [{ seq, amount: data.amount, due_date: data.due_date }]);
+
+
 
     // Tell the user with a notification.
     await notify(client, {
@@ -382,12 +511,16 @@ export async function addInstallment(actor, applicationId, data) {
       body: `Installment ${seq} of ৳${Number(data.amount)} was added, due ${data.due_date}.`,
     });
 
+
+
     // Everything worked: save it.
     await client.query('COMMIT');
     return { installment: row };
   } catch (e) {
     // Something failed: undo every change since BEGIN.
     await client.query('ROLLBACK');
+
+
 
     // 23505 = the unique rule on (application, seq) was broken, two people added one at the same time.
     if (e.code === '23505') throw err('Schedule was updated concurrently — please retry', 'CONFLICT', 409);
@@ -397,12 +530,9 @@ export async function addInstallment(actor, applicationId, data) {
   }
 }
 
+
+
 // ----------------------------------------------- disburse + ledger (M5.9/M5.10)
-
-
-
-
-
 
 // ============================================================================
 // PAY AN INSTALLMENT AND WRITE IT IN THE LEDGER
@@ -416,15 +546,23 @@ export async function addInstallment(actor, applicationId, data) {
 export async function disburse(actor, installmentId, data) {
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
+
+
 
     // Only one payment can pass this line at a time, in the whole system. Every entry needs the hash
     // of the one before it, so two at once would both continue from the same entry and break the chain.
     await client.query('SELECT pg_advisory_xact_lock($1)', [LEDGER_LOCK]);
 
+
+
     const inst = await repo.installmentContext(installmentId, client, { forUpdate: true });
+
+
 
     // Checks. The function stops here with an error if one fails: NOT_FOUND, NOT_APPROVED, ALREADY_PAID,
     // INVALID_STATUS, FUND_EXHAUSTED.
@@ -436,13 +574,19 @@ export async function disburse(actor, installmentId, data) {
     if (inst.status === 'paid') throw err('Installment is already paid', 'ALREADY_PAID', 409);
     if (inst.status === 'void') throw err('Installment is void', 'INVALID_STATUS', 409);
 
+
+
     // FR-M1-03 renewal hold: a held installment, or any installment of a scholarship whose
     // renewal is on hold / ended, cannot be paid (applies to admins too).
     await assertPayable(client, inst);
 
+
+
     // The provider may pay another amount than planned. If none is given, the planned one is used.
     const amount = data.amount ?? Number(inst.amount);
     const total = Number(inst.total_fund);
+
+
 
     // DRILL 4 (1 of 2): a payment cannot be higher than the planned amount. Uncomment the 3 lines below.
     // Also (2 of 2): in locales/en.json and bn.json, add this under FUND_EXHAUSTED:
@@ -452,6 +596,8 @@ export async function disburse(actor, installmentId, data) {
     //   throw err('You can not pay more than the planned amount', 'AMOUNT_TOO_HIGH', 409);
     // }
 
+
+
     // total 0 means that no budget was set, so there is no limit to check.
     if (total > 0 && Number(inst.fund_disbursed) + amount > total) {
       throw err('Programme fund exhausted', 'FUND_EXHAUSTED', 409, {
@@ -459,7 +605,11 @@ export async function disburse(actor, installmentId, data) {
       });
     }
 
+
+
     const paidAt = new Date().toISOString();
+
+
 
     const { rows: dRows } = await client.query(
       `INSERT INTO disbursements (installment_id, amount, method, ref, note, paid_at, created_by)
@@ -467,7 +617,11 @@ export async function disburse(actor, installmentId, data) {
       [installmentId, amount, data.method, data.ref, data.note ?? null, paidAt, actor.id],
     );
 
+
+
     const disb = dRows[0];
+
+
 
     // Exactly these fields are hashed. If the list changes, FIELDS in lib/ledger.js has to change too.
     const payload = {
@@ -483,12 +637,16 @@ export async function disburse(actor, installmentId, data) {
       reason: null,
     };
 
+
+
     // ?? GENESIS is used only for the very first entry, as it has nothing before it.
     const prevHash = (await repo.lastLedgerHash(client)) ?? GENESIS;
     const hash = entryHash(prevHash, payload);
     const entry = await repo.appendLedger(client, {
       entryType: 'disbursement', disbursementId: disb.id, payload, prevHash, hash,
     });
+
+
 
     // All of these must succeed together: payment, ledger, installment, fund and notification.
     // If one fails, ROLLBACK undoes all of them, so the money and the ledger always agree.
@@ -497,10 +655,14 @@ export async function disburse(actor, installmentId, data) {
       [installmentId],
     );
 
+
+
     await client.query(
       `UPDATE programs SET fund_disbursed = fund_disbursed + $2, updated_at = now() WHERE id = $1`,
       [inst.program_id, amount],
     );
+
+
 
     // Tell the user with a notification.
     await notify(client, {
@@ -510,6 +672,8 @@ export async function disburse(actor, installmentId, data) {
       title: `৳${amount} sent — ${inst.program_title}`,
       body: `Installment ${inst.seq} was paid by ${data.method} (ref ${data.ref}). Please confirm you received it.`,
     });
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -528,6 +692,10 @@ export async function disburse(actor, installmentId, data) {
 
 
 
+
+
+
+
 // ============================================================================
 // CORRECT A PAYMENT: VOID OR EDIT
 // COPY ME: "cancel with a reason": the old row stays and is only marked, so history is never lost.
@@ -537,12 +705,18 @@ export async function disburse(actor, installmentId, data) {
 export async function voidDisbursement(actor, disbursementId, { reason }) {
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock($1)', [LEDGER_LOCK]);
 
+
+
     const d = await repo.disbursementContext(disbursementId, client);
+
+
 
     // Checks. The function stops here with an error if one fails: NOT_FOUND, ALREADY_VOIDED, RECEIPT_CONFIRMED.
     if (!d) throw err('Disbursement not found', 'NOT_FOUND', 404);
@@ -550,28 +724,40 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
     if (d.voided) throw err('Already voided', 'ALREADY_VOIDED', 409);
     if (d.receipt_confirmed_at) throw err('The student has confirmed receiving this payment', 'RECEIPT_CONFIRMED', 409);
 
+
+
     const upd = await client.query(
       `UPDATE disbursements SET voided = TRUE, void_reason = $2, voided_by = $3, voided_at = now()
        WHERE id = $1 AND NOT voided AND receipt_confirmed_at IS NULL`,
       [disbursementId, reason, actor.id],
     );
 
+
+
     // 0 rows: voided or confirmed by someone else after the read above
     if (upd.rowCount !== 1) throw err('This payment was voided or confirmed in the meantime', 'ALREADY_VOIDED', 409);
 
+
+
     // Back to "scheduled" so that it can be paid again. If the scholarship is over it becomes "void".
     const nextInstallmentStatus = d.application_status === 'approved' && !d.renewal_terminated ? 'scheduled' : 'void';
+
+
 
     await client.query(
       `UPDATE installments SET status = $2, updated_at = now() WHERE id = $1`,
       [d.installment_id, nextInstallmentStatus],
     );
 
+
+
     // The money goes back to the programme's fund.
     await client.query(
       `UPDATE programs SET fund_disbursed = fund_disbursed - $2, updated_at = now() WHERE id = $1`,
       [d.program_id, d.amount],
     );
+
+
 
     // Same steps as in disburse(), but entry_type is 'void' and it carries the reason.
     const payload = {
@@ -587,13 +773,19 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
       reason,
     };
 
+
+
     const prevHash = (await repo.lastLedgerHash(client)) ?? GENESIS;
     const hash = entryHash(prevHash, payload);
+
+
 
     // Ask the database: append ledger (repo.appendLedger, in repository.js).
     const entry = await repo.appendLedger(client, {
       entryType: 'void', disbursementId, payload, prevHash, hash,
     });
+
+
 
     // Tell the user with a notification.
     await notify(client, {
@@ -605,6 +797,8 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
         ? `Installment ${d.seq} (৳${d.amount}, ref ${d.ref}) was voided: ${reason}. It is back on the schedule.`
         : `Installment ${d.seq} (৳${d.amount}, ref ${d.ref}) was voided: ${reason}.`,
     });
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -621,6 +815,12 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
 
 
 
+
+
+
+
+
+
 /**
  * Correct a wrong payment record (amount, method, reference, note) with a reason.
  * The row is updated AND an 'edit' entry is appended to the chain carrying the new
@@ -629,12 +829,18 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
 export async function editDisbursement(actor, disbursementId, data) {
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock($1)', [LEDGER_LOCK]);
 
+
+
     const d = await repo.disbursementContext(disbursementId, client);
+
+
 
     // Checks. The function stops here with an error if one fails: NOT_FOUND, ALREADY_VOIDED, RECEIPT_CONFIRMED,
     // NO_CHANGES, FUND_EXHAUSTED.
@@ -642,6 +848,8 @@ export async function editDisbursement(actor, disbursementId, data) {
     assertProviderOwns(d, actor);
     if (d.voided) throw err('A voided payment cannot be edited', 'ALREADY_VOIDED', 409);
     if (d.receipt_confirmed_at) throw err('The student has confirmed receiving this payment', 'RECEIPT_CONFIRMED', 409);
+
+
 
     // Fields that were not sent keep their old value.
     // note uses !== undefined, because an empty note is allowed and means "remove the note".
@@ -652,11 +860,15 @@ export async function editDisbursement(actor, disbursementId, data) {
       note: data.note !== undefined ? (data.note || null) : d.note,
     };
 
+
+
     // Finds what really changed. Amounts are compared with 2 decimals, so 500 and "500.00" are the same.
     const changed = ['amount', 'method', 'ref', 'note'].filter((k) => (k === 'amount'
       ? Number(next.amount).toFixed(2) !== Number(d.amount).toFixed(2)
       : (next[k] ?? null) !== (d[k] ?? null)));
     if (!changed.length) throw err('Nothing was changed', 'NO_CHANGES', 400);
+
+
 
     // delta = the difference. Only an INCREASE can go over the programme's fund.
     const delta = Number(next.amount) - Number(d.amount);
@@ -665,8 +877,12 @@ export async function editDisbursement(actor, disbursementId, data) {
       throw err('Programme fund exhausted', 'FUND_EXHAUSTED', 409, { remaining: total - Number(d.fund_disbursed) });
     }
 
+
+
     // The student is told about amount, method and ref changes, but not when only the note changed.
     const materialChange = changed.some((k) => k !== 'note');
+
+
 
     const { rows } = await client.query(
       `UPDATE disbursements
@@ -677,7 +893,11 @@ export async function editDisbursement(actor, disbursementId, data) {
       [disbursementId, next.amount, next.method, next.ref, next.note],
     );
 
+
+
     if (!rows[0]) throw err('This payment was voided or confirmed in the meantime', 'ALREADY_VOIDED', 409);
+
+
 
     if (delta !== 0) {
       // Database: changes programs.
@@ -686,6 +906,8 @@ export async function editDisbursement(actor, disbursementId, data) {
         [d.program_id, delta],
       );
     }
+
+
 
     const payload = {
       entry_type: 'edit',
@@ -700,13 +922,19 @@ export async function editDisbursement(actor, disbursementId, data) {
       reason: data.reason,
     };
 
+
+
     const prevHash = (await repo.lastLedgerHash(client)) ?? GENESIS;
     const hash = entryHash(prevHash, payload);
+
+
 
     // Ask the database: append ledger (repo.appendLedger, in repository.js).
     const entry = await repo.appendLedger(client, {
       entryType: 'edit', disbursementId, payload, prevHash, hash,
     });
+
+
 
     if (materialChange) {
       // Tell the user with a notification.
@@ -718,6 +946,8 @@ export async function editDisbursement(actor, disbursementId, data) {
         body: `Installment ${d.seq} now reads ৳${Number(next.amount)} by ${next.method} (ref ${next.ref}). Reason: ${data.reason}.`,
       });
     }
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -731,12 +961,9 @@ export async function editDisbursement(actor, disbursementId, data) {
   }
 }
 
+
+
 // ----------------------------------------------- ledger views + verify (M5.10)
-
-
-
-
-
 
 // ============================================================================
 // LEDGER PAGES AND VERIFICATION
@@ -752,6 +979,12 @@ export async function ledger(actor, filters) {
 
 
 
+
+
+
+
+
+
 export async function publicLedger(filters) {
   // Ask the database: public ledger (repo.publicLedger, in repository.js).
   const rows = await repo.publicLedger(filters);
@@ -762,11 +995,23 @@ export async function publicLedger(filters) {
 
 
 
+
+
+
+
+
+
 // COPY ME: keep a heavy public result in memory for a short time.
 // The last result is kept for 60 seconds, so many visitors do not cause many full checks.
 const PUBLIC_VERIFY_TTL_MS = 60 * 1000;
 let publicVerifyCache = { value: null, expiresAt: 0 };
 let publicVerifyInFlight = null;
+
+
+
+
+
+
 
 
 
@@ -782,11 +1027,17 @@ export async function publicVerify({ force = false } = {}) {
     return publicVerifyCache.value;
   }
 
+
+
   // A check is already running, so wait for that one and do not start another.
   if (!force && publicVerifyInFlight) return publicVerifyInFlight;
 
+
+
   publicVerifyInFlight = (async () => {
     const res = await verify({ role: 'admin' });
+
+
 
     const value = {
       ok: Boolean(res.ok),
@@ -794,14 +1045,24 @@ export async function publicVerify({ force = false } = {}) {
       records_checked: Number(res.records_checked ?? res.checked ?? 0),
     };
 
+
+
     publicVerifyCache = { value, expiresAt: Date.now() + PUBLIC_VERIFY_TTL_MS };
     return value;
   })().finally(() => {
     publicVerifyInFlight = null;
   });
 
+
+
   return publicVerifyInFlight;
 }
+
+
+
+
+
+
 
 
 
@@ -811,6 +1072,12 @@ export function __resetPublicVerifyCache() {
   publicVerifyCache = { value: null, expiresAt: 0 };
   publicVerifyInFlight = null;
 }
+
+
+
+
+
+
 
 
 
@@ -826,12 +1093,16 @@ export async function verify(actor = { role: 'admin' }) {
   let entries;
   let rows;
 
+
+
   try {
     // Both reads must see the same moment. Otherwise a payment made between them would look like a mismatch.
     // REPEATABLE READ gives us one fixed picture of the data, and READ ONLY says that we change nothing.
     await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
     entries = await repo.allLedgerEntries(client);
     rows = await repo.allDisbursements(null, client);
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -842,19 +1113,29 @@ export async function verify(actor = { role: 'admin' }) {
     client.release();
   }
 
+
+
   // Check 1: is the chain itself unbroken? Check 2 (crossCheck): do the payments still match it?
   const chain = verifyChain(entries);
 
+
+
   // A Map to find a payment by its id directly, without searching the whole list every time.
   const byId = new Map(rows.map((r) => [Number(r.id), r]));
+
+
 
   const all = crossCheck(entries, rows).map((m) => {
     const r = byId.get(m.disbursement_id);
     return { ...m, application_id: Number(r.application_id), program_title: r.program_title, student_name: r.student_name, provider_id: Number(r.provider_id) };
   });
 
+
+
   // Providers see the details of their own problems only, and just a number for the others.
   const mine = actor.role === 'provider' ? all.filter((m) => m.provider_id === actor.id) : all;
+
+
 
   return {
     ok: chain.ok && all.length === 0,
@@ -871,6 +1152,10 @@ export async function verify(actor = { role: 'admin' }) {
 
 
 
+
+
+
+
 // ============================================================================
 // SCHOLAR LIST, RECEIPT CONFIRMATION, MY PAYMENTS
 // ============================================================================
@@ -879,8 +1164,12 @@ export async function scholarList(actor, filters) {
   const providerId = actor.role === 'provider' ? actor.id : null;
   const [rows, funds] = await Promise.all([repo.scholars(filters, providerId), repo.fundSummary(providerId)]);
 
+
+
   const fundOut = funds.map((f) => {
     const total = Number(f.total_fund);
+
+
 
     // The answer that is sent back.
     return {
@@ -891,10 +1180,14 @@ export async function scholarList(actor, filters) {
     };
   });
 
+
+
   // When one programme is selected, the "disbursed" total counts only that programme.
   const scopedFunds = filters.program_id
     ? fundOut.filter((f) => f.id === Number(filters.program_id))
     : fundOut;
+
+
 
   return {
     scholars: rows.map((r) => ({ ...r, amount_paid: Number(r.amount_paid), amount_scheduled: Number(r.amount_scheduled) })),
@@ -909,21 +1202,24 @@ export async function scholarList(actor, filters) {
   };
 }
 
+
+
 // ----------------------------------------------- student side (M5.12)
-
-
-
 
 // COPY ME: a "student confirms" button: check the owner, check the state, set the time, notify.
 // The student says "yes, I received it". After this the payment cannot be edited or voided.
 export async function confirmReceipt(actor, disbursementId) {
   const d = await repo.disbursementContext(disbursementId);
 
+
+
   // Checks. The function stops here with an error if one fails: NOT_FOUND, FORBIDDEN, INVALID_STATUS.
   if (!d) throw err('Disbursement not found', 'NOT_FOUND', 404);
   if (Number(d.student_id) !== actor.id) throw err('Not your payment', 'FORBIDDEN', 403);
   if (d.voided) throw err('This payment was voided', 'INVALID_STATUS', 409);
   const client = await getClient();
+
+
 
   try {
     const res = await client.query(
@@ -933,14 +1229,24 @@ export async function confirmReceipt(actor, disbursementId) {
       [disbursementId],
     );
 
+
+
     // Checks. The function stops here with an error if one fails: INVALID_STATUS.
     if (res.rowCount !== 1) throw err('This payment was voided', 'INVALID_STATUS', 409);
   } finally {
     client.release();
   }
 
+
+
   return { confirmed: true, id: disbursementId };
 }
+
+
+
+
+
+
 
 
 
@@ -953,7 +1259,11 @@ export async function myPayments(actor) {
     repo.historyForStudent(actor.id),
   ]);
 
+
+
   const live = history.filter((h) => !h.voided);
+
+
 
   // The answer that is sent back.
   return {
@@ -968,12 +1278,9 @@ export async function myPayments(actor) {
   };
 }
 
+
+
 // ----------------------------------------------- award letters (M5.11)
-
-
-
-
-
 
 // ============================================================================
 // AWARD LETTER (PDF) AND VERIFICATION CODE
@@ -983,6 +1290,8 @@ export async function myPayments(actor) {
 export async function issueAward(actor, applicationId) {
   const ctx = await repo.appContext(applicationId);
 
+
+
   // Checks. The function stops here with an error if one fails: NOT_FOUND, NOT_APPROVED, SCHOLARSHIP_TERMINATED.
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
   assertProviderOwns(ctx, actor);
@@ -991,11 +1300,19 @@ export async function issueAward(actor, applicationId) {
   const existing = await repo.awardByApplication(applicationId);
   if (existing) return { award: existing, created: false };
 
+
+
   // 20 random characters. It cannot be guessed, unlike a simple number like 1, 2, 3.
   const code = crypto.randomBytes(10).toString('hex');
   const award = await repo.upsertAwardLetter(applicationId, code, actor.id);
   return { award, created: true };
 }
+
+
+
+
+
+
 
 
 
@@ -1008,13 +1325,31 @@ export function verifyUrl(code) {
 
 
 
+
+
+
+
+
+
 // Standard PDF fonts cover Latin-1 only; anything else (e.g. Bangla) would print as garbage.
 const latin = (v) => String(v ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 
 
 
 
+
+
+
+
+
+
 const bdt = (n) => `BDT ${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+
+
+
+
+
 
 
 
@@ -1025,9 +1360,13 @@ export async function awardPdf({ ctx, award, url, installments }) {
   // Loaded only when a PDF is needed, so the server starts faster.
   const [{ default: PDFDocument }, { default: QRCode }] = await Promise.all([import('pdfkit'), import('qrcode')]);
 
+
+
   // The QR contains only the link to the public check page.
   const qr = await QRCode.toBuffer(url, { margin: 1, width: 360, color: { dark: '#1E2A14', light: '#FFFFFF' } });
   const issued = new Date(award.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' });
+
+
 
   // pdfkit sends the file in small pieces. We collect them and join them when it is finished.
   return new Promise((resolve, reject) => {
@@ -1037,11 +1376,15 @@ export async function awardPdf({ ctx, award, url, installments }) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
+
+
     const W = doc.page.width;
     const X = 56;
     const inner = W - X * 2;
     const ink = '#1E2A14';
     const muted = '#55604B';
+
+
 
     // header band
     // Header: dark bar, logo and the word AWARDED.
@@ -1052,6 +1395,8 @@ export async function awardPdf({ ctx, award, url, installments }) {
     doc.roundedRect(W - X - 92, 34, 92, 28, 8).fill('#F2B705');
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(11).text('AWARDED', W - X - 92, 43, { width: 92, align: 'center' });
 
+
+
     // y is how far down the page we are. It grows after every line of text.
     let y = 130;
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(20).text('Scholarship Award Letter', X, y);
@@ -1059,6 +1404,8 @@ export async function awardPdf({ ctx, award, url, installments }) {
     doc.font('Helvetica').fontSize(10).fillColor(muted)
       .text(`Issued ${issued}   |   Reference ${award.code.slice(0, 12).toUpperCase()}`, X, y);
     y += 34;
+
+
 
     doc.font('Helvetica').fontSize(12).fillColor(ink).text('This certifies that', X, y);
     y += 22;
@@ -1071,15 +1418,21 @@ export async function awardPdf({ ctx, award, url, installments }) {
     doc.font('Helvetica').fontSize(11).fillColor(muted).text(`offered by ${latin(ctx.provider_name)}`, X, y, { width: inner });
     y = doc.y + 22;
 
+
+
     // award summary box
     const scheduled = installments.filter((i) => i.status !== 'void');
     const total = scheduled.reduce((sum, i) => sum + Number(i.amount), 0);
+
+
 
     const rows = [
       ['Amount per installment', bdt(ctx.amount_per_student)],
       ['Installments scheduled', scheduled.length ? `${scheduled.length} (total ${bdt(total)})` : 'To be scheduled by the provider'],
       ['Paid to', 'The student directly (bKash, Nagad, bank or cash)'],
     ];
+
+
 
     // Measures each row first, because a long value may take two lines and need a taller box.
     // Table: first measure how high every row will be, then draw the box, then the text in it.
@@ -1091,9 +1444,13 @@ export async function awardPdf({ ctx, award, url, installments }) {
       return Math.max(22, Math.ceil(Math.max(kh, vh)) + 8);
     });
 
+
+
     const boxH = 22 + rowHeights.reduce((sum, h) => sum + h, 0);
     doc.roundedRect(X, y, inner, boxH, 10).fill('#F6F3EA');
     let ry = y + 14;
+
+
 
     for (let i = 0; i < rows.length; i += 1) {
       const [k, v] = rows[i];
@@ -1104,7 +1461,11 @@ export async function awardPdf({ ctx, award, url, installments }) {
       ry = Math.max(ry + rowHeights[i], Math.max(leftBottom, rightBottom) + 6);
     }
 
+
+
     y = Math.max(y + boxH, ry + 8) + 22;
+
+
 
     doc.fillColor(ink).font('Helvetica').fontSize(10.5).text(
       'Every payment under this award is recorded on Alokdaar\'s tamper-evident disbursement ledger: '
@@ -1113,7 +1474,11 @@ export async function awardPdf({ ctx, award, url, installments }) {
       X, y, { width: inner, lineGap: 2 },
     );
 
+
+
     y = doc.y + 26;
+
+
 
     // QR block
     const qrSize = 130;
@@ -1127,16 +1492,22 @@ export async function awardPdf({ ctx, award, url, installments }) {
     doc.fillColor('#2F6B3A').fontSize(9).text(url, X + qrSize + 18, doc.y + 6, { width: textW, link: url, underline: true });
     drawSeal(doc, W - X - sealSize, y, sealSize);
 
+
+
     // footer — sits inside the bottom margin, so lift it or PDFKit starts a 2nd page
     doc.page.margins.bottom = 0;
     const fy = doc.page.height - 86;
     doc.moveTo(X, fy).lineTo(W - X, fy).lineWidth(0.6).strokeColor('#D5D9CC').stroke();
+
+
 
     doc.fillColor(muted).font('Helvetica').fontSize(8.5).text(
       'This letter is valid only while its verification page confirms it. Alokdaar and its providers never ask for a fee '
       + 'to issue, verify or release a scholarship. Report anyone who asks.',
       X, fy + 10, { width: inner, lineGap: 1.5 },
     );
+
+
 
     doc.end();
   });
@@ -1145,9 +1516,17 @@ export async function awardPdf({ ctx, award, url, installments }) {
 
 
 
+
+
+
+
+
+
 /** Award letter: JSON summary, or the PDF (format=pdf). Student: own only. */
 export async function awardLetter(actor, applicationId, format) {
   const ctx = await repo.appContext(applicationId);
+
+
 
   // Checks. The function stops here with an error if one fails: NOT_FOUND, FORBIDDEN.
   if (!ctx) throw err('Application not found', 'NOT_FOUND', 404);
@@ -1159,7 +1538,11 @@ export async function awardLetter(actor, applicationId, format) {
   const award = await repo.awardByApplication(applicationId);
   if (!award) throw err('No award letter issued yet', 'NOT_FOUND', 404);
 
+
+
   const url = verifyUrl(award.code);
+
+
 
   // Without format=pdf we return only the data, which the page uses for its card.
   if (format !== 'pdf' && format !== 'html') {
@@ -1173,15 +1556,25 @@ export async function awardLetter(actor, applicationId, format) {
 
 
 
+
+
+
+
+
+
 /** Public authenticity page data — initials only, never full PII (ARCH §8). */
 export async function verifyAward(code) {
   const row = await repo.awardByCode(code);
   if (!row) return { valid: false };
   const progress = await repo.awardProgress(code);
 
+
+
   // "Rafi Uddin" becomes "R. U." \p{L} means any letter in any language, so Bangla names work too.
   const initials = (row.student_name.match(/\p{L}[\p{L}\p{M}']*/gu) || ['?']).map((w) => w[0].toUpperCase()).join('. ') + '.';
   const terminated = Boolean(row.renewal_terminated);
+
+
 
   return {
     // A letter stops being valid if the scholarship was ended, even though the paper still exists.

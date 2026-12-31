@@ -4,8 +4,16 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+
+
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+
+
+
+
+
+
 
 
 
@@ -19,6 +27,10 @@ const publicVerifyLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many verification checks, please wait a moment', code: 'RATE_LIMITED' },
 });
+
+
+
+
 
 
 
@@ -42,9 +54,17 @@ function handle(fn) {
 
 
 
+
+
+
+
+
+
 // Checks the data with zod. Wrong data gives 400 VALIDATION_ERROR, before any service code runs.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
+
 
   if (!result.success) {
     const err = new Error('Validation failed');
@@ -54,8 +74,16 @@ function validate(schema, data) {
     throw err;
   }
 
+
+
   return result.data;
 }
+
+
+
+
+
+
 
 
 
@@ -70,6 +98,12 @@ const bdt = z.number().positive().max(10_000_000).refine(
 const day = z.string().refine(service.isValidCalendarDate, {
   message: 'Invalid calendar date (expected YYYY-MM-DD)',
 });
+
+
+
+
+
+
 
 
 
@@ -91,6 +125,12 @@ const scheduleSchema = z
 
 
 
+
+
+
+
+
+
 // Must be sent: method, ref. May be left out: amount, note.
 const disburseSchema = z.object({
   // The allowed payment methods. To add a new one, the same list in editPaymentSchema, METHODS in the
@@ -104,11 +144,23 @@ const disburseSchema = z.object({
 
 
 
+
+
+
+
+
+
 // A reason is always required, because it is written in the ledger forever.
 // Must be sent: reason.
 // DRILL 3 (1 of 6): the reason must have at least 15 characters, when voiding. Swap with the line below.
 // const voidSchema = z.object({ reason: z.string().trim().min(15).max(1000) });
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
+
+
+
+
+
+
 
 
 
@@ -130,6 +182,12 @@ const editPaymentSchema = z.object({
 
 
 
+
+
+
+
+
+
 // May be left out: amount, due_date.
 const editInstallmentSchema = z.object({ amount: bdt.optional(), due_date: day.optional() })
   .refine((d) => d.amount !== undefined || d.due_date, { message: 'amount or due_date required' });
@@ -147,9 +205,15 @@ const pageSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
+
+
 // Guards for the money routes: logged in AND a provider or admin.
 // Whether it is the provider's OWN programme is checked later, in the service.
 const mgmt = [authJwt, requireRole('provider', 'admin')];
+
+
+
+
 
 
 
@@ -168,10 +232,22 @@ router.post('/applications/:id/installments', ...mgmt, handle(async (req, res) =
 
 
 
+
+
+
+
+
+
 /** GET /api/applications/:id/installments — schedule + totals (student sees own) */
 router.get('/applications/:id/installments', authJwt, handle(async (req, res) => {
   res.json(await service.schedule(req.user, Number(req.params.id)));
 }));
+
+
+
+
+
+
 
 
 
@@ -185,11 +261,23 @@ router.post('/applications/:id/installments/add', ...mgmt, handle(async (req, re
 
 
 
+
+
+
+
+
+
 /** PATCH /api/installments/:id — fix an UNPAID installment's amount / due date */
 router.patch('/installments/:id', ...mgmt, handle(async (req, res) => {
   res.json(await service.editInstallment(req.user, Number(req.params.id),
     validate(editInstallmentSchema, req.body)));
 }));
+
+
+
+
+
+
 
 
 
@@ -202,11 +290,21 @@ router.get('/disbursements/scholars', ...mgmt, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** PATCH /api/disbursements/:id — correct a payment with a reason (appends an 'edit' ledger entry) */
 router.patch('/disbursements/:id', ...mgmt, handle(async (req, res) => {
   res.json(await service.editDisbursement(req.user, Number(req.params.id),
     validate(editPaymentSchema, req.body)));
 }));
+
+
+
+
 
 
 
@@ -228,6 +326,12 @@ router.post('/installments/:id/disburse', ...mgmt, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** POST /api/disbursements/:id/void — reason required; append-only (RULES §2) */
 router.post('/disbursements/:id/void', ...mgmt, handle(async (req, res) => {
   res.json(await service.voidDisbursement(req.user, Number(req.params.id),
@@ -237,11 +341,21 @@ router.post('/disbursements/:id/void', ...mgmt, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** POST /api/disbursements/:id/confirm-receipt — student (M5.12) */
 router.post('/disbursements/:id/confirm-receipt', authJwt, requireRole('student'),
   handle(async (req, res) => {
     res.json(await service.confirmReceipt(req.user, Number(req.params.id)));
   }));
+
+
+
+
 
 
 
@@ -259,6 +373,12 @@ router.get('/me/payments', authJwt, requireRole('student'), handle(async (req, r
 
 
 
+
+
+
+
+
+
 /** GET /api/ledger — provider/admin view; /verify walks the chain (M5.10) */
 router.get('/ledger', ...mgmt, handle(async (req, res) => {
   res.json(await service.ledger(req.user, validate(pageSchema, req.query)));
@@ -267,10 +387,22 @@ router.get('/ledger', ...mgmt, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 // GET /api/ledger/verify. The work is done in service.verify().
 router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
   res.json(await service.verify(req.user));
 }));
+
+
+
+
+
+
 
 
 
@@ -284,11 +416,21 @@ router.get('/ledger/public', handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** GET /api/ledger/public/verify — cached public integrity verdict (no PII or internal IDs) */
 router.get('/ledger/public/verify', publicVerifyLimiter, handle(async (_req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.json(await service.publicVerify());
 }));
+
+
+
+
 
 
 
@@ -307,10 +449,18 @@ router.post('/applications/:id/award-letter', ...mgmt, handle(async (req, res) =
 
 
 
+
+
+
+
+
+
 // COPY ME: a PDF download: set Content-Type and Content-Disposition, then send the buffer.
 /** GET /api/applications/:id/award-letter[?format=pdf] — summary, or the PDF with its QR */
 router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) => {
   const result = await service.awardLetter(req.user, Number(req.params.id), req.query.format);
+
+
 
   if (result.pdf) {
     res.setHeader('Content-Type', 'application/pdf');
@@ -318,8 +468,16 @@ router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) =>
     return res.send(result.pdf);
   }
 
+
+
   res.json(result);
 }));
+
+
+
+
+
+
 
 
 
@@ -328,5 +486,7 @@ router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) =>
 router.get('/verify/award/:code', handle(async (req, res) => {
   res.json(await service.verifyAward(String(req.params.code).slice(0, 64)));
 }));
+
+
 
 export default router;

@@ -5,6 +5,10 @@ import { query } from '../../config/db.js';
 
 
 
+
+
+
+
 // ============================================================================
 // INSTALLMENTS
 // COPY ME: load a row together with its owner, so the service can check permission first.
@@ -15,6 +19,8 @@ import { query } from '../../config/db.js';
 // Database: reads renewals, applications, programs, users.
 export async function appContext(applicationId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT a.id, a.student_id, a.status, a.program_id,
@@ -29,8 +35,16 @@ export async function appContext(applicationId, client, { forUpdate = false } = 
     [applicationId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -49,8 +63,16 @@ export async function installmentsFor(applicationId) {
     [applicationId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -60,6 +82,8 @@ export async function installmentsFor(applicationId) {
 export async function insertInstallments(client, applicationId, items) {
   const out = [];
 
+
+
   for (const it of items) {
     const { rows } = await client.query(
       `INSERT INTO installments (application_id, seq, amount, due_date)
@@ -67,11 +91,21 @@ export async function insertInstallments(client, applicationId, items) {
       [applicationId, it.seq, it.amount, it.due_date],
     );
 
+
+
     out.push(rows[0]);
   }
 
+
+
   return out;
 }
+
+
+
+
+
+
 
 
 
@@ -80,6 +114,8 @@ export async function insertInstallments(client, applicationId, items) {
 // Database: reads installments, applications, programs.
 export async function installmentContext(installmentId, client, { forUpdate = false } = {}) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT i.*, a.student_id, a.program_id, a.status AS application_status,
@@ -92,8 +128,14 @@ export async function installmentContext(installmentId, client, { forUpdate = fa
     [installmentId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
 
 
 
@@ -107,6 +149,8 @@ export async function installmentContext(installmentId, client, { forUpdate = fa
 // Database: reads renewals, disbursements, installments, applications, programs.
 export async function disbursementContext(disbursementId, client) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT d.*, i.application_id, i.seq, i.amount AS installment_amount,
@@ -122,8 +166,14 @@ export async function disbursementContext(disbursementId, client) {
     [disbursementId],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
 
 
 
@@ -142,8 +192,16 @@ export async function appendLedger(client, { entryType, disbursementId, payload,
     [entryType, disbursementId, JSON.stringify(payload), prevHash, hash],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -161,18 +219,34 @@ export async function lastLedgerHash(client) {
 
 
 
+
+
+
+
+
+
 // The whole ledger, oldest first. The order matters, because each entry depends on the one before.
 // Database: reads ledger_entries.
 export async function allLedgerEntries(client) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT id, entry_type, disbursement_id, payload, prev_hash, hash, created_at
      FROM ledger_entries ORDER BY id ASC`,
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -186,6 +260,8 @@ export async function ledgerView({ program_id, page, limit }, providerId) {
   if (program_id) { params.push(program_id); where.push(`a.program_id = $${params.length}`); }
   if (providerId) { params.push(providerId); where.push(`p.provider_id = $${params.length}`); }
   params.push(limit, (page - 1) * limit);
+
+
 
   const { rows } = await query(
     `SELECT le.id, le.entry_type, le.payload, le.prev_hash, le.hash, le.created_at,
@@ -203,8 +279,16 @@ export async function ledgerView({ program_id, page, limit }, providerId) {
     params,
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -216,12 +300,18 @@ export async function publicLedger({ program_id, page, limit }) {
   const where = ['TRUE'];
   const params = [];
 
+
+
   if (program_id) {
     params.push(program_id);
     where.push(`a.program_id = $${params.length}`);
   }
 
+
+
   params.push(limit, (page - 1) * limit);
+
+
 
   const { rows } = await query(
     `SELECT le.id, le.entry_type,
@@ -241,8 +331,14 @@ export async function publicLedger({ program_id, page, limit }) {
     params,
   );
 
+
+
   return rows;
 }
+
+
+
+
 
 
 
@@ -268,8 +364,14 @@ export async function paymentsForStudent(studentId) {
     [studentId],
   );
 
+
+
   return rows;
 }
+
+
+
+
 
 
 
@@ -292,8 +394,16 @@ export async function upsertAwardLetter(applicationId, code, issuedBy) {
     [applicationId, code, issuedBy],
   );
 
+
+
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -305,6 +415,12 @@ export async function awardByApplication(applicationId) {
   );
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -326,15 +442,14 @@ export async function awardByCode(code) {
     [code],
   );
 
+
+
   return rows[0] || null;
 }
 
+
+
 // ----------------------------------------------- FR-M3-01 completion (edits, verify, screens)
-
-
-
-
-
 
 // ============================================================================
 // DATA FOR THE PAYMENT SCREENS
@@ -344,6 +459,8 @@ export async function awardByCode(code) {
 // Database: reads disbursements, installments, applications, programs, users.
 export async function allDisbursements(providerId = null, client = null) {
   const run = client ? client.query.bind(client) : query;
+
+
 
   const { rows } = await run(
     `SELECT d.id, d.installment_id, d.amount, d.method, d.ref, d.paid_at, d.voided, d.void_reason,
@@ -358,8 +475,16 @@ export async function allDisbursements(providerId = null, client = null) {
     [providerId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -380,8 +505,16 @@ export async function paymentsForApplication(applicationId) {
     [applicationId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -399,8 +532,16 @@ export async function ledgerForApplication(applicationId) {
     [applicationId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -442,8 +583,16 @@ export async function scholars({ program_id, q }, providerId) {
     [providerId, program_id ?? null, q || null],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -464,8 +613,16 @@ export async function fundSummary(providerId) {
     [providerId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -486,8 +643,16 @@ export async function scholarshipsForStudent(studentId) {
     [studentId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -508,8 +673,16 @@ export async function historyForStudent(studentId) {
     [studentId],
   );
 
+
+
   return rows;
 }
+
+
+
+
+
+
 
 
 
@@ -529,8 +702,16 @@ export async function awardProgress(code) {
     [code],
   );
 
+
+
   return rows[0] || null;
 }
+
+
+
+
+
+
 
 
 
@@ -541,6 +722,8 @@ export async function providerName(providerId) {
     `SELECT name FROM users WHERE id = $1`,
     [providerId],
   );
+
+
 
   return rows[0]?.name || 'Alokdaar provider';
 }

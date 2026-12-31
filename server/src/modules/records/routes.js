@@ -8,6 +8,8 @@ import { lockedMessage, openForNewTerm, recordLock, termLabel } from '../renewal
 import { rerankProgram } from '../ranking/service.js';
 import { recompute as recomputeDropout } from '../dropout/service.js';
 
+
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075) — FR-M1-03 Academic & Household Records (+ renewal)
  *
@@ -35,11 +37,21 @@ const router = Router();
 
 
 
+
+
+
+
 // ============================================================================
 // SMALL HELPERS
 // ============================================================================
 // Passes errors from async routes to the central error handler (Express 4 does not do it by itself).
 const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (e) { next(e); } };
+
+
+
+
+
+
 
 
 
@@ -56,10 +68,18 @@ function fail(message, code, status = 400, details) {
 
 
 
+
+
+
+
+
+
 // Checks the request data against a zod schema before the service sees it.
 // Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
+
 
   // Checks. The function stops here with an error if one fails: VALIDATION_ERROR.
   if (!result.success) throw fail('Validation failed', 'VALIDATION_ERROR', 400, result.error.flatten().fieldErrors);
@@ -69,14 +89,26 @@ function validate(schema, data) {
 
 
 
+
+
+
+
+
+
 // Turns the :id in the URL (text) into a number and refuses anything that is not a positive whole number.
 const idParam = (v) => {
   const id = Number(v);
+
+
 
   // Checks. The function stops here with an error if one fails: INVALID_INPUT.
   if (!Number.isInteger(id) || id <= 0) throw fail('Invalid id', 'INVALID_INPUT');
   return id;
 };
+
+
+
+
 
 
 
@@ -96,12 +128,24 @@ const SEASON_ORDER = { spring: 1, summer: 2, fall: 3 };
 
 
 
+
+
+
+
+
+
 // Makes one number out of year + season, for example 2026 summer = 20262.
 // Then "is this term in the future?" is just a > between two numbers.
 export function currentTermKey(now = new Date()) {
   const m = now.getMonth(); // Jan–Apr spring, May–Aug summer, Sep–Dec fall
   return now.getFullYear() * 10 + (m < 4 ? 1 : m < 8 ? 2 : 3);
 }
+
+
+
+
+
+
 
 
 
@@ -124,6 +168,12 @@ export const termField = z
 
 
 
+
+
+
+
+
+
 // Must be sent: term. May be left out: cgpa, attendance_pct, institution.
 const academicSchema = z.object({
   term: termField,
@@ -132,6 +182,12 @@ const academicSchema = z.object({
   attendance_pct: z.number().min(0).max(100).nullable().optional(),
   institution: z.string().trim().min(2).max(200).nullable().optional(),
 });
+
+
+
+
+
+
 
 
 
@@ -148,8 +204,18 @@ const householdSchema = z.object({
 
 
 
+
+
+
+
+
+
 // Every route here needs a logged-in student.
 const student = [authJwt, requireRole('student')];
+
+
+
+
 
 
 
@@ -174,10 +240,16 @@ function refreshDerived(studentId) {
       [studentId],
     );
 
+
+
     for (const { program_id: programId } of rows) await rerankProgram(programId);
     await recomputeDropout(null, { student_id: studentId });
   })().catch((e) => console.error('[records] refresh scores failed', studentId, e.message));
 }
+
+
+
+
 
 
 
@@ -194,7 +266,19 @@ const academicSnap = (r) => r && ({ term: r.term, cgpa: r.cgpa, grade_scale: r.g
 
 
 
+
+
+
+
+
+
 const householdSnap = (r) => r && ({ family_size: r.family_size, earners: r.earners, monthly_income: r.monthly_income, source: r.source });
+
+
+
+
+
+
 
 
 
@@ -215,6 +299,10 @@ async function logHistory(client, { studentId, type, recordId, action, before, a
 
 
 
+
+
+
+
 // ============================================================================
 // TRANSACTION HELPER
 // COPY ME: any action that writes to more than one table: tx(async (client) => { ... }) commits or rolls back.
@@ -224,10 +312,14 @@ async function logHistory(client, { studentId, type, recordId, action, before, a
 async function tx(fn) {
   const client = await getClient();
 
+
+
   try {
     // Start a transaction: everything until COMMIT is saved together, or not at all.
     await client.query('BEGIN');
     const out = await fn(client);
+
+
 
     // Everything worked: save it.
     await client.query('COMMIT');
@@ -239,6 +331,10 @@ async function tx(fn) {
     client.release();
   }
 }
+
+
+
+
 
 
 
@@ -259,10 +355,18 @@ function assertGrade(cgpa, scale) {
 
 
 
+
+
+
+
+
+
 // Refuses to touch a result that was already used for a renewal. This stops a student from
 // sending a good grade, getting renewed, and then changing it.
 async function assertUnlocked(client, record) {
   const lock = await recordLock(client, record.id);
+
+
 
   // Checks. The function stops here with an error if one fails: RECORD_LOCKED.
   if (lock) {
@@ -273,16 +377,30 @@ async function assertUnlocked(client, record) {
 
 
 
+
+
+
+
+
+
 // COPY ME: "is this row mine?" check: 404 when it belongs to somebody else.
 // Finds the record, locks it, and checks that it belongs to this student.
 // Someone else's record gives 404 and not 403, so nobody can find out which ids exist.
 async function ownAcademic(client, id, studentId) {
   const { rows } = await client.query('SELECT * FROM academic_records WHERE id = $1 FOR UPDATE', [id]);
 
+
+
   // Checks. The function stops here with an error if one fails: NOT_FOUND.
   if (!rows[0] || Number(rows[0].student_id) !== Number(studentId)) throw fail('Record not found', 'NOT_FOUND', 404);
   return rows[0];
 }
+
+
+
+
+
+
 
 
 
@@ -293,6 +411,10 @@ async function ownHousehold(client, id, studentId) {
   if (!rows[0] || Number(rows[0].student_id) !== Number(studentId)) throw fail('Record not found', 'NOT_FOUND', 404);
   return rows[0];
 }
+
+
+
+
 
 
 
@@ -315,8 +437,14 @@ router.get('/records', ...student, handle(async (req, res) => {
            FROM record_history WHERE student_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`, [req.user.id]),
   ]);
 
+
+
   res.json({ academic: academic.rows, household: household.rows, history: history.rows });
 }));
+
+
+
+
 
 
 
@@ -337,11 +465,19 @@ export function mapDuplicateTermError(err, term) {
 
 
 
+
+
+
+
+
+
 // COPY ME: a full add / edit / delete set: copy these three routes, the schema and ownAcademic().
 /** POST /api/me/academic — add a term (semester result upload; same term = edit if unlocked) */
 router.post('/academic', ...student, handle(async (req, res) => {
   const d = validate(academicSchema, req.body);
   let out;
+
+
 
   try {
     out = await tx(async (client) => {
@@ -350,15 +486,23 @@ router.post('/academic', ...student, handle(async (req, res) => {
         client.query('SELECT education_level FROM student_profiles WHERE user_id = $1', [req.user.id]),
       ]);
 
+
+
       // prev exists = the student already has this term, so this is an edit and not a new record.
       const prev = existing[0];
+
+
 
       // an existing term keeps the scale it was entered on; a new term follows the education level
       const scale = Number(prev?.grade_scale ?? scaleForLevel(profile[0]?.education_level));
       assertGrade(d.cgpa, scale);
 
+
+
       if (prev) {
         await assertUnlocked(client, prev);
+
+
 
         // COALESCE($4, institution) = use the new institution, or keep the old one if none was sent.
         const { rows } = await client.query(
@@ -367,11 +511,15 @@ router.post('/academic', ...student, handle(async (req, res) => {
           [prev.id, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
         );
 
+
+
         const record = rows[0];
         await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: prev.id, action: 'update', before: academicSnap(prev), after: academicSnap(record) });
         const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
         return { record, created: false, renewals, notices };
       }
+
+
 
       // Database: adds rows to academic_records.
       const { rows } = await client.query(
@@ -379,6 +527,8 @@ router.post('/academic', ...student, handle(async (req, res) => {
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
         [req.user.id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null, scale],
       );
+
+
 
       const record = rows[0];
       await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: record.id, action: 'create', after: academicSnap(record) });
@@ -389,9 +539,13 @@ router.post('/academic', ...student, handle(async (req, res) => {
     throw mapDuplicateTermError(e, d.term);
   }
 
+
+
   // Only now, after the transaction is saved: send the notifications and refresh the scores.
   notifyAfterCommit(out.notices);
   refreshDerived(req.user.id);
+
+
 
   // 201 = a new record was created, 200 = an existing one was changed.
   res.status(out.created ? 201 : 200).json({
@@ -404,11 +558,19 @@ router.post('/academic', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** PUT /api/me/academic/:id — edit a term (term name, grade, attendance, institution) */
 router.put('/academic/:id', ...student, handle(async (req, res) => {
   const id = idParam(req.params.id);
   const d = validate(academicSchema, req.body);
   let out;
+
+
 
   try {
     out = await tx(async (client) => {
@@ -416,13 +578,19 @@ router.put('/academic/:id', ...student, handle(async (req, res) => {
       await assertUnlocked(client, prev);
       assertGrade(d.cgpa, Number(prev.grade_scale));
 
+
+
       // Only when the term itself is changed we have to check that the new term is not already used.
       if (d.term !== prev.term) {
         const { rows: clash } = await client.query('SELECT 1 FROM academic_records WHERE student_id = $1 AND term = $2 AND id <> $3', [req.user.id, d.term, id]);
 
+
+
         // Checks. The function stops here with an error if one fails: DUPLICATE_TERM.
         if (clash.length) throw fail(`You already have a record for ${termLabel(d.term)}`, 'DUPLICATE_TERM', 409);
       }
+
+
 
       const { rows } = await client.query(
         `UPDATE academic_records SET term = $2, cgpa = $3, attendance_pct = $4, institution = $5, updated_at = now()
@@ -430,8 +598,12 @@ router.put('/academic/:id', ...student, handle(async (req, res) => {
         [id, d.term, d.cgpa ?? null, d.attendance_pct ?? null, d.institution ?? null],
       );
 
+
+
       const record = rows[0];
       await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'update', before: academicSnap(prev), after: academicSnap(record) });
+
+
 
       // Re-run renewal evaluation so renaming/updating an older term to the newest term cannot bypass holds/locking.
       const { renewals, notices } = await openForNewTerm(client, { student: req.user, record });
@@ -441,9 +613,13 @@ router.put('/academic/:id', ...student, handle(async (req, res) => {
     throw mapDuplicateTermError(e, d.term);
   }
 
+
+
   // Tell the user, but only after the data is really saved.
   notifyAfterCommit(out.notices);
   refreshDerived(req.user.id);
+
+
 
   res.json({
     record: { ...out.record, locked: out.renewals.length > 0 },
@@ -455,9 +631,17 @@ router.put('/academic/:id', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** DELETE /api/me/academic/:id */
 router.delete('/academic/:id', ...student, handle(async (req, res) => {
   const id = idParam(req.params.id);
+
+
 
   await tx(async (client) => {
     const prev = await ownAcademic(client, id, req.user.id);
@@ -466,9 +650,15 @@ router.delete('/academic/:id', ...student, handle(async (req, res) => {
     await logHistory(client, { studentId: req.user.id, type: 'academic', recordId: id, action: 'delete', before: academicSnap(prev) });
   });
 
+
+
   refreshDerived(req.user.id);
   res.json({ deleted: id });
 }));
+
+
+
+
 
 
 
@@ -484,6 +674,8 @@ router.delete('/academic/:id', ...student, handle(async (req, res) => {
 router.post('/household', ...student, handle(async (req, res) => {
   const d = validate(householdSchema, req.body);
 
+
+
   const record = await tx(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO household_records (student_id, family_size, earners, monthly_income, source)
@@ -491,13 +683,23 @@ router.post('/household', ...student, handle(async (req, res) => {
       [req.user.id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
     );
 
+
+
     await logHistory(client, { studentId: req.user.id, type: 'household', recordId: rows[0].id, action: 'create', after: householdSnap(rows[0]) });
     return rows[0];
   });
 
+
+
   refreshDerived(req.user.id);
   res.status(201).json({ record });
 }));
+
+
+
+
+
+
 
 
 
@@ -507,8 +709,12 @@ router.put('/household/:id', ...student, handle(async (req, res) => {
   const id = idParam(req.params.id);
   const d = validate(householdSchema, req.body);
 
+
+
   const record = await tx(async (client) => {
     const prev = await ownHousehold(client, id, req.user.id);
+
+
 
     const { rows } = await client.query(
       `UPDATE household_records SET family_size = $2, earners = $3, monthly_income = $4, source = $5, updated_at = now()
@@ -516,9 +722,13 @@ router.put('/household/:id', ...student, handle(async (req, res) => {
       [id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
     );
 
+
+
     await logHistory(client, { studentId: req.user.id, type: 'household', recordId: id, action: 'update', before: householdSnap(prev), after: householdSnap(rows[0]) });
     return rows[0];
   });
+
+
 
   refreshDerived(req.user.id);
   res.json({ record });
@@ -527,9 +737,17 @@ router.put('/household/:id', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** DELETE /api/me/household/:id */
 router.delete('/household/:id', ...student, handle(async (req, res) => {
   const id = idParam(req.params.id);
+
+
 
   await tx(async (client) => {
     const prev = await ownHousehold(client, id, req.user.id);
@@ -537,9 +755,17 @@ router.delete('/household/:id', ...student, handle(async (req, res) => {
     await logHistory(client, { studentId: req.user.id, type: 'household', recordId: id, action: 'delete', before: householdSnap(prev) });
   });
 
+
+
   refreshDerived(req.user.id);
   res.json({ deleted: id });
 }));
+
+
+
+
+
+
 
 
 

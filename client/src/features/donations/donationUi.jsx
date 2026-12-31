@@ -20,6 +20,10 @@ import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '
 
 
 
+
+
+
+
 // ============================================================================
 // AMOUNTS AND FUNDING RING
 // ============================================================================
@@ -30,11 +34,18 @@ export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
 
 
 
+
+
+
+
+
+
 // COPY ME: a round "65% funded" picture.
 /** Circular % funded indicator (Figma "65%" ring). */
 export function FundingRing({ pct = 0, size = 64, className }) {
   const r = 26;
   const c = 2 * Math.PI * r;
+
 
 
   // What is shown on the screen.
@@ -53,8 +64,15 @@ export function FundingRing({ pct = 0, size = 64, className }) {
 
 
 
+
+
+
+
+
+
 // COPY ME: quick amount buttons (500, 1000, ...).
 export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = false }) {
+
 
 
   // What is shown on the screen: one button for every item in `amounts`.
@@ -72,6 +90,10 @@ export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = 
     </div>
   );
 }
+
+
+
+
 
 
 
@@ -115,6 +137,8 @@ export function CampaignCard({ campaign: c, primary = false }) {
           <path d="M80 12v136M12 80h136" stroke="currentColor" strokeWidth="1" opacity="0.5" />
         </svg>
 
+
+
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -140,9 +164,13 @@ export function CampaignCard({ campaign: c, primary = false }) {
             </p>
           </div>
 
+
+
           <div className="relative inline-flex h-14 w-14 shrink-0 items-center justify-center">
             <svg viewBox="0 0 52 52" className="h-14 w-14 -rotate-90" aria-hidden>
               <circle cx="26" cy="26" r={r} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="4.5" />
+
+
 
               <circle
                 cx="26"
@@ -163,6 +191,8 @@ export function CampaignCard({ campaign: c, primary = false }) {
         </div>
       </div>
 
+
+
       {/* The part that shows "raised". */}
       <div className="flex flex-1 flex-col p-5">
         <div>
@@ -172,6 +202,8 @@ export function CampaignCard({ campaign: c, primary = false }) {
           {c.description && (
             <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{c.description}</p>
           )}
+
+
 
           <p className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted tabular-nums">
             {Number(c.amount_per_student) > 0 && (
@@ -183,6 +215,8 @@ export function CampaignCard({ campaign: c, primary = false }) {
             <span>{t('donations:donate.donors', { count: donors, n: formatNumber(donors) })}</span>
           </p>
         </div>
+
+
 
         {/* Button "Donate" and the text around it. */}
         <div className="mt-auto border-t border-line pt-4">
@@ -206,12 +240,22 @@ export function CampaignCard({ campaign: c, primary = false }) {
 
 
 
+
+
+
+
 // ============================================================================
 // REMEMBER THE PAYMENT NUMBER OF A GUEST
 // ============================================================================
 /* Guests poll /donations/:id/status with their tran_id — remember it for this tab. */
 // sessionStorage belongs to this one tab and is empty again after the tab is closed.
 const KEY = (id) => `alokdaar.tran.${id}`;
+
+
+
+
+
+
 
 
 
@@ -223,9 +267,19 @@ export function rememberTran(id, tranId) {
 
 
 
+
+
+
+
+
+
 export function recallTran(id) {
   try { return sessionStorage.getItem(KEY(id)); } catch { return null; }
 }
+
+
+
+
 
 
 
@@ -253,11 +307,21 @@ export function useGivingPaths() {
 
 
 
+
+
+
+
 // ============================================================================
 // CHOOSE THE PAYMENT SERVICE
 // COPY ME: a new payment service: add its name here and in GATEWAYS in server donations/service.js.
 // ============================================================================
 export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
+
+
+
+
+
+
 
 
 
@@ -272,11 +336,14 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
   const simulated = Boolean(gateways.data?.simulated);
 
 
+
   // What is shown on the screen: card "Payment option".
   return (
     <Card className={cx('p-6', className)}>
       <h2 className="font-semibold">{t('donations:checkout.paymentOption')}</h2>
       <p className="mt-1 text-xs text-muted">{t('donations:checkout.paymentOptionHint')}</p>
+
+
 
       {/* Two versions: the first if `gateways.loading`, otherwise the second. */}
       {gateways.loading ? (
@@ -287,6 +354,7 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
           {options.map((o) => {
             const selected = provider === o.id;
             const usable = o.available || simulated;
+
 
 
             // What is shown on the screen.
@@ -313,6 +381,12 @@ export function PaymentOptions({ gateways, provider, onPick, error, className })
     </Card>
   );
 }
+
+
+
+
+
+
 
 
 

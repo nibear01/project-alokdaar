@@ -27,10 +27,20 @@ import {
 
 
 
+
+
+
+
 // ============================================================================
 // PAGE FOR ONE SCHOLAR
 // ============================================================================
 const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
+
+
+
+
+
+
 
 
 
@@ -41,13 +51,19 @@ export default function ScholarPayments() {
   const { applicationId } = useParams();
   const base = useBase();
 
+
+
   // Load the data from the server: GET /api/applications/{applicationId}/installments
   const { data, error, loading, reload } = useApi(`/applications/${applicationId}/installments`);
   const [dialog, setDialog] = useState(null); // { kind, ...payload }
   const close = () => setDialog(null);
 
+
+
   // After a successful save: close the pop-up and load the page again.
   const done = () => { setDialog(null); reload(); };
+
+
 
   const back = (
     <Link to={`${base}/disbursements`} className="mb-1 inline-flex min-h-[36px] items-center gap-1 text-sm text-muted hover:text-forest">
@@ -55,8 +71,12 @@ export default function ScholarPayments() {
     </Link>
   );
 
+
+
   if (error) return <>{back}<ErrorState error={error} onRetry={reload}>{t('disbursements:detail.loadFailed')}</ErrorState></>;
   if (loading && !data) return <>{back}<SkeletonCards count={4} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" /><div className="mt-6"><SkeletonRows rows={5} /></div></>;
+
+
 
   const { application: app, fund, award, installments, payments, ledger, totals } = data;
   const approved = app.status === 'approved';
@@ -73,10 +93,14 @@ export default function ScholarPayments() {
     <>
       {back}
 
+
+
       {/* Page title. */}
       <PageHeader eyebrow={t('disbursements:detail.eyebrow')} title={app.student_name}
         subtitle={<>{app.program_title} · {t('disbursements:detail.perInstallment', { amount: formatTaka(app.amount_per_student) })}</>}
         actions={<StatusPill status={app.status} />} />
+
+
 
       {!approved && (
         <p className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-soft px-4 py-3 text-sm text-amber-ink"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{t('disbursements:detail.notApproved')}</p>
@@ -103,6 +127,8 @@ export default function ScholarPayments() {
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
 
+
+
           {/* schedule */}
           <Card className="overflow-hidden">
             {/* Block "Installment schedule". */}
@@ -114,6 +140,8 @@ export default function ScholarPayments() {
                 </Button>
               )}
             </div>
+
+
 
             {/* Two versions: the first if `installments.length === 0`, otherwise the second. */}
             {installments.length === 0 ? (
@@ -133,10 +161,13 @@ export default function ScholarPayments() {
                     <th className="px-5 py-3"><span className="sr-only">{t('disbursements:col.status')}</span></th>
                   </tr></thead>
 
+
+
                   {/* One table row for every item in `installments`. */}
                   <tbody>
                     {installments.map((i) => {
                       const state = installmentState(i);
+
 
 
                       // What is shown on the screen: buttons: "Change", "Record payment".
@@ -150,6 +181,8 @@ export default function ScholarPayments() {
                             {i.status === 'paid' && i.method && <p className="mt-1 text-xs text-muted"><MethodLabel method={i.method} /> · <span className="font-mono">{i.ref}</span></p>}
                             {i.on_hold && i.hold_reason && <p className="mt-1 text-xs text-danger [clear:both] md:max-w-[220px]">{i.hold_reason}</p>}
                           </td>
+
+
 
                           {/* Buttons: "Change", "Record payment". */}
                           <td className="px-5 py-3 text-right">
@@ -169,12 +202,16 @@ export default function ScholarPayments() {
             )}
           </Card>
 
+
+
           {/* payment records */}
           <Card className="overflow-hidden">
             <div className="border-b border-line px-5 py-4">
               <h2 className="font-semibold">{t('disbursements:detail.historyTitle')}</h2>
               <p className="mt-0.5 text-xs text-muted">{t('disbursements:detail.historyBody')}</p>
             </div>
+
+
 
             {/* Two versions: the first if `payments.length === 0`, otherwise the second. */}
             {payments.length === 0 ? <p className="px-5 py-6 text-sm text-muted">{t('disbursements:detail.historyEmpty')}</p> : (
@@ -195,6 +232,8 @@ export default function ScholarPayments() {
                         {p.voided && <Pill tone="bad">{t('disbursements:detail.voided')}</Pill>}
                         {p.edit_count > 0 && <Pill tone="warn">{t('disbursements:detail.edited', { count: p.edit_count })}</Pill>}
 
+
+
                         {/* Two versions: the first if `p.receipt_confirmed_at`, otherwise the second. Only if
                             `!p.voided`. */}
                         {!p.voided && (p.receipt_confirmed_at
@@ -203,6 +242,8 @@ export default function ScholarPayments() {
                       </div>
                       {p.voided && <p className="mt-1 text-xs text-danger [overflow-wrap:anywhere]">{t('disbursements:detail.voidedBy', { reason: p.void_reason })}</p>}
                     </div>
+
+
 
                     {/* Buttons: "Correct", "Void". */}
                     {!p.voided && !p.receipt_confirmed_at && approved && (
@@ -217,10 +258,14 @@ export default function ScholarPayments() {
             )}
           </Card>
 
+
+
           {/* ledger trail */}
           <Card className="p-5">
             <h2 className="font-semibold">{t('disbursements:detail.trailTitle')}</h2>
             <p className="mt-0.5 text-xs text-muted">{t('disbursements:detail.trailBody')}</p>
+
+
 
             {/* Two versions: the first if `ledger.length === 0`, otherwise the second. */}
             {ledger.length === 0 ? <p className="mt-4 text-sm text-muted">{t('disbursements:detail.trailEmpty')}</p> : (
@@ -229,14 +274,19 @@ export default function ScholarPayments() {
                 {ledger.map((e) => {
                   const paid = payments.find((p) => String(p.id) === String(e.disbursement_id));
 
+
+
                   // the ledger has no 'confirm' entry, so a received payment shows its receipt on the payment row
                   const received = e.entry_type === 'payment' && paid?.receipt_confirmed_at && !paid.voided;
+
 
 
                   // What is shown on the screen.
                   return (
                   <li key={e.id} className="relative">
                     <span className={cx('absolute -left-[23px] top-1.5 h-3 w-3 rounded-full border-2 border-surface', e.entry_type === 'void' ? 'bg-danger' : e.entry_type === 'edit' ? 'bg-amber' : 'bg-leaf')} />
+
+
 
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       {received
@@ -256,6 +306,8 @@ export default function ScholarPayments() {
           </Card>
         </div>
 
+
+
         {/* on phones the award letter comes first, above the long schedule */}
         <div className="order-first space-y-4 xl:order-none">
           <AwardCard applicationId={app.id} award={award} />
@@ -263,14 +315,20 @@ export default function ScholarPayments() {
       </div>
       {/* END OF COPY (table) */}
 
+
+
       {/* Pop-up window. Only if `dialog.kind === 'schedule'`. */}
       {dialog?.kind === 'schedule' && (
         <ScheduleDialog open applicationId={app.id} defaultAmount={app.amount_per_student} fundLeft={fund.remaining} onClose={close} onDone={done} />
       )}
 
+
+
       {/* Pop-up window. Only if `dialog.kind === 'inst'`. */}
       {dialog?.kind === 'inst' && <InstallmentDialog key={dialog.installment?.id || 'new'} target={dialog} onClose={close} onDone={done} />}
       {dialog?.kind === 'pay' && <PayDialog key={dialog.installment.id} installment={dialog.installment} fundLeft={fund.remaining} onClose={close} onDone={done} />}
+
+
 
       {/* Pop-up window. Only if `dialog.kind === 'edit'`. */}
       {dialog?.kind === 'edit' && <EditPaymentDialog key={dialog.payment.id} payment={dialog.payment} onClose={close} onDone={done} />}

@@ -20,10 +20,15 @@ import { formatDate, formatTaka } from '../../common/lib/format.js';
 
 
 
+
+
+
+
 // ============================================================================
 // ONE LINE OF THE RESULT
 // ============================================================================
 function Row({ label, children }) {
+
 
 
   // What is shown on the screen.
@@ -40,6 +45,10 @@ function Row({ label, children }) {
 
 
 
+
+
+
+
 // ============================================================================
 // PUBLIC CHECK PAGE
 // COPY ME: a public page that checks a code from the URL.
@@ -48,10 +57,16 @@ export default function VerifyAward() {
   const { t } = useTranslation();
   const { code } = useParams();
 
+
+
   // Load the data from the server: GET /api/verify/award/…
   const { data, error, loading, reload } = useApi(`/verify/award/${encodeURIComponent(code)}`);
 
+
+
   const state = !data ? null : !data.application_status ? 'invalid' : data.valid ? 'valid' : 'inactive';
+
+
 
   const look = {
     valid: { icon: 'shield', ring: 'bg-sage-soft text-leaf', title: t('disbursements:verify.validTitle'), body: t('disbursements:verify.validBody') },
@@ -60,10 +75,13 @@ export default function VerifyAward() {
   }[state];
 
 
+
   // What is shown on the screen.
   return (
     <section className="mx-auto max-w-xl px-4 py-12 md:py-16">
       <p className="eyebrow mb-2 text-center">{t('disbursements:verify.title')}</p>
+
+
 
       {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
@@ -75,6 +93,8 @@ export default function VerifyAward() {
         </Card>
       )}
 
+
+
       {/* Card that shows "Alokdaar never charges a fee to issue, verify or…". Only if `look`. */}
       {look && (
         <Card className="overflow-hidden">
@@ -83,6 +103,8 @@ export default function VerifyAward() {
             <h1 className="mt-4 text-2xl font-semibold">{look.title}</h1>
             <p className="mt-1 max-w-sm text-sm text-muted">{look.body}</p>
           </div>
+
+
 
           {state !== 'invalid' && (
             <dl className="border-t border-line bg-cream/40 px-6 py-2">
@@ -96,6 +118,8 @@ export default function VerifyAward() {
               </Row>
             </dl>
           )}
+
+
 
           {/* The part that shows "Alokdaar never charges a fee to issue, verify or…". */}
           <div className="space-y-1 border-t border-line px-6 py-4 text-xs text-muted">

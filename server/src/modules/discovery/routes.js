@@ -3,8 +3,14 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+
+
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+
+
+
+
 
 
 
@@ -30,10 +36,18 @@ function handle(fn) {
 
 
 
+
+
+
+
+
+
 // Checks the request data against a zod schema before the service sees it.
 // Wrong data gives 400 VALIDATION_ERROR with the exact fields that are wrong.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
+
 
   if (!result.success) {
     const err = new Error('Validation failed');
@@ -43,8 +57,16 @@ function validate(schema, data) {
     throw err;
   }
 
+
+
   return result.data;
 }
+
+
+
+
+
+
 
 
 
@@ -69,12 +91,24 @@ const searchSchema = z.object({
 
 
 
+
+
+
+
+
+
 // Must be sent: program_id.
 const createDraftSchema = z.object({ program_id: z.coerce.number().int().positive() });
 // Only the maximum size is checked here. The 50-500 word rule is in the service, because a
 // draft is allowed to be short while the student is still typing.
 // Must be sent: statement.
 const statementSchema = z.object({ statement: z.string().max(10_000) });
+
+
+
+
+
+
 
 
 
@@ -90,9 +124,19 @@ const mineSchema = z.object({
 
 
 
+
+
+
+
+
+
 // The two guards for every route in this file: first "are you logged in?" (401 if not),
 // then "are you a student?" (403 if not). ...student spreads both into the route.
 const student = [authJwt, requireRole('student')];
+
+
+
+
 
 
 
@@ -112,10 +156,20 @@ router.get('/programs', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** GET /api/discovery/programs/:id — detail + checklist + can_apply (FR-DA-05) */
 router.get('/programs/:id', ...student, handle(async (req, res) => {
   res.json(await service.detail(req.user, Number(req.params.id)));
 }));
+
+
+
+
 
 
 
@@ -134,6 +188,12 @@ router.put('/bookmarks/:programId', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 // DELETE /api/discovery/bookmarks/:programId. The work is done in service.bookmark().
 router.delete('/bookmarks/:programId', ...student, handle(async (req, res) => {
   res.json(await service.bookmark(req.user, Number(req.params.programId), false));
@@ -142,10 +202,20 @@ router.delete('/bookmarks/:programId', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** GET /api/discovery/bookmarks — saved list with live eligibility */
 router.get('/bookmarks', ...student, handle(async (req, res) => {
   res.json(await service.bookmarks(req.user));
 }));
+
+
+
+
 
 
 
@@ -165,6 +235,12 @@ router.post('/applications', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** GET /api/discovery/applications — My Applications tabs (FR-DA-06) */
 router.get('/applications', ...student, handle(async (req, res) => {
   res.json(await service.listMine(req.user, validate(mineSchema, req.query)));
@@ -173,10 +249,22 @@ router.get('/applications', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** GET /api/discovery/applications/:id — own detail + timeline */
 router.get('/applications/:id', ...student, handle(async (req, res) => {
   res.json(await service.getMine(req.user, Number(req.params.id)));
 }));
+
+
+
+
+
+
 
 
 
@@ -190,6 +278,12 @@ router.patch('/applications/:id', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** POST /api/discovery/applications/:id/submit — step 4 confirm (FR-DA-04) */
 router.post('/applications/:id/submit', ...student, handle(async (req, res) => {
   res.json({ application: await service.submit(req.user, Number(req.params.id)) });
@@ -198,9 +292,17 @@ router.post('/applications/:id/submit', ...student, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 /** DELETE /api/discovery/applications/:id — discard a draft */
 router.delete('/applications/:id', ...student, handle(async (req, res) => {
   res.json(await service.discardDraft(req.user, Number(req.params.id)));
 }));
+
+
 
 export default router;

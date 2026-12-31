@@ -28,10 +28,20 @@ import { AmountChips, GATEWAY_NAMES, PRESET_AMOUNTS, PaymentOptions, chosenGatew
 
 
 
+
+
+
+
 // ============================================================================
 // CHECKOUT FORM
 // ============================================================================
 const TIP_PRESETS = [0, 5, 10];
+
+
+
+
+
+
 
 
 
@@ -45,8 +55,12 @@ export default function Checkout() {
   const { t } = useTranslation();
   const { user } = useAuth();
 
+
+
   // Load the data from the server: GET /api/campaigns/{id}
   const campaign = useApi(general ? null : `/campaigns/${id}`);
+
+
 
   // Load the data from the server: GET /api/donations/gateways
   const gateways = useApi('/donations/gateways');
@@ -57,10 +71,16 @@ export default function Checkout() {
   // FORM VALUES
   // ==========================================================================
   const initial = Number(params.get('amount')) || 1000;
+
+
+
   // Remembered while the page is open (changing one redraws it): recurring, amountInput, tipPct, customTip,
   // customTipInput, anonymous, name, email, ….
   const [recurring, setRecurring] = useState(params.get('frequency') === 'monthly');
   const [amountInput, setAmountInput] = useState(String(initial));
+
+
+
   // UX-19: tip starts at 0% — never pre-selected without asking.
   const [tipPct, setTipPct] = useState(0);
   const [customTip, setCustomTip] = useState(false);
@@ -82,6 +102,8 @@ export default function Checkout() {
   const provider = chosenGateway(gateways, picked);
   const gatewayName = provider ? GATEWAY_NAMES[provider] : null;
 
+
+
   const effective = amountInput.trim() === '' ? 0 : Number(amountInput);
   const activePreset = PRESET_AMOUNTS.includes(effective) ? effective : null;
   const tipAmount = customTip
@@ -89,6 +111,8 @@ export default function Checkout() {
     : Math.round((effective || 0) * (tipPct / 100));
   const total = (effective || 0) + tipAmount;
   const c = campaign.data?.campaign;
+
+
 
   // Providers can't fund their own programme (the server refuses it too).
   const ownProgramme = Boolean(c && user?.role === 'provider' && Number(c.provider_id) === Number(user.id));
@@ -103,6 +127,9 @@ export default function Checkout() {
   const pay = async (e) => {
     e.preventDefault();
     const errs = {};
+
+
+
     // DRILL 1 (2 of 3): minimum donation 50 taka, the error check. Swap with the line below.
     // if (!effective || effective < 50) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(50) });
     if (!effective || effective < 10) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(10) });
@@ -112,8 +139,12 @@ export default function Checkout() {
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
+
+
     setBusy(true);
     setFailure(null);
+
+
 
     // Try it; if the server refuses, show the message.
     try {
@@ -124,7 +155,11 @@ export default function Checkout() {
         ...(user ? {} : { donor_name: name.trim(), donor_email: email.trim() }),
       } });
 
+
+
       rememberTran(order.donation_id, order.tran_id);
+
+
 
       if (order.gateway_url) {
         window.location.assign(order.gateway_url); // gateway's hosted page; it returns to /donate/status/:id
@@ -161,6 +196,8 @@ export default function Checkout() {
         <div className="space-y-5">
           {ownProgramme && <Banner tone="warn" icon="info" title={t('donations:checkout.ownProgramme')} />}
 
+
+
           {/* Message box. */}
           {failure && (
             <Banner title={errorText(failure, t)}>
@@ -173,6 +210,8 @@ export default function Checkout() {
               )}
             </Banner>
           )}
+
+
 
           <Card className="p-6">
             <div className="flex justify-center sm:justify-start">
@@ -190,6 +229,8 @@ export default function Checkout() {
             </div>
             <div className="mt-5"><AmountChips value={activePreset} onChange={(a) => setAmountInput(String(a))} amounts={PRESET_AMOUNTS} /></div>
 
+
+
             {/* Field "Amount". */}
             <Field label={t('donations:checkout.amount')} htmlFor="amount" className="mt-4" error={errors.amount}
               hint={c && effective ? t('donations:checkout.impactHint', { pct: formatNumber(Math.min(share, 999), share < 10 ? 1 : 0) }) : null}>
@@ -204,9 +245,13 @@ export default function Checkout() {
             {recurring && <p className="mt-3 flex items-start gap-2 rounded-xl bg-cream p-3 text-xs text-muted"><Icon name="refresh" className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('donations:checkout.monthlyNote')}</p>}
           </Card>
 
+
+
           {/* Card "Your details". */}
           <Card className="p-6">
             <h2 className="font-semibold">{t('donations:checkout.yourDetails')}</h2>
+
+
 
             {/* Two versions: the first if `user`, otherwise the second. */}
             {user ? (
@@ -215,6 +260,8 @@ export default function Checkout() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field label={t('donations:checkout.fullName')} htmlFor="name" error={errors.name}><Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
 
+
+
                 {/* Field "Email for receipt". */}
                 <Field label={t('donations:checkout.email')} htmlFor="email" error={errors.email} hint={t('donations:checkout.emailHint')}>
                   <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -222,22 +269,29 @@ export default function Checkout() {
               </div>
             )}
 
+
+
             {/* The part that shows "Donate anonymously (your name is hidden from the…". */}
             <label className="mt-4 flex items-center gap-2 text-sm">
               <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} className="h-4 w-4 accent-leaf" />
               {t('donations:checkout.anonymous')}
             </label>
 
+
+
             {/* The part that shows "Optional tip for Alokdaar". */}
             <div className="mt-5 border-t border-line pt-4">
               <p className="text-sm font-medium text-forest">{t('donations:checkout.tipTitle')}</p>
               <p className="mt-0.5 text-xs text-muted">{t('donations:checkout.tipOptional')}</p>
+
+
 
               {/* One button for every item in `TIP_PRESETS`. */}
               <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label={t('donations:checkout.tipTitle')}>
                 {TIP_PRESETS.map((pct) => {
                   const active = !customTip && tipPct === pct;
                   const amt = Math.round((effective || 0) * (pct / 100));
+
 
 
                   // What is shown on the screen.
@@ -259,6 +313,8 @@ export default function Checkout() {
                   );
                 })}
 
+
+
                 {/* Button "Other". */}
                 <button
                   type="button"
@@ -274,6 +330,8 @@ export default function Checkout() {
                   {t('donations:checkout.tipOther')}
                 </button>
               </div>
+
+
 
               {customTip && (
                 <div className="mt-2.5 max-w-[180px]">
@@ -293,6 +351,8 @@ export default function Checkout() {
           </Card>
           <PaymentOptions gateways={gateways} provider={provider} onPick={setPicked} error={errors.provider} />
         </div>
+
+
 
         {/* The part that shows "Order summary". */}
         <div className="lg:sticky lg:top-24 lg:self-start">

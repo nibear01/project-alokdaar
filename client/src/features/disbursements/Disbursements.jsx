@@ -24,6 +24,10 @@ import { MethodLabel } from './shared.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // SMALL PIECES
 // ============================================================================
@@ -36,11 +40,18 @@ export function useBase() {
 
 
 
+
+
+
+
+
+
 // COPY ME: a money card with used / left and a progress bar.
 function FundCard({ fund }) {
   const { t } = useTranslation();
   const hasBudget = fund.total_fund > 0;
   const over = hasBudget && fund.still_scheduled > fund.remaining;
+
 
 
   // What is shown on the screen.
@@ -62,10 +73,17 @@ function FundCard({ fund }) {
 
 
 
+
+
+
+
+
+
 function ScholarBadges({ s }) {
   const { t } = useTranslation();
   if (s.terminated) return <Pill tone="bad">{t('disbursements:student.status.ended')}</Pill>;
   if (s.installments === 0) return <Pill tone="warn" dot>{t('disbursements:badge.noSchedule')}</Pill>;
+
 
 
   // What is shown on the screen.
@@ -74,6 +92,8 @@ function ScholarBadges({ s }) {
       {s.overdue > 0 && <Pill tone="bad" dot>{t('disbursements:badge.overdue', { count: s.overdue })}</Pill>}
       {s.on_hold > 0 && <Pill tone="bad">{t('disbursements:badge.onHold')}</Pill>}
       {s.unconfirmed > 0 && <Pill tone="info">{t('disbursements:badge.unconfirmed', { count: s.unconfirmed })}</Pill>}
+
+
 
       {/* Two versions: the first if `s.paid === s.installments`, otherwise the second. Only if `s.overdue === 0
           && s.on_hold === 0`. */}
@@ -89,6 +109,10 @@ function ScholarBadges({ s }) {
 
 
 
+
+
+
+
 // ============================================================================
 // TAB 1: SCHOLARS
 // COPY ME: a list page with a search box and a drop-down filter.
@@ -96,14 +120,21 @@ function ScholarBadges({ s }) {
 function ScholarsTab() {
   const { t } = useTranslation();
   const base = useBase();
+
+
+
   // Remembered while the page is open (changing one redraws it): programId, q.
   const [programId, setProgramId] = useState('');
   const [q, setQ] = useState('');
+
+
 
   // Load the data from the server: GET /api/disbursements/scholars
   const { data, error, loading, reload } = useApi('/disbursements/scholars', { program_id: programId || undefined });
   const funds = data?.funds || [];
   const totals = data?.totals || {};
+
+
 
   // Calculated again only when data, q changes.
   const rows = useMemo(() => {
@@ -111,6 +142,8 @@ function ScholarsTab() {
     const all = data?.scholars || [];
     return needle ? all.filter((s) => `${s.student_name} ${s.program_title}`.toLowerCase().includes(needle)) : all;
   }, [data, q]);
+
+
 
   // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -134,6 +167,8 @@ function ScholarsTab() {
       </div>
       {/* END OF COPY (number cards) */}
 
+
+
       {/* Block "Programme funds". Only if `funds.length > 0`. */}
       {funds.length > 0 && (
         <section className="mb-6">
@@ -144,6 +179,8 @@ function ScholarsTab() {
         </section>
       )}
 
+
+
       {/* The part that shows "All programmes". */}
       <div className="mb-3 flex flex-wrap gap-2">
         <Select aria-label={t('disbursements:filters.allProgrammes')} className="w-full sm:w-auto sm:min-w-[220px]" value={programId} onChange={(e) => setProgramId(e.target.value)}>
@@ -151,9 +188,13 @@ function ScholarsTab() {
           {funds.map((f) => <option key={f.id} value={f.id}>{f.title}</option>)}
         </Select>
 
+
+
         {/* Search box. */}
         <SearchInput className="min-w-[220px] flex-1" placeholder={t('disbursements:filters.search')} aria-label={t('disbursements:filters.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
+
+
 
       {/* Still loading: show grey placeholders. */}
       {loading && !data && <SkeletonRows rows={5} />}
@@ -177,10 +218,13 @@ function ScholarsTab() {
               <th className="px-4 py-3"><span className="sr-only">{t('disbursements:open')}</span></th>
             </tr></thead>
 
+
+
             {/* One table row for every item in `rows`. */}
             <tbody>
               {rows.map((s) => {
                 const late = s.overdue > 0;
+
 
 
                 // What is shown on the screen.
@@ -190,6 +234,8 @@ function ScholarsTab() {
                       <Link to={`${base}/disbursements/${s.application_id}`} className="font-semibold hover:underline">{s.student_name}</Link>
                       <p className="text-xs text-muted">{s.program_title}</p>
                     </td>
+
+
 
                     <td className="px-4 py-3" data-label={t('disbursements:col.progress')}>
                       {/* Two versions: the first if `s.installments`, otherwise the second. */}
@@ -202,6 +248,8 @@ function ScholarsTab() {
                     </td>
                     <td className={cx('px-4 py-3', late && 'font-semibold text-danger')} data-label={t('disbursements:col.nextDue')}>{s.next_due ? formatDate(s.next_due) : '—'}</td>
                     <td className="px-4 py-3" data-label={t('disbursements:col.status')}><ScholarBadges s={s} /></td>
+
+
 
                     {/* Button "Manage" / "Create schedule". */}
                     <td className="px-4 py-3 text-right">
@@ -226,6 +274,10 @@ function ScholarsTab() {
 
 
 
+
+
+
+
 // ============================================================================
 // RESULT OF THE LEDGER CHECK
 // ============================================================================
@@ -234,7 +286,10 @@ export function VerifyResult({ result }) {
   if (!result) return null;
   const fieldList = (fields) => fields.map((f) => t(`disbursements:ledger.field.${f}`, { defaultValue: f })).join(', ');
 
+
+
   if (result.ok) {
+
 
 
     // What is shown on the screen.
@@ -250,11 +305,14 @@ export function VerifyResult({ result }) {
   }
 
 
+
   // What is shown on the screen.
   return (
     <div role="alert" className="mt-4 rounded-2xl border border-danger/30 bg-danger-soft p-4">
       <p className="flex items-center gap-2 font-semibold text-danger"><Icon name="alert" className="h-5 w-5" />{t('disbursements:ledger.badTitle')}</p>
       {!result.chain.ok && <p className="mt-2 text-sm text-danger">{t('disbursements:ledger.chainBroken', { id: result.chain.broken_at, reason: result.chain.reason })}</p>}
+
+
 
       {/* One list item for every item in `result.mismatches`. Only if `result.mismatches.length > 0`. */}
       {result.mismatches.length > 0 && (
@@ -286,6 +344,10 @@ export function VerifyResult({ result }) {
 
 
 
+
+
+
+
 // ============================================================================
 // TAB 2: LEDGER
 // ============================================================================
@@ -294,14 +356,25 @@ const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
 
 
 
+
+
+
+
+
+
 // COPY ME: a table with next / previous page buttons.
 function LedgerTab() {
   const { t } = useTranslation();
   const toast = useToast();
+
+
+
   // Remembered while the page is open (changing one redraws it): page, checking, result.
   const [page, setPage] = useState(1);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
+
+
 
   // Load the data from the server: GET /api/ledger
   const { data, error, loading, reload } = useApi('/ledger', { page, limit: 20 });
@@ -309,9 +382,12 @@ function LedgerTab() {
   const pages = Math.max(1, Math.ceil((data?.total || 0) / 20));
 
 
+
   // Sends GET /api/ledger/verify to the server.
   const verify = async () => {
     setChecking(true);
+
+
 
     try {
       setResult(await api('/ledger/verify'));
@@ -348,9 +424,13 @@ function LedgerTab() {
       <div className="mt-5">
         {error && <ErrorState error={error} onRetry={reload} />}
 
+
+
         {/* Still loading: show grey placeholders. */}
         {!error && loading && !data && <SkeletonRows rows={6} />}
         {!error && data && items.length === 0 && <EmptyState icon="link" title={t('disbursements:ledger.empty')} />}
+
+
 
         {/* Table with the columns "Entry", "Scholar", "Amount", "Method", "When", "Fingerprint". Only if
             `items.length > 0`. */}
@@ -367,6 +447,8 @@ function LedgerTab() {
                 <th className="px-4 py-3">{t('disbursements:col.when')}</th>
                 <th className="px-4 py-3">{t('disbursements:col.fingerprint')}</th>
               </tr></thead>
+
+
 
               {/* One table row for every item in `items`. */}
               <tbody>
@@ -389,6 +471,8 @@ function LedgerTab() {
           </Card>
         )}
 
+
+
         {/* Buttons: "Previous", "Next". Only if `pages > 1`. */}
         {pages > 1 && (
           <div className="mt-3 flex items-center justify-end gap-2 text-sm">
@@ -408,6 +492,10 @@ function LedgerTab() {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE WITH TWO TABS
 // COPY ME: a page with tabs that stay after a refresh: the tab is kept in the URL.
@@ -416,6 +504,7 @@ export default function Disbursements() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'ledger' ? 'ledger' : 'scholars';
+
 
 
   // What is shown on the screen.

@@ -26,11 +26,21 @@ import { ProgrammeCard } from './shared.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // SEARCH PAGE WITH FILTERS
 // ============================================================================
 const PAGE = 12;
 const LEVELS = ['hsc', 'diploma', 'undergraduate'];
+
+
+
+
+
+
 
 
 
@@ -42,12 +52,16 @@ export default function FindScholarships() {
   const eligibleId = useId();
   const [view, setView] = useState('grid');
   const urlSearch = params.get('search') || '';
+
+
+
   // Remembered while the page is open (changing one redraws it): searchText.
   const [searchText, setSearchText] = useState(urlSearch);
   const filterKey = params.toString();
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
   const page = paging.key === filterKey ? paging.page : 1;
   const [pages, setPages] = useState({ key: filterKey, items: [] });
+
 
 
   // Runs when the page opens and when urlSearch changes.
@@ -70,13 +84,18 @@ export default function FindScholarships() {
     sort: params.get('sort') || 'deadline',
   };
 
+
+
   // Load the data from the server: GET /api/discovery/programs
   const { data, error, loading, reload } = useApi('/discovery/programs', { ...filters, page, limit: PAGE });
+
 
 
   // Runs when the page opens and when data, page, filterKey changes.
   useEffect(() => {
     if (!data?.items || data.page !== page) return;
+
+
 
     setPages((prev) => {
       if (page === 1 || prev.key !== filterKey) {
@@ -100,6 +119,7 @@ export default function FindScholarships() {
   };
 
 
+
   const toggleFilter = (key, value) => {
     const next = new URLSearchParams(params);
     if (value === undefined || value === null || value === '' || next.get(key) === String(value)) next.delete(key);
@@ -108,9 +128,11 @@ export default function FindScholarships() {
   };
 
 
+
   const clearAll = () => { setSearchText(''); setParams({}, { replace: true }); };
   const active = (key, value) => params.get(key) === String(value);
   const hasFilters = ['search', 'eligible', 'district', 'provider_id', 'education_level', 'min_amount', 'deadline_within_days'].some((k) => params.get(k));
+
 
 
   const onSearch = (e) => {
@@ -119,9 +141,14 @@ export default function FindScholarships() {
   };
 
 
+
   const items = pages.key === filterKey ? pages.items : [];
+
+
+
   // Keep the last provider list while a new page loads so the dropdown doesn't flicker.
   const [providers, setProviders] = useState([]);
+
 
 
   // Runs when the page opens and when data changes.
@@ -147,6 +174,8 @@ export default function FindScholarships() {
               <option value="newest">{t('discovery:find.sortNewest')}</option>
             </Select>
 
+
+
             {/* Tabs: the chosen one is kept in `view`. */}
             <SegmentedControl
               value={view}
@@ -165,6 +194,8 @@ export default function FindScholarships() {
           </>
         )}
       />
+
+
 
       {/* Form. Sending it runs onSearch(). */}
       <form onSubmit={onSearch} className="mb-4 max-w-lg">
@@ -187,7 +218,11 @@ export default function FindScholarships() {
           </span>
         </div>
 
+
+
         <label className="sr-only" htmlFor="district-filter">{t('discovery:find.district')}</label>
+
+
 
         {/* Dropdown. */}
         <select
@@ -198,11 +233,17 @@ export default function FindScholarships() {
         >
           <option value="">{t('discovery:find.anyDistrict')}</option>
 
+
+
           {/* One option for every item in `DISTRICTS`. */}
           {DISTRICTS.map((d) => <option key={d.name} value={d.name}>{districtLabel(d.name, i18n.language)}</option>)}
         </select>
 
+
+
         <label className="sr-only" htmlFor="provider-filter">{t('discovery:find.provider')}</label>
+
+
 
         <select
           id="provider-filter"
@@ -212,11 +253,17 @@ export default function FindScholarships() {
         >
           <option value="">{t('discovery:find.anyProvider')}</option>
 
+
+
           {/* One option for every item in `providers`. */}
           {providers.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatNumber(p.open_programs)})</option>)}
         </select>
 
+
+
         <label className="sr-only" htmlFor="level-filter">{t('discovery:records.level')}</label>
+
+
 
         <select
           id="level-filter"
@@ -226,14 +273,20 @@ export default function FindScholarships() {
         >
           <option value="">{t('discovery:find.anyLevel')}</option>
 
+
+
           {/* One option for every item in `LEVELS`. */}
           {LEVELS.map((lvl) => <option key={lvl} value={lvl}>{t(`discovery:level.${lvl}`)}</option>)}
         </select>
+
+
 
         <Chip className="justify-center" active={active('min_amount', 10000)} onClick={() => toggleFilter('min_amount', 10000)}>{t('discovery:find.minAmount', { amount: formatTaka(10000) })}</Chip>
         <Chip className="justify-center" active={active('deadline_within_days', 30)} onClick={() => toggleFilter('deadline_within_days', 30)}>{t('discovery:find.closing30')}</Chip>
       </div>
       {/* END OF COPY (filters) */}
+
+
 
       {/* Filter buttons: "Eligible for me", "…+", "Closing in 30 days", "Clear all". Only if `hasFilters`. */}
       {hasFilters && (
@@ -249,6 +302,8 @@ export default function FindScholarships() {
         </div>
       )}
 
+
+
       {/* Loading failed: show the error and a "try again" button. */}
       {error && <ErrorState error={error} onRetry={reload} />}
       {!error && !loading && data && items.length === 0 && (
@@ -259,12 +314,16 @@ export default function FindScholarships() {
         />
       )}
 
+
+
       {/* Still loading: show grey placeholders. */}
       {!error && (items.length > 0 || loading) && (
         <SkeletonHandoff loading={loading && items.length === 0} skeleton={<SkeletonCards count={6} variant="scholarship" />}>
           <div className={view === 'grid' ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-3'}>
             {items.map((p) => <ProgrammeCard key={p.id} program={p} view={view} />)}
           </div>
+
+
 
           {/* Button "Show more (… of …)". Only if `data && data.total > items.length`. */}
           {data && data.total > items.length && (

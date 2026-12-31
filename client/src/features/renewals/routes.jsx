@@ -15,12 +15,20 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
+
 // ============================================================================
 // PAGE, TEXTS AND ROUTES
 // ============================================================================
 const RenewalsQueue = lazy(() => import('./RenewalsQueue.jsx'));
 
+
+
 registerLocales('renewals', en, bn);
+
+
 
 export default {
   provider: [

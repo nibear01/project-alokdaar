@@ -17,12 +17,20 @@ import { gradeName, scaleForLevel } from '../../lib/grades.js';
 
 
 
+
+
+
+
 // ============================================================================
 // HELPER: COMPARE TEXT SAFELY
 // ============================================================================
 // Makes text safe to compare: "Dhaka ", "dhaka" and "DHAKA" all become "dhaka".
 // (s ?? '') means "use '' if s is null or undefined", so a missing value never crashes here.
 const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+
+
+
 
 
 
@@ -42,9 +50,13 @@ const norm = (s) => String(s ?? '').trim().toLowerCase();
 export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
   const checks = [];
 
+
+
   // Small helper so that every rule below adds its result in the same shape.
   const add = (criterion, required, actual, pass, reason = null, extra = {}) =>
     checks.push({ criterion, required, actual, pass, reason, ...extra });
+
+
 
   // The programme can have two grade rules: one out of 4 (CGPA) and one out of 5 (GPA).
   // null = the provider did not set that rule. 0 = the provider said "no minimum".
@@ -53,15 +65,21 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
     5: criteria.min_gpa != null ? Number(criteria.min_gpa) : null,
   };
 
+
+
   // We only enter this block if at least one of the two rules is a real (above 0) minimum.
   if ((rawMin[4] != null && rawMin[4] > 0) || (rawMin[5] != null && rawMin[5] > 0)) {
     const have = student.cgpa != null ? Number(student.cgpa) : null;
+
+
 
     // Scale of the latest record; without a record, the scale the student's level would use.
     const scale = student.grade_scale != null ? Number(student.grade_scale) : scaleForLevel(student.education_level);
     const other = scale === 5 ? 4 : 5;
     const criterionFor = (sc) => (sc === 5 ? 'min_gpa' : 'min_cgpa');
     const needed = rawMin[scale];
+
+
 
     if (needed === 0) {
       // Explicit 0 ("no minimum") on this student's scale → no grade requirement for this group.
@@ -82,11 +100,15 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
     }
   }
 
+
+
   // Income is the opposite of grade: here the student must be AT OR BELOW the limit.
   // No household record counts as a fail, because we cannot prove the income.
   if (criteria.max_household_income != null) {
     const have = student.monthly_income != null ? Number(student.monthly_income) : null;
     const pass = have != null && have <= Number(criteria.max_household_income);
+
+
 
     add('max_household_income', Number(criteria.max_household_income), have, pass,
       pass ? null : have == null
@@ -94,10 +116,14 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
         : `Income ৳${have} > ৳${criteria.max_household_income}`);
   }
 
+
+
   // An empty list means "every district is allowed", so the check is only added when there is a list.
   if (Array.isArray(criteria.districts) && criteria.districts.length) {
     const have = student.district ?? null;
     const pass = have != null && criteria.districts.map(norm).includes(norm(have));
+
+
 
     add('districts', criteria.districts, have, pass,
       pass ? null : have == null
@@ -105,10 +131,14 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
         : `${have} is not an eligible district`);
   }
 
+
+
   // Same idea as districts, but for the education level.
   if (Array.isArray(criteria.education_levels) && criteria.education_levels.length) {
     const have = student.education_level ?? null;
     const pass = have != null && criteria.education_levels.map(norm).includes(norm(have));
+
+
 
     add('education_levels', criteria.education_levels, have, pass,
       pass ? null : have == null
@@ -116,12 +146,16 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
         : `${have} is not an eligible level`);
   }
 
+
+
   // Documents are reported separately. A missing document does NOT make the student ineligible,
   // it only blocks the final submit (see submit() in service.js).
   const docs = (requiredDocs || []).map((kind) => ({
     kind,
     in_vault: (student.verified_kinds || []).includes(kind),
   }));
+
+
 
   // The answer that is sent back.
   return {

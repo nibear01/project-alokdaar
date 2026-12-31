@@ -15,6 +15,10 @@ import bn from './locales/bn.json';
 
 
 
+
+
+
+
 // ============================================================================
 // LOAD EACH PAGE ONLY WHEN IT IS OPENED
 // ============================================================================
@@ -28,16 +32,28 @@ const VerifyAward = lazy(() => import('./VerifyAward.jsx'));
 
 
 
+
+
+
+
 // ============================================================================
 // TEXTS AND ROUTES
 // COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 registerLocales('disbursements', en, bn);
 
+
+
 const manage = [
   { path: 'disbursements', element: <Disbursements /> },
   { path: 'disbursements/:applicationId', element: <ScholarPayments /> },
 ];
+
+
+
+
+
+
 
 
 

@@ -20,11 +20,16 @@ import { useGivingPaths } from './donationUi.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // ONE BAR
 // ============================================================================
 function CgpaBar({ label, value }) {
   const v = Number(value || 0);
+
 
 
   // What is shown on the screen.
@@ -41,12 +46,18 @@ function CgpaBar({ label, value }) {
 
 
 
+
+
+
+
 // ============================================================================
 // WHAT MY DONATIONS DID
 // ============================================================================
 export default function MyImpact() {
   const paths = useGivingPaths();
   const { t } = useTranslation();
+
+
 
   // Load the data from the server: GET /api/donations/impact
   const { data, error, loading, reload } = useApi('/donations/impact');
@@ -57,11 +68,14 @@ export default function MyImpact() {
   const delta = latest - first;
 
 
+
   // What is shown on the screen.
   return (
     <>
       {/* Page title "My impact", with the button "My donations" beside it. */}
       <PageHeader title={t('nav.myImpact')} subtitle={t('donations:impact.subtitle')} actions={<Button variant="outline" to={paths.donations}>{t('nav.myDonations')}</Button>} />
+
+
 
       {loading || !i ? <SkeletonRows rows={4} /> : (
         <>

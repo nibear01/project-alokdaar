@@ -13,8 +13,14 @@ import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 
+
+
 // All the URLs of this module are added to this router. server/src/index.js mounts it under /api.
 const router = Router();
+
+
+
+
 
 
 
@@ -30,9 +36,17 @@ const handle = (fn) => async (req, res, next) => { try { await fn(req, res); } c
 
 
 
+
+
+
+
+
+
 // Checks the data with zod first. Wrong data gives 400 before any service code runs.
 function validate(schema, data) {
   const result = schema.safeParse(data);
+
+
 
   if (!result.success) {
     const e = new Error('Validation failed');
@@ -42,8 +56,16 @@ function validate(schema, data) {
     throw e;
   }
 
+
+
   return result.data;
 }
+
+
+
+
+
+
 
 
 
@@ -62,9 +84,17 @@ const decisionSchema = z.object({
 
 
 
+
+
+
+
+
+
 // Turns the :id in the URL (text) into a number and refuses things like "abc", 0 or -5.
 const idParam = (v) => {
   const id = Number(v);
+
+
 
   // Checks. The function stops here with an error if one fails: INVALID_INPUT.
   if (!Number.isInteger(id) || id <= 0) throw Object.assign(new Error('Invalid id'), { status: 400, code: 'INVALID_INPUT' });
@@ -74,8 +104,18 @@ const idParam = (v) => {
 
 
 
+
+
+
+
+
+
 // Guards: logged in AND a provider. An admin gets 403 here on purpose (see the top of the file).
 const ngo = [authJwt, requireRole('provider')];
+
+
+
+
 
 
 
@@ -93,10 +133,20 @@ router.get('/renewals', ...ngo, handle(async (req, res) => {
 
 
 
+
+
+
+
+
+
 // POST /api/renewals/:id/decision. The work is done in service.decide().
 router.post('/renewals/:id/decision', ...ngo, handle(async (req, res) => {
   res.json(await service.decide(req.user, idParam(req.params.id), validate(decisionSchema, req.body)));
 }));
+
+
+
+
 
 
 
@@ -109,5 +159,7 @@ router.post('/renewals/:id/decision', ...ngo, handle(async (req, res) => {
 router.get('/me/renewals', authJwt, requireRole('student'), handle(async (req, res) => {
   res.json(await service.listMine(req.user));
 }));
+
+
 
 export default router;

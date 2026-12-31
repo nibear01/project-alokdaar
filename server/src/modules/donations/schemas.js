@@ -5,6 +5,10 @@ import { z } from 'zod';
 
 
 
+
+
+
+
 // ============================================================================
 // DONATION ORDER
 // COPY ME: a form with an amount: z.coerce.number() with min/max stops zero, negative and huge values.
@@ -38,6 +42,10 @@ export const orderSchema = z.object({
 
 
 
+
+
+
+
 // ============================================================================
 // QUERY STRINGS AND GATEWAY MESSAGES
 // ============================================================================
@@ -48,10 +56,18 @@ export const receiptQuerySchema = z.object({
   tran_id: z.string().trim().max(80).optional(),
 });
 
+
+
 // May be left out: t.
 export const renewalQuerySchema = z.object({
   t: z.string().trim().max(80).optional(),
 });
+
+
+
+
+
+
 
 
 
@@ -71,6 +87,12 @@ export const ipnSchema = z
 
 
 
+
+
+
+
+
+
 // May be left out: closing_soon, page, limit.
 export const listCampaignsQuerySchema = z.object({
   closing_soon: z.enum(['true', 'false']).optional(),
@@ -80,12 +102,25 @@ export const listCampaignsQuerySchema = z.object({
 
 
 
+
+
+
+
+
+
+
 // COPY ME: page + limit rules for any list.
 // May be left out: page, limit.
 export const mineQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+
+
+
+
+
 
 
 
@@ -106,12 +141,18 @@ export const providerQuerySchema = z.object({
 
 
 
+
+
+
+
 // ============================================================================
 // RUN A SCHEMA
 // ============================================================================
 // Checks the data with zod. Wrong data gives 400 with the exact fields, before any service code runs.
 export function validate(schema, data) {
   const result = schema.safeParse(data);
+
+
 
   if (!result.success) {
     const err = new Error('Validation failed');
@@ -120,6 +161,8 @@ export function validate(schema, data) {
     err.details = result.error.flatten().fieldErrors;
     throw err;
   }
+
+
 
   return result.data;
 }

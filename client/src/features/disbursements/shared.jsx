@@ -27,12 +27,22 @@ import { formatDate, formatTaka } from '../../common/lib/format.js';
 
 
 
+
+
+
+
 // ============================================================================
 // LABELS AND HELPERS
 // COPY ME: a new payment method: add it here, to method.* in both locale files, to the two zod enums in
 //          server disbursements/routes.js and to the DB enum payout_method in a new migration.
 // ============================================================================
 export const METHODS = ['bkash', 'nagad', 'bank', 'cash'];
+
+
+
+
+
+
 
 
 
@@ -45,7 +55,19 @@ export function todayIso() {
 
 
 
+
+
+
+
+
+
 export const isoDay = (v) => (v ? String(v).slice(0, 10) : '');
+
+
+
+
+
+
 
 
 
@@ -62,11 +84,21 @@ function addMonths(iso, n) {
 
 
 
+
+
+
+
+
+
 /** Turns an API error into a sentence: our own wording for known codes, else the server's. */
 export function useErrorText() {
   const { t } = useTranslation();
   return (err) => t(`disbursements:errors.${err?.code}`, { defaultValue: err?.message || String(err) });
 }
+
+
+
+
 
 
 
@@ -88,7 +120,19 @@ export function installmentState(i) {
 
 
 
+
+
+
+
+
+
 const STATE_TONE = { paid: 'good', void: 'neutral', on_hold: 'bad', overdue: 'bad', scheduled: 'info' };
+
+
+
+
+
+
 
 
 
@@ -102,10 +146,20 @@ export function InstallmentBadge({ installment }) {
 
 
 
+
+
+
+
+
+
 export function MethodLabel({ method }) {
   const { t } = useTranslation();
   return <>{t(`disbursements:method.${method}`, { defaultValue: method })}</>;
 }
+
+
+
+
 
 
 
@@ -124,10 +178,12 @@ export function AwardCard({ applicationId, award, className }) {
   const [copyOpen, setCopyOpen] = useState(false);
 
 
+
   const download = () => letter.run(
     () => downloadFile(`/applications/${applicationId}/award-letter`, { format: 'pdf' }, `alokdaar-award-${applicationId}.pdf`),
     (err) => toast(t('disbursements:award.failed', { msg: err.message }), 'bad'),
   );
+
 
 
   const copy = async () => {
@@ -138,6 +194,7 @@ export function AwardCard({ applicationId, award, className }) {
       setCopyOpen(true);
     }
   };
+
 
 
   // What is shown on the screen: card "Award letter".
@@ -151,6 +208,8 @@ export function AwardCard({ applicationId, award, className }) {
           <p className="mt-0.5 text-sm text-muted">{award ? t('disbursements:award.issued', { date: formatDate(award.issued_at) }) : t('disbursements:award.missing')}</p>
         </div>
       </div>
+
+
 
       {/* Buttons: "Copy verify link", "Open verify page". Only if `award`. */}
       {award && (
@@ -178,12 +237,9 @@ export function AwardCard({ applicationId, award, className }) {
   );
 }
 
+
+
 /* ── Dialog plumbing ─────────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // SHARED BY ALL POP-UPS
@@ -192,14 +248,20 @@ export function AwardCard({ applicationId, award, className }) {
 function useSubmit(onDone) {
   const toast = useToast();
   const errorText = useErrorText();
+
+
+
   // Remembered while the page is open (changing one redraws it): busy, error.
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
 
+
   const run = async (fn, doneMsg) => {
     setBusy(true);
     setError(null);
+
+
 
     // Try it; if the server refuses, show the message.
     try {
@@ -214,8 +276,15 @@ function useSubmit(onDone) {
   };
 
 
+
   return { busy, error, run };
 }
+
+
+
+
+
+
 
 
 
@@ -225,10 +294,15 @@ function useSubmit(onDone) {
 // so it has a minimum length. The user sees a warning if it is too short.
 function ReasonField({ id, value, onChange, label, placeholder }) {
   const { t } = useTranslation();
+
+
+
   // DRILL 3 (3 of 6): show the warning below 15 characters. Swap with the line below.
   // Also (6 of 6): change the words in locales/en.json and bn.json, key reasonMin: 5 -> 15 and ৫ -> ১৫.
   // const short = value.trim().length > 0 && value.trim().length < 15;
   const short = value.trim().length > 0 && value.trim().length < 5;
+
+
 
   return (
     <Field className="mt-4" htmlFor={id} label={label} error={short ? t('disbursements:reasonMin') : undefined}>
@@ -240,17 +314,20 @@ function ReasonField({ id, value, onChange, label, placeholder }) {
 
 
 
+
+
+
+
+
+
 function FormError({ children }) {
   if (!children) return null;
   return <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{children}</p>;
 }
 
+
+
 /* ── Create schedule ─────────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // POP-UP: CREATE THE SCHEDULE
@@ -258,6 +335,9 @@ function FormError({ children }) {
 // ============================================================================
 export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, onClose, onDone }) {
   const { t } = useTranslation();
+
+
+
   // Remembered while the page is open (changing one redraws it): mode, months, amount, start, rows.
   const [mode, setMode] = useState('equal');
   const [months, setMonths] = useState(6);
@@ -266,7 +346,11 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
   const [rows, setRows] = useState([{ amount: defaultAmount ? String(Number(defaultAmount)) : '', due_date: todayIso() }]);
   const { busy, error, run } = useSubmit(onDone);
 
+
+
   const clampedMonths = Math.max(0, Math.min(36, Math.trunc(Number(months) || 0)));
+
+
 
   // Calculated again only when mode, clampedMonths, amount, start, rows changes.
   const plan = useMemo(() => (mode === 'equal'
@@ -274,6 +358,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
     : rows.map((r) => ({ amount: Number(r.amount), due_date: r.due_date }))), [mode, clampedMonths, amount, start, rows]);
   const total = plan.reduce((s, r) => s + (Number.isFinite(r.amount) ? r.amount : 0), 0);
   const valid = plan.length > 0 && plan.every((r) => r.amount > 0 && /^\d{4}-\d{2}-\d{2}$/.test(r.due_date));
+
 
 
   const submit = () => run(
@@ -285,6 +370,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
     }),
     t('disbursements:schedule.done'),
   );
+
 
 
   const setRow = (i, key, value) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
@@ -310,12 +396,16 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
         ))}
       </div>
 
+
+
       {/* Two versions: the first if `mode === 'equal'`, otherwise the second. */}
       {mode === 'equal' ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <Field htmlFor="sch-months" label={t('disbursements:schedule.months')}>
             <Input id="sch-months" type="number" min={1} max={36} value={months} onChange={(e) => setMonths(e.target.value)} />
           </Field>
+
+
 
           {/* Field "Amount each (BDT)". */}
           <Field htmlFor="sch-amount" label={t('disbursements:schedule.amount')}>
@@ -339,6 +429,8 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
                 <Input id={`row-amt-${i}`} type="number" min={1} placeholder={t('disbursements:schedule.amount')} value={r.amount} onChange={(e) => setRow(i, 'amount', e.target.value)} />
               </Field>
 
+
+
               {/* Field "Due". */}
               <Field className="flex-1" htmlFor={`row-due-${i}`} label={t('disbursements:col.due')}>
                 <Input id={`row-due-${i}`} type="date" min={todayIso()} value={r.due_date} onChange={(e) => setRow(i, 'due_date', e.target.value)} />
@@ -347,6 +439,8 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
                 onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Icon name="x" className="h-4 w-4" /></Button>
             </div>
           ))}
+
+
 
           {/* Button "Add a row" and the text around it. */}
           <div className="flex items-center justify-between pt-1">
@@ -362,18 +456,17 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
         <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-amber-soft px-3 py-2 text-xs text-amber-ink"><Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t('disbursements:schedule.fundWarn', { left: formatTaka(fundLeft) })}</p>
       )}
 
+
+
       {/* Shows what the server said went wrong. */}
       <FormError>{error}</FormError>
     </Dialog>
   );
 }
 
+
+
 /* ── Change / add one installment ────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // POP-UP: CHANGE OR ADD ONE INSTALLMENT
@@ -381,6 +474,9 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
 // ============================================================================
 export function InstallmentDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();
+
+
+
   // Remembered while the page is open (changing one redraws it): amount, due.
   const [amount, setAmount] = useState(() => { const v = target?.installment?.amount ?? target?.defaultAmount; return v ? String(Number(v)) : ''; });
   const [due, setDue] = useState(target?.installment ? isoDay(target.installment.due_date) : (target?.defaultDue || todayIso()));
@@ -390,12 +486,14 @@ export function InstallmentDialog({ target, onClose, onDone }) {
   const valid = Number(amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(due);
 
 
+
   const submit = () => run(
     () => (adding
       ? api(`/applications/${target.applicationId}/installments/add`, { method: 'POST', body: { amount: Number(amount), due_date: due } })
       : api(`/installments/${target.installment.id}`, { method: 'PATCH', body: { amount: Number(amount), due_date: due } })),
     t(adding ? 'disbursements:inst.added' : 'disbursements:inst.saved'),
   );
+
 
 
   // What is shown on the screen: pop-up window. Buttons: "Cancel", "Save".
@@ -408,6 +506,8 @@ export function InstallmentDialog({ target, onClose, onDone }) {
       </>}>
       <p className="text-sm text-muted">{t('disbursements:inst.body')}</p>
 
+
+
       {/* Fields: "Amount each (BDT)", "Due". */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field htmlFor="inst-amount" label={t('disbursements:schedule.amount')}>
@@ -418,24 +518,26 @@ export function InstallmentDialog({ target, onClose, onDone }) {
         </Field>
       </div>
 
+
+
       {/* Shows what the server said went wrong. */}
       <FormError>{error}</FormError>
     </Dialog>
   );
 }
 
+
+
 /* ── Record a payment ────────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // POP-UP: RECORD A PAYMENT
 // ============================================================================
 export function PayDialog({ installment, fundLeft, onClose, onDone }) {
   const { t } = useTranslation();
+
+
+
   // Remembered while the page is open (changing one redraws it): method, ref, amount, note.
   const [method, setMethod] = useState('bkash');
   const [ref, setRef] = useState('');
@@ -447,6 +549,7 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
   const valid = amt > 0 && ref.trim().length >= 3;
 
 
+
   const submit = () => run(
     () => api(`/installments/${installment.id}/disburse`, {
       method: 'POST',
@@ -454,6 +557,7 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
     }),
     t('disbursements:pay.done'),
   );
+
 
 
   // What is shown on the screen: pop-up window: "Record payment — installment #…". Buttons: "Cancel", "Record
@@ -466,6 +570,8 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
       </>}>
       <p className="text-sm text-muted">{t('disbursements:pay.body')}</p>
 
+
+
       {/* Fields: "Paid by", "Amount (BDT)", "Transaction reference", "Note (optional)". */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field htmlFor="pay-method" label={t('disbursements:pay.method')}>
@@ -474,6 +580,8 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
           </Select>
         </Field>
 
+
+
         {/* Field "Amount (BDT)". */}
         <Field htmlFor="pay-amount" label={t('disbursements:pay.amount')}>
           <Input id="pay-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -481,6 +589,8 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
         <Field className="sm:col-span-2" htmlFor="pay-ref" label={t('disbursements:pay.ref')} hint={t('disbursements:pay.refHint')}>
           <Input id="pay-ref" maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" />
         </Field>
+
+
 
         {/* Field "Note (optional)". */}
         <Field className="sm:col-span-2" htmlFor="pay-note" label={t('disbursements:pay.note')}>
@@ -491,24 +601,26 @@ export function PayDialog({ installment, fundLeft, onClose, onDone }) {
         <p className={cx('mt-3 text-xs', fundLeft - amt < 0 ? 'text-danger' : 'text-muted')}>{t('disbursements:pay.fundLeft', { amount: formatTaka(fundLeft - amt) })}</p>
       )}
 
+
+
       {/* Shows what the server said went wrong. */}
       <FormError>{error}</FormError>
     </Dialog>
   );
 }
 
+
+
 /* ── Correct a payment (edit with reason) ────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // POP-UP: CORRECT A PAYMENT
 // ============================================================================
 export function EditPaymentDialog({ payment, onClose, onDone }) {
   const { t } = useTranslation();
+
+
+
   // Remembered while the page is open (changing one redraws it): method, ref, amount, note, reason.
   const [method, setMethod] = useState(payment?.method || 'bkash');
   const [ref, setRef] = useState(payment?.ref || '');
@@ -517,9 +629,13 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
   const [reason, setReason] = useState('');
   const { busy, error, run } = useSubmit(onDone);
   if (!payment) return null;
+
+
+
   // DRILL 3 (4 of 6): correcting a payment needs 15 characters. Swap with the line below.
   // const valid = Number(amount) > 0 && ref.trim().length >= 3 && reason.trim().length >= 15;
   const valid = Number(amount) > 0 && ref.trim().length >= 3 && reason.trim().length >= 5;
+
 
 
   const submit = () => run(
@@ -529,6 +645,7 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
     }),
     t('disbursements:editPay.done'),
   );
+
 
 
   // What is shown on the screen: pop-up window: "Correct payment — installment #…". Buttons: "Cancel", "Save
@@ -541,6 +658,8 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
       </>}>
       <p className="text-sm text-muted">{t('disbursements:editPay.body')}</p>
 
+
+
       {/* Fields: "Paid by", "Amount (BDT)", "Transaction reference", "Note (optional)". */}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field htmlFor="ep-method" label={t('disbursements:pay.method')}>
@@ -548,6 +667,8 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
             {METHODS.map((m) => <option key={m} value={m}>{t(`disbursements:method.${m}`)}</option>)}
           </Select>
         </Field>
+
+
 
         {/* Field "Amount (BDT)". */}
         <Field htmlFor="ep-amount" label={t('disbursements:pay.amount')}>
@@ -557,6 +678,8 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
           <Input id="ep-ref" maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" />
         </Field>
 
+
+
         {/* Field "Note (optional)". */}
         <Field className="sm:col-span-2" htmlFor="ep-note" label={t('disbursements:pay.note')}>
           <Input id="ep-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -564,18 +687,17 @@ export function EditPaymentDialog({ payment, onClose, onDone }) {
       </div>
       <ReasonField id="ep-reason" value={reason} onChange={setReason} label={t('disbursements:editPay.reason')} placeholder={t('disbursements:editPay.reasonPh')} />
 
+
+
       {/* Shows what the server said went wrong. */}
       <FormError>{error}</FormError>
     </Dialog>
   );
 }
 
+
+
 /* ── Void a payment ──────────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // POP-UP: VOID A PAYMENT
@@ -587,10 +709,12 @@ export function VoidDialog({ payment, onClose, onDone }) {
   if (!payment) return null;
 
 
+
   const submit = () => run(
     () => api(`/disbursements/${payment.id}/void`, { method: 'POST', body: { reason: reason.trim() } }),
     t('disbursements:voidPay.done'),
   );
+
 
 
   // What is shown on the screen: pop-up window: "Void payment — installment #…". Buttons: "Cancel".
@@ -606,6 +730,8 @@ export function VoidDialog({ payment, onClose, onDone }) {
         <b>{formatTaka(payment.amount)}</b> · <MethodLabel method={payment.method} /> · <span className="font-mono text-xs">{payment.ref}</span>
       </div>
       <ReasonField id="void-reason" value={reason} onChange={setReason} label={t('disbursements:voidPay.reason')} placeholder={t('disbursements:voidPay.reasonPh')} />
+
+
 
       {/* Shows what the server said went wrong. */}
       <FormError>{error}</FormError>

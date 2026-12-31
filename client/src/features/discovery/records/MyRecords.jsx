@@ -30,6 +30,10 @@ import { SEASONS, compareTerms, formatTerm, splitTerm } from '../../../common/li
 
 
 
+
+
+
+
 // ============================================================================
 // HELPERS
 // ============================================================================
@@ -39,7 +43,19 @@ const RENEWAL_LOOK = [['on_hold', 'bad'], ['pending', 'info'], ['renewed', 'good
 
 
 
+
+
+
+
+
+
 const renewalLook = (statuses = []) => RENEWAL_LOOK.find(([s]) => statuses.includes(s)) || ['pending', 'info'];
+
+
+
+
+
+
 
 
 
@@ -47,13 +63,21 @@ const renewalLook = (statuses = []) => RENEWAL_LOOK.find(([s]) => statuses.inclu
 function formatFailureDetails(details) {
   if (!details || typeof details !== 'object') return null;
 
+
+
   const msgs = Object.values(details)
     // Only lists hold messages (zod field errors); single values are ids like renewal_id.
     .flatMap((v) => (Array.isArray(v) ? v : []))
     .filter(Boolean);
 
+
+
   return msgs.length ? msgs.join(' · ') : null;
 }
+
+
+
+
 
 
 
@@ -66,10 +90,14 @@ function formatFailureDetails(details) {
 function ProfileCard({ profile, onSaved }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+
+
+
   // Remembered while the page is open (changing one redraws it): form, busy, failure.
   const [form, setForm] = useState({ district: '', upazila: '', education_level: '', institution: '' });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState(null);
+
 
 
   // Runs when the page opens and when profile changes.
@@ -80,7 +108,10 @@ function ProfileCard({ profile, onSaved }) {
     });
   }, [profile]);
 
+
+
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
 
 
   // Sends POST /api/me/profile/requests to the server.
@@ -88,6 +119,8 @@ function ProfileCard({ profile, onSaved }) {
     e.preventDefault();
     setBusy(true);
     setFailure(null);
+
+
 
     try {
       // Only send what changed. Empty fields fill at once; changes to values
@@ -107,12 +140,15 @@ function ProfileCard({ profile, onSaved }) {
   };
 
 
+
   // What is shown on the screen: card "Profile".
   return (
     <Card as="form" onSubmit={save} className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.profile')}</h2>
       {failure && <Banner className="mt-3" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
       <p className="mt-1 text-xs text-muted">{t('profile.req.recordsNote')}</p>
+
+
 
       {/* Fields: "District", "Upazila", "Education level", "Institution". */}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -123,6 +159,8 @@ function ProfileCard({ profile, onSaved }) {
           </Select>
         </Field>
 
+
+
         {/* Field "Upazila". */}
         <Field label={t('discovery:records.upazila')} htmlFor="r-upa"><Input id="r-upa" value={form.upazila} onChange={set('upazila')} /></Field>
         <Field label={t('discovery:records.level')} htmlFor="r-level">
@@ -132,6 +170,8 @@ function ProfileCard({ profile, onSaved }) {
           </Select>
         </Field>
 
+
+
         {/* Field "Institution". */}
         <Field label={t('discovery:records.institution')} htmlFor="r-inst"><Input id="r-inst" value={form.institution} onChange={set('institution')} /></Field>
       </div>
@@ -140,12 +180,9 @@ function ProfileCard({ profile, onSaved }) {
   );
 }
 
+
+
 /* ── Renewal status (student view of their active scholarships) ───────── */
-
-
-
-
-
 
 // ============================================================================
 // RENEWAL STATUS CARD
@@ -155,9 +192,16 @@ const RENEWAL_TONE = { pending: 'warn', on_hold: 'bad', renewed: 'good', termina
 
 
 
+
+
+
+
+
+
 function RenewalCard({ scholarships }) {
   const { t } = useTranslation();
   if (!scholarships?.length) return null;
+
 
 
   // What is shown on the screen: card "Scholarship renewal".
@@ -182,6 +226,7 @@ function RenewalCard({ scholarships }) {
           const min = [s.threshold.cgpa != null && `CGPA ≥ ${Number(s.threshold.cgpa).toFixed(2)}`, s.threshold.gpa != null && `GPA ≥ ${Number(s.threshold.gpa).toFixed(2)}`].filter(Boolean).join(' · ');
 
 
+
           // What is shown on the screen.
           return (
             <li key={s.application_id} className="grid gap-2 py-3 sm:grid-cols-[1.4fr_1fr_1.2fr] sm:items-center">
@@ -189,6 +234,8 @@ function RenewalCard({ scholarships }) {
                 <p className="font-medium">{s.program_title}</p>
                 <p className="text-xs text-muted">{min ? t('discovery:renewal.keep', { min }) : t('discovery:renewal.noMin')}</p>
               </div>
+
+
 
               <div className="text-sm">
                 {/* Two versions: the first if `latest`, otherwise the second. */}
@@ -199,6 +246,8 @@ function RenewalCard({ scholarships }) {
                   </>
                 ) : <p className="text-xs text-muted">{t('discovery:renewal.none')}</p>}
               </div>
+
+
 
               <div className="text-xs">
                 {/* Two versions: the first if `s.next_installment`, otherwise the second. */}
@@ -221,12 +270,9 @@ function RenewalCard({ scholarships }) {
   );
 }
 
+
+
 /* ── Delete confirmation (shared by both cards) ─────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // DELETE POP-UP
@@ -234,6 +280,7 @@ function RenewalCard({ scholarships }) {
 // ============================================================================
 function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
   const { t } = useTranslation();
+
 
 
   // What is shown on the screen: pop-up window: "Delete this record?". Open when `Boolean(target` is true.
@@ -250,12 +297,9 @@ function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
   );
 }
 
+
+
 /* ── Academic terms ─────────────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // ACADEMIC RESULTS: LIST, ADD, EDIT, DELETE
@@ -270,12 +314,30 @@ const CURRENT_SEASON_INDEX = thisMonth < 4 ? 0 : thisMonth < 8 ? 1 : 2;
 
 
 
+
+
+
+
+
+
 const seasonsFor = (year) => (Number(year) >= thisYear ? SEASONS.slice(0, CURRENT_SEASON_INDEX + 1) : SEASONS);
 
 
 
 
+
+
+
+
+
+
 const EMPTY_TERM = { year: String(thisYear), season: '', cgpa: '', attendance_pct: '', institution: '' };
+
+
+
+
+
+
 
 
 
@@ -290,6 +352,9 @@ const EMPTY_TERM = { year: String(thisYear), season: '', cgpa: '', attendance_pc
 function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   const { t } = useTranslation();
   const toast = useToast();
+
+
+
   // Remembered while the page is open (changing one redraws it): form, editing, busy, failure, toDelete, deleting.
   const [form, setForm] = useState(EMPTY_TERM);
   const [editing, setEditing] = useState(null); // record being edited, or null = adding
@@ -299,8 +364,11 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   const [deleting, setDeleting] = useState(false);
 
 
+
   const set = (k) => (e) => {
     const val = e.target.value;
+
+
 
     setForm((f) => {
       const next = { ...f, [k]: val };
@@ -312,10 +380,12 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   };
 
 
+
   // Calculated again only when rows changes.
   const sorted = useMemo(() => [...rows].sort(compareTerms).reverse(), [rows]); // newest first
   const scale = editing ? Number(editing.grade_scale) : scaleForLevel(level);
   const term = form.year && form.season ? `${form.year}-${form.season}` : '';
+
 
 
   const startEdit = (r) => {
@@ -326,7 +396,9 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   };
 
 
+
   const cancelEdit = () => { setEditing(null); setForm(EMPTY_TERM); setFailure(null); };
+
 
 
   // Sends PUT /api/me/academic/{id}, POST /api/me/academic to the server.
@@ -336,11 +408,15 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
     setBusy(true);
     setFailure(null);
 
+
+
     const body = {
       term, cgpa: form.cgpa === '' ? null : Number(form.cgpa),
       attendance_pct: form.attendance_pct === '' ? null : Number(form.attendance_pct),
       institution: String(form.institution).trim() || null,
     };
+
+
 
     // Try it; if the server refuses, show the message.
     try {
@@ -358,6 +434,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
           : t('discovery:records.termSaved'), held ? 'bad' : undefined);
       }
 
+
+
       cancelEdit();
       onSaved();
     } catch (err) {
@@ -368,9 +446,12 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   };
 
 
+
   // Sends DELETE /api/me/academic/{id} to the server.
   const confirmDelete = async () => {
     setDeleting(true);
+
+
 
     try {
       await api(`/me/academic/${toDelete.id}`, { method: 'DELETE' });
@@ -407,6 +488,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
             <th>{t('discovery:records.attendance')}</th><th>{t('discovery:records.institution')}</th><th className="text-right">{t('discovery:records.actions')}</th>
           </tr></thead>
 
+
+
           {/* One table row for every item in `sorted`. */}
           <tbody className="divide-y divide-line">
             {sorted.map((r) => (
@@ -416,6 +499,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
                 <td data-label={t('discovery:records.attendance')}>{r.attendance_pct != null ? `${localDigits(Number(r.attendance_pct))}%` : '—'}</td>
                 <td className="text-muted" data-label={t('discovery:records.institution')}>{r.institution || '—'}</td>
 
+
+
                 {/* Buttons: "Edit", "Delete". */}
                 <td className="py-1.5 text-right">
                   {r.locked ? (() => {
@@ -424,6 +509,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
                   })() : (
                     <span className="inline-flex gap-1">
                       <Button size="sm" variant="ghost" onClick={() => startEdit(r)} aria-label={t('discovery:records.editTerm', { term: formatTerm(r.term) })}>{t('discovery:records.edit')}</Button>
+
+
 
                       {/* Button "Delete". */}
                       <Button size="sm" variant="ghost" className="text-danger" onClick={() => setToDelete({ id: r.id, label: `${formatTerm(r.term)} · ${formatGrade(r.cgpa, r.grade_scale)}` })}
@@ -453,6 +540,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
         <p className="mb-3 text-sm font-semibold">{editing ? t('discovery:records.editingTerm', { term: editing.term }) : t('discovery:records.addTermTitle')}</p>
         {failure && <Banner className="mb-3" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
 
+
+
         {/* Fields: "Year", "Semester", "… (out of …)", "Attendance %", "Institution". */}
         <div className="grid gap-3 sm:grid-cols-[110px_130px_110px_110px_1.4fr] sm:items-end">
           <Field label={t('discovery:records.year')} htmlFor="a-year">
@@ -460,6 +549,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
               {[...new Set([form.year, ...YEARS])].filter(Boolean).map((y) => <option key={y} value={y}>{y}</option>)}
             </Select>
           </Field>
+
+
 
           {/* Field "Semester". */}
           <Field label={t('discovery:records.season')} htmlFor="a-season">
@@ -469,6 +560,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
             </Select>
           </Field>
 
+
+
           {/* Field "… (out of …)". */}
           <Field label={t('discovery:records.gradeLabel', { name: gradeName(scale), scale })} htmlFor="a-cgpa">
             <Input id="a-cgpa" type="number" step="0.01" min="0" max={scale} value={form.cgpa} onChange={set('cgpa')} />
@@ -476,6 +569,8 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
           <Field label={t('discovery:records.attendance')} htmlFor="a-att"><Input id="a-att" type="number" min="0" max="100" value={form.attendance_pct} onChange={set('attendance_pct')} /></Field>
           <Field label={t('discovery:records.institution')} htmlFor="a-inst"><Input id="a-inst" value={form.institution} onChange={set('institution')} /></Field>
         </div>
+
+
 
         {/* Buttons: "Cancel", "Save changes" / "Add term". */}
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
@@ -493,17 +588,20 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
   );
 }
 
+
+
 /* ── Household snapshots ───────────────────────────────────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // HOUSEHOLD: LIST, ADD, EDIT, DELETE
 // ============================================================================
 const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' };
+
+
+
+
+
+
 
 
 
@@ -514,6 +612,9 @@ function HouseholdCard({ rows, onSaved }) {
   const { t } = useTranslation();
   const toast = useToast();
   const latest = rows[0];
+
+
+
   // Remembered while the page is open (changing one redraws it): form, editing, busy, failure, toDelete, deleting.
   const [form, setForm] = useState(EMPTY_HH);
   const [editing, setEditing] = useState(null);
@@ -524,14 +625,19 @@ function HouseholdCard({ rows, onSaved }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
 
+
   const startEdit = (r) => {
     setEditing(r);
     setFailure(null);
     setForm({ family_size: r.family_size, earners: r.earners, monthly_income: Number(r.monthly_income), source: r.source || '' });
   };
+
+
+
   // The form stays hidden until asked for (or when there is nothing on file yet).
   const [adding, setAdding] = useState(false);
   const cancelEdit = () => { setEditing(null); setAdding(false); setForm(EMPTY_HH); setFailure(null); };
+
 
 
   const submit = async (e) => {
@@ -540,10 +646,14 @@ function HouseholdCard({ rows, onSaved }) {
     setBusy(true);
     setFailure(null);
 
+
+
     const body = {
       family_size: Number(form.family_size), earners: Number(form.earners || 0),
       monthly_income: Number(form.monthly_income), source: String(form.source).trim() || null,
     };
+
+
 
     // Try it; if the server refuses, show the message.
     try {
@@ -559,9 +669,12 @@ function HouseholdCard({ rows, onSaved }) {
   };
 
 
+
   // Sends DELETE /api/me/household/{id} to the server.
   const confirmDelete = async () => {
     setDeleting(true);
+
+
 
     try {
       await api(`/me/household/${toDelete.id}`, { method: 'DELETE' });
@@ -586,6 +699,8 @@ function HouseholdCard({ rows, onSaved }) {
     <Card className="p-6">
       <h2 className="text-lg font-semibold">{t('discovery:records.household')}</h2>
 
+
+
       {/* The part that shows "Monthly household income (৳)". Only if `latest`. */}
       {latest && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3 rounded-xl bg-cream p-4 text-sm">
@@ -594,6 +709,8 @@ function HouseholdCard({ rows, onSaved }) {
           <div><p className="label-caps">{t('discovery:records.earners')}</p><p className="mt-1 font-semibold">{latest.earners}</p></div>
         </div>
       )}
+
+
 
       {/* Buttons: "Edit", "Delete". Only if `rows.length > 0`. */}
       {rows.length > 0 && (
@@ -608,6 +725,8 @@ function HouseholdCard({ rows, onSaved }) {
             {rows.map((r, i) => (
               <li key={r.id} className={cx('flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs', editing?.id === r.id && 'bg-sage-soft/50')}>
                 <span>{formatDate(r.created_at)}{i === 0 && <Pill tone="good" className="ml-2">{t('discovery:records.current')}</Pill>}</span>
+
+
 
                 {/* Buttons: "Edit", "Delete". */}
                 <span className="flex items-center gap-1">
@@ -624,6 +743,8 @@ function HouseholdCard({ rows, onSaved }) {
           {/* END OF COPY (list) */}
         </details>
       )}
+
+
 
       {/* Button "Update household details". Only if `!(editing || adding || !latest`. */}
       {!(editing || adding || !latest) && (
@@ -642,6 +763,8 @@ function HouseholdCard({ rows, onSaved }) {
         <p className="text-sm font-semibold sm:col-span-2">{editing ? t('discovery:records.editingSnapshot', { date: formatDate(editing.created_at) }) : t('discovery:records.addSnapshotTitle')}</p>
         {failure && <Banner className="sm:col-span-2" title={failure.message}>{formatFailureDetails(failure.details)}</Banner>}
         <Field label={t('discovery:records.income')} htmlFor="h-inc"><Input id="h-inc" type="number" min="0" required value={form.monthly_income} onChange={set('monthly_income')} /></Field>
+
+
 
         {/* Field "Family members". */}
         <Field label={t('discovery:records.familySize')} htmlFor="h-fam"><Input id="h-fam" type="number" min="1" required value={form.family_size} onChange={set('family_size')} /></Field>
@@ -662,12 +785,9 @@ function HouseholdCard({ rows, onSaved }) {
   );
 }
 
+
+
 /* ── Change history (every add / edit / delete is kept) ─────────────────── */
-
-
-
-
-
 
 // ============================================================================
 // CHANGE HISTORY
@@ -681,11 +801,18 @@ function describe(entry, t) {
 
 
 
+
+
+
+
+
+
 // COPY ME: show a history list for anything.
 function HistoryCard({ history }) {
   const { t } = useTranslation();
   if (!history?.length) return null;
   const tone = { create: 'good', update: 'info', delete: 'bad' };
+
 
 
   // What is shown on the screen: card that shows "Change history (…)".
@@ -726,27 +853,42 @@ function HistoryCard({ history }) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // ============================================================================
 export default function MyRecords() {
   const { t } = useTranslation();
 
+
+
   // Load the data from the server: GET /api/me/profile
   const profile = useApi('/me/profile');
+
+
 
   // Load the data from the server: GET /api/me/records
   const records = useApi('/me/records');
 
+
+
   // Load the data from the server: GET /api/me/renewals
   const renewals = useApi('/me/renewals');
+
+
 
   // One change can affect all three parts, so they are all loaded again.
   const reloadAll = () => { profile.reload(); records.reload(); renewals.reload(); };
   const scholarships = (renewals.data?.scholarships || []).filter((s) => s.latest?.status !== 'terminated');
 
+
+
   // Loading failed: show the error and a "try again" button.
   if (profile.error || records.error) return <ErrorState error={profile.error || records.error} onRetry={reloadAll} />;
+
 
 
   // What is shown on the screen.
@@ -754,6 +896,8 @@ export default function MyRecords() {
     <>
       {/* Page title "My records". */}
       <PageHeader title={t('nav.myRecords')} subtitle={t('discovery:records.subtitle')} />
+
+
 
       {(!profile.data || !records.data) ? <SkeletonRows rows={6} /> : (
         <div className="grid gap-5 xl:grid-cols-2">

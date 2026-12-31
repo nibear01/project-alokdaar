@@ -24,10 +24,20 @@ import { useGivingPaths } from './donationUi.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // MY DONATIONS AND MONTHLY GIFTS
 // ============================================================================
 const PAGE_SIZE = 20;
+
+
+
+
+
+
 
 
 
@@ -38,12 +48,19 @@ export default function MyDonations() {
   const toast = useToast();
   const [page, setPage] = useState(1);
 
+
+
   // Load the data from the server: GET /api/donations/mine
   const { data, error, loading, reload } = useApi('/donations/mine', { page, limit: PAGE_SIZE });
+
+
+
   // Remembered while the page is open (changing one redraws it): busy, cancelling.
   const [busy, setBusy] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const paths = useGivingPaths();
+
+
 
   const items = data?.items || [];
   const confirmed = items.filter((d) => d.status === 'confirmed');
@@ -57,9 +74,12 @@ export default function MyDonations() {
   const pages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
 
 
+
   // Pause, resume or cancel a monthly gift. All three use this one function.
   const act = async (d, action) => {
     setBusy(`${d.id}:${action}`);
+
+
 
     try {
       await api(`/donations/${d.id}/recurring/${action}`, { method: 'POST' });
@@ -72,6 +92,7 @@ export default function MyDonations() {
       setBusy(null);
     }
   };
+
 
 
   // Loading failed: show the error and a "try again" button.
@@ -88,6 +109,8 @@ export default function MyDonations() {
       <PageHeader title={t('nav.myDonations')} subtitle={t('donations:mine.subtitle')}
         actions={<><Button variant="outline" to={paths.impact}>{t('nav.myImpact')}</Button><Button variant="amber" to="/donate">{t('landing.donateNow')}</Button></>} />
 
+
+
       {/* One of these is shown: still loading → the real content. */}
       {loading ? <SkeletonRows rows={5} /> : (
         <>
@@ -99,6 +122,8 @@ export default function MyDonations() {
             <StatCard label={t('donations:mine.monthly')} value={formatTaka(monthly)} hint={t('donations:mine.activePlans', { count: recurring.filter((d) => d.recurring_state === 'active').length, n: formatNumber(recurring.filter((d) => d.recurring_state === 'active').length) })} hintTone="good" />
           </div>
           {/* END OF COPY (number cards) */}
+
+
 
           {/* One block for every item in `dueNow`. Only if `dueNow.length > 0`. */}
           {dueNow.length > 0 && (
@@ -113,6 +138,8 @@ export default function MyDonations() {
               ))}
             </div>
           )}
+
+
 
           {/* Card "Monthly donations". Only if `recurring.length > 0`. */}
           {recurring.length > 0 && (
@@ -152,6 +179,8 @@ export default function MyDonations() {
           <Card className="mt-6 p-6">
             <h2 className="text-lg font-semibold">{t('donations:mine.history')}</h2>
 
+
+
             {/* One of these is shown: nothing to show → the real content. */}
             {items.length === 0 ? (
               <EmptyState className="mt-4 border-0 shadow-none" icon="heart" title={t('donations:mine.emptyTitle')} action={<Button variant="amber" to="/donate">{t('landing.donateNow')}</Button>} />
@@ -160,6 +189,8 @@ export default function MyDonations() {
                 {/* Table with the columns "Date", "Programme", "Amount", "Type", "Status". */}
                 <table className="stack-table w-full min-w-[560px] text-sm">
                   <thead><tr className="label-caps text-left"><th className="py-2">{t('donations:mine.date')}</th><th>{t('donations:mine.programme')}</th><th>{t('donations:status.amount')}</th><th>{t('donations:status.type')}</th><th>{t('donations:mine.status')}</th><th /></tr></thead>
+
+
 
                   {/* One table row for every item in `items`. */}
                   <tbody className="divide-y divide-line">
@@ -177,6 +208,8 @@ export default function MyDonations() {
                 </table>
               </div>
             )}
+
+
 
             {/* Buttons: "Previous", "Next". Only if `pages > 1`. */}
             {pages > 1 && (

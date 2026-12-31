@@ -27,6 +27,10 @@ import { appCode, daysUntil, displayName, formatDate, formatDateTime, formatNumb
 
 
 
+
+
+
+
 // ============================================================================
 // WORD COUNT
 // ============================================================================
@@ -36,7 +40,17 @@ const MAX_WORDS = 500;
 
 
 
+
+
+
+
+
+
 const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
+
+
+
+
 
 
 
@@ -53,6 +67,7 @@ function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
   const decided = ['approved', 'rejected', 'waitlisted'].includes(app.status);
 
 
+
   const reached = (s) => {
     const order = ['submitted', 'under_review', 'shortlisted', 'interview', 'decision'];
     const current = decided ? 'decision' : interview ? 'interview' : app.status;
@@ -60,8 +75,11 @@ function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
   };
 
 
+
   const interviewPassed = Boolean(interview) && new Date(interviewEnd || interview).getTime() <= Date.now();
   const interviewDone = Boolean(interview) && (decided || interviewPassed || ['completed', 'no_show'].includes(app.interview_status));
+
+
 
   return [
     { key: 'submitted', label: t('discovery:detailApp.tl.submitted'), date: app.submitted_at, done: Boolean(app.submitted_at) },
@@ -78,6 +96,10 @@ function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // ============================================================================
@@ -86,11 +108,18 @@ export default function ApplicationDetail() {
   const { t } = useTranslation();
   const toast = useToast();
 
+
+
   // Load the data from the server: GET /api/discovery/applications/{id}
   const { data, error, loading, reload } = useApi(`/discovery/applications/${id}`);
 
+
+
   // Load the data from the server: GET /api/applications/{id}/installments
   const installmentsApi = useApi(data?.application?.status === 'approved' ? `/applications/${id}/installments` : null);
+
+
+
   // Remembered while the page is open (changing one redraws it): editing, draft, saving, withdrawOpen, reason,
   // withdrawing, failure.
   const [editing, setEditing] = useState(false);
@@ -101,35 +130,51 @@ export default function ApplicationDetail() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [failure, setFailure] = useState(null);
 
+
+
   // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading || !data) return <div className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-80" /></div>;
+
+
 
   const app = data.application;
   const interviewAt = app.interview_at || null;
   const interviewEnd = app.interview_end || null;
   const meetLink = app.meet_link || null;
 
+
+
   const interviewActive = Boolean(interviewAt) &&
     !['approved', 'rejected', 'waitlisted', 'withdrawn'].includes(app.status) &&
     (!app.interview_status || ['scheduled', 'reschedule_requested'].includes(app.interview_status)) &&
     new Date(interviewEnd || interviewAt).getTime() > Date.now();
 
+
+
   const livePayments = (installmentsApi.data?.payments || []).filter((p) => !p.voided);
   const firstPaid = livePayments[0] || (installmentsApi.data?.installments || []).find((i) => i.status === 'paid');
+
+
 
   const disbursement = {
     done: (installmentsApi.data?.totals?.paid ?? livePayments.length) > 0 || Boolean(firstPaid),
     date: firstPaid?.paid_at || firstPaid?.created_at || null,
   };
 
+
+
   const timeline = buildTimeline(app, data.events, interviewAt, interviewEnd, disbursement, t);
   const decided = ['approved', 'rejected', 'waitlisted'].includes(app.status);
   const decisionIdx = timeline.findIndex((s) => s.key === 'decision');
 
+
+
   // "You are here": never mark skipped pre-decision steps as "In progress" once decided.
   const finished = ['rejected', 'withdrawn', 'waitlisted', 'draft'].includes(app.status);
   let currentStep = -1;
+
+
 
   if (!finished) {
     if (app.status === 'approved') {
@@ -139,6 +184,8 @@ export default function ApplicationDetail() {
       currentStep = lastDone + 1 < timeline.length ? lastDone + 1 : -1;
     }
   }
+
+
 
   const deadline = app.program_deadline ?? app.deadline;
   const deadlinePassed = Boolean(deadline) && new Date(deadline).getTime() <= Date.now();
@@ -156,6 +203,8 @@ export default function ApplicationDetail() {
     setSaving(true);
     setFailure(null);
 
+
+
     try {
       await api(`/discovery/applications/${app.id}`, { method: 'PATCH', body: { statement: draft } });
       setEditing(false);
@@ -169,9 +218,12 @@ export default function ApplicationDetail() {
   };
 
 
+
   // Sends POST /api/applications/{id}/withdraw to the server, then loads the list again.
   const withdraw = async () => {
     setWithdrawing(true);
+
+
 
     try {
       await api(`/applications/${app.id}/withdraw`, { method: 'POST', body: reason.trim() ? { reason: reason.trim() } : {} });
@@ -198,10 +250,14 @@ export default function ApplicationDetail() {
         <span className="font-mono text-xs text-muted">{appCode(app.id, app.submitted_at || app.created_at)}</span>
       </div>
 
+
+
       {/* Card that shows "Closes …". */}
       <Card className="mb-5 p-6">
         <p className="eyebrow">{displayName(app.provider_name)}</p>
         <h1 className="mt-1 text-3xl font-semibold">{app.program_title}</h1>
+
+
 
         {/* The part that shows "Closes …". */}
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted">
@@ -212,6 +268,8 @@ export default function ApplicationDetail() {
         </div>
       </Card>
 
+
+
       {/* Message box. */}
       {failure && <Banner className="mb-5" title={failure.message}>{failure.code}</Banner>}
       {locked && (
@@ -219,6 +277,8 @@ export default function ApplicationDetail() {
           {deadlinePassed ? t('discovery:detailApp.lockedBody', { date: formatDate(deadline) }) : t('discovery:detailApp.closedBody')}
         </Banner>
       )}
+
+
 
       {/* The part that shows "Progress". */}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
@@ -236,6 +296,7 @@ export default function ApplicationDetail() {
                 const now = i === currentStep;
 
 
+
                 // What is shown on the screen.
                 return (
                   <li key={s.key} className="relative flex gap-4" aria-current={now ? 'step' : undefined}>
@@ -247,6 +308,8 @@ export default function ApplicationDetail() {
                       s.bad ? 'bg-danger-soft text-danger' : s.done ? 'bg-sage-soft text-leaf' : now ? 'step-current bg-amber-soft text-amber-ink' : 'border border-line bg-surface text-muted')}>
                       {s.bad ? <Icon name="x" className="h-3.5 w-3.5" /> : s.done ? <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} /> : now ? <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber" /> : <span className="h-1.5 w-1.5 rounded-full border border-muted" />}
                     </span>
+
+
 
                     {/* The part that shows "In progress" / "pending". */}
                     <div className={cx(!s.done && !now && 'text-muted')}>
@@ -262,6 +325,8 @@ export default function ApplicationDetail() {
             {/* END OF COPY (list) */}
           </Card>
 
+
+
           {/* Card "Your statement". */}
           <Card className="p-6">
             <div className="flex items-center justify-between">
@@ -271,12 +336,16 @@ export default function ApplicationDetail() {
               )}
             </div>
 
+
+
             {/* Two versions: the first if `editing`, otherwise the second. */}
             {editing ? (
               <div className="mt-4">
                 <Field hint={t('discovery:wizard.s3.words', { n: formatNumber(draftWords), min: formatNumber(MIN_WORDS), max: formatNumber(MAX_WORDS) })}>
                   <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-[200px]" aria-label={t('discovery:detailApp.statement')} />
                 </Field>
+
+
 
                 {/* Message box: "Please keep it under … words.". Only if `draftTooLong`. */}
                 {draftTooLong && <Banner className="mt-3">{t('discovery:wizard.s3.tooLong', { max: formatNumber(MAX_WORDS) })}</Banner>}
@@ -290,6 +359,8 @@ export default function ApplicationDetail() {
             )}
           </Card>
 
+
+
           {/* Card "Provider remarks". Only if `app.decision_remarks`. */}
           {app.decision_remarks && (
             <Card className="p-6">
@@ -298,6 +369,8 @@ export default function ApplicationDetail() {
             </Card>
           )}
         </div>
+
+
 
         {/* Buttons: "Join Google Meet", "Interview details", "Withdraw application", "Award letter & payments",
             "View programme". */}
@@ -312,12 +385,16 @@ export default function ApplicationDetail() {
             </Card>
           )}
 
+
+
           {/* Card "Actions". */}
           <Card className="p-5">
             <h2 className="font-semibold">{t('discovery:detailApp.actions')}</h2>
             <p className="mt-1 text-xs text-muted">
               {data.can_withdraw ? t('discovery:detailApp.withdrawHint', { date: formatDate(app.deadline) }) : t('discovery:detailApp.noWithdraw')}
             </p>
+
+
 
             {/* Button "Withdraw application". */}
             <Button variant="danger-outline" className="mt-4 w-full" disabled={!data.can_withdraw} onClick={() => setWithdrawOpen(true)}>
@@ -343,6 +420,8 @@ export default function ApplicationDetail() {
           </>
         )}>
         <p className="text-muted">{t('discovery:detailApp.withdrawBody')}</p>
+
+
 
         {/* Message box: "You've been approved — withdrawing releases your…". Only if `app.status === 'approved'`. */}
         {app.status === 'approved' && <Banner tone="warn" className="mt-3">{t('discovery:detailApp.withdrawApproved')}</Banner>}

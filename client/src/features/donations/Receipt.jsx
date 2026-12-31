@@ -25,6 +25,10 @@ import { useGivingPaths } from './donationUi.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // RECEIPT PAGE
 // COPY ME: a page that can be printed or downloaded as PDF.
@@ -33,11 +37,14 @@ export default function Receipt() {
   const { id } = useParams();
   const { t } = useTranslation();
 
+
+
   // Load the data from the server: GET /api/donations/{id}/receipt
   const { data, error, loading, reload } = useApi(`/donations/${id}/receipt`);
   const paths = useGivingPaths();
   const toast = useToast();
   const pdf = useProgressAction();
+
 
 
   const download = () => pdf.run(
@@ -46,10 +53,15 @@ export default function Receipt() {
   );
 
 
+
   if (error) return <div className="mx-auto max-w-xl px-4 py-14"><ErrorState error={error} onRetry={reload} /></div>;
   if (loading || !data) return <div className="mx-auto max-w-xl px-4 py-14"><Skeleton className="h-[480px]" /></div>;
 
+
+
   const r = data.receipt;
+
+
 
   const rows = [
     [t('donations:receipt.donor'), r.donor],
@@ -59,6 +71,7 @@ export default function Receipt() {
     [t('donations:receipt.date'), formatDateTime(r.confirmed_at)],
     [t('donations:receipt.ref'), <span key="ref" className="font-mono text-xs">{r.transaction_ref}</span>],
   ];
+
 
 
   // What is shown on the screen.
@@ -73,6 +86,8 @@ export default function Receipt() {
         </div>
       </div>
 
+
+
       {/* Card that shows "Donation receipt". */}
       <Card className="p-8 print:border-0 print:shadow-none">
         <div className="flex items-start justify-between">
@@ -84,12 +99,16 @@ export default function Receipt() {
         </div>
         <p className="mt-6 text-sm text-muted">{t('donations:receipt.thanks')}</p>
 
+
+
         {/* One block for every item in `rows`. */}
         <dl className="mt-6 divide-y divide-line text-sm">
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
           ))}
         </dl>
+
+
 
         {/* The part that shows "Donation". */}
         <div className="mt-4 space-y-1.5 rounded-xl bg-cream p-4 text-sm">
@@ -98,9 +117,13 @@ export default function Receipt() {
           <div className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>{t('donations:checkout.total')}</span><span>{formatTaka(r.total)}</span></div>
         </div>
 
+
+
         {/* The part that shows "This receipt was issued after the payment…". */}
         <div className="mt-6 flex items-center justify-between gap-6">
           <p className="text-[11px] leading-relaxed text-muted">{t('donations:receipt.footer')}</p>
+
+
 
           {/* Decorative: the band in the seal image is blank, so the name is set along it */}
           <div className="relative h-28 w-28 shrink-0" aria-hidden>

@@ -15,6 +15,10 @@
 
 
 
+
+
+
+
 // ============================================================================
 // WHICH GRADE IS NEEDED TO RENEW
 // ============================================================================
@@ -27,12 +31,20 @@ const KEYS = {
 
 
 
+
+
+
+
+
+
 /** The renewal threshold for a result on `scale` (4 or 5), or null if the programme sets none (or 0 = no minimum). */
 // Goes through the two keys above and returns the first one that is set.
 // source says which key was used. If nothing is set, threshold is null and nobody can fail.
 export function renewalThreshold(criteria = {}, scale = 4) {
   for (const key of KEYS[Number(scale) === 5 ? 5 : 4]) {
     const v = criteria?.[key];
+
+
 
     // Skips missing or non-number values. 0 is NOT skipped, because 0 means "no minimum" on purpose.
     if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) {
@@ -41,8 +53,14 @@ export function renewalThreshold(criteria = {}, scale = 4) {
     }
   }
 
+
+
   return { threshold: null, source: null };
 }
+
+
+
+
 
 
 
@@ -72,6 +90,10 @@ export function evaluateRenewal({ grade, scale = 4, criteria = {} }) {
 
 
 
+
+
+
+
 // ============================================================================
 // WHAT THE PROVIDER MAY DECIDE
 // COPY ME: a new decision (for example "pause"): add one entry here, then the zod enum in routes.js,
@@ -87,6 +109,12 @@ export const DECISIONS = {
 
 
 
+
+
+
+
+
+
 /** Provider decision validation (reason rules). Returns an error message or null. */
 // Called by decide() in service.js before anything is saved.
 // null means "no problem". The text is returned and not thrown, because decide() picks the status code.
@@ -94,6 +122,8 @@ export function decisionError(renewal, decision, note) {
   const from = DECISIONS[decision];
   if (!from) return 'Unknown decision';
   if (!from.includes(renewal.status)) return `Cannot ${decision} a renewal that is ${renewal.status.replace('_', ' ')}`;
+
+
 
   // A reason must be real text of at least 5 characters. Spaces alone do not count because of trim().
   const hasNote = typeof note === 'string' && note.trim().length >= 5;

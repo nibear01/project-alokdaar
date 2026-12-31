@@ -23,6 +23,10 @@ import { BookmarkButton, failReason } from './shared.jsx';
 
 
 
+
+
+
+
 // ============================================================================
 // TEXTS OF THE ELIGIBILITY RULES
 // ============================================================================
@@ -40,9 +44,17 @@ function checkValue(check, t, lang) {
 
 
 
+
+
+
+
+
+
 // COPY ME: a new eligibility rule: add one case here and its text in the discovery locale files.
 function ruleLabel(check, t, lang) {
   const r = check.required;
+
+
 
   switch (check.criterion) {
     case 'min_cgpa': return t('discovery:detail.rule.min_cgpa', { v: r });
@@ -60,6 +72,10 @@ function ruleLabel(check, t, lang) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // ============================================================================
@@ -68,13 +84,20 @@ export default function ProgrammeDetail() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
 
+
+
   // Load the data from the server: GET /api/discovery/programs/{id}
   const { data, error, loading, reload } = useApi(`/discovery/programs/${id}`);
+
+
 
   // Loading failed: show the error and a "try again" button.
   if (error) return <ErrorState error={error} onRetry={reload} />;
 
+
+
   if (loading || !data) {
+
 
 
     // What is shown on the screen.
@@ -82,11 +105,15 @@ export default function ProgrammeDetail() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5"><Skeleton className="h-28" /><Skeleton className="h-60" /></div>
 
+
+
         {/* Still loading: show grey placeholders. */}
         <Skeleton className="h-96" />
       </div>
     );
   }
+
+
 
   const p = data.program;
   const elig = p.eligibility;
@@ -95,9 +122,11 @@ export default function ProgrammeDetail() {
   const seatsLeft = p.seats_available ?? p.seats;
 
 
+
   const share = async () => {
     try { await navigator.clipboard.writeText(window.location.href); toast(t('actions.copied')); } catch { toast(window.location.href); }
   };
+
 
 
   // Primary action, repeated in the top bar so it is never below the fold.
@@ -108,8 +137,12 @@ export default function ProgrammeDetail() {
       }
     : { label: t('discovery:detail.start'), to: data.can_apply ? `/student/apply/${p.id}` : undefined, disabled: !data.can_apply };
 
+
+
   const isClosed = p.status !== 'open' || Boolean(p.expired) || (p.deadline != null && new Date(p.deadline).getTime() <= Date.now());
   const phase = isClosed ? 1 : 0; // open (including no deadline) → applications; closed/past-deadline → shortlisting
+
+
 
   const timeline = [
     [t('discovery:detail.tl.close'), formatDate(p.deadline)],
@@ -136,8 +169,12 @@ export default function ProgrammeDetail() {
         <Button variant="amber" size="sm" disabled={cta.disabled} to={cta.to}>{cta.label}</Button>
       </div>
 
+
+
       <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${districtLabel(p.location_district, i18n.language)}` : ''}</p>
       <h1 className="mb-6 mt-1 text-3xl font-semibold md:text-4xl">{p.title}</h1>
+
+
 
       {/* The part that shows "Amount". */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -149,12 +186,16 @@ export default function ProgrammeDetail() {
               <p className="mt-1 text-xs text-muted">{t('discovery:card.perStudent')}</p>
             </Card>
 
+
+
             {/* Card that shows "Seats". */}
             <Card className="p-5">
               <p className="label-caps">{t('discovery:detail.seats')}</p>
               <p className="mt-2 font-display text-xl font-semibold sm:text-2xl lg:text-xl xl:text-3xl">{formatNumber(seatsLeft)} <span className="text-sm font-normal text-muted">{t('discovery:detail.ofLeft', { n: formatNumber(p.seats) })}</span></p>
               <ProgressBar value={pct(p.seats - seatsLeft, p.seats)} className="mt-3" />
             </Card>
+
+
 
             {/* Card that shows "Deadline". */}
             <Card className="p-5">
@@ -168,16 +209,22 @@ export default function ProgrammeDetail() {
             </Card>
           </div>
 
+
+
           {/* Card "About this programme". */}
           <Card className="p-6">
             <h2 className="text-2xl font-semibold">{t('discovery:detail.about')}</h2>
             <p className="mt-3 whitespace-pre-line leading-relaxed text-forest/80">{p.description || t('discovery:detail.noDescription')}</p>
+
+
 
             <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
               <div>
                 <p className="font-semibold">{t('discovery:detail.whoFor')}</p>
                 <p className="mt-1 text-muted">{elig.checks.map((c) => ruleLabel(c, t, i18n.language)).join(' · ') || t('discovery:detail.openToAll')}</p>
               </div>
+
+
 
               {/* The part that shows "How it is paid". */}
               <div>
@@ -186,6 +233,8 @@ export default function ProgrammeDetail() {
               </div>
             </div>
           </Card>
+
+
 
           {/* Card "Selection & timeline". */}
           <Card className="p-6">
@@ -207,6 +256,8 @@ export default function ProgrammeDetail() {
             {/* END OF COPY (list) */}
           </Card>
         </div>
+
+
 
         {/* Right rail */}
         <div className="space-y-5">
@@ -246,6 +297,8 @@ export default function ProgrammeDetail() {
             )}
           </Card>
 
+
+
           {/* Card "Required documents". Only if `elig.required_docs.length > 0`. */}
           {elig.required_docs.length > 0 && (
             <Card className="p-5">
@@ -271,6 +324,8 @@ export default function ProgrammeDetail() {
             </Card>
           )}
 
+
+
           <Card className="border-forest bg-forest p-5 text-white">
             {/* Two versions: the first if `p.application_id`, otherwise the second. */}
             {p.application_id ? (
@@ -282,6 +337,8 @@ export default function ProgrammeDetail() {
             ) : (
               <>
                 <h2 className="text-lg font-semibold">{t('discovery:detail.ready')}</h2>
+
+
 
                 {/* The part that shows "You don't meet every criterion yet — update your…" / "Everything is in
                     place. It takes about 10…". */}

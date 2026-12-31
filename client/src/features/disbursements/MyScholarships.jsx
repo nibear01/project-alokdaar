@@ -24,6 +24,10 @@ import { AwardCard, InstallmentBadge, MethodLabel, installmentState, useErrorTex
 
 
 
+
+
+
+
 // ============================================================================
 // "I RECEIVED IT" POP-UP
 // COPY ME: an "Are you sure?" pop-up that sends one request.
@@ -35,9 +39,12 @@ function ConfirmDialog({ payment, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
 
 
+
   // Sends POST /api/disbursements/{id}/confirm-receipt to the server.
   const confirm = async () => {
     setBusy(true);
+
+
 
     try {
       await api(`/disbursements/${payment.id}/confirm-receipt`, { method: 'POST' });
@@ -49,6 +56,7 @@ function ConfirmDialog({ payment, onClose, onDone }) {
       setBusy(false);
     }
   };
+
 
 
   // What is shown on the screen: pop-up window: "Confirm you received …?". Buttons: "Cancel", "I received it".
@@ -73,6 +81,10 @@ function ConfirmDialog({ payment, onClose, onDone }) {
 
 
 
+
+
+
+
 // ============================================================================
 // ONE SCHOLARSHIP
 // ============================================================================
@@ -82,6 +94,7 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
   const paid = live.filter((i) => i.status === 'paid').length;
   const received = history.filter((h) => !h.voided).reduce((s, h) => s + Number(h.amount), 0);
   const award = sc.award_code ? { code: sc.award_code, issued_at: sc.issued_at, verify_url: sc.verify_url } : null;
+
 
 
   // What is shown on the screen: card "Payment schedule".
@@ -95,10 +108,14 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
         <StatusPill status={sc.status} />
       </div>
 
+
+
       {/* Block "Payment schedule". */}
       <div className="grid gap-5 p-5 lg:grid-cols-[1fr_300px]">
         <div className="min-w-0">
           <h3 className="label-caps">{t('disbursements:student.scheduleTitle')}</h3>
+
+
 
           {/* Two versions: the first if `live.length === 0`, otherwise the second. */}
           {live.length === 0 ? <p className="mt-2 text-sm text-muted">{t('disbursements:student.noSchedule')}</p> : (
@@ -118,6 +135,7 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
                   const pay = history.find((h) => String(h.id) === String(i.disbursement_id));
 
 
+
                   // What is shown on the screen.
                   return (
                     <li key={i.installment_id} className={cx('flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm', i.status === 'void' && 'text-muted line-through')}>
@@ -126,6 +144,8 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
                         <span className={cx('ml-2 text-xs', installmentState(i) === 'overdue' ? 'text-danger' : 'text-muted')}>{formatDate(i.due_date)}</span>
                         {pay && <p className="text-xs text-muted"><MethodLabel method={pay.method} /> · <span className="font-mono">{pay.ref}</span></p>}
                       </div>
+
+
 
                       {/* Button "I received it" and the text around it. */}
                       <div className="flex flex-wrap items-center gap-2">
@@ -143,6 +163,8 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
           )}
         </div>
 
+
+
         {/* Two versions: the first if `award`, otherwise the second. */}
         {award ? <AwardCard applicationId={sc.application_id} award={award} className="h-fit bg-cream/50" />
           : <p className="rounded-2xl bg-cream p-4 text-sm text-muted">{t('disbursements:student.noAward')}</p>}
@@ -156,21 +178,30 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
 
 
 
+
+
+
+
 // ============================================================================
 // THE PAGE
 // ============================================================================
 export default function MyScholarships() {
   const { t } = useTranslation();
 
+
+
   // Load the data from the server: GET /api/me/payments
   const { data, error, loading, reload } = useApi('/me/payments');
   const [confirming, setConfirming] = useState(null);
+
+
 
   if (error) return <><PageHeader title={t('disbursements:student.title')} /><ErrorState error={error} onRetry={reload} /></>;
   const scholarships = data?.scholarships || [];
   const items = data?.items || [];
   const history = data?.history || [];
   const totals = data?.totals || {};
+
 
 
   // What is shown on the screen.
@@ -183,6 +214,8 @@ export default function MyScholarships() {
         <EmptyState icon="graduation" title={t('disbursements:student.emptyTitle')} body={t('disbursements:student.emptyBody')}
           action={<Button to="/student/scholarships">{t('disbursements:student.findCta')}</Button>} />
       )}
+
+
 
       {/* The main content (shown when the data is here). Only if `scholarships.length > 0`. */}
       {scholarships.length > 0 && (
@@ -198,6 +231,8 @@ export default function MyScholarships() {
           </div>
           {/* END OF COPY (number cards) */}
 
+
+
           {/* One block for every item in `scholarships`. */}
           <div className="space-y-5">
             {scholarships.map((sc) => (
@@ -208,12 +243,16 @@ export default function MyScholarships() {
             ))}
           </div>
 
+
+
           {/* Card "Payment history". */}
           <Card className="mt-6 overflow-hidden">
             <div className="border-b border-line px-5 py-4">
               <h2 className="font-semibold">{t('disbursements:student.historyTitle')}</h2>
               <p className="mt-0.5 text-xs text-muted">{t('disbursements:student.historyBody')}</p>
             </div>
+
+
 
             {/* Two versions: the first if `history.length === 0`, otherwise the second. */}
             {history.length === 0 ? <p className="px-5 py-6 text-sm text-muted">{t('disbursements:student.historyEmpty')}</p> : (
@@ -231,6 +270,8 @@ export default function MyScholarships() {
                       {!h.voided && h.edit_count > 0 && <p className="mt-1 text-xs text-amber-ink">{t('disbursements:student.editedNote')}</p>}
                     </div>
 
+
+
                     {/* Two versions: the first if `h.receipt_confirmed_at`, otherwise the second. Only if
                         `!h.voided`. */}
                     {!h.voided && (h.receipt_confirmed_at
@@ -244,6 +285,8 @@ export default function MyScholarships() {
           </Card>
         </>
       )}
+
+
 
       {/* Pop-up window. Only if `confirming`. */}
       {confirming && <ConfirmDialog key={confirming.id} payment={confirming} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); reload(); }} />}
