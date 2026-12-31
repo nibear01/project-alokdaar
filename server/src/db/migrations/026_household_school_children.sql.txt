@@ -1,0 +1,4 @@
+-- DRILL 8 (1 of 10): the database change. It does not run, because the file name ends in .txt.
+-- To use it: rename the file to 026_household_school_children.sql, then run: npm run db:migrate
+ALTER TABLE household_records
+  ADD COLUMN IF NOT EXISTS school_children INT CHECK (school_children >= 0);

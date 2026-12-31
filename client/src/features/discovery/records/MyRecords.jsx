@@ -595,6 +595,11 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 // ============================================================================
 // HOUSEHOLD: LIST, ADD, EDIT, DELETE
 // ============================================================================
+// DRILL 8 (6 of 10): the empty form. Swap with the line below.
+// Also (10 of 10): in ../locales/en.json and bn.json, add this under "earners" in "records":
+//   "school_children": "Children in school",
+//   "school_children": "স্কুলে পড়া সন্তান",
+// const EMPTY_HH = { family_size: '', earners: '', school_children: '', monthly_income: '', source: '' };
 const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' };
 
 
@@ -629,6 +634,8 @@ function HouseholdCard({ rows, onSaved }) {
   const startEdit = (r) => {
     setEditing(r);
     setFailure(null);
+    // DRILL 8 (7 of 10): fill the form when editing. Swap with the line below.
+    // setForm({ family_size: r.family_size, earners: r.earners, school_children: r.school_children || '', monthly_income: Number(r.monthly_income), source: r.source || '' });
     setForm({ family_size: r.family_size, earners: r.earners, monthly_income: Number(r.monthly_income), source: r.source || '' });
   };
 
@@ -650,6 +657,8 @@ function HouseholdCard({ rows, onSaved }) {
 
     const body = {
       family_size: Number(form.family_size), earners: Number(form.earners || 0),
+      // DRILL 8 (8 of 10): send the field to the server. Uncomment the line below.
+      // school_children: Number(form.school_children),
       monthly_income: Number(form.monthly_income), source: String(form.source).trim() || null,
     };
 
@@ -769,6 +778,8 @@ function HouseholdCard({ rows, onSaved }) {
         {/* Field "Family members". */}
         <Field label={t('discovery:records.familySize')} htmlFor="h-fam"><Input id="h-fam" type="number" min="1" required value={form.family_size} onChange={set('family_size')} /></Field>
         <Field label={t('discovery:records.earners')} htmlFor="h-earn"><Input id="h-earn" type="number" min="0" value={form.earners} onChange={set('earners')} /></Field>
+        {/* DRILL 8 (9 of 10): the input box. Uncomment the line below. To also show the number, copy the "earners" line above the list. */}
+        {/* <Field label={t('discovery:records.school_children')} htmlFor="h-chn"><Input id="h-chn" type="number" min="0" value={form.school_children} onChange={set('school_children')} /></Field> */}
         <Field label={t('discovery:records.source')} htmlFor="h-src"><Input id="h-src" value={form.source} onChange={set('source')} /></Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
           {(editing || (adding && latest)) && <Button variant="outline" onClick={cancelEdit}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>}
