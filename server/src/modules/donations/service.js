@@ -379,6 +379,11 @@ export async function createOrder(user, data) {
     };
   }
 
+  // MOCK 2 (1 of 2): a monthly donation must be at least 200 taka. Uncomment the 3 lines below. Also change Checkout.jsx (1 line).
+  // if (data.recurring && data.amount < 200) {
+  //   throw err('Donation amount must be at least ৳200', 'AMOUNT_TOO_LOW', 400);
+  // }
+
 
 
   // Guests must give a name and email, because we have no account to send the receipt to.

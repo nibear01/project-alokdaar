@@ -157,6 +157,8 @@ export default function Checkout() {
     // DRILL 1 (2 of 3): minimum donation 50 taka, the error check. Swap with the line below.
     // if (!effective || effective < 50) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(50) });
     if (!effective || effective < 10) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(10) });
+    // MOCK 2 (2 of 2): a monthly donation must be at least 200 taka, the error on the page. Uncomment the line below.
+    // if (recurring && effective < 200) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(200) });
     if (!user && name.trim().length < 2) errs.name = t('donations:checkout.nameRequired');
     if (!user && !/^\S+@\S+\.\S+$/.test(email)) errs.email = t('donations:checkout.emailRequired');
     if (!simulated && !provider) errs.provider = t('donations:checkout.pickGateway');

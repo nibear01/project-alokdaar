@@ -91,4 +91,18 @@ Donations	client/src/features/donations/locales/
 Renewals	client/src/features/renewals/locales/
 Shared words (Save, Cancel)	client/src/common/i18n/locales/
 
+
+
+Where the monthly donation functions are
+They're all in donations/service.js:
+
+When…	Function
+A donor starts a monthly gift	createOrder, with data.recurring true
+A donor pays the next month	createOrder, with data.renewal_of set
+A donor pauses, resumes or cancels	setRecurring
+The "pay this month" page loads	renewalInfo
+The server finds the original gift	loadSeriesFor
+Reminders are sent	sendRecurringReminders
+
+
 Quick way: press Ctrl+P and type disbursements en.json.
