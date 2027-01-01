@@ -40,7 +40,7 @@ const DECISION_TO = {
 
 
 
-// COPY ME: a new decision or status: add it to DECISION_TO, DECISION_FROM, decideSchema, decisionNotice(),
+// CODE SEGMENT 367 - a new decision or status: add it to DECISION_TO, DECISION_FROM, decideSchema, decisionNotice(),
 //          the DB enum application_status and the client status texts.
 // From which status each decision is allowed. Anything else is refused.
 const DECISION_FROM = {
@@ -275,7 +275,7 @@ export async function preApproveCheck(applicationId, actor) {
 
 // ============================================================================
 // DECIDE: SHORTLIST, APPROVE, REJECT, WAITLIST
-// COPY ME: the message a student gets after a decision. Change the texts here.
+// CODE SEGMENT 368 - the message a student gets after a decision. Change the texts here.
 // ============================================================================
 // LIVE-EDIT change what the student is told: edit the title/body of that case.
 /** What the student is told about a decision (sent once the decision has committed). */
@@ -484,7 +484,7 @@ export async function decide(applicationId, actor, input) {
 
 
 
-// COPY ME: one action for many selected rows: each row is tried alone, so one failure does not stop the rest.
+// CODE SEGMENT 369 - one action for many selected rows: each row is tried alone, so one failure does not stop the rest.
 /** FR-RS-01: bulk shortlist/reject — per-item validation, partial success reported. */
 export async function bulkDecide(programId, actor, input) {
   const { query } = await import('../../config/db.js');
@@ -800,7 +800,7 @@ export async function listWaitlist(programId, actor) {
 
 
 
-// COPY ME: drag and drop order: the client sends all ids in the new order.
+// CODE SEGMENT 370 - drag and drop order: the client sends all ids in the new order.
 // The client must send every waitlisted id exactly once; otherwise 409 WAITLIST_MISMATCH (someone else changed the list).
 export async function reorderWaitlist(programId, actor, applicationIds) {
   await assertProgramOwned(programId, actor);

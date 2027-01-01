@@ -15,7 +15,7 @@ import { HERO_PHOTOS } from './photos.js';
 
 // ============================================================================
 // BIG PHOTO WITH SMALL PHOTOS TO CHOOSE FROM
-// COPY ME: a photo gallery where a small picture changes the big one.
+// CODE SEGMENT 215 - a photo gallery where a small picture changes the big one.
 // ============================================================================
 export default function HeroPhotos() {
   const { t } = useTranslation();

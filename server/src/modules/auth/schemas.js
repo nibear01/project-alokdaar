@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 // ============================================================================
 // RULES FOR EVERY AUTH FORM
-// COPY ME: a new sign-up field: add it here, in insertUser() (repository.js), in a new migration and in
+// CODE SEGMENT 376 - a new sign-up field: add it here, in insertUser() (repository.js), in a new migration and in
 //          client/src/common/pages/Register.jsx.
 // ============================================================================
 // toLowerCase() on the email makes "A@x.com" and "a@x.com" the same account.

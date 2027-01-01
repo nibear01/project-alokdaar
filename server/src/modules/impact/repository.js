@@ -41,7 +41,7 @@ const filterParams = ({ program_id = null, provider_id = null, from = null, to =
 
 // ============================================================================
 // NUMBERS FOR EACH DISTRICT
-// COPY ME: a report grouped by something: count(*) FILTER (...) for each number, then GROUP BY.
+// CODE SEGMENT 389 - a report grouped by something: count(*) FILTER (...) for each number, then GROUP BY.
 // ============================================================================
 // Three separate totals (apps, paid, dons) are joined at the end; joining the tables directly would count money twice.
 // LIVE-EDIT new measure on the map:

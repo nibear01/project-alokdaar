@@ -88,7 +88,7 @@ export default function MyImpact() {
 
       {loading || !i ? <SkeletonRows rows={4} /> : (
         <>
-          {/* COPY ME (number cards): Number cards: "Total given", "Students supported", "Districts reached". */}
+          {/* CODE SEGMENT 126 - (number cards) Number cards: "Total given", "Students supported", "Districts reached". */}
           {/* Also copy from this page: i. */}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard label={t('donations:impact.given')} value={formatTaka(i.total_given)} />

@@ -25,7 +25,7 @@ import { TimePicker, dhakaDay, dhakaToIso } from './InterviewTime.jsx';
 
 // ============================================================================
 // COUNTDOWN
-// COPY ME: anything that must update by itself: a new time every 30 seconds.
+// CODE SEGMENT 294 - anything that must update by itself: a new time every 30 seconds.
 // ============================================================================
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
@@ -39,7 +39,7 @@ function useNow(ms = 30000) {
 
 
 
-// COPY ME: time left until a date: <Countdown at={date} />.
+// CODE SEGMENT 295 - time left until a date: <Countdown at={date} />.
 function Countdown({ at }) {
   const { t } = useTranslation();
   const now = useNow();
@@ -100,7 +100,7 @@ export default function StudentInterviews() {
 
   // ==========================================================================
   // ASK FOR ANOTHER TIME
-  // COPY ME: a pop-up form with a date and time and a note.
+  // CODE SEGMENT 296 - a pop-up form with a date and time and a note.
   // ==========================================================================
   const openRequest = (iv) => {
     setDay('');
@@ -181,7 +181,7 @@ export default function StudentInterviews() {
 
 
 
-                {/* COPY ME (list): One list item for every item in `laterUpcoming`. */}
+                {/* CODE SEGMENT 297 - (list) One list item for every item in `laterUpcoming`. */}
                 {/* Also copy from this page: laterUpcoming, openRequest. */}
                 <ul className="mt-3 divide-y divide-line">
                   {laterUpcoming.map((i) => (
@@ -208,7 +208,7 @@ export default function StudentInterviews() {
 
 
 
-                {/* COPY ME (list): One list item for every item in `past`. */}
+                {/* CODE SEGMENT 298 - (list) One list item for every item in `past`. */}
                 {/* Also copy from this page: past, isLive. */}
                 <ul className="mt-3 divide-y divide-line">
                   {past.map((i) => (
@@ -237,7 +237,7 @@ export default function StudentInterviews() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Request another slot". Open when `Boolean(requesting` is true.
+      {/* CODE SEGMENT 299 - (pop-up) Pop-up window: "Request another slot". Open when `Boolean(requesting` is true.
           Buttons: "Cancel", "Send request". */}
       {/* Also copy from this page: requesting, closeRequest, busy, day, request, failure, setDay, time, setTime,
           note, setNote. */}

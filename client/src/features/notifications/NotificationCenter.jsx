@@ -80,7 +80,7 @@ function Toggle({ checked, onChange, label, hint, disabled }) {
 
 // ============================================================================
 // EMAIL AND SMS SETTINGS
-// COPY ME: a settings card: change it on screen at once, and put it back if saving fails.
+// CODE SEGMENT 269 - a settings card: change it on screen at once, and put it back if saving fails.
 // ============================================================================
 function Preferences({ role }) {
   const { t } = useTranslation();

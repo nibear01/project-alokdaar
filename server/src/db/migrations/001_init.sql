@@ -4,7 +4,7 @@
 
 -- ============================================================================
 -- USERS
--- COPY ME: another fixed list of values: CREATE TYPE my_status AS ENUM ('a', 'b');
+-- CODE SEGMENT 328 - another fixed list of values: CREATE TYPE my_status AS ENUM ('a', 'b');
 -- ============================================================================
 CREATE TYPE user_role AS ENUM ('student', 'provider', 'admin');
 

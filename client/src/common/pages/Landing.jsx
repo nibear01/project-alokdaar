@@ -35,7 +35,7 @@ import {
 
 // ============================================================================
 // ANIMATIONS: APPEAR ON SCROLL, COUNT UP, RING
-// COPY ME: run something only when it becomes visible on the screen.
+// CODE SEGMENT 189 - run something only when it becomes visible on the screen.
 // ============================================================================
 /** Scroll-reveal wrapper that also exposes `visible` to children when needed. */
 function useInView(threshold = 0.14) {
@@ -87,7 +87,7 @@ function Reveal({ className, children }) {
 
 
 
-// COPY ME: a number that counts up: <CountUp value={total} format={formatNumber} />.
+// CODE SEGMENT 190 - a number that counts up: <CountUp value={total} format={formatNumber} />.
 /** Smooth 650ms ease-out count-up for numeric headline stats (respects reduced motion). */
 function CountUp({ value, format }) {
   const target = Number(value || 0);
@@ -690,7 +690,7 @@ function TrustHub() {
 
 
 
-          {/* COPY ME (form): Form. Sending it runs checkAward(). */}
+          {/* CODE SEGMENT 191 - (form) Form. Sending it runs checkAward(). */}
           {/* Also copy from this page: checkAward, awardCode, setAwardCode, awardBusy. */}
           <form onSubmit={checkAward} className="mt-4 flex gap-2">
             <input
@@ -774,7 +774,7 @@ const STORIES = [
 
 
 
-// COPY ME: a slider with next / previous buttons and swipe.
+// CODE SEGMENT 192 - a slider with next / previous buttons and swipe.
 /** Illustrative example stories carousel (manual controls only — UX-09 & UX-38). */
 function ScholarsVoiceSlider() {
   const { t } = useTranslation();
@@ -1068,7 +1068,7 @@ function LanternOverlay() {
 
 // ============================================================================
 // THE LANDING PAGE
-// COPY ME: a new block on the landing page: write a component above and put it between two sections below.
+// CODE SEGMENT 193 - a new block on the landing page: write a component above and put it between two sections below.
 // ============================================================================
 export default function Landing({ extraSections = [] }) {
   const { t } = useTranslation();
@@ -1191,7 +1191,7 @@ export default function Landing({ extraSections = [] }) {
 
 
 
-          {/* COPY ME (list): One list item for every item in `activeSteps`. */}
+          {/* CODE SEGMENT 194 - (list) One list item for every item in `activeSteps`. */}
           {/* Also copy from this page: howRole, activeSteps. */}
           <ol key={howRole} className="relative mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
 

@@ -238,7 +238,7 @@ function RenewalCard({ scholarships }) {
 
 
 
-      {/* COPY ME (list): One list item for every item in `scholarships`. */}
+      {/* CODE SEGMENT 45 - (list) One list item for every item in `scholarships`. */}
       {/* Also copy from this page: scholarships. */}
       <ul className="mt-4 divide-y divide-line">
         {scholarships.map((s) => {
@@ -296,7 +296,7 @@ function RenewalCard({ scholarships }) {
 
 // ============================================================================
 // DELETE POP-UP
-// COPY ME: a "Delete this?" pop-up for any list.
+// CODE SEGMENT 46 - a "Delete this?" pop-up for any list.
 // ============================================================================
 function ConfirmDelete({ target, onCancel, onConfirm, busy }) {
   const { t } = useTranslation();
@@ -362,7 +362,7 @@ const EMPTY_TERM = { year: String(thisYear), season: '', cgpa: '', attendance_pc
 
 
 
-// COPY ME: a complete add / edit / delete card. The same form is used for add and edit: `editing` is empty
+// CODE SEGMENT 47 - a complete add / edit / delete card. The same form is used for add and edit: `editing` is empty
 //          when adding and holds the row when editing.
 /**
  * The grade scale comes from the education level (SSC/HSC → GPA out of 5, otherwise
@@ -499,7 +499,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 
 
 
-      {/* COPY ME (table): Table with the columns "Term", "GPA / CGPA", "Attendance %", "Institution", "Actions". */}
+      {/* CODE SEGMENT 48 - (table) Table with the columns "Term", "GPA / CGPA", "Attendance %", "Institution", "Actions". */}
       {/* Also copy from this page: sorted, editing, startEdit, term, setToDelete. */}
       <div className="mt-4 overflow-x-auto">
         <table className="stack-table w-full min-w-[520px] text-sm">
@@ -552,7 +552,7 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Year", "Semester", "… (out of …)", "Attendance %", "Institution". Sending
+      {/* CODE SEGMENT 49 - (form) Form. Fields: "Year", "Semester", "… (out of …)", "Attendance %", "Institution". Sending
           it runs submit(). */}
       {/* Also copy from this page: submit, editing, term, failure, form, set, scale, hasScholarship, cancelEdit,
           busy. */}
@@ -634,7 +634,7 @@ const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' 
 
 
 
-// COPY ME: the simplest add / edit / delete card in the project. Start from this one, together with the
+// CODE SEGMENT 50 - the simplest add / edit / delete card in the project. Start from this one, together with the
 //          household routes in server/src/modules/records/routes.js.
 function HouseholdCard({ rows, onSaved }) {
   const { t } = useTranslation();
@@ -771,7 +771,7 @@ function HouseholdCard({ rows, onSaved }) {
 
 
 
-          {/* COPY ME (list): One list item for every item in `rows`. */}
+          {/* CODE SEGMENT 51 - (list) One list item for every item in `rows`. */}
           {/* Also copy from this page: rows, editing, startEdit, setToDelete. */}
           <ul className="mt-2 divide-y divide-line">
             {rows.map((r, i) => (
@@ -807,7 +807,7 @@ function HouseholdCard({ rows, onSaved }) {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Monthly household income (৳)", "Family members", "Earning members",
+      {/* CODE SEGMENT 52 - (form) Form. Fields: "Monthly household income (৳)", "Family members", "Earning members",
           "Source / note". Sending it runs submit(). Only if `editing || adding || !latest`. */}
       {/* Also copy from this page: editing, adding, latest, submit, failure, form, set, cancelEdit, busy. */}
       {(editing || adding || !latest) && (
@@ -867,7 +867,7 @@ function describe(entry, t) {
 
 
 
-// COPY ME: show a history list for anything.
+// CODE SEGMENT 53 - show a history list for anything.
 function HistoryCard({ history }) {
   const { t } = useTranslation();
   if (!history?.length) return null;
@@ -885,7 +885,7 @@ function HistoryCard({ history }) {
 
 
 
-        {/* COPY ME (list): One list item for every item in `history`. */}
+        {/* CODE SEGMENT 54 - (list) One list item for every item in `history`. */}
         {/* Also copy from this page: history, tone. */}
         <ul className="mt-3 divide-y divide-line text-sm">
           {history.map((h) => (

@@ -36,7 +36,7 @@ export function NotFound() {
 
 // ============================================================================
 // PAGE THAT IS NOT BUILT YET
-// COPY ME: show something for a new menu item before its real page is ready.
+// CODE SEGMENT 197 - show something for a new menu item before its real page is ready.
 // ============================================================================
 /** <Placeholder title="Document vault" owner="Hemel Uddin Chowdhury (22299367)" /> */
 export function Placeholder({ titleKey, owner }) {

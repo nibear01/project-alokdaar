@@ -28,7 +28,7 @@ const DAYS_AHEAD = 21;
 
 // ============================================================================
 // POP-UP: CHOOSE AN INTERVIEW TIME
-// COPY ME: a booking form: load the free times, choose one, save.
+// CODE SEGMENT 293 - a booking form: load the free times, choose one, save.
 // ============================================================================
 /** application = { id, name, student_id? } for a new interview; interview = existing row for reschedule. */
 export default function ScheduleInterviewDialog({ open, onClose, programId, application, interview, onDone }) {

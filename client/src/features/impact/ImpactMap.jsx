@@ -37,7 +37,7 @@ import LeafletMap, { normName, upazilaKey } from './LeafletMap.jsx';
 
 // ============================================================================
 // WHAT CAN BE SHOWN ON THE MAP
-// COPY ME: a new number on the map: return it from byDistrict() on the server, then add its key here and
+// CODE SEGMENT 267 - a new number on the map: return it from byDistrict() on the server, then add its key here and
 //          its text in the impact locale files.
 // ============================================================================
 // Tabs above the map; each name is a column returned by server impact/repository.js byDistrict.
@@ -243,7 +243,7 @@ export default function ImpactMap() {
 
 
 
-      {/* COPY ME (table): Table with the columns "District". */}
+      {/* CODE SEGMENT 268 - (table) Table with the columns "District". */}
       {/* Also copy from this page: metric, setMetric, view, setView, error, reload, csv, exportCsv, badRange,
           loading, data, empty, …. */}
       <div className="grid gap-5 xl:grid-cols-[1fr_360px] [&>*]:min-w-0">

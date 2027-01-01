@@ -77,7 +77,7 @@ export function weekdayOf(date) {
 
 
 
-// COPY ME: "7 days later" or a due date.
+// CODE SEGMENT 354 - "7 days later" or a due date.
 /** 'YYYY-MM-DD' plus n days. */
 export function addDays(date, n) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -103,7 +103,7 @@ export function addMinutesToTime(time, minutes) {
 
 // ============================================================================
 // DATE TEXT FOR MESSAGES
-// COPY ME: show a date in an email or notification.
+// CODE SEGMENT 355 - show a date in an email or notification.
 // ============================================================================
 /** Human time for messages, e.g. "Sun, 14 Dec 2026, 4:30 PM (Dhaka time)" — 12-hour, AM/PM. */
 export function formatInAppZone(value, tz = APP_TIME_ZONE) {

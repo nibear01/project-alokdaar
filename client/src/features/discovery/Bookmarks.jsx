@@ -44,7 +44,7 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 
 // ============================================================================
 // SAVED PROGRAMMES
-// COPY ME: a small "my saved items" page with a remove button.
+// CODE SEGMENT 23 - a small "my saved items" page with a remove button.
 // ============================================================================
 export default function Bookmarks() {
   const { t } = useTranslation();
@@ -127,7 +127,7 @@ export default function Bookmarks() {
 
 
 
-      {/* COPY ME (list): One card for every item in `items`. */}
+      {/* CODE SEGMENT 24 - (list) One card for every item in `items`. */}
       {/* Also copy from this page: items, isOpen, remove. */}
       <div className="space-y-3">
 

@@ -169,7 +169,7 @@ export async function register(input, meta, repo = defaultRepo) {
 
 // ============================================================================
 // EMAIL CODE (OTP)
-// COPY ME: send a code before any sensitive action: make it, save the hash, email it, check it later.
+// CODE SEGMENT 377 - send a code before any sensitive action: make it, save the hash, email it, check it later.
 // ============================================================================
 async function issueOtp(user, _meta, repo = defaultRepo) {
   const otp = generateOtp();

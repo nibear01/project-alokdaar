@@ -53,7 +53,7 @@ import disbursements from '../features/disbursements/routes.jsx'; // FR-M3-01 Ra
 
 // ============================================================================
 // FEATURE LIST
-// COPY ME: a new feature folder: import its routes.jsx at the top and add the name to this list.
+// CODE SEGMENT 134 - a new feature folder: import its routes.jsx at the top and add the name to this list.
 // ============================================================================
 const FEATURES = [discovery, donations, renewals, review, impact, vault, helpdesk, notifications, dropout, analytics, disbursements];
 

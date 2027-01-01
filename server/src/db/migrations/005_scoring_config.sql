@@ -5,7 +5,7 @@
 
 -- ============================================================================
 -- ONE NEW COLUMN FOR SCORING SETTINGS
--- COPY ME: add a column to an existing table.
+-- CODE SEGMENT 331 - add a column to an existing table.
 -- ============================================================================
 ALTER TABLE programs
   ADD COLUMN IF NOT EXISTS scoring_config JSONB NOT NULL DEFAULT '{}'::jsonb;

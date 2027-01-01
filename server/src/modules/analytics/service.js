@@ -69,7 +69,7 @@ const rate = (num, den) => (den > 0 ? Math.round((num / den) * 1000) / 10 : null
 
 
 
-// COPY ME: a new number card: add one line to the object that is returned here.
+// CODE SEGMENT 361 - a new number card: add one line to the object that is returned here.
 // approval rate = approved / (approved + rejected): undecided applications are left out. rate() returns null when there is nothing to divide by.
 // LIVE-EDIT new KPI: 1. return the column in repository.js byProgram  2. sum it here  3. buildCsv, and tiles in buildPdf
 // 4. a <StatCard> in Analytics.jsx  5. kpi.* in the analytics locales.
@@ -320,7 +320,7 @@ function niceMax(v) {
 
 // ============================================================================
 // PDF: CHART AND TABLE
-// COPY ME: a bar chart in any pdfkit PDF.
+// CODE SEGMENT 362 - a bar chart in any pdfkit PDF.
 // ============================================================================
 function barChart(doc, { x, y, w, h, title, rows, value, format, color, granularity }) {
   doc.font('Helvetica-Bold').fontSize(10).fillColor(C.ink).text(title, x, y, { width: w, lineBreak: false });
@@ -380,7 +380,7 @@ function fit(doc, text, width) {
 
 
 
-// COPY ME: a table in any pdfkit PDF. It starts a new page when the space is used up.
+// CODE SEGMENT 363 - a table in any pdfkit PDF. It starts a new page when the space is used up.
 function table(doc, { x, y, columns, rows, bottom }) {
   const rowH = 16;
   const totalW = columns.reduce((a, c) => a + c.w, 0);

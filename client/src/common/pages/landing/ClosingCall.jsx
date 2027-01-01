@@ -14,7 +14,7 @@ import { HERO_PHOTOS } from './photos.js';
 
 // ============================================================================
 // LAST BLOCK OF THE LANDING PAGE: GIVE OR APPLY
-// COPY ME: a wide coloured block with a title and buttons.
+// CODE SEGMENT 214 - a wide coloured block with a title and buttons.
 // ============================================================================
 export default function ClosingCall() {
   const { t } = useTranslation();

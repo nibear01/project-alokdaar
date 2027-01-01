@@ -92,7 +92,7 @@ export async function list({ lang } = {}) {
 
 
 
-// COPY ME: a simple create function. update() and remove() below complete the set.
+// CODE SEGMENT 400 - a simple create function. update() and remove() below complete the set.
 export async function create(actor, data) {
   assertBody(data.body);
 

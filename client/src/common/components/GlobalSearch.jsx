@@ -64,7 +64,7 @@ export default function GlobalSearch({ role, nav, navIcons }) {
 
   // ==========================================================================
   // SEARCH WHILE TYPING
-  // COPY ME: a live search: wait a moment after the last key (debounce) before asking the server.
+  // CODE SEGMENT 149 - a live search: wait a moment after the last key (debounce) before asking the server.
   // ==========================================================================
   // Fetch matching scholarships / programmes, debounced.
   useEffect(() => {
@@ -257,7 +257,7 @@ export default function GlobalSearch({ role, nav, navIcons }) {
 
 
 
-          {/* COPY ME (list): One list item for every item in `results`. */}
+          {/* CODE SEGMENT 150 - (list) One list item for every item in `results`. */}
           {/* Also copy from this page: listId, results, active, role, setActive, go. */}
           <ul id={listId} role="listbox" aria-label={t('actions.search')}>
             {results.map((r, i) => (

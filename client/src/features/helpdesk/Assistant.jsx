@@ -28,7 +28,7 @@ import { CreateTicketDialog, PriorityPill, TicketStatusPill, ticketCode } from '
 
 // ============================================================================
 // EXAMPLE QUESTIONS
-// COPY ME: a new example question: add it here and its text in the helpdesk locale files.
+// CODE SEGMENT 240 - a new example question: add it here and its text in the helpdesk locale files.
 // ============================================================================
 const STARTERS = [
   { key: 'eligible', icon: 'search' },
@@ -112,7 +112,7 @@ function MessageBody({ text, mine, error }) {
 
 
 
-            {/* COPY ME (list): One list item for every item in `items`. */}
+            {/* CODE SEGMENT 241 - (list) One list item for every item in `items`. */}
             <ul className="space-y-1.5 pl-0.5">
               {items.map((item, ii) => {
                 const numbered = /^(\d+)\.\s+(.*)$/.exec(item);
@@ -241,7 +241,7 @@ function Sources({ sources }) {
 
 // ============================================================================
 // THE CHAT
-// COPY ME: a chat window: list of messages, input at the bottom, scroll down on a new message.
+// CODE SEGMENT 242 - a chat window: list of messages, input at the bottom, scroll down on a new message.
 // ============================================================================
 /** The chat itself — full page here, and `compact` inside the floating chatbot panel (ChatbotLauncher). */
 export function Chat({ onEscalate, compact = false }) {
@@ -410,7 +410,7 @@ export function Chat({ onEscalate, compact = false }) {
 
 
 
-            {/* COPY ME (list): One card for every item in `m.programs`. Only if `m.programs.length > 0`. */}
+            {/* CODE SEGMENT 243 - (list) One card for every item in `m.programs`. Only if `m.programs.length > 0`. */}
             {/* Also copy from this page: compact. */}
             {m.programs?.length > 0 && (
               <div className={cx('ml-9 grid gap-2', !compact && 'sm:grid-cols-2 lg:grid-cols-3')}>
@@ -499,7 +499,7 @@ export function Chat({ onEscalate, compact = false }) {
 
 
 
-        {/* COPY ME (form): Form. Sending it runs send(). */}
+        {/* CODE SEGMENT 244 - (form) Form. Sending it runs send(). */}
         {/* Also copy from this page: send, text, setText, busy. */}
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <div className="flex flex-1 items-end rounded-2xl border border-line bg-[#F7F6F1] px-3 py-1.5 transition focus-within:border-forest focus-within:bg-white">
@@ -563,7 +563,7 @@ function MyTickets({ onNew }) {
 
 
 
-      {/* COPY ME (list): One card for every item in `items`. */}
+      {/* CODE SEGMENT 245 - (list) One card for every item in `items`. */}
       {/* Also copy from this page: items. */}
       <div className="space-y-3">
         {items.map((tk) => (
@@ -626,7 +626,7 @@ export default function Assistant() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(escalate` is true. */}
+      {/* CODE SEGMENT 246 - (pop-up) Pop-up window. Open when `Boolean(escalate` is true. */}
       {/* Also copy from this page: escalate, setEscalate, toast, navigate. */}
       <CreateTicketDialog
         open={Boolean(escalate)}

@@ -62,7 +62,7 @@ export function useBase() {
 
 
 
-// COPY ME: a money card with used / left and a progress bar.
+// CODE SEGMENT 77 - a money card with used / left and a progress bar.
 function FundCard({ fund }) {
   const { t } = useTranslation();
   const hasBudget = fund.total_fund > 0;
@@ -131,7 +131,7 @@ function ScholarBadges({ s }) {
 
 // ============================================================================
 // TAB 1: SCHOLARS
-// COPY ME: a list page with a search box and a drop-down filter.
+// CODE SEGMENT 78 - a list page with a search box and a drop-down filter.
 // ============================================================================
 function ScholarsTab() {
   const { t } = useTranslation();
@@ -171,7 +171,7 @@ function ScholarsTab() {
   // ==========================================================================
   return (
     <>
-      {/* COPY ME (number cards): Number cards: "Approved scholars", "Without a schedule", "Overdue installments",
+      {/* CODE SEGMENT 79 - (number cards) Number cards: "Approved scholars", "Without a schedule", "Overdue installments",
           "Disbursed so far". */}
       {/* Also copy from this page: totals. */}
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -219,7 +219,7 @@ function ScholarsTab() {
 
 
 
-      {/* COPY ME (table): Table with the columns "Scholar", "Paid", "Next due", "Status", "Manage". Only if
+      {/* CODE SEGMENT 80 - (table) Table with the columns "Scholar", "Paid", "Next due", "Status", "Manage". Only if
           `rows.length > 0`. */}
       {/* Also copy from this page: rows, base. */}
       {rows.length > 0 && (
@@ -337,7 +337,7 @@ export function VerifyResult({ result }) {
 
 
 
-          {/* COPY ME (list): One list item for every item in `result.mismatches`. */}
+          {/* CODE SEGMENT 81 - (list) One list item for every item in `result.mismatches`. */}
           {/* Also copy from this page: result, fieldList. */}
           <ul className="mt-1 space-y-1.5">
             {result.mismatches.map((m) => (
@@ -378,7 +378,7 @@ const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
 
 
 
-// COPY ME: a table with next / previous page buttons.
+// CODE SEGMENT 82 - a table with next / previous page buttons.
 function LedgerTab() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -435,7 +435,7 @@ function LedgerTab() {
 
 
 
-      {/* COPY ME (table): Table with the columns "Entry", "Scholar", "Amount", "Method", "When", "Fingerprint". */}
+      {/* CODE SEGMENT 83 - (table) Table with the columns "Entry", "Scholar", "Amount", "Method", "When", "Fingerprint". */}
       {/* Also copy from this page: error, reload, loading, data, items, pages, page, setPage. */}
       <div className="mt-5">
         {error && <ErrorState error={error} onRetry={reload} />}
@@ -514,7 +514,7 @@ function LedgerTab() {
 
 // ============================================================================
 // THE PAGE WITH TWO TABS
-// COPY ME: a page with tabs that stay after a refresh: the tab is kept in the URL.
+// CODE SEGMENT 84 - a page with tabs that stay after a refresh: the tab is kept in the URL.
 // ============================================================================
 export default function Disbursements() {
   const { t } = useTranslation();

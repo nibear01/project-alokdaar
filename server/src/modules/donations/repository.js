@@ -24,7 +24,7 @@ import { query } from '../../config/db.js';
 
 // ============================================================================
 // CAMPAIGN PAGES
-// COPY ME: a public list with pages.
+// CODE SEGMENT 100 - a public list with pages.
 // ============================================================================
 /** Public campaign cards: open programs + funding progress (FR-DN-01). */
 // fund_raised comes from the programme row. donor_count counts each person once: 'u:' + user id for
@@ -184,7 +184,7 @@ export async function findUserContact(userId) {
 
 // ============================================================================
 // DONATION RECORD: CREATE, FIND, CONFIRM
-// COPY ME: a plain INSERT ... RETURNING *.
+// CODE SEGMENT 101 - a plain INSERT ... RETURNING *.
 // ============================================================================
 // Saved as "pending" by the database default. No money is counted yet, only confirm() does that.
 // Database: adds rows to donations.
@@ -303,7 +303,7 @@ export async function findById(id) {
 
 
 
-// COPY ME: add money exactly once: the status check in WHERE makes a repeated gateway message harmless.
+// CODE SEGMENT 102 - add money exactly once: the status check in WHERE makes a repeated gateway message harmless.
 /** Confirm inside a tx: donation row (idempotent), fund increment, receipt. */
 // This is the only place where a donation becomes real money in the system.
 // The WHERE accepts only pending/failed rows. If the gateway calls twice, the second call

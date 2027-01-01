@@ -85,7 +85,7 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
 
 
 
-      {/* COPY ME (table): Table with the columns "Upazila". Only if `data && !error`. */}
+      {/* CODE SEGMENT 265 - (table) Table with the columns "Upazila". Only if `data && !error`. */}
       {/* Also copy from this page: data, error, measure, upazilas, max, fmt. */}
       {data && !error && (
         <table className="mt-3 w-full text-sm">
@@ -113,7 +113,7 @@ export default function DistrictPanel({ district, row, detail, base, canCreate, 
 
 
 
-          {/* COPY ME (list): One list item for every item in `data.programs.slice(0, 5`. */}
+          {/* CODE SEGMENT 266 - (list) One list item for every item in `data.programs.slice(0, 5`. */}
           {/* Also copy from this page: data. */}
           <ul className="mt-2 divide-y divide-line text-sm">
             {data.programs.slice(0, 5).map((p) => (

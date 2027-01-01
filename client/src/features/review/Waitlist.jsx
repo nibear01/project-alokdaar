@@ -28,7 +28,7 @@ import { useAreaBase } from './shared.jsx';
 
 // ============================================================================
 // WAITLIST PAGE
-// COPY ME: a list whose order can be changed and saved.
+// CODE SEGMENT 300 - a list whose order can be changed and saved.
 // ============================================================================
 export default function Waitlist() {
   const { programId } = useParams();
@@ -122,7 +122,7 @@ export default function Waitlist() {
 
 
 
-      {/* COPY ME (list): One card for every item in `rows`. */}
+      {/* CODE SEGMENT 301 - (list) One card for every item in `rows`. */}
       {/* Also copy from this page: rows, move, base, busy, promoting, setReason, setPromoting, promote. */}
       <ol className="space-y-3">
         {rows.map((r, i) => (
@@ -146,7 +146,7 @@ export default function Waitlist() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "… already receives another scholarship". Open when
+      {/* CODE SEGMENT 302 - (pop-up) Pop-up window: "… already receives another scholarship". Open when
           `Boolean(promoting.conflict` is true. Buttons: "Cancel", "Promote". */}
       {/* Also copy from this page: promoting, closeConflict, busy, reason, promote, setReason. */}
       <Dialog open={Boolean(promoting?.conflict)} onClose={closeConflict} icon="alert" tone="warn"

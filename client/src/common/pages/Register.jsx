@@ -24,7 +24,7 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 
 // ============================================================================
 // SIGN-UP FORM
-// COPY ME: a new sign-up field: add it to form in useState, to validate(), and copy one field in the JSX.
+// CODE SEGMENT 210 - a new sign-up field: add it to form in useState, to validate(), and copy one field in the JSX.
 // ============================================================================
 const ROLES = ['student', 'provider', 'donor'];
 
@@ -116,7 +116,7 @@ export default function Register() {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Organisation name" / "Full name", "Email", "Phone (optional)",
+      {/* CODE SEGMENT 211 - (form) Form. Fields: "Organisation name" / "Full name", "Email", "Phone (optional)",
           "Password". Sending it runs onSubmit(). */}
       {/* Also copy from this page: onSubmit, failure, taken, form, set, shake, invalid, errors, edit, busy. */}
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>

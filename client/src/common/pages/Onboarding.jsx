@@ -353,7 +353,7 @@ function StepDone({ name, approval }) {
 
 
 
-      {/* COPY ME (list): One list item for every item in `next`. */}
+      {/* CODE SEGMENT 198 - (list) One list item for every item in `next`. */}
       {/* Also copy from this page: next. */}
       <ul className="mx-auto mt-6 max-w-md space-y-2 text-left">
         {next.map(([icon, key, to]) => (
@@ -382,7 +382,7 @@ function StepDone({ name, approval }) {
 
 // ============================================================================
 // THE PAGE THAT SHOWS ONE STEP AT A TIME
-// COPY ME: a form with several steps: one `step` value in state, one component per step, onNext and onBack.
+// CODE SEGMENT 199 - a form with several steps: one `step` value in state, one component per step, onNext and onBack.
 // ============================================================================
 export default function Onboarding() {
   const { t } = useTranslation();
@@ -504,7 +504,7 @@ export default function Onboarding() {
 
 
 
-        {/* COPY ME (list): One list item for every item in `steps`. */}
+        {/* CODE SEGMENT 200 - (list) One list item for every item in `steps`. */}
         {/* Also copy from this page: steps, step. */}
         <ol className="mx-auto flex max-w-3xl gap-2 px-4 pb-3" aria-label={t('onboarding.title')}>
           {steps.map((s, i) => (

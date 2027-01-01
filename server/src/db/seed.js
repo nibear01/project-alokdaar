@@ -19,7 +19,7 @@ const PASSWORD = process.env.SEED_PASSWORD || 'Alokdaar123!dev';
 
 
 
-// COPY ME: another demo account: add one line to this list.
+// CODE SEGMENT 344 - another demo account: add one line to this list.
 const USERS = [
   { role: 'admin', name: 'Demo Admin', email: 'admin@alokdaar.local' },
   { role: 'provider', name: 'Demo Provider (Shikkha Trust)', email: 'provider@alokdaar.local' },

@@ -38,7 +38,7 @@ const VerifyAward = lazy(() => import('./VerifyAward.jsx'));
 
 // ============================================================================
 // TEXTS AND ROUTES
-// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// CODE SEGMENT 92 - a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 registerLocales('disbursements', en, bn);
 

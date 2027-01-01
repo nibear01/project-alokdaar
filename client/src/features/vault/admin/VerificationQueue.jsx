@@ -29,7 +29,7 @@ const hoursSince = (d) => Math.floor((Date.now() - new Date(d).getTime()) / 36e5
 
 
 
-// COPY ME: an admin table with filters, sorting, search and pages.
+// CODE SEGMENT 317 - an admin table with filters, sorting, search and pages.
 export default function VerificationQueue() {
   const { t } = useTranslation();
   // Remembered while the page is open (changing one redraws it): kind, status, mismatchOnly, sort, search, page.
@@ -66,7 +66,7 @@ export default function VerificationQueue() {
 
 
 
-      {/* COPY ME (number cards): Number cards: "Pending", "OCR mismatch", "Overdue > 48 h", "Verified today". */}
+      {/* CODE SEGMENT 318 - (number cards) Number cards: "Pending", "OCR mismatch", "Overdue > 48 h", "Verified today". */}
       {/* Also copy from this page: data, c. */}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label={t('vault:queue.pending')} value={data ? formatNumber(c.pending) : '—'} />
@@ -116,7 +116,7 @@ export default function VerificationQueue() {
 
 
 
-            {/* COPY ME (table): Table with the columns "Student", "Document", "Uploaded", "OCR check", "Waiting",
+            {/* CODE SEGMENT 319 - (table) Table with the columns "Student", "Document", "Uploaded", "OCR check", "Waiting",
                 "Status". */}
             {/* Also copy from this page: items. */}
             <table className="w-full text-sm">
@@ -169,7 +169,7 @@ export default function VerificationQueue() {
 
 
 
-          {/* COPY ME (list): One card for every item in `items`. Only on small screens (phones). */}
+          {/* CODE SEGMENT 320 - (list) One card for every item in `items`. Only on small screens (phones). */}
           {/* Also copy from this page: items. */}
           <div className="space-y-3 md:hidden">
             {items.map((d) => (

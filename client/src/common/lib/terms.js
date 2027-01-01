@@ -36,7 +36,7 @@ export function termKey(term) {
 
 
 
-// COPY ME: sort any list of results: rows.sort(compareTerms).
+// CODE SEGMENT 179 - sort any list of results: rows.sort(compareTerms).
 /** Oldest first (use `-compareTerms` / reverse for newest first). Ties fall back to created_at. */
 export function compareTerms(a, b) {
   return termKey(a.term) - termKey(b.term)

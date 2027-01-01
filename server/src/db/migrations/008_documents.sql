@@ -64,7 +64,7 @@ CREATE TABLE documents (
 
 -- ============================================================================
 -- ONLY ONE ACTIVE DOCUMENT PER KIND
--- COPY ME: "only one active row": a UNIQUE INDEX with WHERE checks only the rows that match the WHERE.
+-- CODE SEGMENT 332 - "only one active row": a UNIQUE INDEX with WHERE checks only the rows that match the WHERE.
 -- ============================================================================
 -- one ACTIVE document per (student, kind); history rows keep superseded_at/deleted_at
 CREATE UNIQUE INDEX uniq_documents_active

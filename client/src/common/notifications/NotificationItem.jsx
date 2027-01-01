@@ -59,7 +59,7 @@ const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); retur
 
 // ============================================================================
 // TIME TEXT ("5 MIN AGO")
-// COPY ME: show "2 hours ago" anywhere.
+// CODE SEGMENT 181 - show "2 hours ago" anywhere.
 // ============================================================================
 /** "just now" · "5 min ago" · "3 hours ago" · "Yesterday, 14:02" · "Mon, 09:15" · "3 Dec 2026". */
 export function formatRelative(value) {

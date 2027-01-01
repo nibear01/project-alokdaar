@@ -210,7 +210,7 @@ export default function CampaignDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `data.recent_donations`. */}
+            {/* CODE SEGMENT 112 - (list) One list item for every item in `data.recent_donations`. */}
             {/* Also copy from this page: data. */}
             <ul className="mt-3 divide-y divide-line">
               {data.recent_donations.map((d, i) => (
@@ -273,7 +273,7 @@ export default function CampaignDetail() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Public ledger". Open when `ledgerOpen` is true. */}
+      {/* CODE SEGMENT 113 - (pop-up) Pop-up window: "Public ledger". Open when `ledgerOpen` is true. */}
       {/* Also copy from this page: ledgerOpen, setLedgerOpen, entries. */}
       <Dialog open={ledgerOpen} onClose={() => setLedgerOpen(false)} title={t('donations:donate.publicLedger')} size="lg">
         <p className="text-muted">{t('donations:donate.publicLedgerBody')}</p>

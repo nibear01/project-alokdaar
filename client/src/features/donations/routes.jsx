@@ -86,7 +86,7 @@ function SignedIn({ children }) {
 
 // ============================================================================
 // ROUTES FOR EACH AREA
-// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// CODE SEGMENT 133 - a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 export default {
   public: [

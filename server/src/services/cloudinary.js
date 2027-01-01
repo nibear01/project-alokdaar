@@ -48,7 +48,7 @@ function sign(params) {
 
 // ============================================================================
 // LET THE BROWSER UPLOAD A FILE
-// COPY ME: allow another file type or size: change it here, in documents/schemas.js and in client
+// CODE SEGMENT 423 - allow another file type or size: change it here, in documents/schemas.js and in client
 //          vault/vaultUi.jsx (ACCEPTED and MAX_BYTES).
 // ============================================================================
 const ALLOWED_FORMATS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);

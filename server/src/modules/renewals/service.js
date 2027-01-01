@@ -307,7 +307,7 @@ async function holdNextInstallment(client, applicationId, renewalId, reason) {
 
 
 
-// COPY ME: a rule that must stop a payment: throw here and disburse() is blocked too.
+// CODE SEGMENT 57 - a rule that must stop a payment: throw here and disburse() is blocked too.
 /**
  * Disbursement guard (called inside the disburse transaction): refuses to pay an
  * installment that is held, or any installment of a scholarship whose renewal is on
@@ -472,7 +472,7 @@ export async function listForProvider(actor, { status, program_id: programId } =
 
 // ============================================================================
 // PROVIDER DECISION
-// COPY ME: an approve / reject action: lock the row, check it is still pending, update it, write
+// CODE SEGMENT 58 - an approve / reject action: lock the row, check it is still pending, update it, write
 //          history, notify the student, COMMIT.
 // ============================================================================
 // The provider's decision: renew, hold or terminate. Everything is one transaction, so the renewal

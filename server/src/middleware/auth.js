@@ -51,7 +51,7 @@ export function authJwt(req, _res, next) {
 
 // ============================================================================
 // DOES THE USER HAVE THE RIGHT ROLE?
-// COPY ME: protect a route: router.get('/x', authJwt, requireRole('admin'), handle(...)).
+// CODE SEGMENT 356 - protect a route: router.get('/x', authJwt, requireRole('admin'), handle(...)).
 //          For several roles write requireRole('provider', 'admin').
 // ============================================================================
 /** Role guard — use after authJwt. Accepts one role or a list. */

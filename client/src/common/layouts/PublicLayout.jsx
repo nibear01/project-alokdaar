@@ -76,7 +76,7 @@ export default function PublicLayout() {
 
 
 
-  // COPY ME: a new link in the top menu: add one line to this list.
+  // CODE SEGMENT 174 - a new link in the top menu: add one line to this list.
   const links = [
     { to: '/student/scholarships', label: t('nav.scholarships') },
     { to: '/donate', label: t('nav.donate') },

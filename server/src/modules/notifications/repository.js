@@ -7,7 +7,7 @@ import { query } from '../../config/db.js';
 
 // ============================================================================
 // CATEGORIES
-// COPY ME: a new notification type: add its kind to one of these lines so the right filter shows it.
+// CODE SEGMENT 401 - a new notification type: add its kind to one of these lines so the right filter shows it.
 // ============================================================================
 /**
  * Notification categories for the center's filter chips, by kind prefix

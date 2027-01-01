@@ -25,7 +25,7 @@ import { APP_TIME_ZONE, daysUntil, displayName, formatDate, formatNumber, format
 
 // ============================================================================
 // LOAD SEVERAL THINGS TOGETHER
-// COPY ME: a page that needs many requests: one that fails does not break the others.
+// CODE SEGMENT 183 - a page that needs many requests: one that fails does not break the others.
 // ============================================================================
 function useAll(paths) {
   // Remembered while the page is open (changing one redraws it): tick, state.
@@ -504,7 +504,7 @@ function StudentDashboard({ name }) {
 
 
 
-      {/* COPY ME (number cards): Number cards: "Applications", "Bookmarked", "Aid received", "Next deadline". */}
+      {/* CODE SEGMENT 184 - (number cards) Number cards: "Applications", "Bookmarked", "Aid received", "Next deadline". */}
       {/* Also copy from this page: loading, appsErr, reload, items, shortlisted, bookmarksErr, bookmarks,
           paymentsErr, aid, upcoming. */}
       <StatGrid loading={loading}>
@@ -602,7 +602,7 @@ function ProviderDashboard({ name, admin }) {
 
 
 
-      {/* COPY ME (number cards): Number cards: "Programmes", "Seats left", "Funds raised", "students supported". */}
+      {/* CODE SEGMENT 185 - (number cards) Number cards: "Programmes", "Seats left", "Funds raised", "students supported". */}
       {/* Also copy from this page: loading, programsErr, reload, base, list, open, seatsLeft, donationsErr,
           donations, impactErr, impact. */}
       <StatGrid loading={loading}>
@@ -643,7 +643,7 @@ function AttentionCard({ rows, loading, onRetry }) {
 
 
 
-        {/* COPY ME (list): One list item for every item in `rows`. */}
+        {/* CODE SEGMENT 186 - (list) One list item for every item in `rows`. */}
         {/* Also copy from this page: rows. */}
         <ul className="divide-y divide-line">
           {rows.map((r) => (
@@ -680,7 +680,7 @@ function AttentionCard({ rows, loading, onRetry }) {
 
 // ============================================================================
 // CHOOSE THE HOME PAGE BY ROLE
-// COPY ME: a home page for a new role: add one if-line here.
+// CODE SEGMENT 187 - a home page for a new role: add one if-line here.
 // ============================================================================
 export default function Dashboard() {
   const { user } = useAuth();

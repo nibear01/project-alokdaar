@@ -400,7 +400,7 @@ function StepDetails({ profile, onSaved }) {
 
 // ============================================================================
 // STEP 2: DOCUMENTS
-// COPY ME: a checklist with "done" and "missing" rows.
+// CODE SEGMENT 17 - a checklist with "done" and "missing" rows.
 // ============================================================================
 /* ── Step 2 · Attach documents (pulled from the vault — RULES §2) ─────── */
 function StepDocuments({ eligibility, onRefresh, onBack, onNext }) {
@@ -497,7 +497,7 @@ const draftStorageKey = (userId, appId) => `alokdaar:stmt:${userId || 'anon'}:${
 
 
 
-// COPY ME: autosave: wait a moment after the last key, then save. A copy also stays in this browser.
+// CODE SEGMENT 18 - autosave: wait a moment after the last key, then save. A copy also stays in this browser.
 function StepStatement({ userId, app, onSaved, onStatusChange, onBack, onNext, flushRef }) {
   const { t } = useTranslation();
   const storageKey = draftStorageKey(userId, app.id);
@@ -887,7 +887,7 @@ function StepReview({ program, profile, app, eligibility, onBack, onEdit, onSubm
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Submit this application?". Open when `confirm` is true. Buttons: "Keep
+      {/* CODE SEGMENT 19 - (pop-up) Pop-up window: "Submit this application?". Open when `confirm` is true. Buttons: "Keep
           editing", "Yes, submit". */}
       {/* Also copy from this page: confirm, setConfirm, busy, submit, program. */}
       <Dialog open={confirm} onClose={() => setConfirm(false)} title={t('discovery:wizard.s4.confirmTitle')} icon="info"
@@ -974,7 +974,7 @@ function Success({ program, app }) {
 
 // ============================================================================
 // THE FRAME AROUND THE STEPS
-// COPY ME: a new step: write a StepX component, add it to `steps`, and show it for its number below.
+// CODE SEGMENT 20 - a new step: write a StepX component, add it to `steps`, and show it for its number below.
 // ============================================================================
 /* ── Wizard frame ─────────────────────────────────────────────────────── */
 export default function ApplyWizard() {
@@ -1167,7 +1167,7 @@ export default function ApplyWizard() {
 
 
 
-        {/* COPY ME (list): One list item for every item in `steps`. */}
+        {/* CODE SEGMENT 21 - (list) One list item for every item in `steps`. */}
         {/* Also copy from this page: steps, step. */}
         <ol className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 pb-3" aria-label={t('discovery:wizard.progress')}>
           {steps.map(([label, sub], i) => (
@@ -1230,7 +1230,7 @@ export default function ApplyWizard() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Discard this draft?". Open when `discard` is true. Buttons: "Cancel". */}
+      {/* CODE SEGMENT 22 - (pop-up) Pop-up window: "Discard this draft?". Open when `discard` is true. Buttons: "Cancel". */}
       {/* Also copy from this page: discard, setDiscard, discardDraft. */}
       <Dialog open={discard} onClose={() => setDiscard(false)} title={t('discovery:wizard.discardTitle')} icon="alert" tone="bad"
         footer={(

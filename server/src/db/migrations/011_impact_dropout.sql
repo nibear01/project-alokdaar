@@ -53,7 +53,7 @@ CREATE INDEX idx_dropout_cases_level ON dropout_cases (level, status);
 
 -- ============================================================================
 -- NOTES ON A CASE
--- COPY ME: a notes / comments table for another feature.
+-- CODE SEGMENT 333 - a notes / comments table for another feature.
 -- ============================================================================
 CREATE TABLE dropout_notes (
   id         BIGSERIAL PRIMARY KEY,

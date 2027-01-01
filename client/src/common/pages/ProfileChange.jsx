@@ -48,7 +48,7 @@ export function fieldValue(t, lang, field, value) {
 
 // ============================================================================
 // SHOW OLD AND NEW VALUES
-// COPY ME: a before / after list.
+// CODE SEGMENT 203 - a before / after list.
 // ============================================================================
 /** Old → new list used on the pending card and in the admin queue. */
 export function ChangeList({ changes, previous, className }) {
@@ -148,7 +148,7 @@ export function RequestStatus({ data, onChanged }) {
 
 // ============================================================================
 // EDIT FORM
-// COPY ME: an edit pop-up: fill the form when it opens, send only the fields that changed.
+// CODE SEGMENT 204 - an edit pop-up: fill the form when it opens, send only the fields that changed.
 // ============================================================================
 /** Edit dialog. `profile` = current values for every field. */
 export function EditProfileDialog({ open, onClose, profile, onSaved }) {
@@ -237,7 +237,7 @@ export function EditProfileDialog({ open, onClose, profile, onSaved }) {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Why the change? (optional)". Sending it runs submit(). */}
+      {/* CODE SEGMENT 205 - (form) Form. Fields: "Why the change? (optional)". Sending it runs submit(). */}
       {/* Also copy from this page: submit, failure, field, form, set, needsReview, reason, setReason. */}
       <form id="profile-edit" onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted">{t('profile.req.intro')}</p>

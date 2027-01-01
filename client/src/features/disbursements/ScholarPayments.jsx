@@ -62,7 +62,7 @@ const ENTRY_TONE = { disbursement: 'good', edit: 'warn', void: 'bad' };
 
 
 
-// COPY ME: a page with several pop-ups: one `dialog` value in state says which one is open.
+// CODE SEGMENT 88 - a page with several pop-ups: one `dialog` value in state says which one is open.
 export default function ScholarPayments() {
   const { t } = useTranslation();
   const { applicationId } = useParams();
@@ -125,7 +125,7 @@ export default function ScholarPayments() {
 
 
 
-      {/* COPY ME (number cards): Number cards: "Paid to the student", "Scheduled in total", "Programme fund
+      {/* CODE SEGMENT 89 - (number cards) Number cards: "Paid to the student", "Scheduled in total", "Programme fund
           left", "Awaiting receipt". */}
       {/* Also copy from this page: totals, fund. */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -138,7 +138,7 @@ export default function ScholarPayments() {
 
 
 
-      {/* COPY ME (table): Table with the columns "Installment", "Amount", "Due", "Status". */}
+      {/* CODE SEGMENT 90 - (table) Table with the columns "Installment", "Amount", "Due", "Status". */}
       {/* Also copy from this page: approved, installments, setDialog, applicationId, app, nextSeq, lastDue,
           payments, ledger, award. */}
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">

@@ -23,7 +23,7 @@ import { CATEGORIES, PriorityPill, STATUSES, TicketStatusPill, ticketCode } from
 
 // ============================================================================
 // ADMIN INBOX
-// COPY ME: an admin list with count cards, several filters and links to a detail page.
+// CODE SEGMENT 252 - an admin list with count cards, several filters and links to a detail page.
 // ============================================================================
 export default function HelpdeskInbox() {
   const { t } = useTranslation();
@@ -51,7 +51,7 @@ export default function HelpdeskInbox() {
 
 
 
-      {/* COPY ME (number cards): Number cards: "Open", "In progress", "Overdue", "Average rating". */}
+      {/* CODE SEGMENT 253 - (number cards) Number cards: "Open", "In progress", "Overdue", "Average rating". */}
       {/* Also copy from this page: data, c. */}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label={t('helpdesk:status.open')} value={data ? formatNumber(c.open) : '—'} />
@@ -63,7 +63,7 @@ export default function HelpdeskInbox() {
 
 
 
-      {/* COPY ME (filters): Filter buttons: "All", "Unassigned", "High priority", and a dropdown. */}
+      {/* CODE SEGMENT 254 - (filters) Filter buttons: "All", "Unassigned", "High priority", and a dropdown. */}
       {/* Also copy from this page: status, setStatus, assignee, setAssignee, priority, setPriority, category,
           setCategory. */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -89,7 +89,7 @@ export default function HelpdeskInbox() {
       {/* The main content (shown when the data is here). Only if `!error && !loading && items.length > 0`. */}
       {!error && !loading && items.length > 0 && (
         <>
-          {/* COPY ME (table): Table with the columns "Ticket", "Requester", "Category", "Priority", "Created",
+          {/* CODE SEGMENT 255 - (table) Table with the columns "Ticket", "Requester", "Category", "Priority", "Created",
               "Assignee", "Status". Only on bigger screens. */}
           {/* Also copy from this page: items. */}
           <Card className="hidden overflow-x-auto lg:block">
@@ -130,7 +130,7 @@ export default function HelpdeskInbox() {
 
 
 
-          {/* COPY ME (list): One card for every item in `items`. Only on small screens (phones). */}
+          {/* CODE SEGMENT 256 - (list) One card for every item in `items`. Only on small screens (phones). */}
           {/* Also copy from this page: items. */}
           <div className="space-y-3 lg:hidden">
             {items.map((tk) => (

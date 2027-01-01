@@ -91,7 +91,7 @@ export const confirmSchema = z.object({
 
 
 
-// COPY ME: a required reason text with a minimum length.
+// CODE SEGMENT 383 - a required reason text with a minimum length.
 /** POST /api/documents/:id/reject — remarks required (RULES §2 Documents) */
 // Must be sent: reason.
 export const rejectSchema = z.object({

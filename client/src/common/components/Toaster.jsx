@@ -365,7 +365,7 @@ export function ToastProvider({ children }) {
 
 // ============================================================================
 // HOOK USED BY EVERY PAGE
-// COPY ME: show a message: const toast = useToast(); toast('Saved'); or toast('Failed', 'bad');
+// CODE SEGMENT 161 - show a message: const toast = useToast(); toast('Saved'); or toast('Failed', 'bad');
 // ============================================================================
 export function useToast() {
   return useContext(ToastContext);

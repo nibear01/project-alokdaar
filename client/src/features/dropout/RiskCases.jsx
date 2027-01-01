@@ -25,7 +25,7 @@ import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
 // ============================================================================
 // LIST OF RISK CASES
-// COPY ME: the cleanest list page to copy: useApi, filter chips, loading, error, empty state and cards.
+// CODE SEGMENT 234 - the cleanest list page to copy: useApi, filter chips, loading, error, empty state and cards.
 // ============================================================================
 export default function RiskCases() {
   const { t } = useTranslation();
@@ -72,7 +72,7 @@ export default function RiskCases() {
 
 
 
-      {/* COPY ME (number cards): Number cards: "High risk", "Medium risk", "Low risk". */}
+      {/* CODE SEGMENT 235 - (number cards) Number cards: "High risk", "Medium risk", "Low risk". */}
       {/* Also copy from this page: data, count. */}
       <div className="mb-5 grid gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label={t('dropout:level.high')} value={data ? formatNumber(count('high')) : '—'} hint={t('dropout:list.highHint')} hintTone="bad" />
@@ -83,7 +83,7 @@ export default function RiskCases() {
 
 
 
-      {/* COPY ME (filters): Filter buttons: "All levels", "Any status". */}
+      {/* CODE SEGMENT 236 - (filters) Filter buttons: "All levels", "Any status". */}
       {/* Also copy from this page: level, setLevel, status, setStatus. */}
       <div className="mb-4 flex flex-wrap gap-2">
         <Chip active={!level} onClick={() => setLevel('')}>{t('dropout:list.allLevels')}</Chip>
@@ -106,7 +106,7 @@ export default function RiskCases() {
 
 
 
-      {/* COPY ME (list): One card for every item in `items`. */}
+      {/* CODE SEGMENT 237 - (list) One card for every item in `items`. */}
       {/* Also copy from this page: items, base. */}
       <div className="space-y-3">
         {items.map((c) => (

@@ -60,7 +60,7 @@ const LEVELS = ['hsc', 'diploma', 'undergraduate'];
 
 
 
-// COPY ME: a search page: filters live in the URL, useApi loads again when they change.
+// CODE SEGMENT 25 - a search page: filters live in the URL, useApi loads again when they change.
 export default function FindScholarships() {
   const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -86,7 +86,7 @@ export default function FindScholarships() {
 
 
 
-  // COPY ME: a new filter: read it from the URL here, add an input below, then the zod schema and
+  // CODE SEGMENT 26 - a new filter: read it from the URL here, add an input below, then the zod schema and
   //          buildOpenProgramsQuery() on the server.
   const filters = {
     search: params.get('search') || undefined,
@@ -241,7 +241,7 @@ export default function FindScholarships() {
 
 
 
-      {/* COPY ME (filters): Filter buttons: "…+", "Closing in 30 days", and a dropdown. */}
+      {/* CODE SEGMENT 27 - (filters) Filter buttons: "…+", "Closing in 30 days", and a dropdown. */}
       {/* Also copy from this page: active, setParam, eligibleId, toggleFilter, filters, providers. */}
       <div className="mb-3 grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-control/40 bg-surface px-3 py-1.5">

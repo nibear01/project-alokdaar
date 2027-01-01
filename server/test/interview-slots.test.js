@@ -16,7 +16,7 @@ const service = await import('../src/modules/interviews/service.js');
 
 // ============================================================================
 // SETUP: PRETEND DATABASE
-// COPY ME: a test without a real database: replace pool.query before each test and put it back after.
+// CODE SEGMENT 451 - a test without a real database: replace pool.query before each test and put it back after.
 // ============================================================================
 const provider = { id: 3, role: 'provider' };
 const real = pool.query;

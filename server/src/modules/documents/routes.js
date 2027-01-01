@@ -92,7 +92,7 @@ router.post(
 
 
 
-// COPY ME: save an uploaded file.
+// CODE SEGMENT 381 - save an uploaded file.
 /** POST /api/documents — register upload, kick OCR (FR-DV-01/02) */
 router.post(
   '/',
@@ -170,7 +170,7 @@ router.post(
 
 
 
-// COPY ME: a reject action that needs a reason.
+// CODE SEGMENT 382 - a reject action that needs a reason.
 /** POST /api/documents/:id/reject — reason required (FR-DV-05, RULES §2) */
 router.post(
   '/:id/reject',

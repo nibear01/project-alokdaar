@@ -188,7 +188,7 @@ export async function applyFields(db, userId, values) {
 
 
 
-// COPY ME: "some changes are direct, some need approval" logic.
+// CODE SEGMENT 405 - "some changes are direct, some need approval" logic.
 /**
  * Split requested values into ones that can be applied now (field empty today)
  * and ones that need approval (changing or clearing a value already on file).
@@ -333,7 +333,7 @@ const admin = [authJwt, requireRole('admin')];
 
 
 
-// COPY ME: a complete request + approval feature: this file has the student side and the admin side together.
+// CODE SEGMENT 406 - a complete request + approval feature: this file has the student side and the admin side together.
 //          Copy the file, change FIELDS and the table name, and mount both routers in server/src/index.js.
 adminRouter.get('/', ...admin, handle(async (req, res) => {
   const status = ['pending', 'approved', 'rejected', 'cancelled'].includes(req.query.status) ? req.query.status : 'pending';

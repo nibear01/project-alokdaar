@@ -48,7 +48,7 @@ function handle(fn) {
 
 // ============================================================================
 // PROGRAMMES: CREATE, LIST, OPEN, EDIT
-// COPY ME: a normal create / list / open / edit set of routes.
+// CODE SEGMENT 410 - a normal create / list / open / edit set of routes.
 // ============================================================================
 /** POST /api/programs — provider creates a draft (FR-M1-02) */
 router.post(
@@ -116,7 +116,7 @@ router.patch(
 
 // ============================================================================
 // PUBLISH, PAUSE, RESUME, CLOSE
-// COPY ME: several actions with the same code: add the word to this list and to TRANSITIONS in service.js.
+// CODE SEGMENT 411 - several actions with the same code: add the word to this list and to TRANSITIONS in service.js.
 // ============================================================================
 // One loop makes four POST routes. The rules for each action are in service.js TRANSITIONS.
 // LIVE-EDIT new action: add its name here AND in TRANSITIONS, then in ACTIONS (Programmes.jsx) and the locale files.

@@ -50,7 +50,7 @@ CREATE TYPE application_status AS ENUM (
 
 
 
--- COPY ME: a table that connects a student with something: student_id + other id + status + timestamps.
+-- CODE SEGMENT 329 - a table that connects a student with something: student_id + other id + status + timestamps.
 CREATE TABLE applications (
   id               BIGSERIAL PRIMARY KEY,
   program_id       BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
@@ -90,7 +90,7 @@ CREATE INDEX idx_applications_approved_student
 
 -- ============================================================================
 -- HISTORY OF EVERY STATUS CHANGE
--- COPY ME: a history table for any other feature.
+-- CODE SEGMENT 330 - a history table for any other feature.
 -- ============================================================================
 CREATE TABLE application_events (
   id             BIGSERIAL PRIMARY KEY,

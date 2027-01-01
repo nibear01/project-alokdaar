@@ -113,7 +113,7 @@ export function AuthProvider({ children }) {
 
 // ============================================================================
 // HOOK: WHO IS LOGGED IN?
-// COPY ME: use the current user in any component: const { user } = useAuth();
+// CODE SEGMENT 138 - use the current user in any component: const { user } = useAuth();
 // ============================================================================
 export function useAuth() {
   const ctx = useContext(AuthContext);
@@ -130,7 +130,7 @@ export function useAuth() {
 
 // ============================================================================
 // FIRST PAGE FOR EACH ROLE
-// COPY ME: a new role: add one line here.
+// CODE SEGMENT 139 - a new role: add one line here.
 // ============================================================================
 /** Where each role lands after sign-in. */
 export function homeFor(role) {

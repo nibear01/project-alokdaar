@@ -338,7 +338,7 @@ router.patch('/disbursements/:id', ...mgmt, handle(async (req, res) => {
 
 // ============================================================================
 // PAYMENTS: PAY, VOID, CONFIRM RECEIPT
-// COPY ME: a new payment method (for example "rocket"): add it to both zod enums above, to the
+// CODE SEGMENT 66 - a new payment method (for example "rocket"): add it to both zod enums above, to the
 //          payout_method enum in a new migration, to METHODS in client disbursements/shared.jsx,
 //          and to method.* in the disbursements locale files.
 // ============================================================================
@@ -432,7 +432,7 @@ router.get('/ledger/verify', ...mgmt, handle(async (req, res) => {
 
 
 
-// COPY ME: a public page: leave out authJwt and return only data that anyone may see.
+// CODE SEGMENT 67 - a public page: leave out authJwt and return only data that anyone may see.
 /** GET /api/ledger/public — anonymised, no auth (trust & transparency band) */
 router.get('/ledger/public', handle(async (req, res) => {
   res.json(await service.publicLedger(validate(pageSchema, req.query)));
@@ -480,7 +480,7 @@ router.post('/applications/:id/award-letter', ...mgmt, handle(async (req, res) =
 
 
 
-// COPY ME: a PDF download: set Content-Type and Content-Disposition, then send the buffer.
+// CODE SEGMENT 68 - a PDF download: set Content-Type and Content-Disposition, then send the buffer.
 /** GET /api/applications/:id/award-letter[?format=pdf] — summary, or the PDF with its QR */
 router.get('/applications/:id/award-letter', authJwt, handle(async (req, res) => {
   const result = await service.awardLetter(req.user, Number(req.params.id), req.query.format);

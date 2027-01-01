@@ -93,7 +93,7 @@ export default function ApplicantDetail() {
 
 
 
-  // COPY ME: next / previous buttons on a detail page: find the position of this id in the list.
+  // CODE SEGMENT 270 - next / previous buttons on a detail page: find the position of this id in the list.
   const prev = idx > 0 ? ids[idx - 1] : null;
   const next = idx >= 0 && idx < ids.length - 1 ? ids[idx + 1] : null;
   const decidable = DECIDABLE.includes(a.status);
@@ -191,7 +191,7 @@ export default function ApplicantDetail() {
 
 
 
-          {/* COPY ME (list): The same card repeated for each item of the list below. */}
+          {/* CODE SEGMENT 271 - (list) The same card repeated for each item of the list below. */}
           {/* Also copy from this page: a, trend, hasAtt, parts, household. */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[

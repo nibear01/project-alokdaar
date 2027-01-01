@@ -23,7 +23,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
 
 
 
-// COPY ME: a pop-up form: <Dialog open={open} onClose={() => setOpen(false)} title="...">...</Dialog>.
+// CODE SEGMENT 143 - a pop-up form: <Dialog open={open} onClose={() => setOpen(false)} title="...">...</Dialog>.
 export default function Dialog({
   open,
   onClose,

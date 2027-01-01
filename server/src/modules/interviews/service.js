@@ -209,7 +209,7 @@ const DEFAULT_MINUTES = 30;
 
 
 
-// COPY ME: a list of start times between an opening and a closing hour.
+// CODE SEGMENT 395 - a list of start times between an opening and a closing hour.
 /**
  * Office-hour start times on one day, back to back: 10:00, 10:30, … for 30-minute interviews.
  * Any length works: starts are rounded up to 5 minutes (37 min → 10:00, 10:40, …), and one
@@ -243,7 +243,7 @@ function autoTimesFor(date, minutes) {
 
 
 
-// COPY ME: the "do these two times clash?" check for any booking.
+// CODE SEGMENT 396 - the "do these two times clash?" check for any booking.
 /** Two time ranges overlap when each one starts before the other ends. */
 function overlaps(startMs, minutes, busy) {
   const busyStart = new Date(busy.slot_start).getTime();
@@ -393,7 +393,7 @@ async function slotLengthAt(programId, slotStart) {
 
 // ============================================================================
 // SCHEDULE AN INTERVIEW
-// COPY ME: a booking: lock the people involved, check for conflicts inside the transaction, then insert.
+// CODE SEGMENT 397 - a booking: lock the people involved, check for conflicts inside the transaction, then insert.
 //          Without the lock two people could book the same time.
 // ============================================================================
 // Checks in order: owner → shortlisted → in the future → no live interview yet (INTERVIEW_EXISTS) → no clash (SLOT_CONFLICT).
@@ -936,7 +936,7 @@ export async function requestSlot(interviewId, actor, input) {
 
 // ============================================================================
 // INTERVIEW RESULT
-// COPY ME: mark something as completed / no-show / cancelled.
+// CODE SEGMENT 398 - mark something as completed / no-show / cancelled.
 // ============================================================================
 export async function setStatus(interviewId, actor, input) {
   const iv = await repo.findById(interviewId);

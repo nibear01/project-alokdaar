@@ -70,7 +70,7 @@ export async function insertTicket(client, data) {
 
 
 
-// COPY ME: a chat / comments table.
+// CODE SEGMENT 418 - a chat / comments table.
 // Database: adds rows to ticket_messages.
 export async function insertMessage(client, { ticketId, authorId, body, internal = false, attachments = [] }) {
   const run = client ? client.query.bind(client) : query;

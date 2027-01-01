@@ -90,7 +90,7 @@ export function MapAttribution({ className }) {
 
 // ============================================================================
 // THE MAP
-// COPY ME: colour the 64 districts by any number: pass `values` as a Map of district name to number.
+// CODE SEGMENT 264 - colour the 64 districts by any number: pass `values` as a Map of district name to number.
 // ============================================================================
 /**
  * @param values      Map<lower-case district name, number>

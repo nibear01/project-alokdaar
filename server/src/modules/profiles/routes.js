@@ -118,7 +118,7 @@ export function planProfileUpdate(current, rawBody) {
 
 // ============================================================================
 // MY PROFILE: READ AND SAVE
-// COPY ME: a page that shows and saves one record per user (GET + PUT).
+// CODE SEGMENT 408 - a page that shows and saves one record per user (GET + PUT).
 // ============================================================================
 /** GET /api/me/profile — profile + latest academic/household snapshot */
 router.get(

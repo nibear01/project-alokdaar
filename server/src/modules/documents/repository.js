@@ -133,7 +133,7 @@ export async function supersede(client, id) {
 
 
 
-// COPY ME: "soft delete": set deleted_at instead of using DELETE.
+// CODE SEGMENT 378 - "soft delete": set deleted_at instead of using DELETE.
 // Database: changes documents.
 export async function softDelete(id) {
   const { rows } = await query(
@@ -243,7 +243,7 @@ export async function eventsFor(documentId) {
 
 // ============================================================================
 // ADMIN QUEUE
-// COPY ME: an admin list with filters, sorting and pages.
+// CODE SEGMENT 379 - an admin list with filters, sorting and pages.
 // ============================================================================
 /** Admin verification queue (FR-DV-05): filters + pagination, oldest first by default. */
 // Database: reads documents, users.
@@ -310,7 +310,7 @@ export async function findStuckProcessing(minutes = 15, limit = 50) {
 
 
 
-// COPY ME: the numbers for cards on top of a page: count(*) FILTER (WHERE ...).
+// CODE SEGMENT 380 - the numbers for cards on top of a page: count(*) FILTER (WHERE ...).
 /** Queue header counts (Figma H1-8 stat cards). */
 // Database: reads documents.
 export async function queueCounts() {

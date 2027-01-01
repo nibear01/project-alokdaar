@@ -12,7 +12,7 @@
 
 -- ============================================================================
 -- NEW USER ROLE: DONOR
--- COPY ME: a new role: ADD VALUE here, then the role in auth/schemas.js, homeFor() in client AuthContext.jsx,
+-- CODE SEGMENT 340 - a new role: ADD VALUE here, then the role in auth/schemas.js, homeFor() in client AuthContext.jsx,
 --          and a menu for it in client AppShell.jsx.
 -- ============================================================================
 ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'donor';

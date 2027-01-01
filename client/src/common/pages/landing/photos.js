@@ -58,7 +58,7 @@ const photo = (id, src, w, h, author, licence, source, focus = 'center') => ({
 
 // ============================================================================
 // PHOTO LISTS
-// COPY ME: a new photo: import the file above, add one photo(...) line, and add its caption to landing.photos.* in both locale files.
+// CODE SEGMENT 219 - a new photo: import the file above, add one photo(...) line, and add its caption to landing.photos.* in both locale files.
 // ============================================================================
 /** Hero viewer, first one is shown on load. `focus` = object-position when cropped. */
 export const HERO_PHOTOS = [

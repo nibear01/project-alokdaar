@@ -23,7 +23,7 @@ import { query } from '../../config/db.js';
 
 // ============================================================================
 // INSTALLMENTS
-// COPY ME: load a row together with its owner, so the service can check permission first.
+// CODE SEGMENT 63 - load a row together with its owner, so the service can check permission first.
 // ============================================================================
 /** Application + programme + student context for installment/award operations. */
 // forUpdate adds FOR UPDATE, which locks the row until the transaction ends.
@@ -558,7 +558,7 @@ export async function ledgerForApplication(applicationId) {
 
 
 
-// COPY ME: a search list: q is matched with ILIKE, and providerId limits it to the caller's own rows.
+// CODE SEGMENT 64 - a search list: q is matched with ILIKE, and providerId limits it to the caller's own rows.
 /** Approved scholars with their schedule progress (provider: own programmes). */
 // FILTER (WHERE ...) counts only the matching rows, so one query gives paid, overdue, on hold together.
 // Overdue uses the Dhaka date, because the server may be running in another time zone.
@@ -609,7 +609,7 @@ export async function scholars({ program_id, q }, providerId) {
 
 
 
-// COPY ME: a totals query for summary cards (sum / count with FILTER).
+// CODE SEGMENT 65 - a totals query for summary cards (sum / count with FILTER).
 /** Programme funds: budget, disbursed so far, what the approved schedules still need. */
 // Database: reads installments, applications, programs.
 export async function fundSummary(providerId) {

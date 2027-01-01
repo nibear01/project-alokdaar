@@ -20,7 +20,7 @@ import { formatNumber } from '../../common/lib/format.js';
 
 // ============================================================================
 // ALLOWED DOCUMENTS AND FILES
-// COPY ME: a new document kind: add it here, in server documents/schemas.js and services/ocr.js, in the
+// CODE SEGMENT 321 - a new document kind: add it here, in server documents/schemas.js and services/ocr.js, in the
 //          document_kind enum (new migration) and in kind.* of the vault locale files.
 // ============================================================================
 export const KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'institution_id'];
@@ -69,7 +69,7 @@ export function formatBytes(n) {
 
 
 
-// COPY ME: check type and size of a file before sending it.
+// CODE SEGMENT 322 - check type and size of a file before sending it.
 /** Client-side checks (Figma H1-5): returns an i18n key or null. */
 export function checkFile(file) {
   if (!file) return 'vault:upload.errors.noFile';
@@ -143,7 +143,7 @@ export async function uploadDocument({ file, kind, replace = false, onStage, ref
 
 
 
-// COPY ME: ask the server again and again until a slow job is finished.
+// CODE SEGMENT 323 - ask the server again and again until a slow job is finished.
 /** Poll a document until OCR leaves `processing` (≤ ~30 s). */
 export async function waitForOcr(id, { intervalMs = 1500, tries = 20 } = {}) {
   for (let i = 0; i < tries; i += 1) {

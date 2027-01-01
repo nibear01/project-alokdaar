@@ -295,7 +295,7 @@ function MatchTester({ t, onEditArticle }) {
 
 
 
-          {/* COPY ME (form): Form. Sending it runs runTest(). */}
+          {/* CODE SEGMENT 257 - (form) Form. Sending it runs runTest(). */}
           {/* Also copy from this page: runTest, q, setQ, lang, setLang, role, setRole, busy. */}
           <form onSubmit={runTest} className="flex flex-wrap items-center gap-2">
             <Input
@@ -473,7 +473,7 @@ export default function KnowledgeAdmin() {
 
 
 
-  // COPY ME: an input that makes tags from words separated by commas.
+  // CODE SEGMENT 258 - an input that makes tags from words separated by commas.
   const addTags = (raw) => {
     const incoming = String(raw || '')
       .split(',')
@@ -545,7 +545,7 @@ export default function KnowledgeAdmin() {
 
   // ==========================================================================
   // SAVE, PUBLISH, DELETE
-  // COPY ME: one function for add and edit: POST when there is no id, PUT when there is one.
+  // CODE SEGMENT 259 - one function for add and edit: POST when there is no id, PUT when there is one.
   // ==========================================================================
   const save = async () => {
     if (!valid || busy) return;
@@ -577,7 +577,7 @@ export default function KnowledgeAdmin() {
 
 
 
-  // COPY ME: a show / hide switch in a list.
+  // CODE SEGMENT 260 - a show / hide switch in a list.
   const togglePublished = async (article, nextVal) => {
     setTogglingId(article.id);
     const prevItems = allItems;
@@ -1079,7 +1079,7 @@ export default function KnowledgeAdmin() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Delete this article?". Open when `Boolean(deleting` is true. Buttons:
+      {/* CODE SEGMENT 261 - (pop-up) Pop-up window: "Delete this article?". Open when `Boolean(deleting` is true. Buttons:
           "Cancel". */}
       {/* Also copy from this page: deleting, setDeleting, remove, busy. */}
       <Dialog

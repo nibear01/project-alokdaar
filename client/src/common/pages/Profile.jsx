@@ -48,7 +48,7 @@ function Row({ label, children }) {
 
 
 
-// COPY ME: a titled box with an icon and a button.
+// CODE SEGMENT 201 - a titled box with an icon and a button.
 function SectionCard({ icon, title, action, children }) {
 
 
@@ -274,7 +274,7 @@ export default function Profile() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Sign out of every device?". Open when `confirm` is true. Buttons:
+      {/* CODE SEGMENT 202 - (pop-up) Pop-up window: "Sign out of every device?". Open when `confirm` is true. Buttons:
           "Cancel", "Sign out everywhere". */}
       {/* Also copy from this page: confirm, setConfirm, busy, signOutEverywhere. */}
       <Dialog open={confirm} onClose={() => setConfirm(false)} icon="alert" tone="bad"

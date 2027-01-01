@@ -99,7 +99,7 @@ function Installments({ list }) {
 
 // ============================================================================
 // POP-UP: DECIDE
-// COPY ME: a decision pop-up where a reason is needed only for some choices.
+// CODE SEGMENT 59 - a decision pop-up where a reason is needed only for some choices.
 // ============================================================================
 function DecisionDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();
@@ -185,7 +185,7 @@ function DecisionDialog({ target, onClose, onDone }) {
 
 // ============================================================================
 // THE PAGE
-// COPY ME: a review page with filters, groups and action buttons.
+// CODE SEGMENT 60 - a review page with filters, groups and action buttons.
 // ============================================================================
 export default function RenewalsQueue() {
   const { t } = useTranslation();
@@ -221,7 +221,7 @@ export default function RenewalsQueue() {
 
 
 
-      {/* COPY ME (number cards): Number cards: "On hold", "To review", "Renewed", "Ended". */}
+      {/* CODE SEGMENT 61 - (number cards) Number cards: "On hold", "To review", "Renewed", "Ended". */}
       {/* Also copy from this page: counts. */}
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('renewals:status.on_hold')} value={counts.on_hold || 0} icon="alert" iconTone="bad" hint={t('renewals:stat.onHold')} />
@@ -253,7 +253,7 @@ export default function RenewalsQueue() {
 
 
 
-      {/* COPY ME (table): Table with the columns "Scholar", "Semester", "Result", "Status", "Installments",
+      {/* CODE SEGMENT 62 - (table) Table with the columns "Scholar", "Semester", "Result", "Status", "Installments",
           "Decision". Only if `!error && !loading && rows.length > 0`. */}
       {/* Also copy from this page: error, loading, rows, programs, setTarget. */}
       {!error && !loading && rows.length > 0 && (

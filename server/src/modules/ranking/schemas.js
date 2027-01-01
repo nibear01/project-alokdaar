@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 // ============================================================================
 // WEIGHTS MUST ADD UP TO 100
-// COPY ME: a new weight (for example "activities"): add it here and in sumHundred, in DEFAULT_WEIGHTS and the
+// CODE SEGMENT 416 - a new weight (for example "activities"): add it here and in sumHundred, in DEFAULT_WEIGHTS and the
 //          queries in repository.js, in computeScore(), in a migration and in client RankingWeights.jsx.
 // ============================================================================
 // Must be sent: merit, need, attendance.

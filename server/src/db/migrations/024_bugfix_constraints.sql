@@ -84,7 +84,7 @@ CREATE TRIGGER trg_programs_seats
 
 -- ============================================================================
 -- NUMBERS MAY NOT BE NEGATIVE
--- COPY ME: add a CHECK rule only if it does not exist yet, so the file is safe to run on any database.
+-- CODE SEGMENT 341 - add a CHECK rule only if it does not exist yet, so the file is safe to run on any database.
 -- ============================================================================
 DO $$
 BEGIN

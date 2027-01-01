@@ -150,7 +150,7 @@ function handle(serviceFn) {
 
 // ============================================================================
 // REGISTER AND EMAIL CODE
-// COPY ME: a public form endpoint: limiter + handle + validate(schema, req.body) + service call.
+// CODE SEGMENT 375 - a public form endpoint: limiter + handle + validate(schema, req.body) + service call.
 // ============================================================================
 /**
  * POST /api/auth/register

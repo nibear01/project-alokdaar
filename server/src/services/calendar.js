@@ -66,7 +66,7 @@ const calendarId = () => encodeURIComponent(process.env.GOOGLE_CALENDAR_ID || 'p
 
 // ============================================================================
 // ONE HTTP REQUEST WITH A TIME LIMIT
-// COPY ME: any call to an outside API: it has a timeout and gives a clear error.
+// CODE SEGMENT 422 - any call to an outside API: it has a timeout and gives a clear error.
 // ============================================================================
 async function http(url, init = {}) {
   const ctrl = new AbortController();

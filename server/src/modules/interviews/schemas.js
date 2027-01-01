@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 // ============================================================================
 // WEEKLY FREE SLOTS
-// COPY ME: a whole number with a smallest and largest value, reused in several forms below.
+// CODE SEGMENT 394 - a whole number with a smallest and largest value, reused in several forms below.
 // ============================================================================
 /**
  * Weekly slot template — FR-RS-06 weekly slot picker. One slot = one interview:

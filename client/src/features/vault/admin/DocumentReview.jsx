@@ -34,7 +34,7 @@ const PROFILE_KEY = { full_name: 'name', date_of_birth: 'date_of_birth', cgpa: '
 
 
 
-// COPY ME: a new ready reason for rejecting: add its key here and the text in the vault locale files.
+// CODE SEGMENT 314 - a new ready reason for rejecting: add its key here and the text in the vault locale files.
 const QUICK = ['blurry', 'wrongDoc', 'expired', 'incomeMismatch', 'cropped'];
 
 
@@ -93,7 +93,7 @@ export default function DocumentReview() {
 
 
 
-  // COPY ME: verify / reject on a detail page.
+  // CODE SEGMENT 315 - verify / reject on a detail page.
   const decide = async (kind) => {
     setBusy(kind); setActionError(null);
 
@@ -216,7 +216,7 @@ export default function DocumentReview() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `data.events || []`. */}
+            {/* CODE SEGMENT 316 - (list) One list item for every item in `data.events || []`. */}
             {/* Also copy from this page: data. */}
             <ol className="mt-3 space-y-2.5">
               {(data.events || []).map((e, i) => (

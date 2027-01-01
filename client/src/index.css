@@ -60,7 +60,7 @@
 
 /* ============================================================================ */
 /* SHARED CLASSES (CARD, INPUT, ...) */
-/* COPY ME: a style that you need in many places: add one class here with @apply. */
+/* CODE SEGMENT 324 - a style that you need in many places: add one class here with @apply. */
 /* ============================================================================ */
 @layer components {
   /* White box with a border. In JSX use <Card> from ui.jsx. */
@@ -155,7 +155,7 @@
 
 /* ============================================================================ */
 /* APPEAR AND FADE ANIMATIONS */
-/* COPY ME: an element that fades in: give it the class panel-in. */
+/* CODE SEGMENT 325 - an element that fades in: give it the class panel-in. */
 /* ============================================================================ */
 /* Gentle scroll-reveal fade-up on landing sections */
 .reveal {

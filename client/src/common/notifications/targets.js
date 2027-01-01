@@ -20,7 +20,7 @@ const idFrom = (kind, index = 1) => String(kind || '').split(':')[index] || null
 
 
 
-// COPY ME: a new notification type: add one if-line for its role, so a click opens the right page.
+// CODE SEGMENT 182 - a new notification type: add one if-line for its role, so a click opens the right page.
 export function notificationTarget(n, role = 'student') {
   const kind = String(n?.kind || '');
   const name = kind.split(':')[0];

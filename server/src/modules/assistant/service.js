@@ -202,7 +202,7 @@ const KIND = {
 
 // ============================================================================
 // BUTTONS AND NEXT QUESTIONS UNDER AN ANSWER
-// COPY ME: a new button in the chat: add it for the matching topic here.
+// CODE SEGMENT 371 - a new button in the chat: add it for the matching topic here.
 // ============================================================================
 /** Contextual deep-link buttons + follow-up prompt chips based on what the answer covered. */
 function buildActionsAndSuggestions(topics, role, bn, ctx) {
@@ -289,7 +289,7 @@ function buildActionsAndSuggestions(topics, role, bn, ctx) {
 
 // ============================================================================
 // ANSWER WITHOUT AI
-// COPY ME: teach the assistant a new topic about the user's data: copy one topic block, change the words it
+// CODE SEGMENT 372 - teach the assistant a new topic about the user's data: copy one topic block, change the words it
 //          looks for and the sentence it adds.
 // ============================================================================
 /**
@@ -809,7 +809,7 @@ export function parseGeminiSummary(text) {
 
 
 
-// COPY ME: save an AI result in the database, so it is not asked for again on every visit.
+// CODE SEGMENT 373 - save an AI result in the database, so it is not asked for again on every visit.
 /** Summarise a personal statement ≤3 lines + originality flag; cached on the row. */
 export async function reviewerSummary(actor, applicationId, { refresh = false } = {}) {
   const { rows } = await query(

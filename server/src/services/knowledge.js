@@ -168,7 +168,7 @@ export function tokens(text) {
 
 // ============================================================================
 // WORDS WITH THE SAME MEANING
-// COPY ME: teach the chatbot a new word: add one entry here, 'user word': 'word in the article'.
+// CODE SEGMENT 427 - teach the chatbot a new word: add one entry here, 'user word': 'word in the article'.
 // ============================================================================
 // High-precision domain synonyms (English, Bangla & Banglish) → canonical article terms.
 // Keep this tight so IDF stays sharp (over-broad words like "schedule", "fix" or "next" pollute unrelated articles).

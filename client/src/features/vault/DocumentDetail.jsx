@@ -48,7 +48,7 @@ export function eventLabel(t, note) {
 
 // ============================================================================
 // SHOW THE FILE
-// COPY ME: show a picture or PDF inside the page.
+// CODE SEGMENT 307 - show a picture or PDF inside the page.
 // ============================================================================
 export function FilePreview({ doc }) {
   const { t } = useTranslation();
@@ -324,7 +324,7 @@ export default function DocumentDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `data.events || []`. */}
+            {/* CODE SEGMENT 308 - (list) One list item for every item in `data.events || []`. */}
             {/* Also copy from this page: data. */}
             <ol className="mt-3 space-y-3">
               {(data.events || []).map((e, i) => (
@@ -345,7 +345,7 @@ export default function DocumentDetail() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Delete this document?". Open when `confirmDelete` is true. Buttons:
+      {/* CODE SEGMENT 309 - (pop-up) Pop-up window: "Delete this document?". Open when `confirmDelete` is true. Buttons:
           "Cancel". */}
       {/* Also copy from this page: confirmDelete, setConfirmDelete, saving, remove, d. */}
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t('vault:detail.deleteTitle')} icon="alert" tone="bad"

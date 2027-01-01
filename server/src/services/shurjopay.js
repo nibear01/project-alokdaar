@@ -70,7 +70,7 @@ export function clearTokenCache() {
 
 
 
-// COPY ME: any API that needs a login token first: keep it until it expires.
+// CODE SEGMENT 430 - any API that needs a login token first: keep it until it expires.
 // ShurjoPay needs a token before every request. We keep it in memory and use it again.
 // + 60_000 = get a new one a minute early, so it does not expire in the middle of a payment.
 async function token(force = false) {

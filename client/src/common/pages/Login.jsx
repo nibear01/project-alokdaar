@@ -38,7 +38,7 @@ const DEMO_PASSWORD = 'Alokdaar123!dev';
 
 // ============================================================================
 // LOGIN FORM
-// COPY ME: a simple form page: state for each field, onSubmit with e.preventDefault(), try / catch / finally.
+// CODE SEGMENT 195 - a simple form page: state for each field, onSubmit with e.preventDefault(), try / catch / finally.
 // ============================================================================
 export default function Login() {
   const { t } = useTranslation();
@@ -99,7 +99,7 @@ export default function Login() {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Email", "Password". Sending it runs onSubmit(). */}
+      {/* CODE SEGMENT 196 - (form) Form. Fields: "Email", "Password". Sending it runs onSubmit(). */}
       {/* Also copy from this page: onSubmit, justVerified, error, justReset, wrong, shake, email, edit, setEmail,
           password, setPassword, busy. */}
       <form onSubmit={onSubmit} className="mt-6 space-y-4">

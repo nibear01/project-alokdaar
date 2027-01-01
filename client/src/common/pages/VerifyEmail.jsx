@@ -38,7 +38,7 @@ const EMPTY = Array(LENGTH).fill('');
 
 // ============================================================================
 // SIX BOXES FOR THE CODE
-// COPY ME: any code input: <CodeBoxes digits={digits} onChange={setDigits} />.
+// CODE SEGMENT 212 - any code input: <CodeBoxes digits={digits} onChange={setDigits} />.
 // ============================================================================
 /** Six single-digit boxes that behave like one field. */
 function CodeBoxes({ digits, onChange, invalid, disabled, shakeKey }) {
@@ -249,7 +249,7 @@ export default function VerifyEmail() {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Email", "Password". Sending it runs verify(). */}
+      {/* CODE SEGMENT 213 - (form) Form. Fields: "Email", "Password". Sending it runs verify(). */}
       {/* Also copy from this page: verify, banner, failure, hint, notice, params, email, setEmail,
           needPasswordField, invalid, password, setPassword, …. */}
       <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="mt-6 space-y-5" noValidate>

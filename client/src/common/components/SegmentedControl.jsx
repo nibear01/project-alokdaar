@@ -14,7 +14,7 @@ import { cx } from './ui.jsx';
 
 // ============================================================================
 // SWITCH BETWEEN A FEW OPTIONS (SLIDING PILL)
-// COPY ME: tabs or a small choice: pass options, value and onChange.
+// CODE SEGMENT 159 - tabs or a small choice: pass options, value and onChange.
 // ============================================================================
 export default function SegmentedControl({
   options,

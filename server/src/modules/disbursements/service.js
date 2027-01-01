@@ -109,7 +109,7 @@ export function isValidCalendarDate(s) {
 
 
 
-// COPY ME: a monthly plan (handles 31 Jan -> 28 Feb).
+// CODE SEGMENT 69 - a monthly plan (handles 31 Jan -> 28 Feb).
 /** Add `n` calendar months to a YYYY-MM-DD date in UTC, clamping month-end days without rollover. */
 export function addMonthsIso(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -147,7 +147,7 @@ export function todayDhakaIso(now = new Date()) {
 
 
 
-// COPY ME: any date field that may not be in the past.
+// CODE SEGMENT 70 - any date field that may not be in the past.
 /** A new or changed due date cannot be before today (Dhaka). ISO strings compare correctly as text. */
 function assertNotPast(iso, field = 'due_date') {
   if (iso < todayDhakaIso()) {
@@ -166,7 +166,7 @@ function assertNotPast(iso, field = 'due_date') {
 
 // ============================================================================
 // PERMISSION CHECK
-// COPY ME: "only the owner or an admin" check for a new feature.
+// CODE SEGMENT 71 - "only the owner or an admin" check for a new feature.
 // ============================================================================
 // Admin can manage everything, a provider only their own programmes. Everyone else gets 403.
 // ctx is any row that has provider_id. Number() is needed because bigint ids arrive as text.
@@ -560,7 +560,7 @@ export async function addInstallment(actor, applicationId, data) {
 
 // ============================================================================
 // PAY AN INSTALLMENT AND WRITE IT IN THE LEDGER
-// COPY ME: any money action: one transaction, lock the row, check the status, write the payment, append
+// CODE SEGMENT 72 - any money action: one transaction, lock the row, check the status, write the payment, append
 //          to the ledger, COMMIT, and only then notify.
 // ============================================================================
 /**
@@ -722,7 +722,7 @@ export async function disburse(actor, installmentId, data) {
 
 // ============================================================================
 // CORRECT A PAYMENT: VOID OR EDIT
-// COPY ME: "cancel with a reason": the old row stays and is only marked, so history is never lost.
+// CODE SEGMENT 73 - "cancel with a reason": the old row stays and is only marked, so history is never lost.
 // ============================================================================
 /** Void with a reason: flags the row and APPENDS a 'void' entry — never deletes. */
 // Used when a payment was recorded by mistake. After the student has confirmed it, it is not allowed.
@@ -1032,7 +1032,7 @@ export async function publicLedger(filters) {
 
 
 
-// COPY ME: keep a heavy public result in memory for a short time.
+// CODE SEGMENT 74 - keep a heavy public result in memory for a short time.
 // The last result is kept for 60 seconds, so many visitors do not cause many full checks.
 const PUBLIC_VERIFY_TTL_MS = 60 * 1000;
 let publicVerifyCache = { value: null, expiresAt: 0 };
@@ -1237,7 +1237,7 @@ export async function scholarList(actor, filters) {
 
 // ----------------------------------------------- student side (M5.12)
 
-// COPY ME: a "student confirms" button: check the owner, check the state, set the time, notify.
+// CODE SEGMENT 75 - a "student confirms" button: check the owner, check the state, set the time, notify.
 // The student says "yes, I received it". After this the payment cannot be edited or voided.
 export async function confirmReceipt(actor, disbursementId) {
   const d = await repo.disbursementContext(disbursementId);
@@ -1385,7 +1385,7 @@ const bdt = (n) => `BDT ${Number(n || 0).toLocaleString('en-US', { maximumFracti
 
 
 
-// COPY ME: a new PDF (certificate, report): copy this function, keep the header and seal, change the text.
+// CODE SEGMENT 76 - a new PDF (certificate, report): copy this function, keep the header and seal, change the text.
 // Draws the award letter with pdfkit. y is the current height on the page and grows as we write down.
 export async function awardPdf({ ctx, award, url, installments }) {
   // Loaded only when a PDF is needed, so the server starts faster.

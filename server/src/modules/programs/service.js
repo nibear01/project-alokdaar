@@ -20,7 +20,7 @@ import { notifyAfterCommit } from '../../lib/notify.js';
 
 // ============================================================================
 // WHICH STATUS CHANGE IS ALLOWED
-// COPY ME: a new action (for example "archive"): add archive: { from: ['closed'], to: 'archived' } here,
+// CODE SEGMENT 413 - a new action (for example "archive"): add archive: { from: ['closed'], to: 'archived' } here,
 //          the word in the list in routes.js and the value in the program_status enum (new migration).
 // ============================================================================
 // State machine: each action lists the statuses it may start from and the one it ends in.
@@ -166,7 +166,7 @@ export async function getProgram(id) {
 
 
 
-// COPY ME: "only the owner may do this" check for any provider feature.
+// CODE SEGMENT 414 - "only the owner may do this" check for any provider feature.
 /** Provider must own the program (admins pass through). */
 export async function getOwnedProgram(id, actor) {
   const program = await getProgram(id);

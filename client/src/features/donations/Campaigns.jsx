@@ -52,7 +52,7 @@ const PAGE_SIZE = 12;
 
 
 
-// COPY ME: a list with a "Load more" button: new pages are added to the ones already shown.
+// CODE SEGMENT 114 - a list with a "Load more" button: new pages are added to the ones already shown.
 export default function Campaigns() {
   const { t } = useTranslation();
   const navigate = useNavigate();

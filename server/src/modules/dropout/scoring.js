@@ -21,7 +21,7 @@ export const LEVELS = { HIGH: 60, MEDIUM: 30 };
 
 // ============================================================================
 // POINTS FOR EACH RISK SIGN
-// COPY ME: a new risk sign: add one if-block that calls add(name, value, points).
+// CODE SEGMENT 388 - a new risk sign: add one if-block that calls add(name, value, points).
 // ============================================================================
 /**
  * @param academic  oldest-first [{ term, cgpa, attendance_pct }]

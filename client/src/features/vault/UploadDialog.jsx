@@ -59,7 +59,7 @@ function UploadProgress({ stage, className }) {
 
 // ============================================================================
 // UPLOAD POP-UP
-// COPY ME: a file upload with drag and drop, checks and progress.
+// CODE SEGMENT 313 - a file upload with drag and drop, checks and progress.
 // ============================================================================
 export default function UploadDialog({ open, onClose, initialKind, forceReplace = false, onDone }) {
   const { t } = useTranslation();

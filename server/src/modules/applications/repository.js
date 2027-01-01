@@ -252,7 +252,7 @@ export async function insertEvent(client, { applicationId, fromStatus, toStatus,
 
 
 
-// COPY ME: anything with a limited number (seats, stock, tickets).
+// CODE SEGMENT 364 - anything with a limited number (seats, stock, tickets).
 /** Returns new seats_available, or null if no seats left. */
 // The seat is taken only if one is left. The check and the change are one query, so two approvals
 // cannot take the last seat together.

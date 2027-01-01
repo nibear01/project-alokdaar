@@ -68,7 +68,7 @@ export async function autoClosePrograms() {
 
 
 
-// COPY ME: a new reminder: copy this function, change the SELECT and the notify() text, keep dedupHours
+// CODE SEGMENT 347 - a new reminder: copy this function, change the SELECT and the notify() text, keep dedupHours
 //          (it stops the same reminder from being sent twice), then add its name to JOBS below.
 /** Remind providers 48h before an open programme's deadline (FR-M2-03). */
 export async function programDeadlineReminders() {

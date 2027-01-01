@@ -62,7 +62,7 @@ export async function query(text, params) {
 
 
 
-// COPY ME: a transaction (several statements that must all work or all fail):
+// CODE SEGMENT 327 - a transaction (several statements that must all work or all fail):
 //          const client = await getClient(); BEGIN ... COMMIT, ROLLBACK in catch, client.release() in finally.
 // getClient() gives one fixed connection. Always release() it, or the pool runs out of connections.
 export async function getClient() {

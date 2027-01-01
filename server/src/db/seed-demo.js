@@ -120,7 +120,7 @@ const ALL_DOCS = ['birth_certificate', 'transcript', 'income_certificate', 'inst
 
 
 
-// COPY ME: more demo data: copy one entry and give it a new key.
+// CODE SEGMENT 343 - more demo data: copy one entry and give it a new key.
 const PROGRAMS = [
   {
     key: 'stem', owner: 'shikkha',

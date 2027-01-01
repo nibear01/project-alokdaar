@@ -60,7 +60,7 @@ function Row({ label, children }) {
 
 // ============================================================================
 // PUBLIC CHECK PAGE
-// COPY ME: a public page that checks a code from the URL.
+// CODE SEGMENT 91 - a public page that checks a code from the URL.
 // ============================================================================
 export default function VerifyAward() {
   const { t } = useTranslation();

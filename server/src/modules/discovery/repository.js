@@ -90,7 +90,7 @@ export async function openProviders() {
 
 
 
-// COPY ME: a new filter: copy one "if (f.something)" block, push the value to params and use
+// CODE SEGMENT 2 - a new filter: copy one "if (f.something)" block, push the value to params and use
 //          the $ number it gives back. Never join user text into the SQL string.
 /** Build the SQL + params for openPrograms (exported for unit testing). */
 // The WHERE part is built piece by piece, and only the filters that were used are added.
@@ -252,7 +252,7 @@ export async function programForStudent(studentId, programId) {
 
 // ============================================================================
 // BOOKMARKS
-// COPY ME: a simple on/off table: ON CONFLICT DO NOTHING makes a second click harmless.
+// CODE SEGMENT 3 - a simple on/off table: ON CONFLICT DO NOTHING makes a second click harmless.
 // ============================================================================
 // ON CONFLICT DO NOTHING: saving the same programme twice is not an error, it just stays saved.
 // Database: adds rows to bookmarks.
@@ -513,7 +513,7 @@ export async function deleteDraft(studentId, applicationId) {
 
 // ============================================================================
 // APPLICATION LIST AND HISTORY
-// COPY ME: a list with pages: LIMIT/OFFSET give one page, total_count gives the number of all rows.
+// CODE SEGMENT 4 - a list with pages: LIMIT/OFFSET give one page, total_count gives the number of all rows.
 // ============================================================================
 // Pushes limit and offset last, so their numbers are params.length - 1 and params.length.
 // Database: reads applications, programs, users, interviews.
@@ -588,7 +588,7 @@ export async function eventsFor(applicationId) {
 
 
 
-// COPY ME: a history (timeline) row for any status change.
+// CODE SEGMENT 5 - a history (timeline) row for any status change.
 // Adds one line to that timeline. "from ?? null" turns undefined into NULL.
 // Database: adds rows to application_events.
 export async function insertEvent(client, { applicationId, from, to, actorId, actorRole, note }) {

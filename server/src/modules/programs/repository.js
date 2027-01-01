@@ -7,7 +7,7 @@ import { query } from '../../config/db.js';
 
 // ============================================================================
 // COLUMNS EVERY QUERY RETURNS
-// COPY ME: a new programme field: add it to COLS, insertProgram(), updateProgram(), schemas.js and a migration.
+// CODE SEGMENT 409 - a new programme field: add it to COLS, insertProgram(), updateProgram(), schemas.js and a migration.
 // ============================================================================
 // Every query returns these columns, so a new column must be added here or the client never receives it.
 // Values always go in as $1, $2 … (never joined into the SQL text): this prevents SQL injection.

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- HELP ARTICLES
--- COPY ME: a simple content table (title, body, published, who created it).
+-- CODE SEGMENT 342 - a simple content table (title, body, published, who created it).
 -- ============================================================================
 -- 025_knowledge_articles.sql — help articles admins write from the dashboard.
 -- The assistant merges these with the OKF markdown bundle in server/knowledge,

@@ -64,7 +64,7 @@ export const AuthPassword = forwardRef(function AuthPassword({ invalid, classNam
 
 // ============================================================================
 // LABEL, INPUT AND ERROR TOGETHER
-// COPY ME: a field on a login-style page.
+// CODE SEGMENT 140 - a field on a login-style page.
 // ============================================================================
 /** Label + control + one line under it: the red error, or else the hint. */
 export function AuthField({ label, htmlFor, error, hint, extra, children }) {

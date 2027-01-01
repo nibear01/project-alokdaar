@@ -16,7 +16,7 @@ import { cx } from './ui.jsx';
 
 // ============================================================================
 // BUTTON THAT SHOWS WORKING, DONE OR ERROR
-// COPY ME: a save button with feedback: use it together with the useProgressAction() hook.
+// CODE SEGMENT 157 - a save button with feedback: use it together with the useProgressAction() hook.
 // ============================================================================
 export default function ProgressButton({
   state = 'idle',

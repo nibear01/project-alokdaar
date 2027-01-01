@@ -23,7 +23,7 @@ const LEVEL_TONE = { high: 'bad', medium: 'warn', low: 'good' };
 
 
 
-// COPY ME: a coloured label for low / medium / high.
+// CODE SEGMENT 238 - a coloured label for low / medium / high.
 export function LevelPill({ level }) {
   const { t } = useTranslation();
   return <Pill tone={LEVEL_TONE[level] || 'neutral'} dot>{t(`dropout:level.${level}`)}</Pill>;

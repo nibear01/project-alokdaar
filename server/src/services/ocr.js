@@ -14,7 +14,7 @@ import { DISTRICTS } from '../lib/districts.js';
 
 // ============================================================================
 // WHICH FIELDS EACH DOCUMENT HAS
-// COPY ME: a new document kind: add its fields here, a block in parseFields(), the kind in
+// CODE SEGMENT 428 - a new document kind: add its fields here, a block in parseFields(), the kind in
 //          documents/schemas.js, and the DB enum document_kind in a new migration.
 // ============================================================================
 const FIELD_LABELS = {
@@ -308,7 +308,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 
 
 
-// COPY ME: understand a date in many formats.
+// CODE SEGMENT 429 - understand a date in many formats.
 /** "15 Mar 2004", "15/03/2004", "15-03-2004", "2004-03-15" → "2004-03-15". */
 export function parseDate(raw) {
   if (!raw) return undefined;

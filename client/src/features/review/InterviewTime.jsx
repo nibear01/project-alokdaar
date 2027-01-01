@@ -30,7 +30,7 @@ export const validLength = (n) => n !== '' && Number.isInteger(Number(n)) && Num
 
 
 
-// COPY ME: a number box that shows an error when the number is too small or too big.
+// CODE SEGMENT 273 - a number box that shows an error when the number is too small or too big.
 /** Free-typed interview length. value/onChange use the typed text, so check it with validLength. */
 export function LengthField({ id, value, onChange, className }) {
   const { t } = useTranslation();
@@ -59,7 +59,7 @@ export const dhakaDay = (value) => new Date(value).toLocaleDateString('en-CA', {
 
 
 
-// COPY ME: turning a typed date and time into the format the API needs.
+// CODE SEGMENT 274 - turning a typed date and time into the format the API needs.
 /** 'YYYY-MM-DD' + 'HH:MM' in Bangladesh → ISO string for the API, or null if incomplete. */
 export function dhakaToIso(day, time) {
   const at = new Date(`${day}T${time}:00+06:00`);
@@ -84,7 +84,7 @@ export function endTime(start, minutes) {
 
 // ============================================================================
 // TIME PICKER (HOUR, MINUTE, AM / PM)
-// COPY ME: a time input: <TimePicker id="x" value={time} onChange={setTime} labels={{ hour, minute, ampm }} />.
+// CODE SEGMENT 275 - a time input: <TimePicker id="x" value={time} onChange={setTime} labels={{ hour, minute, ampm }} />.
 // ============================================================================
 /**
  * Start time as Hour / Minute / AM-PM dropdowns. The browser's own time box shows 24-hour

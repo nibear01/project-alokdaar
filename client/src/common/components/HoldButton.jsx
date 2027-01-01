@@ -15,7 +15,7 @@ import { cx } from './ui.jsx';
 
 // ============================================================================
 // BUTTON YOU MUST HOLD DOWN (FOR DELETE)
-// COPY ME: any dangerous action: <HoldButton onConfirm={remove}>Delete</HoldButton>.
+// CODE SEGMENT 151 - any dangerous action: <HoldButton onConfirm={remove}>Delete</HoldButton>.
 // ============================================================================
 export default function HoldButton({
   onConfirm,

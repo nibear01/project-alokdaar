@@ -88,7 +88,7 @@ const idOf = (req) => validate(z.coerce.number().int().positive(), req.params.id
 
 // ============================================================================
 // ROUTES
-// COPY ME: the shortest full add / edit / delete module in the project. Copy knowledge/routes.js and service.js,
+// CODE SEGMENT 399 - the shortest full add / edit / delete module in the project. Copy knowledge/routes.js and service.js,
 //          change the schema, the table and the columns, and mount it in server/src/index.js.
 // ============================================================================
 router.get('/', handle(async (req, res) => {

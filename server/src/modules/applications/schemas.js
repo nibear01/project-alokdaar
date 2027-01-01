@@ -29,7 +29,7 @@ export const queueQuerySchema = z.object({
 
 // ============================================================================
 // DECISIONS
-// COPY ME: a form where one field is required only for some choices: use refine() / superRefine().
+// CODE SEGMENT 366 - a form where one field is required only for some choices: use refine() / superRefine().
 // ============================================================================
 // LIVE-EDIT change the remarks length: edit min/max here, in bulkDecideSchema, and the "< 3" checks in DecisionDialogs.jsx.
 // superRefine is for rules that depend on two fields (reject needs remarks).

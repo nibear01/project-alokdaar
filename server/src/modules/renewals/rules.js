@@ -108,7 +108,7 @@ export function evaluateRenewal({ grade, scale = 4, criteria = {} }) {
 
 // ============================================================================
 // WHAT THE PROVIDER MAY DECIDE
-// COPY ME: a new decision (for example "pause"): add one entry here, then the zod enum in routes.js,
+// CODE SEGMENT 56 - a new decision (for example "pause"): add one entry here, then the zod enum in routes.js,
 //          the handling in decide() in service.js, and the button text in the locale files.
 // ============================================================================
 /** Allowed NGO decisions from each renewal status. */

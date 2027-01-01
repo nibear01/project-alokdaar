@@ -27,7 +27,7 @@ const CaseDetail = lazy(() => import('./CaseDetail.jsx'));
 
 // ============================================================================
 // TEXTS AND ROUTES
-// COPY ME: the shortest routes file. Copy it for a new feature, change the names, and add the feature to
+// CODE SEGMENT 239 - the shortest routes file. Copy it for a new feature, change the names, and add the feature to
 //          FEATURES in client/src/app/router.jsx.
 // ============================================================================
 registerLocales('dropout', en, bn);

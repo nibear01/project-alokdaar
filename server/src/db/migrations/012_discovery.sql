@@ -6,7 +6,7 @@
 
 -- ============================================================================
 -- NEW STATUS: DRAFT
--- COPY ME: add a value to an existing ENUM. Do not use the new value in the same file.
+-- CODE SEGMENT 334 - add a value to an existing ENUM. Do not use the new value in the same file.
 -- ============================================================================
 -- PG12+: allowed inside the migration transaction as long as the new value is
 -- not used in this same file.
@@ -38,7 +38,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_applications_active
 
 -- ============================================================================
 -- BOOKMARKS
--- COPY ME: a like / save / follow table: two ids that are the PRIMARY KEY together.
+-- CODE SEGMENT 335 - a like / save / follow table: two ids that are the PRIMARY KEY together.
 -- ============================================================================
 CREATE TABLE bookmarks (
   student_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

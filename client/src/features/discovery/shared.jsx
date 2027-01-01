@@ -38,7 +38,7 @@ import { districtLabel } from '../../common/lib/districts.js';
 
 // ============================================================================
 // ELIGIBILITY TEXTS AND BADGES
-// COPY ME: a new eligibility rule: add one case here for the text the student sees when it fails.
+// CODE SEGMENT 36 - a new eligibility rule: add one case here for the text the student sees when it fails.
 // ============================================================================
 /** Translate the engine's fail reason into the UI language, keeping the exact rule. */
 export function failReason(check, t, lang) {
@@ -121,7 +121,7 @@ export function DaysLeftPill({ days }) {
 
 // ============================================================================
 // BOOKMARK BUTTON
-// COPY ME: a like / save button: change it on screen at once, and change it back if the request fails.
+// CODE SEGMENT 37 - a like / save button: change it on screen at once, and change it back if the request fails.
 // ============================================================================
 /** Bookmark toggle that updates optimistically and reports via toast. */
 export function BookmarkButton({ program, onChange, className, withLabel = false }) {
@@ -218,7 +218,7 @@ function amountLine(p, t) {
 
 
 
-// COPY ME: a card for any item in a grid or a list.
+// CODE SEGMENT 38 - a card for any item in a grid or a list.
 /** Grid card (Figma R1-1) or compact list row. */
 export function ProgrammeCard({ program: p, view = 'grid' }) {
   const { t, i18n } = useTranslation();

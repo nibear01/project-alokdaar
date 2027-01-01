@@ -35,7 +35,7 @@ function baseUrl() {
 
 // ============================================================================
 // START A PAYMENT
-// COPY ME: calling any outside API: build the body, fetch with a timeout, check the reply, throw a clear error.
+// CODE SEGMENT 432 - calling any outside API: build the body, fetch with a timeout, check the reply, throw a clear error.
 // ============================================================================
 /** Create a hosted-checkout session → { gatewayUrl }. Throws on gateway failure. */
 // Sends the order to SSLCommerz and gets the address of its payment page back.

@@ -4,7 +4,7 @@ The order is always:   TABLE -> SQL -> RULES -> ADDRESS -> BUTTON -> WORDS
 My example to copy:    the bookmark (save) button
 The example I make:    "Let a student LIKE a scholarship"
 
-Ctrl+Shift+F and search COPY ME to find other pieces that are easy to copy.
+Ctrl+Shift+F and search CODE SEGMENT to find other pieces that are easy to copy.
 
 
 ============================================================

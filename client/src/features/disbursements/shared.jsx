@@ -54,7 +54,7 @@ import { formatDate, formatTaka } from '../../common/lib/format.js';
 
 // ============================================================================
 // LABELS AND HELPERS
-// COPY ME: a new payment method: add it here, to method.* in both locale files, to the two zod enums in
+// CODE SEGMENT 93 - a new payment method: add it here, to method.* in both locale files, to the two zod enums in
 //          server disbursements/routes.js and to the DB enum payout_method in a new migration.
 // ============================================================================
 export const METHODS = ['bkash', 'nagad', 'bank', 'cash'];
@@ -189,7 +189,7 @@ export function MethodLabel({ method }) {
 
 // ============================================================================
 // AWARD LETTER CARD
-// COPY ME: download a PDF and copy a link.
+// CODE SEGMENT 94 - download a PDF and copy a link.
 // ============================================================================
 /** Award letter card: issued date, PDF download, verify link (copy + open). */
 export function AwardCard({ applicationId, award, className }) {
@@ -246,7 +246,7 @@ export function AwardCard({ applicationId, award, className }) {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Copy this link". Open when `copyOpen` is true. Buttons: "Close". */}
+      {/* CODE SEGMENT 95 - (pop-up) Pop-up window: "Copy this link". Open when `copyOpen` is true. Buttons: "Close". */}
       {/* Also copy from this page: copyOpen, setCopyOpen, award. */}
       <Dialog open={copyOpen} onClose={() => setCopyOpen(false)} title={t('actions.copyLinkTitle')} size="sm"
         footer={<Button variant="outline" onClick={() => setCopyOpen(false)}>{t('actions.close')}</Button>}>
@@ -264,7 +264,7 @@ export function AwardCard({ applicationId, award, className }) {
 
 // ============================================================================
 // SHARED BY ALL POP-UPS
-// COPY ME: any pop-up that saves something: const { busy, error, run } = useSubmit(onDone);
+// CODE SEGMENT 96 - any pop-up that saves something: const { busy, error, run } = useSubmit(onDone);
 // ============================================================================
 function useSubmit(onDone) {
   const toast = useToast();
@@ -310,7 +310,7 @@ function useSubmit(onDone) {
 
 
 
-// COPY ME: a required "why?" text with a minimum length.
+// CODE SEGMENT 97 - a required "why?" text with a minimum length.
 // ME: The pop-up forms that change money ask for a reason here. The reason is written in the ledger forever,
 // so it has a minimum length. The user sees a warning if it is too short.
 function ReasonField({ id, value, onChange, label, placeholder }) {
@@ -352,7 +352,7 @@ function FormError({ children }) {
 
 // ============================================================================
 // POP-UP: CREATE THE SCHEDULE
-// COPY ME: a form where rows can be added and removed.
+// CODE SEGMENT 98 - a form where rows can be added and removed.
 // ============================================================================
 export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, onClose, onDone }) {
   const { t } = useTranslation();
@@ -491,7 +491,7 @@ export function ScheduleDialog({ open, applicationId, defaultAmount, fundLeft, o
 
 // ============================================================================
 // POP-UP: CHANGE OR ADD ONE INSTALLMENT
-// COPY ME: the smallest pop-up form here (amount and date). Start from this one.
+// CODE SEGMENT 99 - the smallest pop-up form here (amount and date). Start from this one.
 // ============================================================================
 export function InstallmentDialog({ target, onClose, onDone }) {
   const { t } = useTranslation();

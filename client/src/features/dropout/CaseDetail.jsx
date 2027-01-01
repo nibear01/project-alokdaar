@@ -28,7 +28,7 @@ import { FactorChips, LevelPill, useAreaBase } from './dropoutUi.jsx';
 
 // ============================================================================
 // ONE RISK CASE
-// COPY ME: a detail page with notes, a status and an action button.
+// CODE SEGMENT 232 - a detail page with notes, a status and an action button.
 // ============================================================================
 export default function CaseDetail() {
   const { id } = useParams();
@@ -178,7 +178,7 @@ export default function CaseDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `data.notes`. */}
+            {/* CODE SEGMENT 233 - (list) One list item for every item in `data.notes`. */}
             {/* Also copy from this page: data. */}
             <ol className="mt-4 space-y-3">
               {data.notes.length === 0 && <li className="text-sm text-muted">{t('dropout:detail.noNotes')}</li>}

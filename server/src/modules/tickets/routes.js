@@ -81,7 +81,7 @@ export const attachmentSchema = z.union([
 
 
 
-// COPY ME: a form with a category, a title and a message.
+// CODE SEGMENT 419 - a form with a category, a title and a message.
 // Must be sent: category, subject, body. May be left out: priority, application_id, chat_transcript, attachments.
 const createSchema = z.object({
   category: z.enum(['documents', 'payments', 'applications', 'account', 'other']),
@@ -181,7 +181,7 @@ router.get('/tickets/mine', authJwt, handle(async (req, res) => {
 
 
 
-// COPY ME: a "send a request and talk about it" feature: ticket + messages + status.
+// CODE SEGMENT 420 - a "send a request and talk about it" feature: ticket + messages + status.
 /** POST /api/tickets — create / escalate from chat (FR-AI-02, H2-2) */
 router.post('/tickets', authJwt, handle(async (req, res) => {
   const ticket = await service.create(req.user, validate(createSchema, req.body));

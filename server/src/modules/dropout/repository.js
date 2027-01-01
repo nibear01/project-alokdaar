@@ -118,7 +118,7 @@ export async function levelCounts(providerId) {
 
 
 
-// COPY ME: a list where every filter is optional: push the value and its condition together.
+// CODE SEGMENT 385 - a list where every filter is optional: push the value and its condition together.
 // Database: reads dropout_cases, users, student_profiles.
 export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
@@ -187,7 +187,7 @@ export async function setStatus(id, status) {
 
 
 
-// COPY ME: a notes / comments table.
+// CODE SEGMENT 386 - a notes / comments table.
 // Database: adds rows to dropout_notes.
 export async function addNote(caseId, authorId, body) {
   const { rows } = await query(

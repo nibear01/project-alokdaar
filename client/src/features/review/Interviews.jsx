@@ -53,7 +53,7 @@ const hasStarted = (iv) => new Date(iv.slot_start) <= new Date();
 
 // ============================================================================
 // WEEKLY FREE TIMES
-// COPY ME: a card with a list, a delete button on each row and a small "add" form.
+// CODE SEGMENT 276 - a card with a list, a delete button on each row and a small "add" form.
 // ============================================================================
 // Optional: without weekly times the booking dialog offers office hours by itself (server availableSlots).
 // Weekly slot form. Only day, start and length are sent; the server works out the end time (interviews/service.js addSlot).
@@ -101,7 +101,7 @@ function SlotTemplates({ programId }) {
 
 
 
-      {/* COPY ME (list): One list item for every item in `data.slots || []`. */}
+      {/* CODE SEGMENT 277 - (list) One list item for every item in `data.slots || []`. */}
       {/* Also copy from this page: data, dayName, remove. */}
       <ul className="mt-3 divide-y divide-line text-sm">
         {(data?.slots || []).map((s) => (
@@ -120,7 +120,7 @@ function SlotTemplates({ programId }) {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Day". Sending it runs add(). Only if `adding`. */}
+      {/* CODE SEGMENT 278 - (form) Form. Fields: "Day". Sending it runs add(). Only if `adding`. */}
       {/* Also copy from this page: adding, add, failure, form, setForm, dayName, endPreview. */}
       {adding && <form onSubmit={add} className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
         {failure && <Banner className="col-span-2" title={failure.message} />}
@@ -278,7 +278,7 @@ export default function Interviews() {
 
 
 
-          {/* COPY ME (list): One card for every item in `list`. */}
+          {/* CODE SEGMENT 279 - (list) One card for every item in `list`. */}
           {/* Also copy from this page: list, setScheduleFor, saving, outcome, base, setCancelling. */}
           <div className="space-y-3">
             {list.map((iv) => (
@@ -326,7 +326,7 @@ export default function Interviews() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Cancel this interview?". Open when `Boolean(cancelling` is true.
+      {/* CODE SEGMENT 280 - (pop-up) Pop-up window: "Cancel this interview?". Open when `Boolean(cancelling` is true.
           Buttons: "Keep interview", "Cancel interview". */}
       {/* Also copy from this page: cancelling, setCancelling, saving, outcome. */}
       <Dialog open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={t('review:interviews.cancelTitle')} icon="calendar" tone="bad"

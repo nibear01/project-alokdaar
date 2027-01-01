@@ -1,6 +1,6 @@
 // ============================================================================
 // ALL 64 DISTRICTS
-// COPY ME: any fixed list with an English and a Bangla name.
+// CODE SEGMENT 348 - any fixed list with an English and a Bangla name.
 // ============================================================================
 /**
  * The 64 districts of Bangladesh as [English, Bangla] — server copy of

@@ -47,7 +47,7 @@ const row = (extra = {}) => ({
 
 // ============================================================================
 // TESTS FOR FINDING CHANGED PAYMENTS WITH THE LEDGER
-// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+// CODE SEGMENT 453 - a test for a new function: copy one test(...) block, change the name, the input and the
 //          expected value in assert.
 // ============================================================================
 // Each test runs real code with small sample data and compares the answer with the

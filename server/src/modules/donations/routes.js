@@ -61,7 +61,7 @@ function handle(fn) {
 
 
 
-// COPY ME: a page that works for guests AND logged-in users.
+// CODE SEGMENT 103 - a page that works for guests AND logged-in users.
 /** Attach req.user when a valid token is present; stay anonymous otherwise. */
 // Like authJwt, but it never refuses. Guests can donate too, so a missing or wrong token
 // only means "treat this person as a guest".
@@ -90,7 +90,7 @@ function authOptional(req, _res, next) {
 
 // ============================================================================
 // CAMPAIGNS, ORDERS, RECEIPTS AND LISTS
-// COPY ME: a new endpoint: copy one router.get/post block, change the path, the role in requireRole()
+// CODE SEGMENT 104 - a new endpoint: copy one router.get/post block, change the path, the role in requireRole()
 //          and the service function. Delete authJwt only if the page is public.
 // ============================================================================
 /** GET /api/campaigns — cards + general fund (FR-DN-01) */

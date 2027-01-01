@@ -13,7 +13,7 @@ import { cx } from './ui.jsx';
 
 // ============================================================================
 // TABLE FRAME USED BY EVERY LIST
-// COPY ME: a table on any page: <DataTable caption="..." headers={['Name', 'Date']}>, then your <tr> rows
+// CODE SEGMENT 141 - a table on any page: <DataTable caption="..." headers={['Name', 'Date']}>, then your <tr> rows
 //          inside. It scrolls sideways on a phone by itself.
 // ============================================================================
 export default function DataTable({ caption, headers = [], children, className, tableClassName }) {
@@ -25,7 +25,7 @@ export default function DataTable({ caption, headers = [], children, className, 
 
 
 
-      {/* COPY ME (table): Table. */}
+      {/* CODE SEGMENT 142 - (table) Table. */}
       {/* Also copy from this page: tableClassName, caption, headers, children. */}
       <div className="overflow-x-auto">
         <table className={cx('w-full border-collapse text-left text-sm', tableClassName)}>

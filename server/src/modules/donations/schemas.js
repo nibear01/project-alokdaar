@@ -28,7 +28,7 @@ import { z } from 'zod';
 
 // ============================================================================
 // DONATION ORDER
-// COPY ME: a form with an amount: z.coerce.number() with min/max stops zero, negative and huge values.
+// CODE SEGMENT 105 - a form with an amount: z.coerce.number() with min/max stops zero, negative and huge values.
 // ============================================================================
 /** POST /api/donations/order — presets ৳500/1,000/5,000 or custom (Figma R2-3) */
 // What the checkout page may send. amount is only the donation, tip_amount is extra for Alokdaar.
@@ -132,7 +132,7 @@ export const listCampaignsQuerySchema = z.object({
 
 
 
-// COPY ME: page + limit rules for any list.
+// CODE SEGMENT 106 - page + limit rules for any list.
 // May be left out: page, limit.
 export const mineQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

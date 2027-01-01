@@ -61,7 +61,7 @@ const GIVE_UP_MS = 90000;
 
 // ============================================================================
 // WAIT FOR THE PAYMENT RESULT
-// COPY ME: wait for something slow: ask again every few seconds and stop after a time limit.
+// CODE SEGMENT 127 - wait for something slow: ask again every few seconds and stop after a time limit.
 // ============================================================================
 export default function PaymentStatus() {
   const { id } = useParams();
@@ -188,7 +188,7 @@ export default function PaymentStatus() {
 
   // ==========================================================================
   // TEXT AND COLOUR FOR EACH RESULT
-  // COPY ME: a page with several results: one object per result instead of many if-else lines.
+  // CODE SEGMENT 128 - a page with several results: one object per result instead of many if-else lines.
   // ==========================================================================
   // Icon, title and text for every state of the payment. A new state: add one block here.
   const views = {

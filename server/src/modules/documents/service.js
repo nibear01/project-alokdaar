@@ -596,7 +596,7 @@ export async function adminQueue(filters) {
 
 
 
-// COPY ME: approve / reject by an admin: one shared function, and two small ones that call it.
+// CODE SEGMENT 384 - approve / reject by an admin: one shared function, and two small ones that call it.
 async function adminDecide(admin, id, { status, reason, noteForEvent }) {
   const client = await getClient();
 

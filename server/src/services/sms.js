@@ -65,7 +65,7 @@ export function samePhone(a, b) {
 
 // ============================================================================
 // THE TWO SMS SERVICES
-// COPY ME: another SMS service: copy one of these functions, then add it to isConfigured() and send().
+// CODE SEGMENT 431 - another SMS service: copy one of these functions, then add it to isConfigured() and send().
 // ============================================================================
 async function sendBulkSmsBd(to, body) {
   const params = new URLSearchParams({

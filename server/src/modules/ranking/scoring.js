@@ -132,7 +132,7 @@ export function needScore(household, config) {
 
 
 
-// COPY ME: a simple new score part: turn the value into 0-100 and use clamp().
+// CODE SEGMENT 417 - a simple new score part: turn the value into 0-100 and use clamp().
 export function attendanceScore(attendancePct, config) {
   if (attendancePct === null || attendancePct === undefined) return 0;
   return clamp((Number(attendancePct) / config.attendance_max) * 100);

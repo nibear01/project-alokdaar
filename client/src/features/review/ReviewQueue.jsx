@@ -91,7 +91,7 @@ export function ReviewQueueIndex() {
 
 // ============================================================================
 // THE REVIEW QUEUE
-// COPY ME: a table with tabs, search, pages, tick boxes and one action for all chosen rows.
+// CODE SEGMENT 286 - a table with tabs, search, pages, tick boxes and one action for all chosen rows.
 // ============================================================================
 export default function ReviewQueue() {
   const { programId } = useParams();
@@ -179,7 +179,7 @@ export default function ReviewQueue() {
 
 
 
-  // COPY ME: a "select all" tick box.
+  // CODE SEGMENT 287 - a "select all" tick box.
   const toggleAll = () => setSelected((s) => (s.length === rows.length ? [] : rows.map((r) => Number(r.id))));
 
   const selectedNames = rows.filter((r) => selected.includes(Number(r.id))).map((r) => displayName(r.student.name));
@@ -188,7 +188,7 @@ export default function ReviewQueue() {
 
   // ==========================================================================
   // ACTIONS FOR THE CHOSEN ROWS
-  // COPY ME: one request for many chosen rows.
+  // CODE SEGMENT 288 - one request for many chosen rows.
   // ==========================================================================
   // The server handles each applicant separately, so some can be skipped: res.counts has updated and skipped.
   const bulk = async (decision, ids = selected) => {
@@ -252,7 +252,7 @@ export default function ReviewQueue() {
 
 
 
-  // COPY ME: make a CSV in the browser, page by page, with progress.
+  // CODE SEGMENT 289 - make a CSV in the browser, page by page, with progress.
   // LIVE-EDIT new CSV column: add the heading to the first array and the value at the same position in the row array.
   const exportShortlist = async () => {
     if (exportState === 'working') return;
@@ -372,7 +372,7 @@ export default function ReviewQueue() {
 
 
 
-      {/* COPY ME (table): Still loading: show grey placeholders. */}
+      {/* CODE SEGMENT 290 - (table) Still loading: show grey placeholders. */}
       {/* Also copy from this page: error, rows, loading, data, selected, toggleAll, toggle, base, page, setPage,
           pages. */}
       {!error && (rows.length > 0 || (loading && !data)) && (
@@ -469,7 +469,7 @@ export default function ReviewQueue() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `shortlistOpen` is true. Buttons: "Cancel", "Bulk shortlist". */}
+      {/* CODE SEGMENT 291 - (pop-up) Pop-up window. Open when `shortlistOpen` is true. Buttons: "Cancel", "Bulk shortlist". */}
       {/* Also copy from this page: shortlistOpen, setShortlistOpen, selected, queueBulkShortlist, selectedNames. */}
       <Dialog open={shortlistOpen} onClose={() => setShortlistOpen(false)} icon="check" tone="good"
         title={t('review:queue.bulkShortlistTitle', { count: selected.length, n: formatNumber(selected.length) })}
@@ -495,7 +495,7 @@ export default function ReviewQueue() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Reject … applicants?". Open when `rejectOpen` is true. Buttons:
+      {/* CODE SEGMENT 292 - (pop-up) Pop-up window: "Reject … applicants?". Open when `rejectOpen` is true. Buttons:
           "Cancel", "Bulk reject". */}
       {/* Also copy from this page: rejectOpen, setRejectOpen, remarks, selected, busy, bulk, setRemarks. */}
       <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} dirty={remarks.trim().length > 0} dismissible={remarks.trim().length === 0} icon="alert" tone="bad"

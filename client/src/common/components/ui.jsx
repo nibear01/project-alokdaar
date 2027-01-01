@@ -35,7 +35,7 @@ export { cx };
 
 // ============================================================================
 // BUTTON
-// COPY ME: a new button colour: add one line here, then use <Button variant="name">.
+// CODE SEGMENT 162 - a new button colour: add one line here, then use <Button variant="name">.
 // ============================================================================
 const BTN_VARIANTS = {
   primary: 'bg-forest text-white hover:bg-forest-2',
@@ -137,7 +137,7 @@ export function IconBadge({ name, tone = 'good', size = 'md', className }) {
 
 
 
-// COPY ME: a number tile on a dashboard: <StatCard label="..." value={12} icon="users" />.
+// CODE SEGMENT 163 - a number tile on a dashboard: <StatCard label="..." value={12} icon="users" />.
 /** Number tile. Pass `to` to make the whole tile a link (with a hover arrow). */
 export function StatCard({ label, value, hint, hintTone = 'muted', icon, iconTone = 'good', className, children, to }) {
   const tones = { muted: 'text-muted', good: 'text-leaf', warn: 'text-amber-ink', bad: 'text-danger' };
@@ -204,7 +204,7 @@ export function Logo({ dark = false, suffix, size = 30 }) {
 
 
 
-// COPY ME: the top of every page: <PageHeader title="..." subtitle="..." actions={<Button />} />.
+// CODE SEGMENT 164 - the top of every page: <PageHeader title="..." subtitle="..." actions={<Button />} />.
 export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
 
 
@@ -259,7 +259,7 @@ export function Pill({ tone = 'neutral', dot = false, icon, className, children 
 
 
 
-// COPY ME: a new status: add its colour here and its text to status.* in the common locale files.
+// CODE SEGMENT 165 - a new status: add its colour here and its text to status.* in the common locale files.
 const STATUS_TONE = {
   draft: 'neutral', submitted: 'neutral', under_review: 'warn', shortlisted: 'good', approved: 'good',
   waitlisted: 'neutral', rejected: 'bad', withdrawn: 'neutral', open: 'good', paused: 'warn',
@@ -314,7 +314,7 @@ export function Chip({ active, onClick, children, className }) {
 
 
 
-// COPY ME: a progress line: <ProgressBar value={60} label="..." />.
+// CODE SEGMENT 166 - a progress line: <ProgressBar value={60} label="..." />.
 export function ProgressBar({ value = 0, label, className, tone = 'leaf', height = 'h-1.5' }) {
   const fill = { leaf: 'bg-leaf', amber: 'bg-amber', danger: 'bg-danger' }[tone];
   const pct = Math.round(Math.max(0, Math.min(100, value)));
@@ -332,7 +332,7 @@ export function ProgressBar({ value = 0, label, className, tone = 'leaf', height
 
 
 
-// COPY ME: tabs on a page: <Tabs tabs={[...]} value={tab} onChange={setTab} />.
+// CODE SEGMENT 167 - tabs on a page: <Tabs tabs={[...]} value={tab} onChange={setTab} />.
 /** Underlined tab row with keyboard arrow navigation (UX-28). */
 export function Tabs({ tabs, value, onChange, className }) {
   const listRef = useRef(null);
@@ -405,7 +405,7 @@ export function Tabs({ tabs, value, onChange, className }) {
 
 // ============================================================================
 // FORM FIELDS
-// COPY ME: a form row: <Field label="Name" error={errors.name}><Input value={name} onChange={...} /></Field>.
+// CODE SEGMENT 168 - a form row: <Field label="Name" error={errors.name}><Input value={name} onChange={...} /></Field>.
 // ============================================================================
 /** Label + control + hint/error with automatic aria-invalid / aria-describedby linking (UX-15). */
 export function Field({ label, hint, error, required, children, className, htmlFor }) {
@@ -489,7 +489,7 @@ export const Textarea = forwardRef(function Textarea({ className, ...rest }, ref
 
 
 
-// COPY ME: a drop-down list: <Select value={v} onChange={...}><option value="a">A</option></Select>.
+// CODE SEGMENT 169 - a drop-down list: <Select value={v} onChange={...}><option value="a">A</option></Select>.
 export function Select({ className, children, ...rest }) {
   return (
     <select className={cx('input appearance-none bg-[length:16px] pr-9', className)} {...rest}>

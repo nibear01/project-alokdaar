@@ -1,6 +1,6 @@
 // ============================================================================
 // ICON SHAPES
-// COPY ME: a new icon: add name: 'SVG path' to this list and use <Icon name="name" />.
+// CODE SEGMENT 152 - a new icon: add name: 'SVG path' to this list and use <Icon name="name" />.
 // ============================================================================
 /**
  * OWNER: Common (shared by all members)

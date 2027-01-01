@@ -40,7 +40,7 @@ const MyRecords = lazy(() => import('./records/MyRecords.jsx'));
 
 // ============================================================================
 // TEXTS AND ROUTES
-// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// CODE SEGMENT 35 - a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 registerLocales('discovery', en, bn);
 

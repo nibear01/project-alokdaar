@@ -28,14 +28,14 @@ import { PriorityPill, STATUSES, TicketStatusPill, ticketCode } from './helpdesk
 
 // ============================================================================
 // READY ANSWERS AND STARS
-// COPY ME: a new ready answer for admins: add its key here and the text in the helpdesk locale files.
+// CODE SEGMENT 249 - a new ready answer for admins: add its key here and the text in the helpdesk locale files.
 // ============================================================================
 const CANNED = ['received', 'provisional', 'resolved'];
 
 
 
 
-// COPY ME: a 1 to 5 star rating.
+// CODE SEGMENT 250 - a 1 to 5 star rating.
 function Stars({ value, onChange }) {
 
 
@@ -93,7 +93,7 @@ function Attachment({ file, admin }) {
 
 // ============================================================================
 // THE CONVERSATION
-// COPY ME: a comment thread: list of messages plus a reply box.
+// CODE SEGMENT 251 - a comment thread: list of messages plus a reply box.
 // ============================================================================
 export default function TicketThread({ admin = false }) {
   const { id } = useParams();

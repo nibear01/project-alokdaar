@@ -118,7 +118,7 @@ async function dispatchExternal({
 
 // ============================================================================
 // NOTIFY ONE USER
-// COPY ME: tell a user about anything: await notify(client, { userId, kind: 'my_kind', title, body });
+// CODE SEGMENT 350 - tell a user about anything: await notify(client, { userId, kind: 'my_kind', title, body });
 //          To open the right page on click, also add the kind in client notifications/targets.js.
 // ============================================================================
 /**
@@ -240,7 +240,7 @@ export async function notifyAdmins(client, payload) {
 
 // ============================================================================
 // NOTIFY AFTER THE WORK IS SAVED
-// COPY ME: the easiest way in a new feature: call it once, after COMMIT, with a list of messages.
+// CODE SEGMENT 351 - the easiest way in a new feature: call it once, after COMMIT, with a list of messages.
 // ============================================================================
 /**
  * Fire-and-forget fan-out after the caller's transaction has committed, on its own

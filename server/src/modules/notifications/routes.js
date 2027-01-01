@@ -73,7 +73,7 @@ router.get(
 
   // ==========================================================================
   // EMAIL AND SMS SETTINGS
-  // COPY ME: on/off settings of a user: GET reads them, PUT saves them.
+  // CODE SEGMENT 402 - on/off settings of a user: GET reads them, PUT saves them.
   // ==========================================================================
   '/preferences',
   authJwt,

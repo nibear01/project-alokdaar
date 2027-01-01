@@ -65,7 +65,7 @@ function checkValue(check, t, lang) {
 
 
 
-// COPY ME: a new eligibility rule: add one case here and its text in the discovery locale files.
+// CODE SEGMENT 31 - a new eligibility rule: add one case here and its text in the discovery locale files.
 function ruleLabel(check, t, lang) {
   const r = check.required;
 
@@ -257,7 +257,7 @@ export default function ProgrammeDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `timeline`. */}
+            {/* CODE SEGMENT 32 - (list) One list item for every item in `timeline`. */}
             {/* Also copy from this page: timeline, phase. */}
             <ol className="mt-4 grid gap-4 sm:grid-cols-4">
               {timeline.map(([label, when], i) => (
@@ -282,7 +282,7 @@ export default function ProgrammeDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `elig.checks`. */}
+            {/* CODE SEGMENT 33 - (list) One list item for every item in `elig.checks`. */}
             {/* Also copy from this page: elig. */}
             <ul className="mt-3 divide-y divide-line">
               {elig.checks.map((c) => (
@@ -321,7 +321,7 @@ export default function ProgrammeDetail() {
 
 
 
-              {/* COPY ME (list): One list item for every item in `elig.required_docs`. */}
+              {/* CODE SEGMENT 34 - (list) One list item for every item in `elig.required_docs`. */}
               {/* Also copy from this page: elig. */}
               <ul className="mt-3 space-y-2">
                 {elig.required_docs.map((d) => (

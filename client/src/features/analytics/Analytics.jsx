@@ -84,7 +84,7 @@ export function shiftDate(iso, { days = 0, months = 0 }) {
 
 
 
-// COPY ME: a new quick range (for example "1 week"): add it to PRESETS, add a case here and its text.
+// CODE SEGMENT 220 - a new quick range (for example "1 week"): add it to PRESETS, add a case here and its text.
 /** Preset → concrete from/to (inclusive). */
 export function presetRange(preset, today = dhakaToday()) {
   switch (preset) {
@@ -125,7 +125,7 @@ export function rangeProblem(from, to) {
 
 // ============================================================================
 // FILTERS IN THE PAGE ADDRESS (URL)
-// COPY ME: keep filters in the URL, so refresh, back and sharing the link all work.
+// CODE SEGMENT 221 - keep filters in the URL, so refresh, back and sharing the link all work.
 // ============================================================================
 /** URL search params ⇄ filter object. */
 // Reads the filters from the address bar, so a link with filters can be shared.
@@ -339,7 +339,7 @@ export default function Analytics() {
 
 
 
-          {/* COPY ME (number cards): Number cards: . */}
+          {/* CODE SEGMENT 222 - (number cards) Number cards: . */}
           {/* Also copy from this page: d. */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
@@ -576,7 +576,7 @@ function FilterBar({ filters, range, options, onChange, onReset, lang }) {
 
 // ============================================================================
 // SAVED REPORTS
-// COPY ME: save / rename / delete for a small list.
+// CODE SEGMENT 223 - save / rename / delete for a small list.
 // ============================================================================
 function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDeleted, lang, programs }) {
   const { t } = useTranslation('analytics');
@@ -726,7 +726,7 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. */}
+      {/* CODE SEGMENT 224 - (pop-up) Pop-up window. */}
       {/* Also copy from this page: dialog, close, busy, rename, save, name, error, setName, describe, filters. */}
       <Dialog
         open={dialog?.mode === 'save' || dialog?.mode === 'rename'}
@@ -756,7 +756,7 @@ function SavedReports({ state, filters, active, changed, onOpen, onSaved, onDele
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `dialog.mode === 'delete'` is true. */}
+      {/* CODE SEGMENT 225 - (pop-up) Pop-up window. Open when `dialog.mode === 'delete'` is true. */}
       {/* Also copy from this page: dialog, close, name, busy, remove, error. */}
       <Dialog
         open={dialog?.mode === 'delete'}
@@ -794,7 +794,7 @@ const rateText = (v) => (v === null || v === undefined ? '—' : `${localDigits(
 
 
 
-// COPY ME: a table with totals or percentages.
+// CODE SEGMENT 226 - a table with totals or percentages.
 function ProgrammeTable({ rows, showProvider }) {
   const { t } = useTranslation('analytics');
 
@@ -806,7 +806,7 @@ function ProgrammeTable({ rows, showProvider }) {
 
 
 
-      {/* COPY ME (table): Table. */}
+      {/* CODE SEGMENT 227 - (table) Table. */}
       {/* Also copy from this page: rows, showProvider. */}
       <div className="mt-3 overflow-x-auto">
         <table className="stack-table stack-table-grid w-full min-w-[760px] text-sm">
@@ -871,7 +871,7 @@ function RegionTable({ rows, lang }) {
 
 
 
-      {/* COPY ME (table): Table. */}
+      {/* CODE SEGMENT 228 - (table) Table. */}
       {/* Also copy from this page: rows, lang. */}
       <div className="mt-3 overflow-x-auto">
         <table className="stack-table stack-table-grid w-full min-w-[560px] text-sm">

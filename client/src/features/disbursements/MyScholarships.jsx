@@ -45,7 +45,7 @@ import { AwardCard, InstallmentBadge, MethodLabel, installmentState, useErrorTex
 
 // ============================================================================
 // "I RECEIVED IT" POP-UP
-// COPY ME: an "Are you sure?" pop-up that sends one request.
+// CODE SEGMENT 85 - an "Are you sure?" pop-up that sends one request.
 // ============================================================================
 function ConfirmDialog({ payment, onClose, onDone }) {
   const { t } = useTranslation();
@@ -143,7 +143,7 @@ function ScholarshipCard({ sc, installments, history, onConfirm }) {
 
 
 
-              {/* COPY ME (list): One list item for every item in `installments`. */}
+              {/* CODE SEGMENT 86 - (list) One list item for every item in `installments`. */}
               {/* Also copy from this page: installments, history, onConfirm, sc. */}
               <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
                 {installments.map((i) => {
@@ -235,7 +235,7 @@ export default function MyScholarships() {
       {/* The main content (shown when the data is here). Only if `scholarships.length > 0`. */}
       {scholarships.length > 0 && (
         <>
-          {/* COPY ME (number cards): Number cards: "Received so far", "Upcoming installments", "Waiting for your
+          {/* CODE SEGMENT 87 - (number cards) Number cards: "Received so far", "Upcoming installments", "Waiting for your
               confirmation". */}
           {/* Also copy from this page: totals. */}
           <div className="mb-6 grid gap-4 sm:grid-cols-3">

@@ -56,7 +56,7 @@ export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
 
 
 
-// COPY ME: a round "65% funded" picture.
+// CODE SEGMENT 130 - a round "65% funded" picture.
 /** Circular % funded indicator (Figma "65%" ring). */
 export function FundingRing({ pct = 0, size = 64, className }) {
   const r = 26;
@@ -86,7 +86,7 @@ export function FundingRing({ pct = 0, size = 64, className }) {
 
 
 
-// COPY ME: quick amount buttons (500, 1000, ...).
+// CODE SEGMENT 131 - quick amount buttons (500, 1000, ...).
 export function AmountChips({ value, onChange, amounts = PRESET_AMOUNTS, dark = false }) {
 
 
@@ -329,7 +329,7 @@ export function useGivingPaths() {
 
 // ============================================================================
 // CHOOSE THE PAYMENT SERVICE
-// COPY ME: a new payment service: add its name here and in GATEWAYS in server donations/service.js.
+// CODE SEGMENT 132 - a new payment service: add its name here and in GATEWAYS in server donations/service.js.
 // ============================================================================
 export const GATEWAY_NAMES = { sslcommerz: 'SSLCommerz', shurjopay: 'ShurjoPay' };
 

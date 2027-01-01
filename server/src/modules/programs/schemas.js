@@ -13,7 +13,7 @@ const bdt = z.number().nonnegative().max(999999999);
 
 
 
-// COPY ME: a new eligibility rule: add the field here, then the check in discovery/eligibility.js, then
+// CODE SEGMENT 412 - a new eligibility rule: add the field here, then the check in discovery/eligibility.js, then
 //          the input in client review/Programmes.jsx.
 // May be left out: min_cgpa, min_gpa, renewal_min_cgpa, renewal_min_gpa, max_household_income, districts,
 // education_levels.

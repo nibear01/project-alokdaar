@@ -72,7 +72,7 @@ export function admittedGroups(levels) {
 
 
 
-// COPY ME: a rule that depends on two fields: return a message when wrong and null when fine.
+// CODE SEGMENT 349 - a rule that depends on two fields: return a message when wrong and null when fine.
 /**
  * Validate a programme's grade thresholds against the levels it admits.
  * Returns an error message, or null when the criteria are consistent.

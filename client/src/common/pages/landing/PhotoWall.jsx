@@ -47,7 +47,7 @@ function Credit({ photo }) {
 
 // ============================================================================
 // FULL-SIZE PHOTO POP-UP
-// COPY ME: a pop-up with next / previous that also works with the arrow keys.
+// CODE SEGMENT 216 - a pop-up with next / previous that also works with the arrow keys.
 // ============================================================================
 function Viewer({ index, setIndex }) {
   const { t } = useTranslation();
@@ -100,7 +100,7 @@ function Viewer({ index, setIndex }) {
 
 // ============================================================================
 // ROW OF PHOTOS THAT YOU CAN DRAG
-// COPY ME: a row that scrolls sideways with arrows and mouse drag.
+// CODE SEGMENT 217 - a row that scrolls sideways with arrows and mouse drag.
 // ============================================================================
 export default function PhotoWall() {
   const { t } = useTranslation();
@@ -177,7 +177,7 @@ export default function PhotoWall() {
 
 
 
-      {/* COPY ME (list): One list item for every item in `WALL_PHOTOS`. */}
+      {/* CODE SEGMENT 218 - (list) One list item for every item in `WALL_PHOTOS`. */}
       {/* Also copy from this page: track, measure, onPointerDown, moved, setIndex. */}
       <ul ref={track} onScroll={measure} onPointerDown={onPointerDown} className="photo-track mt-4 flex gap-6 overflow-x-auto py-6">
         {WALL_PHOTOS.map((p, i) => (

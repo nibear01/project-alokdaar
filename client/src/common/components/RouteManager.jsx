@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 // ============================================================================
 // BROWSER TAB TITLES
-// COPY ME: a new page: add its URL and title key here.
+// CODE SEGMENT 158 - a new page: add its URL and title key here.
 // ============================================================================
 // Address → title of the browser tab. The first match wins, so put special addresses above general ones.
 const TITLE_MAP = [

@@ -299,7 +299,7 @@ function Doodle({ x, y, kind, delay }) {
 
 // ============================================================================
 // PUT THE WHOLE PICTURE TOGETHER
-// COPY ME: know if the screen is small: a media query inside a hook.
+// CODE SEGMENT 173 - know if the screen is small: a media query inside a hook.
 // ============================================================================
 /** On phones the card covers the middle of the scene, so show its left side instead
  *  (school, flag, trees and the students walking by). */

@@ -97,7 +97,7 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // ============================================================================
 // LIMIT HOW MANY REQUESTS ONE USER CAN SEND
-// COPY ME: a slow or costly endpoint: add one line with heavyLimiter for its URL.
+// CODE SEGMENT 345 - a slow or costly endpoint: add one line with heavyLimiter for its URL.
 // ============================================================================
 // Rate limits: a generous cap on every /api call, a tight one on the endpoints that
 // burn CPU or money (document upload → OCR, AI assistant). See middleware/rateLimit.js.
@@ -113,7 +113,7 @@ app.get('/api/applications/:id/ai-summary', heavyLimiter);
 
 // ============================================================================
 // CONNECT EVERY MODULE TO ITS URL
-// COPY ME: a new module: import its router at the top of this file, then add one line here:
+// CODE SEGMENT 346 - a new module: import its router at the top of this file, then add one line here:
 //          app.use('/api/my-feature', myFeatureRoutes);
 // ============================================================================
 // The path here is joined with the path inside the module. '/api/auth' + '/login' = /api/auth/login.

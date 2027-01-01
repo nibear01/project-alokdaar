@@ -60,7 +60,7 @@ const PAGE_SIZE = 20;
 
 
 
-// COPY ME: a history page with total cards, a table and page buttons.
+// CODE SEGMENT 121 - a history page with total cards, a table and page buttons.
 export default function MyDonations() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -132,7 +132,7 @@ export default function MyDonations() {
       {/* One of these is shown: still loading → the real content. */}
       {loading ? <SkeletonRows rows={5} /> : (
         <>
-          {/* COPY ME (number cards): Number cards: "Total given", "Programmes supported", "Monthly giving". */}
+          {/* CODE SEGMENT 122 - (number cards) Number cards: "Total given", "Programmes supported", "Monthly giving". */}
           {/* Also copy from this page: total, confirmedCount, programmes, monthly, recurring. */}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard label={t('donations:mine.totalGiven')} value={formatTaka(total)} hint={t('donations:mine.gifts', { count: confirmedCount, n: formatNumber(confirmedCount) })} />
@@ -166,7 +166,7 @@ export default function MyDonations() {
 
 
 
-              {/* COPY ME (list): One list item for every item in `recurring`. */}
+              {/* CODE SEGMENT 123 - (list) One list item for every item in `recurring`. */}
               {/* Also copy from this page: recurring, isDue, busy, act, setCancelling. */}
               <ul className="mt-3 divide-y divide-line">
                 {recurring.map((d) => (
@@ -192,7 +192,7 @@ export default function MyDonations() {
 
 
 
-          {/* COPY ME (table): Card "History". */}
+          {/* CODE SEGMENT 124 - (table) Card "History". */}
           {/* Also copy from this page: items, pages, page, setPage. */}
           <Card className="mt-6 p-6">
             <h2 className="text-lg font-semibold">{t('donations:mine.history')}</h2>
@@ -244,7 +244,7 @@ export default function MyDonations() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Cancel this monthly donation?". Open when `Boolean(cancelling` is
+      {/* CODE SEGMENT 125 - (pop-up) Pop-up window: "Cancel this monthly donation?". Open when `Boolean(cancelling` is
           true. Buttons: "Keep it", "Cancel plan". */}
       {/* Also copy from this page: cancelling, setCancelling, busy, act. */}
       <Dialog open={Boolean(cancelling)} onClose={() => setCancelling(null)} title={t('donations:mine.cancelTitle')} icon="alert" tone="bad"

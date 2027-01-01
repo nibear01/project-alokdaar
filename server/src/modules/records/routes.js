@@ -166,7 +166,7 @@ export function currentTermKey(now = new Date()) {
 
 
 
-// COPY ME: a new input field: add it to the schema here, to the INSERT/UPDATE below, to a new migration
+// CODE SEGMENT 39 - a new input field: add it to the schema here, to the INSERT/UPDATE below, to a new migration
 //          and to the form in client/src/features/discovery/records/MyRecords.jsx.
 export const termField = z
   .string()
@@ -331,7 +331,7 @@ const householdSnap = (r) => r && ({ family_size: r.family_size, earners: r.earn
 
 
 
-// COPY ME: keep a before/after copy of any edited record.
+// CODE SEGMENT 40 - keep a before/after copy of any edited record.
 // Writes who changed what, with the values before and after. Runs in the same transaction as the change.
 // $1 is used twice in the query: the student is both the owner and the one who made the change.
 async function logHistory(client, { studentId, type, recordId, action, before, after }) {
@@ -353,7 +353,7 @@ async function logHistory(client, { studentId, type, recordId, action, before, a
 
 // ============================================================================
 // TRANSACTION HELPER
-// COPY ME: any action that writes to more than one table: tx(async (client) => { ... }) commits or rolls back.
+// CODE SEGMENT 41 - any action that writes to more than one table: tx(async (client) => { ... }) commits or rolls back.
 // ============================================================================
 /** Run fn inside a transaction; returns its result. */
 // BEGIN, run the work, COMMIT. If anything throws: ROLLBACK, so no half-saved data is left.
@@ -431,7 +431,7 @@ async function assertUnlocked(client, record) {
 
 
 
-// COPY ME: "is this row mine?" check: 404 when it belongs to somebody else.
+// CODE SEGMENT 42 - "is this row mine?" check: 404 when it belongs to somebody else.
 // Finds the record, locks it, and checks that it belongs to this student.
 // Someone else's record gives 404 and not 403, so nobody can find out which ids exist.
 async function ownAcademic(client, id, studentId) {
@@ -527,7 +527,7 @@ export function mapDuplicateTermError(err, term) {
 
 
 
-// COPY ME: a full add / edit / delete set: copy these three routes, the schema and ownAcademic().
+// CODE SEGMENT 43 - a full add / edit / delete set: copy these three routes, the schema and ownAcademic().
 /** POST /api/me/academic — add a term (semester result upload; same term = edit if unlocked) */
 router.post('/academic', ...student, handle(async (req, res) => {
   const d = validate(academicSchema, req.body);
@@ -723,7 +723,7 @@ router.delete('/academic/:id', ...student, handle(async (req, res) => {
 
 // ============================================================================
 // HOUSEHOLD INFORMATION: ADD, EDIT, DELETE
-// COPY ME: the simplest add / edit / delete set in the project. Start from this one in the exam.
+// CODE SEGMENT 44 - the simplest add / edit / delete set in the project. Start from this one in the exam.
 // ============================================================================
 /** POST /api/me/household — append a new snapshot (history kept) */
 // Always adds a new row. The newest one is "current" and the older ones stay as history.

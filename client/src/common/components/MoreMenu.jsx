@@ -23,7 +23,7 @@ import { usePresence } from '../hooks/usePresence.js';
 
 // ============================================================================
 // THE THREE-DOTS MENU OF A ROW
-// COPY ME: extra actions in a table row: <MoreMenu items={[{ label: 'Edit', onClick }]} />.
+// CODE SEGMENT 153 - extra actions in a table row: <MoreMenu items={[{ label: 'Edit', onClick }]} />.
 // ============================================================================
 export default function MoreMenu({ items, label, className }) {
   const { t } = useTranslation();

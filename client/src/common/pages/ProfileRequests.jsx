@@ -35,7 +35,7 @@ const TONE = { pending: 'warn', approved: 'good', rejected: 'bad', cancelled: 'n
 
 // ============================================================================
 // ADMIN PAGE: APPROVE OR REJECT CHANGES
-// COPY ME: any approve / reject page: list, filter by status, two buttons and a reason pop-up.
+// CODE SEGMENT 206 - any approve / reject page: list, filter by status, two buttons and a reason pop-up.
 // ============================================================================
 export default function ProfileRequests() {
   const { t } = useTranslation();
@@ -135,7 +135,7 @@ export default function ProfileRequests() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Reject …'s change?". Open when `Boolean(rejecting` is true. Buttons:
+      {/* CODE SEGMENT 207 - (pop-up) Pop-up window: "Reject …'s change?". Open when `Boolean(rejecting` is true. Buttons:
           "Cancel", "Reject". */}
       {/* Also copy from this page: rejecting, setRejecting, note, busyId, decide, setNote. */}
       <Dialog open={Boolean(rejecting)} onClose={() => setRejecting(null)} icon="alert" tone="bad"

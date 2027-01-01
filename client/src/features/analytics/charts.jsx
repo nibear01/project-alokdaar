@@ -55,7 +55,7 @@ export function periodLabel(period, granularity, lang, long = false) {
 
 // ============================================================================
 // FRAME AROUND A CHART
-// COPY ME: a box for any chart, with a "show as table" button.
+// CODE SEGMENT 229 - a box for any chart, with a "show as table" button.
 // ============================================================================
 /** Card with a title, a one-line subtitle and an optional "show as table" toggle. */
 export function ChartCard({ title, subtitle, table, children, className, legend }) {
@@ -144,7 +144,7 @@ function TooltipBox({ active, payload, label, granularity, lang, money }) {
 
 
 
-// COPY ME: a bar chart: <TimeBars data={rows} series={[{ key, name, color }]} granularity="month" />.
+// CODE SEGMENT 230 - a bar chart: <TimeBars data={rows} series={[{ key, name, color }]} granularity="month" />.
 // LIVE-EDIT extra bars in a chart: pass another { key, name, color } in "series"; key is a field of the rows from repository.js series().
 /**
  * Bars over time. `series` = [{ key, name, color }]; one series → no legend,
@@ -241,7 +241,7 @@ export function SeriesTable({ data, columns, granularity }) {
 
 // ============================================================================
 // HORIZONTAL BARS
-// COPY ME: a simple bar per row without a chart library: a div with width in percent.
+// CODE SEGMENT 231 - a simple bar per row without a chart library: a div with width in percent.
 // ============================================================================
 /** Horizontal bars: approval rate per programme (only programmes with decisions). */
 export function ApprovalBars({ rows }) {

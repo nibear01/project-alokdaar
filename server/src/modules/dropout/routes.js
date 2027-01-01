@@ -113,7 +113,7 @@ router.get('/cases/:id', ...guard, handle(async (req, res) => {
 
 
 
-// COPY ME: add a note to something.
+// CODE SEGMENT 387 - add a note to something.
 /** POST /api/dropout/cases/:id/notes — follow-up note */
 router.post('/cases/:id/notes', ...guard, handle(async (req, res) => {
   res.status(201).json(await service.addNote(req.user, Number(req.params.id), validate(noteSchema, req.body)));

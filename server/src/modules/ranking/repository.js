@@ -29,7 +29,7 @@ export async function getWeights(programId) {
 
 
 
-// COPY ME: "insert or update" in one query: INSERT ... ON CONFLICT ... DO UPDATE.
+// CODE SEGMENT 415 - "insert or update" in one query: INSERT ... ON CONFLICT ... DO UPDATE.
 // Database: adds rows to program_weights.
 export async function upsertWeights(programId, weights) {
   const { rows } = await query(

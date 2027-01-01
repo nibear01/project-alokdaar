@@ -118,3 +118,15 @@ discovery/shared.jsx	Save button, scholarship card, "eligible" label, "days left
 disbursements/shared.jsx	All five money pop-ups (plan, add/edit, pay, correct, void), reason box, award letter card, status labels
 donations/donationUi.jsx	Quick amounts, campaign card, payment company list
 Records	No shared file; it's all in MyRecords.jsx
+
+CODE SEGMENT NUMBERS (they were called COPY ME)
+Ctrl+Shift+F and search for example:  CODE SEGMENT 27 -     (with the - at the end, or 270 comes too)
+
+  1 - 13      discovery, server
+  14 - 38     discovery, pages
+  39 - 44     records, server
+  45 - 54     records, page
+  55 - 62     renewals, server then page
+  63 - 99     disbursements, server then pages
+  100 - 133   donations, server then pages
+  134 - 460   not my features (shared files and my teammates' features)

@@ -84,7 +84,7 @@ export default function DecisionDialogs({ mode, app, waitlistSize = 0, onClose, 
 
 
 
-  // COPY ME: an action with an Undo button: wait a few seconds before sending the request.
+  // CODE SEGMENT 272 - an action with an Undo button: wait a few seconds before sending the request.
   // Close the dialog now, send after UNDO_MS unless the provider clicks Undo.
   // body is exactly what decideSchema (server applications/schemas.js) accepts. It is sent when the undo time ends.
   const decide = (body) => {

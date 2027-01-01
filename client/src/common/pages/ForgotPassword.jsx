@@ -19,7 +19,7 @@ import AuthLayout from '../layouts/AuthLayout.jsx';
 
 // ============================================================================
 // FORGOT PASSWORD (STEP 1: EMAIL, STEP 2: CODE AND NEW PASSWORD)
-// COPY ME: a two-step form on one page.
+// CODE SEGMENT 188 - a two-step form on one page.
 // ============================================================================
 export default function ForgotPassword() {
   const { t } = useTranslation();

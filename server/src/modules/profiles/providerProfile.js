@@ -23,7 +23,7 @@ export const ORG_TYPES = ['ngo', 'trust', 'university', 'company', 'government',
 
 
 
-// COPY ME: a new organisation field: add it here, in the schema, in load(), in a migration and in client
+// CODE SEGMENT 407 - a new organisation field: add it here, in the schema, in load(), in a migration and in client
 //          common/pages/ProviderOrg.jsx.
 export const ORG_FIELDS = ['org_type', 'registration_no', 'district', 'address', 'website', 'about', 'contact_name'];
 

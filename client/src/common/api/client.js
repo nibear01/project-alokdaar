@@ -327,7 +327,7 @@ export async function refreshAccessToken() {
 
 // ============================================================================
 // MAIN FUNCTION: CALL THE SERVER
-// COPY ME: call the server from any page:
+// CODE SEGMENT 135 - call the server from any page:
 //          const data = await api('/my-feature', { method: 'POST', body: { name } });
 // ============================================================================
 /**
@@ -386,7 +386,7 @@ export async function api(path, opts = {}, retried = false) {
 
 // ============================================================================
 // DOWNLOAD A FILE
-// COPY ME: a "Download CSV / PDF" button: downloadFile('/path', filters, 'name.csv').
+// CODE SEGMENT 136 - a "Download CSV / PDF" button: downloadFile('/path', filters, 'name.csv').
 // ============================================================================
 /** Download a CSV (or any file) from an authenticated endpoint. */
 export async function downloadFile(path, query, filename) {

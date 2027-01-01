@@ -176,7 +176,7 @@ export function isUndeliverable(email) {
 
 
 
-// COPY ME: send a new kind of email: await sendEmail({ to, name, subject, text, html }).
+// CODE SEGMENT 424 - send a new kind of email: await sendEmail({ to, name, subject, text, html }).
 /**
  * Send one email. Never throws.
  * @returns {Promise<{ status: 'sent'|'failed'|'skipped', provider: string, error?: string }>}
@@ -228,7 +228,7 @@ export function escapeHtml(value) {
 
 
 
-// COPY ME: a new email design: copy this object and change subject, text and html.
+// CODE SEGMENT 425 - a new email design: copy this object and change subject, text and html.
 export const OTP_TEMPLATE = (otp, name) => ({
   subject: 'Your Alokdaar verification code',
   text: `Hi ${name || ''},\n\nYour verification code is: ${otp}\n\nIt expires in 10 minutes. If you did not request this, ignore this email.\n\n— Alokdaar`,

@@ -54,7 +54,7 @@ function err(message, code, status = 400, details) {
 
 // ============================================================================
 // PERSONAL STATEMENT RULES
-// COPY ME: another text field with a word limit: change the two numbers and reuse wordCount().
+// CODE SEGMENT 10 - another text field with a word limit: change the two numbers and reuse wordCount().
 // ============================================================================
 export const MIN_STATEMENT_WORDS = 50;
 export const MAX_STATEMENT_WORDS = 500;
@@ -290,7 +290,7 @@ export async function bookmarks(user) {
 
 // ============================================================================
 // APPLICATION DRAFT: CREATE, EDIT
-// COPY ME: creating a record with checks and history: BEGIN, check rules, insert, insertEvent, COMMIT,
+// CODE SEGMENT 11 - creating a record with checks and history: BEGIN, check rules, insert, insertEvent, COMMIT,
 //          and ROLLBACK in catch.
 // ============================================================================
 /** Step 0: start the wizard — drafts allowed only for eligible students (RULES §2). */
@@ -474,7 +474,7 @@ export async function saveStatement(user, id, { statement }) {
 
 // ============================================================================
 // SUBMIT AN APPLICATION
-// COPY ME: a status change that needs strict checks: lock the row first, check every rule, then update.
+// CODE SEGMENT 12 - a status change that needs strict checks: lock the row first, check every rule, then update.
 // ============================================================================
 /** Step 4: review & submit (FR-DA-04) — re-checks everything server-side inside a locked tx. */
 // The most important function of this feature. The wizard already checked everything, but time may have
@@ -598,7 +598,7 @@ export async function submit(user, id) {
 
 // ============================================================================
 // STUDENT'S OWN APPLICATIONS: LIST, OPEN, DISCARD
-// COPY ME: a "my items" list: always pass user.id, so nobody can read another person's rows.
+// CODE SEGMENT 13 - a "my items" list: always pass user.id, so nobody can read another person's rows.
 // ============================================================================
 /** My Applications list with status tabs + interview block (FR-DA-06). */
 export async function listMine(user, filters) {

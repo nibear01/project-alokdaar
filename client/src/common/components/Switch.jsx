@@ -13,7 +13,7 @@ import { cx } from './ui.jsx';
 
 // ============================================================================
 // ON/OFF SWITCH
-// COPY ME: a setting: <Switch checked={on} onChange={setOn} label="..." />.
+// CODE SEGMENT 160 - a setting: <Switch checked={on} onChange={setOn} label="..." />.
 // ============================================================================
 export default function Switch({ checked, onChange, disabled, id, labelledBy, label, className }) {
   const [pressed, setPressed] = useState(false);

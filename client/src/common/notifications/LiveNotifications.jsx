@@ -359,7 +359,7 @@ export function LiveNotificationsProvider({ role, children }) {
 
 // ============================================================================
 // BELL IN THE HEADER
-// COPY ME: a drop-down panel with a list: open state, click outside to close, load when opened.
+// CODE SEGMENT 180 - a drop-down panel with a list: open state, click outside to close, load when opened.
 // ============================================================================
 export function NotificationBell({ role }) {
   const { t } = useTranslation();

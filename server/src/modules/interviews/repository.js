@@ -53,7 +53,7 @@ export async function deleteSlot(id) {
 
 // ============================================================================
 // IS THIS TIME ALREADY TAKEN?
-// COPY ME: overlap check for any booking: A starts before B ends AND A ends after B starts.
+// CODE SEGMENT 391 - overlap check for any booking: A starts before B ends AND A ends after B starts.
 // ============================================================================
 // Database: reads interviews, applications, programs.
 export async function findConflicts({ slotStart, durationMinutes, providerId, studentId, excludeId, client = null }) {

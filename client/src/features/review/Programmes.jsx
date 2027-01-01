@@ -62,7 +62,7 @@ const ACTION_ICONS = { pause: 'pause', resume: 'play', close: 'lock' };
 
 // ============================================================================
 // LIST OF PROGRAMMES
-// COPY ME: a list where each row has one main button and a three-dots menu.
+// CODE SEGMENT 281 - a list where each row has one main button and a three-dots menu.
 // ============================================================================
 // useApi(path, query) loads data and reloads when the query changes; api(path, { method, body }) is for changes.
 // LIVE-EDIT show another field on the card: use {p.<column>} below (the column must be in COLS in repository.js).
@@ -125,7 +125,7 @@ export function ProgrammeList() {
 
 
 
-      {/* COPY ME (list): One card for every item in `list`. */}
+      {/* CODE SEGMENT 282 - (list) One card for every item in `list`. */}
       {/* Also copy from this page: list, user, base, setConfirm. */}
       <div className="space-y-3">
         {list.map((p) => {
@@ -184,7 +184,7 @@ export function ProgrammeList() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(confirm` is true. Buttons: "Cancel". */}
+      {/* CODE SEGMENT 283 - (pop-up) Pop-up window. Open when `Boolean(confirm` is true. Buttons: "Cancel". */}
       {/* Also copy from this page: confirm, setConfirm, busy, run. */}
       <Dialog open={Boolean(confirm)} onClose={() => setConfirm(null)} icon={confirm?.action === 'close' ? 'alert' : 'info'} tone={confirm?.action === 'close' ? 'bad' : 'neutral'}
         title={confirm ? t(`review:programmes.confirm.${confirm.action}`, { title: confirm.program.title }) : ''}
@@ -208,7 +208,7 @@ export function ProgrammeList() {
 
 // ============================================================================
 // CREATE AND EDIT FORM
-// COPY ME: a new programme field: add it to EMPTY, to the form filling below, to save() and as an input, then
+// CODE SEGMENT 284 - a new programme field: add it to EMPTY, to the form filling below, to save() and as an input, then
 //          on the server: programs/schemas.js, programs/repository.js and a migration.
 // ============================================================================
 // LIVE-EDIT new form field: add it here, in the useEffect that fills the form, in body inside save(), and as a <Field> in the JSX.

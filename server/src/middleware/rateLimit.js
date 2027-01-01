@@ -92,7 +92,7 @@ export const apiLimiter = rateLimit({
 
 
 
-// COPY ME: a new limiter: copy this block and change windowMs (time) and max (how many requests).
+// CODE SEGMENT 357 - a new limiter: copy this block and change windowMs (time) and max (how many requests).
 export const heavyLimiter = rateLimit({
   ...base,
   windowMs: 60 * 1000,

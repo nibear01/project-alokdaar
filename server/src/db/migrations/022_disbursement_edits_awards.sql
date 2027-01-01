@@ -26,7 +26,7 @@ ALTER TABLE disbursements
 
 -- ============================================================================
 -- TRIGGER: MAKE THE AWARD LETTER ON APPROVAL
--- COPY ME: run something automatically when a status changes.
+-- CODE SEGMENT 339 - run something automatically when a status changes.
 -- ============================================================================
 CREATE OR REPLACE FUNCTION issue_award_letter_on_approval() RETURNS trigger AS $$
 BEGIN

@@ -23,7 +23,7 @@ import { CreateTicketDialog, ticketCode } from './helpdeskUi.jsx';
 
 // ============================================================================
 // ROUND CHAT BUTTON ON EVERY PAGE
-// COPY ME: a floating button that opens a panel.
+// CODE SEGMENT 247 - a floating button that opens a panel.
 // ============================================================================
 export default function ChatbotLauncher() {
   const { t } = useTranslation();
@@ -138,7 +138,7 @@ export default function ChatbotLauncher() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(escalate` is true. */}
+      {/* CODE SEGMENT 248 - (pop-up) Pop-up window. Open when `Boolean(escalate` is true. */}
       {/* Also copy from this page: escalate, setEscalate, setOpen, toast, navigate. */}
       <CreateTicketDialog
         open={Boolean(escalate)}

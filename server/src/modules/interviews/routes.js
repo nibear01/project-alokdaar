@@ -57,7 +57,7 @@ router.get(
 
 
 
-// COPY ME: add / list / delete for a small sub-list of a programme.
+// CODE SEGMENT 392 - add / list / delete for a small sub-list of a programme.
 router.post(
   '/programs/:id/slots',
   authJwt,
@@ -233,7 +233,7 @@ router.post(
 
 // ============================================================================
 // STUDENT ASKS FOR ANOTHER TIME
-// COPY ME: a "student sends a request to the provider" feature.
+// CODE SEGMENT 393 - a "student sends a request to the provider" feature.
 // ============================================================================
 router.post(
   '/interviews/:id/request-slot',

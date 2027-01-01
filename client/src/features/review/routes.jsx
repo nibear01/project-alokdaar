@@ -37,7 +37,7 @@ const StudentInterviews = lazy(() => import('./StudentInterviews.jsx'));
 
 // ============================================================================
 // TEXTS AND ROUTES
-// COPY ME: a new page in this feature: one lazy() line above and one { path, element } line below.
+// CODE SEGMENT 304 - a new page in this feature: one lazy() line above and one { path, element } line below.
 // ============================================================================
 registerLocales('review', en, bn);
 

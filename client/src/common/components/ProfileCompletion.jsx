@@ -24,7 +24,7 @@ const DOC_KINDS = ['birth_certificate', 'transcript', 'income_certificate', 'ins
 
 
 
-// COPY ME: a new item in the checklist: add one object { key, done, to } and its text in the locale files.
+// CODE SEGMENT 154 - a new item in the checklist: add one object { key, done, to } and its text in the locale files.
 /** [{ key, done, to, label params }] in the order a student should fix them. */
 export function completionItems({ role = 'student', user, profile, docs }) {
   // Provider: what still has to be filled in, and the page where that is done.
@@ -90,7 +90,7 @@ function itemLabel(t, it) {
 
 // ============================================================================
 // ROUND PERCENTAGE METER
-// COPY ME: a circular percentage: <CompletionRing percent={70} />.
+// CODE SEGMENT 155 - a circular percentage: <CompletionRing percent={70} />.
 // ============================================================================
 /** Circular meter; colour moves amber → green as it fills. */
 export function CompletionRing({ percent, size = 56 }) {
@@ -188,7 +188,7 @@ export default function ProfileCompletion({ role = 'student', user, profile, doc
 
 
 
-          {/* COPY ME (list): One list item for every item in `done`. */}
+          {/* CODE SEGMENT 156 - (list) One list item for every item in `done`. */}
           {/* Also copy from this page: done. */}
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
             {done.map((it, i) => (

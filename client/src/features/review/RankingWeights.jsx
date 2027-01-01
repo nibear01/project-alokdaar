@@ -35,7 +35,7 @@ const DEFAULTS = { merit: 40, need: 40, attendance: 20 };
 
 
 
-// COPY ME: sliders that must add up to 100, with a live preview.
+// CODE SEGMENT 285 - sliders that must add up to 100, with a live preview.
 export default function RankingWeights() {
   const { programId } = useParams();
   const { t } = useTranslation();

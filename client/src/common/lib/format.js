@@ -43,7 +43,7 @@ function groupIndian(n, decimals = 0) {
 
 
 
-// COPY ME: show any number: formatNumber(1200).
+// CODE SEGMENT 176 - show any number: formatNumber(1200).
 export function formatNumber(n, decimals = 0) {
   return localDigits(groupIndian(n, decimals));
 }
@@ -55,7 +55,7 @@ export function formatNumber(n, decimals = 0) {
 
 // ============================================================================
 // MONEY
-// COPY ME: show any amount: formatTaka(5000).
+// CODE SEGMENT 177 - show any amount: formatTaka(5000).
 // ============================================================================
 /** ৳ amount, e.g. formatTaka(820000) → "৳8,20,000". */
 export function formatTaka(n) {
@@ -106,7 +106,7 @@ function parseDateValue(value) {
 
 
 
-// COPY ME: show a date: formatDate(row.created_at). With the time: formatDateTime(...).
+// CODE SEGMENT 178 - show a date: formatDate(row.created_at). With the time: formatDateTime(...).
 export function formatDate(value, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
   if (!value) return '—';
   const { date, dateOnly } = parseDateValue(value);

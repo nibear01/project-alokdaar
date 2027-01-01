@@ -73,7 +73,7 @@ i18n.on('languageChanged', (lng) => {
 
 // ============================================================================
 // ADD THE TEXTS OF ONE FEATURE
-// COPY ME: a new feature: registerLocales('myfeature', en, bn); then t('myfeature:title') in the page.
+// CODE SEGMENT 171 - a new feature: registerLocales('myfeature', en, bn); then t('myfeature:title') in the page.
 // ============================================================================
 export function registerLocales(namespace, enStrings, bnStrings) {
   i18n.addResourceBundle('en', namespace, enStrings, true, true);

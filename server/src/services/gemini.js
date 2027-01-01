@@ -143,7 +143,7 @@ async function callModel(model, prompt, system, history = []) {
 
 
 
-// COPY ME: use AI for something new: const text = await generate('prompt'); always inside try/catch, and
+// CODE SEGMENT 426 - use AI for something new: const text = await generate('prompt'); always inside try/catch, and
 //          keep an answer without AI for when it fails.
 /** One-shot or multi-turn text generation. Throws on HTTP/parse errors — callers catch and log. */
 export async function generate(prompt, { system, history } = {}) {

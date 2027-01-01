@@ -8,7 +8,7 @@
 
 -- ============================================================================
 -- ORGANISATION DETAILS
--- COPY ME: extra details for one kind of user (one row per user).
+-- CODE SEGMENT 338 - extra details for one kind of user (one row per user).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS provider_profiles (
   user_id          BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

@@ -49,7 +49,7 @@ const hasInterview = (a) => Boolean(a.interview_at) && a.status === 'shortlisted
 
 
 
-// COPY ME: a new tab: add one line with a key and a function that says which rows belong to it.
+// CODE SEGMENT 28 - a new tab: add one line with a key and a function that says which rows belong to it.
 /** Four groups instead of one tab per status: easier to scan. */
 const TABS = [
   ['all', () => true],
@@ -91,7 +91,7 @@ const DECISION_TONE = { approved: 'bg-leaf', rejected: 'bg-danger', waitlisted: 
 
 // ============================================================================
 // SMALL PIECES
-// COPY ME: a row of steps that shows how far something is.
+// CODE SEGMENT 29 - a row of steps that shows how far something is.
 // ============================================================================
 function ProgressTrack({ status }) {
   const { t } = useTranslation();
@@ -223,7 +223,7 @@ export default function MyApplications() {
 
 
 
-      {/* COPY ME (list): One card for every item in `visible`. */}
+      {/* CODE SEGMENT 30 - (list) One card for every item in `visible`. */}
       {/* Also copy from this page: visible. */}
       <div className="space-y-3">
         {visible.map((a) => {

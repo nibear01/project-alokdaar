@@ -54,7 +54,7 @@ const toIso = (d, end) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`)
 
 
 
-// COPY ME: a report page: date filters, total cards, a table and a CSV button.
+// CODE SEGMENT 117 - a report page: date filters, total cards, a table and a CSV button.
 export default function DonationsReceived() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -87,7 +87,7 @@ export default function DonationsReceived() {
 
 
 
-  // COPY ME: the CSV button.
+  // CODE SEGMENT 118 - the CSV button.
   const exportCsv = () => csv.run(
     () => downloadFile('/providers/donations', { ...query, format: 'csv' }, 'donations.csv'),
     (err) => toast(err.message, 'bad'),
@@ -134,7 +134,7 @@ export default function DonationsReceived() {
       {/* The main content (shown when the data is here). Only if `!error && !loading && s`. */}
       {!error && !loading && s && (
         <>
-          {/* COPY ME (number cards): Number cards: "Amount raised", "Donations", "Recurring share". */}
+          {/* CODE SEGMENT 119 - (number cards) Number cards: "Amount raised", "Donations", "Recurring share". */}
           {/* Also copy from this page: s, recurringPct. */}
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard label={t('donations:received.raised')} value={formatTaka(s.total_raised)} />
@@ -154,7 +154,7 @@ export default function DonationsReceived() {
 
 
 
-          {/* COPY ME (table): Card "Donors". */}
+          {/* CODE SEGMENT 120 - (table) Card "Donors". */}
           {/* Also copy from this page: items. */}
           <Card className="mt-6 p-6">
             <h2 className="text-lg font-semibold">{t('donations:received.donors')}</h2>

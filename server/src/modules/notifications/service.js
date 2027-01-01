@@ -105,7 +105,7 @@ export async function updatePreferences(user, data) {
 
 // ============================================================================
 // ANSWER AN SMS LIKE "STATUS 42"
-// COPY ME: a new SMS command: add another pattern like this one and a branch in handleInboundSms().
+// CODE SEGMENT 403 - a new SMS command: add another pattern like this one and a branch in handleInboundSms().
 // ============================================================================
 const STATUS_RE = /^\s*status\s+(\d{1,12})\s*$/i;
 
@@ -166,7 +166,7 @@ export async function handleInboundSms({ from, text }) {
 
 
 
-// COPY ME: protect a URL that another company's server calls: compare a shared secret.
+// CODE SEGMENT 404 - protect a URL that another company's server calls: compare a shared secret.
 /** Shared-secret guard for the public webhook (required in production; header/body only). */
 export function assertWebhookSecret(req) {
   const expected = process.env.SMS_WEBHOOK_SECRET;

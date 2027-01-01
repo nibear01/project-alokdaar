@@ -40,7 +40,7 @@ import { useGivingPaths } from './donationUi.jsx';
 
 // ============================================================================
 // RECEIPT PAGE
-// COPY ME: a page that can be printed or downloaded as PDF.
+// CODE SEGMENT 129 - a page that can be printed or downloaded as PDF.
 // ============================================================================
 export default function Receipt() {
   const { id } = useParams();

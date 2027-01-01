@@ -32,7 +32,7 @@ const router = Router();
 
 // ============================================================================
 // HELPERS EVERY ROUTE FILE NEEDS
-// COPY ME: a new module: copy handle() and validate() unchanged into its routes.js.
+// CODE SEGMENT 6 - a new module: copy handle() and validate() unchanged into its routes.js.
 // ============================================================================
 // Wraps every route. Express 4 does not catch errors thrown inside async functions by itself,
 // so without this a failed request would hang. next(err) passes the error to the central error handler.
@@ -158,7 +158,7 @@ const student = [authJwt, requireRole('student')];
 
 // ============================================================================
 // FIND SCHOLARSHIPS: SEARCH AND DETAILS
-// COPY ME: a new list page with filters: copy this route, its zod query schema above,
+// CODE SEGMENT 7 - a new list page with filters: copy this route, its zod query schema above,
 //          search() in service.js and buildOpenProgramsQuery() in repository.js.
 // ============================================================================
 /** GET /api/discovery/programs — find scholarships (FR-DA-01/02) */
@@ -191,7 +191,7 @@ router.get('/programs/:id', ...student, handle(async (req, res) => {
 
 // ============================================================================
 // BOOKMARKS: SAVE, REMOVE, LIST
-// COPY ME: any "save / like / follow" button: PUT turns it on, DELETE turns it off.
+// CODE SEGMENT 8 - any "save / like / follow" button: PUT turns it on, DELETE turns it off.
 // ============================================================================
 /** PUT/DELETE /api/discovery/bookmarks/:programId (FR-DA-03) */
 router.put('/bookmarks/:programId', ...student, handle(async (req, res) => {
@@ -242,7 +242,7 @@ router.get('/bookmarks', ...student, handle(async (req, res) => {
 
 // ============================================================================
 // APPLICATIONS: DRAFT, EDIT, SUBMIT, DISCARD
-// COPY ME: a new "create something" form: POST makes it, PATCH edits it, DELETE removes it.
+// CODE SEGMENT 9 - a new "create something" form: POST makes it, PATCH edits it, DELETE removes it.
 // ============================================================================
 /** POST /api/discovery/applications — start the 4-step wizard (FR-DA-04) */
 router.post('/applications', ...student, handle(async (req, res) => {

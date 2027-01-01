@@ -53,7 +53,7 @@ const norm = (s) => String(s ?? '').trim().toLowerCase();
 
 // ============================================================================
 // ELIGIBILITY CHECK (STUDENT AGAINST PROGRAMME RULES)
-// COPY ME: a new rule (for example "minimum age"): copy the income check below, change the field
+// CODE SEGMENT 1 - a new rule (for example "minimum age"): copy the income check below, change the field
 //          names and the check name, and make sure repository.js selects the new column.
 // ============================================================================
 // This is the main function that decides whether ONE student fits ONE programme.

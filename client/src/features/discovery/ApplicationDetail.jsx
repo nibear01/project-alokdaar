@@ -81,7 +81,7 @@ const countWords = (s) => (s || '').trim().split(/\s+/).filter(Boolean).length;
 
 // ============================================================================
 // STEPS OF THE APPLICATION
-// COPY ME: a progress timeline: a list of steps with a title, a date and done / not done.
+// CODE SEGMENT 14 - a progress timeline: a list of steps with a title, a date and done / not done.
 // ============================================================================
 /** Build the six-step progress list from the event log + current state. */
 function buildTimeline(app, events, interview, interviewEnd, disbursement, t) {
@@ -311,7 +311,7 @@ export default function ApplicationDetail() {
 
 
 
-            {/* COPY ME (list): One list item for every item in `timeline`. */}
+            {/* CODE SEGMENT 15 - (list) One list item for every item in `timeline`. */}
             {/* Also copy from this page: timeline, currentStep, decided, decisionIdx. */}
             <ol className="mt-5 space-y-5">
               {timeline.map((s, i) => {
@@ -430,7 +430,7 @@ export default function ApplicationDetail() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window: "Withdraw from …?". Open when `withdrawOpen` is true. Buttons: "Keep
+      {/* CODE SEGMENT 16 - (pop-up) Pop-up window: "Withdraw from …?". Open when `withdrawOpen` is true. Buttons: "Keep
           application". */}
       {/* Also copy from this page: withdrawOpen, setWithdrawOpen, app, withdrawing, withdraw, reason, setReason. */}
       <Dialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} icon="alert" tone="bad"

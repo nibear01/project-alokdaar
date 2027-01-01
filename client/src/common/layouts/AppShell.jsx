@@ -30,7 +30,7 @@ import ChatbotLauncher from '../../features/helpdesk/ChatbotLauncher.jsx'; // â‘
 
 // ============================================================================
 // SIDE MENU FOR EACH ROLE
-// COPY ME: a new page in the menu: add one line to the right role here, an icon in NAV_ICONS and the text in
+// CODE SEGMENT 172 - a new page in the menu: add one line to the right role here, an icon in NAV_ICONS and the text in
 //          nav.* of the common locale files.
 // ============================================================================
 /** Sidebar entries per role. Target screens live in features/<feature>/ (owner in each file header). */

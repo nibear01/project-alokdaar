@@ -65,7 +65,7 @@ const params = (s) => [s.providerId, s.programIds, s.districts, s.from, s.to, s.
 
 // ============================================================================
 // NUMBERS OVER TIME
-// COPY ME: a chart over time: generate_series makes every week/month, so empty ones show 0.
+// CODE SEGMENT 358 - a chart over time: generate_series makes every week/month, so empty ones show 0.
 // ============================================================================
 // generate_series makes every week/month in the range, so a period with no activity shows as 0 instead of being missing.
 // LIVE-EDIT new line on the time charts: add a WITH block grouped by bucket(…), LEFT JOIN it to buckets, and COALESCE it to 0.
@@ -343,7 +343,7 @@ export async function getReport(ownerId, id) {
 
 
 
-// COPY ME: save something for one user only: owner_id is in every WHERE.
+// CODE SEGMENT 359 - save something for one user only: owner_id is in every WHERE.
 // Database: adds rows to report_configs.
 export async function createReport(ownerId, name, filters) {
   const { rows } = await query(

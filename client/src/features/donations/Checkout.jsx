@@ -146,7 +146,7 @@ export default function Checkout() {
 
   // ==========================================================================
   // CHECK THE FORM AND START THE PAYMENT
-  // COPY ME: check the fields, show errors under them, send the order, then go to the gateway page.
+  // CODE SEGMENT 115 - check the fields, show errors under them, send the order, then go to the gateway page.
   // ==========================================================================
   const pay = async (e) => {
     e.preventDefault();
@@ -221,7 +221,7 @@ export default function Checkout() {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Amount", "Full name", "Email for receipt". Sending it runs pay(). */}
+      {/* CODE SEGMENT 116 - (form) Form. Fields: "Amount", "Full name", "Email for receipt". Sending it runs pay(). */}
       {/* Also copy from this page: pay, ownProgramme, failure, recurring, setRecurring, activePreset,
           setAmountInput, errors, c, effective, share, amountInput, …. */}
       <form onSubmit={pay} className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">

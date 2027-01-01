@@ -22,7 +22,7 @@ import { Button, Chip, Field, Input, Pill, Select, Textarea } from '../../common
 
 // ============================================================================
 // LISTS AND COLOURS
-// COPY ME: a new ticket category: add it here, in the zod enums in server tickets/routes.js and in the
+// CODE SEGMENT 262 - a new ticket category: add it here, in the zod enums in server tickets/routes.js and in the
 //          helpdesk locale files. Check that the tickets table allows the new value.
 // ============================================================================
 export const CATEGORIES = ['documents', 'payments', 'applications', 'account', 'other'];
@@ -64,7 +64,7 @@ export const ticketCode = (id, date) => `TKT-${new Date(date || Date.now()).getF
 
 // ============================================================================
 // POP-UP: NEW TICKET
-// COPY ME: a pop-up form with a drop-down, a title, a text and attachments.
+// CODE SEGMENT 263 - a pop-up form with a drop-down, a title, a text and attachments.
 // ============================================================================
 export function CreateTicketDialog({ open, onClose, transcript, defaultSubject = '', onCreated }) {
   const { t } = useTranslation();

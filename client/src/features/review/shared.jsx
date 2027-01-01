@@ -69,7 +69,7 @@ export function rescore(breakdown, weights) {
 
 // ============================================================================
 // SCORE BAR
-// COPY ME: a coloured bar made of several parts.
+// CODE SEGMENT 305 - a coloured bar made of several parts.
 // ============================================================================
 /** Colour-coded breakdown bar with 2px white gaps + earned points legend (UX-35). */
 export function ScoreBar({ breakdown, showLegend = true, className }) {
@@ -118,7 +118,7 @@ export function useProgrammes() {
 
 
 
-// COPY ME: a drop-down list filled from the API.
+// CODE SEGMENT 306 - a drop-down list filled from the API.
 export function ProgrammeSelect({ value, onChange, className, includeAll = false }) {
   const { t } = useTranslation();
   const { data } = useProgrammes();

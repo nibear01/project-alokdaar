@@ -17,7 +17,7 @@ const current = { name: 'Nusrat Jahan', phone: '+8801712345678', district: 'Kuri
 
 // ============================================================================
 // TESTS FOR WHICH PROFILE CHANGES NEED APPROVAL
-// COPY ME: a test for a new function: copy one test(...) block, change the name, the input and the
+// CODE SEGMENT 456 - a test for a new function: copy one test(...) block, change the name, the input and the
 //          expected value in assert.
 // ============================================================================
 // Each test runs real code with small sample data and compares the answer with the

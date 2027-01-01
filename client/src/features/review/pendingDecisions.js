@@ -35,7 +35,7 @@ export function isDecisionPending(appId) {
 
 // ============================================================================
 // WAIT, THEN SEND
-// COPY ME: Undo for any action: it gives back a cancel() function that the Undo button calls.
+// CODE SEGMENT 303 - Undo for any action: it gives back a cancel() function that the Undo button calls.
 // ============================================================================
 /**
  * Run `send` after `ms` unless cancelled. The applicants stay marked as pending until

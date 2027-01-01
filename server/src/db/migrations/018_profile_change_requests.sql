@@ -8,7 +8,7 @@
 
 -- ============================================================================
 -- CHANGE REQUESTS
--- COPY ME: a request + approval table: status, reviewer_id, review_note, decided_at.
+-- CODE SEGMENT 337 - a request + approval table: status, reviewer_id, review_note, decided_at.
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS profile_change_requests (
   id           BIGSERIAL PRIMARY KEY,

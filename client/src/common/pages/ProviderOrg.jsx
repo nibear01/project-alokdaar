@@ -88,7 +88,7 @@ export function OrgCard({ profile, loading, onEdit }) {
 
 // ============================================================================
 // EDIT FORM
-// COPY ME: a new organisation field: add it to FIELDS, add an input below, then the server file
+// CODE SEGMENT 208 - a new organisation field: add it to FIELDS, add an input below, then the server file
 //          profiles/providerProfile.js and a migration.
 // ============================================================================
 export function EditOrgDialog({ open, onClose, profile, onSaved }) {
@@ -147,7 +147,7 @@ export function EditOrgDialog({ open, onClose, profile, onSaved }) {
 
 
 
-      {/* COPY ME (form): Form. Fields: "Organisation name", "Phone", "Type", "Registration no.", "District",
+      {/* CODE SEGMENT 209 - (form) Form. Fields: "Organisation name", "Phone", "Type", "Registration no.", "District",
           "Address", …. Sending it runs submit(). */}
       {/* Also copy from this page: submit, failure, form, set, about. */}
       <form id="org-edit" onSubmit={submit} className="space-y-4">

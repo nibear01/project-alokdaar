@@ -26,7 +26,7 @@ import { DocStatusPill, KINDS, formatBytes } from './vaultUi.jsx';
 
 // ============================================================================
 // MY DOCUMENTS
-// COPY ME: a page with a fixed list of slots, each empty or filled.
+// CODE SEGMENT 310 - a page with a fixed list of slots, each empty or filled.
 // ============================================================================
 export default function MyVault() {
   const { t } = useTranslation();
@@ -78,7 +78,7 @@ export default function MyVault() {
       {/* The main content (shown when the data is here). Only if `!error && !loading && data`. */}
       {!error && !loading && data && (
         <>
-          {/* COPY ME (number cards): Number cards: "Documents verified", "In review", "Needs your attention". */}
+          {/* CODE SEGMENT 311 - (number cards) Number cards: "Documents verified", "In review", "Needs your attention". */}
           {/* Also copy from this page: verified, inReview, needsYou. */}
           <div className="mb-5 grid gap-4 sm:grid-cols-3">
             <StatCard label={t('vault:list.verified')} value={`${formatNumber(verified)} / ${formatNumber(KINDS.length)}`}>
@@ -172,7 +172,7 @@ export default function MyVault() {
 
 
 
-      {/* COPY ME (pop-up): Pop-up window. Open when `Boolean(upload` is true. */}
+      {/* CODE SEGMENT 312 - (pop-up) Pop-up window. Open when `Boolean(upload` is true. */}
       {/* Also copy from this page: upload, setUpload, onDone. */}
       <UploadDialog
         open={Boolean(upload)}

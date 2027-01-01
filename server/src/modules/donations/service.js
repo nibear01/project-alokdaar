@@ -84,7 +84,7 @@ export function activeProvider() {
 
 
 
-// COPY ME: a new gateway: write services/<name>.js with isConfigured() and createSession(), then add it here.
+// CODE SEGMENT 107 - a new gateway: write services/<name>.js with isConfigured() and createSession(), then add it here.
 // Both gateways have the same function names, so the code can use GATEWAYS[provider] without if/else.
 const GATEWAYS = { sslcommerz: gateway, shurjopay };
 
@@ -528,7 +528,7 @@ export async function createOrder(user, data) {
 
 // ============================================================================
 // PAYMENT RESULT FROM THE GATEWAY
-// COPY ME: "run once after payment" logic. Anything new after a donation (badge, message) goes here.
+// CODE SEGMENT 108 - "run once after payment" logic. Anything new after a donation (badge, message) goes here.
 // ============================================================================
 // Step 3: the payment is proven, so save it. Called by handleIpn, settleShurjopay and devConfirm.
 // The donation, fund and receipt are saved in one transaction (see repo.confirm).
@@ -963,7 +963,7 @@ export async function listMine(user, filters) {
 
 
 
-// COPY ME: pause / resume / cancel buttons for any record.
+// CODE SEGMENT 109 - pause / resume / cancel buttons for any record.
 /** Pause / resume / cancel a monthly gift (FR-DN-06). */
 export async function setRecurring(user, id, action) {
   // Turns the word from the URL into the state saved in the database.
@@ -1082,7 +1082,7 @@ const dhakaDate = (v) => (v ? new Date(v).toLocaleString('en-GB', {
 
 
 
-// COPY ME: a one-page PDF made with pdfkit.
+// CODE SEGMENT 110 - a one-page PDF made with pdfkit.
 // Draws the receipt with pdfkit. y is the current height on the page and grows as we write down.
 export async function receiptPdf(r) {
   const { default: PDFDocument } = await import('pdfkit');
@@ -1323,7 +1323,7 @@ export function escapeCsvCell(v) {
 
 
 
-// COPY ME: a CSV download: header row, then rows.map(...), with every cell through escapeCsvCell().
+// CODE SEGMENT 111 - a CSV download: header row, then rows.map(...), with every cell through escapeCsvCell().
 /** Provider "Donations received" + CSV (FR-DN-08). */
 export async function providerReceived(user, filters) {
   // Admins see donations to every programme; providers only their own.

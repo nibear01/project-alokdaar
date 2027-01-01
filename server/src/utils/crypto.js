@@ -44,7 +44,7 @@ export function hashOtp(otp) {
 
 
 
-// COPY ME: any random 6-digit code.
+// CODE SEGMENT 433 - any random 6-digit code.
 export function generateOtp() {
   // 6-digit numeric OTP
   return crypto.randomInt(100000, 1000000).toString();

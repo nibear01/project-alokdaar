@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 // ============================================================================
 // SET THE BROWSER TAB TITLE
-// COPY ME: inside any page: usePageTitle('My page');
+// CODE SEGMENT 170 - inside any page: usePageTitle('My page');
 // ============================================================================
 export function usePageTitle(title) {
   const { t } = useTranslation();
