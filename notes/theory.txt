@@ -512,3 +512,101 @@ Yes. The reply is sent after COMMIT, so losing the internet cannot undo it.
 If the provider presses Save again, a second one could be added. Refresh the page and check first.
 
 RULE: find COMMIT. Failed before it = everything is undone. Failed after it = the data stays saved.
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill10
+
+MOCK 2: "A monthly donation must be at least ৳200. A one-time donation can stay as it is now.
+The donor should see the error on the page, and the server must refuse it too."
+
+
+STEP BY STEP: HOW TO FIND THE PLACE
+1. Verb: "This runs when the donor PRESSES DONATE."
+2. Page: client/src/features/donations/Checkout.jsx
+   Look at its form: <form onSubmit={pay}>, so pay() runs. The errors are written in errs.
+3. Address inside pay(): api('/donations/order', { method: 'POST' })
+4. Route: server/src/modules/donations/routes.js calls service.createOrder
+5. Function: createOrder in server/src/modules/donations/service.js
+6. What is inside data? Open orderSchema in schemas.js. It has recurring and amount,
+   so I can use data.recurring and data.amount.
+
+NOT setRecurring: that one is only for pause, resume and cancel. It has no amount.
+
+
+THE CODE (2 places)
+Server, in createOrder, BELOW the whole if (data.renewal_of) { } block:
+  if (data.recurring && data.amount < 200) {
+    throw err('Donation amount must be at least ৳200', 'AMOUNT_TOO_LOW', 400);
+  }
+
+Page, in pay(), BELOW the "< 10" line:
+  if (recurring && effective < 200) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(200) });
+
+Same rule, other names:
+  page: recurring   ->  server: data.recurring
+  page: effective   ->  server: data.amount
+Why below "< 10"? If both rules fail, the last one wins. Someone typing 5 for monthly then sees 200, not 10.
+
+
+WHAT HAPPENS WHEN IT RUNS
+donor presses pay
+-> pay() checks the boxes. Something wrong: show the error and stop, nothing is sent
+-> api() sends the order to the server
+-> the route checks the input with orderSchema (zod, at least 10)
+-> createOrder: my rule, monthly AND under 200 -> throw err
+-> otherwise the donation is saved as "pending" and the donor goes to the payment page
+
+
+TESTS
+Monthly 199  -> "Minimum donation is ৳200"
+Monthly 200  -> continues
+One-time 100 -> continues
+One-time 9   -> "Minimum donation is ৳10"
+Never finish a payment. If the payment page opens, the test passed.
+
+
+MISTAKES I MADE, AND THE QUESTION TO ASK NEXT TIME
+1. I put the rule inside if (data.renewal_of), so new monthly gifts skipped it.
+   ASK: when does this block run?
+2. I used root outside its { }. Error: root is not defined. Every donation crashed.
+   ASK: in which { } was this variable created? It lives only inside them. (F12 jumps to it if it exists.)
+3. I forgot the page at first.
+   ASK: did I do every part of the sentence?
+4. I left out the monthly condition on the page, so one-time 100 was blocked.
+   ASK: who is this rule for?
+5. I used || where I needed &&, so every monthly donation was blocked.
+   ASK: do I say "and" or "or" when I read the rule aloud?
+   && = both must be true.   || = one is enough.
+6. I did not test all the cases before sending check.
+
+
+VIVA QUESTIONS AND ANSWERS
+Q1. Which files did you change, and why?
+Two. Checkout.jsx is the page where the donor enters the amount, so it shows the error before anything
+is sent. service.js has createOrder, which refuses the order on the server.
+
+Q2. If you only changed the page, what could go wrong?
+Someone could send a request straight to the server and start a monthly gift of ৳50,
+because only the page was checking.
+
+Q3. A donor started a ৳100 monthly gift last year. Today they pay this month's ৳100. Does the rule stop them?
+No. They are paying an OLD gift, so data.renewal_of is filled and that block runs first.
+It sets recurring to false. My rule needs recurring to be true, so it is skipped.
+
+  New monthly gift of 100:        recurring = true   -> true  && true -> STOPPED
+  Next month of an old gift 100:  recurring = false  -> false && true -> ALLOWED
+
+Q4. Why is that a good thing?
+The donor agreed to ৳100 before the rule existed, and the page for paying the next month does not let them
+change the amount. If we stopped them, their monthly gift would just end.
+
+
+DON'T MIX THESE UP
+Donations (money coming in):       recurring, renewal_of
+Disbursements (money going out):   ledger, hash chain
+The hash chain has nothing to do with donations.
+
+recurring  = this is a NEW monthly gift
+renewal_of = this is a later payment of an OLD monthly gift
