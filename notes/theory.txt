@@ -1,0 +1,514 @@
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill1
+1. Why change both the server and the page?
+
+=>The page shows the donor a quick, friendly error. The server is the real protection, because someone can skip the page and send a request directly.
+
+2.What if you only changed the page?
+
+=>The page would refuse ৳20, but a request sent straight to the server would still be accepted.
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill2
+1. 
+Why is there no change on the server?
+The button only puts 2,500 in the amount box on the page (frontend). The server sees the number only
+after the donor submits. Its rule allows anything from 10 to 1 crore, and 2,500 is already inside that. 
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill3
+The examiner says: "When a provider corrects or voids a payment, 5 characters is too short for the reason. Make it at least 15."
+
+*<details><summary>Hint: what to search for</summary>
+Search for reason in each folder. On the server it's a string rule, so .min() counts characters. On the page, look for .length.
+
+basically, whenever asked for limit change search for < > <= >= in client side, and .min(current limit) or .max(current limit) first 
+Find the last 5 changes
+Server: look just below line 109 in routes.js for another reason: rule.
+Page: in shared.jsx, press Ctrl+F and search for length < 5, then for length >= 5. >= 5 means "5 or more", so it's the same rule written the other way round.
+Messages: press Ctrl+Shift+F and search for reasonMin. The two lines with the actual words are in en.json and bn.json. In Bangla, 15 is ১৫.
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill4
+The examiner says: "A provider can type any amount when paying an installment. Don't let them pay more than the planned amount. Show an error."
+
+
+
+]Step 1: Read first (5 min)
+In disburse, find:
+
+The amount being paid. Which const holds it?
+The planned amount. It's on the same line, after ??. That symbol means "if nothing was given, use this instead".
+An existing rule to copy. Several lines there look like if (...) throw err(...).
+
+]Step 2: Say it in plain words
+
+If the paid amount is more than the planned amount, stop with an error.
+
+]Step 3: Write it
+
+Every error here has the same 3 parts:
+
+throw err('Message for the user', 'ERROR_CODE', 409);
+
+Use AMOUNT_TOO_HIGH as the code, and write your own message.
+
+Think about where it goes. It must come after amount gets its value, and before the payment is saved with INSERT.
+
+]Step 4: Add the message in both languages
+
+In client/src/features/disbursements/locales, find FUND_EXHAUSTED in en.json and bn.json. Add a line for AMOUNT_TOO_HIGH beside it. Don't forget the comma at the end of the line.
+
+<details><summary>Hint 1: the comparison</summary>
+
+"More than" is >. Paying exactly the planned amount must still work, so don't use >=.
+</details>
+
+<details><summary>Hint 2: why it says Number( )</summary>
+
+The database can send money values as text. Write the planned amount exactly as it's written after ??, including Number( ), so you compare two numbers.
+</details>
+
+
+
+
+]]]]]]]]ERROR I MADE}}}}}}}
+********************SEHEMA CONFUSION I FACED: WHEN ?? IS USED IT MEANS USE THE AMOUNT ON THE RIGHT IF THE VARIABLE MENTIONED ON THE LEFT IS "NULL" OR "UNDEFINED" (NOT SENT)
+Fix it
+Delete your if and the extra blank lines from editInstallment.
+Press Ctrl+F and search for const amount = data.amount ??. It appears in disburse, around line 453.
+Write your if just below the const total line.
+Fill in the two blanks. Both answers are on the const amount line:
+if (____ > ____) {
+  throw err('You can not pay more than the planned amount', 'AMOUNT_TOO_HIGH', 409);
+}
+
+<details><summary>Hint if you're stuck</summary>
+
+The left blank is the name of the const itself. The right blank is everything after ??, without the ;.
+</details>
+
+Exam habit: before typing, read the function's name and the comment above it, and ask "does this run when the user does the thing in the question?"
+
+
+
+<details><summary>Hint for question 2</summary>
+
+Zod only sees what the user typed. Where does the planned amount come from?
+</details>
+
+
+]1. Why does the rule go before the INSERT?
+
+The check must stop wrong data before it is written. If the check came after the INSERT, the error would
+still run ROLLBACK, and ROLLBACK would undo the INSERT, because COMMIT has not happened yet.
+But it is safer and simpler to check first, so the wrong payment is never written at all.
+Remember: the check PREVENTS, ROLLBACK UNDOES.
+
+]2. Why is this rule in the service, and not in the zod schema in routes.js?
+
+Zod only sees what the user typed. The planned amount is saved in the database and is different for
+every installment. The service reads it from the database, so only the service can compare the two.
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill5
+ "A student can bookmark a scholarship even after its deadline has passed. Stop that and show an error. They must still be able to remove an old bookmark."
+
+]Step 1: Read the function (5 min)
+
+Find the answers to these:
+
+One function does both save and remove. Which word in the brackets tells you which one it is?
+Which const holds the scholarship? Its deadline is .deadline on that.
+Which line saves the bookmark? Your rule must go before it.
+
+]Step 2: Say it in plain words
+
+If the student is saving, and the scholarship has a deadline, and that deadline is in the past, stop with an error.
+
+That's three conditions, joined with && ("and").
+
+Step 3: Write it
+if (____ && ____ && ____) {
+  throw err('The deadline has passed', 'DEADLINE_PASSED', 409);
+}
+
+No language files this time. This button shows the server's message directly.
+
+<details><summary>Hint 1: comparing dates</summary>
+
+new Date() with empty brackets means "right now". new Date(something) turns a saved date into one you can compare. An earlier date is smaller, so "in the past" uses <=.
+</details>
+
+<details><summary>Hint 2: an example to copy from</summary>
+
+Press Ctrl+F and search for DEADLINE_PASSED. The submit function has almost the same rule. It uses app.deadline, so change app to the name used in your function.
+</details>
+
+<details><summary>Hint 3: the first two blanks</summary>
+
+First blank: on. Second blank: program.deadline.
+</details>
+
+]Step 4:
+]What would go wrong if you left out the on condition?
+Without on, bookmarks could still be added before the deadline. 
+The problem is removing: the same function does both jobs, so students couldn't remove an old bookmark after the deadline.
+
+]Some scholarships have no deadline. What protects them in your rule?
+my rule only checks for deadline if no deadline then the program.deadline will give null and as we know
+when we use any variable as condition and the value is NULL it acts like False instead.
+
+
+
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]drill6
+
+"A student can save household information with a monthly income but zero earning members. 
+That makes no sense. If there is income, at least one family member must be earning. Otherwise, show an error."
+
+// DRILL 6: if there is income, at least one family member must be earning.
+// To use it: remove the ; at the end of the line above, then uncomment the next line.
+// .refine((d) => d.monthly_income === 0 || d.earners > 0, { message: 'you can not have zero earners with a non-zero income', path: ['earners'] });
+// ME: .refine adds my own rule to a zod schema, for when one field depends on another field.
+// The function must give true when the data is OK. If it gives false, the message is shown.
+// d.monthly_income === 0 || d.earners > 0 means: no income is fine, OR there is at least one earner.
+// path: ['earners'] says which field the error belongs to.
+
+File: server/src/modules/records/routes.js, in householdSchema
+Why there: both numbers are typed by the student, so zod can compare them without the database.
+Why .refine and not .min(1): a family with zero income is allowed to have zero earners.
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill7
+
+"On the student's Bookmarked page, add a button that shows only the scholarships that are still open. Clicking it again should show all of them."
+
+\\since it asks for addition of a button on the frontend i will first go to "client/src/features/"
+\\secondly, as it asks for the change to be in bookmarks page which i stored in the discovery page i will move to "client/src/features/discovery/"
+\\thirdly, i used Bookmarks.jsx for handleing or filtering of bookmaked scolarships so i will open that
+
+
+
+
+<details><summary>Hint 1: how to find the file</summary>
+
+It's in your discovery feature, on the client side. Look at the file names in client/src/features/discovery.
+</details>
+
+<details><summary>Hint 2: the four pieces you need</summary>
+
+Something that remembers if the button is on or off.
+A shorter list when it's on.
+A button that switches it.
+The page must show that list instead of the full one.
+</details>
+
+<details><summary>Hint 3: where to find each piece</summary>
+
+Remember: useState(false). See how ApplicationDetail.jsx does it, including the import at the top.
+Shorter list: items.filter(...). The page already has a function called isOpen that tells you if a scholarship is open.
+Button: the "Remove" button on the same page shows how onClick works.
+Show: find items.map in the page.
+</details>
+
+<details><summary>Hint 4: fill in the blanks</summary>
+
+const [openOnly, setOpenOnly] = useState(____);
+const shown = openOnly ? items.filter(____) : items;
+<Button size="sm" onClick={() => setOpenOnly(!openOnly)}>
+  {openOnly ? '____' : '____'}
+</Button>
+
+!openOnly means "the opposite of what it is now". Put the shown line below isOpen, because isOpen must exist first.
+</details>
+
+Keep in mind: the count at the top, "saved", should still count all bookmarks. English button text is fine for this drill. Adding it to en.json and bn.json is a bonus.
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill8
+"In household information, let the student also save how many children in the family go to school. It's optional, and it can't be negative."
+
+
+migration → schema → SELECT → INSERT → UPDATE → empty form → edit form → body → input box → language files
+
+
+Database → server → page
+
+The easiest way: at every step, find how source is handled and add school_children right after it. source is also optional.
+
+Part 1: Database (10 min)
+In server/src/db/migrations, make a new file: 026_household_school_children.sql
+Write one SQL statement that adds a column to household_records.
+
+<details><summary>Hint: the SQL</summary>
+
+ALTER TABLE household_records
+  ADD COLUMN IF NOT EXISTS school_children INT CHECK (school_children >= 0);
+
+There's no NOT NULL, because old rows don't have this value and the field is optional.
+</details>
+
+Save the file first, because each migration runs only once. Then run:
+
+npm run db:migrate
+
+
+
+You should see applied 026_household_school_children.sql. This is safe now, because it uses your practice database.
+
+Part 2: Server (15 min)
+
+In records/routes.js, change 4 places:
+
+householdSchema: the rule for the new field.
+GET /records: add it to the household SELECT.
+POST /household: the column name, one more $ number, and the value.
+PUT /household/:id: the same idea, inside SET.
+
+<details><summary>Hint: the schema line</summary>
+
+Copy earners, but make it optional:
+school_children: z.number().int().min(0).max(30).nullable().optional(),
+</details>
+
+<details><summary>Hint: the $ numbers</summary>
+
+$6 means "the 6th value in the list below". If you add $6, add a 6th value at the end of the list: d.school_children ?? null. In the PUT, it's also $6.
+</details>
+
+Part 3: Page (15 min)
+
+In MyRecords.jsx, inside the household part, change 4 places:
+
+EMPTY_HH: the empty form.
+startEdit: fills the form when editing.
+body in submit: what is sent to the server.
+The form: a new <Field>. Copy the earners one, and change the label, the h-... id (twice), and the name (twice).
+
+<details><summary>Hint: the body line</summary>
+
+The form gives text, but the server wants a number:
+school_children: Number(form.school_children || 0),
+</details>
+
+Part 4: Try it yourself
+
+This time you can use the website, because it's your own database. Open http://localhost:5173, sign in as the demo student, go to your records and:
+
+Add household details with 2 children in school.
+Click Edit on them. It should still say 2. That proves all three layers work.
+
+If something fails, press F12, open Console, and read the red error first.
+
+
+
+
+Fix 1: adding, routes.js:690
+
+I tested it, and the database said:
+
+INSERT has more expressions than target columns
+
+That means you're giving 6 values for 5 columns. You added $6 and the value, but not the column name in the first line. The order must match too:
+
+Columns	Your values
+student_id	req.user.id
+family_size	d.family_size
+earners	d.earners
+?	d.school_children
+monthly_income	d.monthly_income
+source	d.source ?? null
+
+Put the missing name in the matching position.
+
+Fix 2: editing, routes.js:729
+
+This is the opposite problem. Your SET line is right and uses $1 to $6, but the list below has only 5 values. school_children = $4 needs the 4th value to be d.school_children.
+
+Habit: after any SQL change, count three things: columns, $ numbers and values. They must match in number and order.
+
+Fix 3: the input box, MyRecords.jsx:773
+
+You added the box that shows the number, which is a nice extra. But the student has nowhere to type it. Copy line 773 (earners), paste it below, and change the label, the id (twice) and the name (twice).
+
+Label: your display box uses t('discovery:records.school_children'), but that text doesn't exist yet. Add it next to "earners" in the records part of en.json and bn.json, in client/src/features/discovery/locales:
+
+"school_children": "Children in school",
+"school_children": "স্কুলে পড়া সন্তান",
+
+Then use the same t(...) as the label of your input box.
+
+One small improvement on line 632: use r.school_children ?? '', the way source has || ''. Old records have no number, and an empty box needs '', not null.
+
+
+
+The word: MyRecords.jsx:774
+<Input id="h-chn" type="children" min="0" ...
+
+type isn't a name you make up. It tells the browser what kind of box to show, and "children" isn't one of the kinds. The browser then uses a plain text box, so:
+
+min="0" does nothing.
+A student can type letters. If they type "two", Number("two") gives NaN ("not a number"), which is sent as empty. Their answer is lost without any error.
+
+<details><summary>Hint</summary>
+
+Look at the type in the earners line just above it.
+</details>
+
+How to remember it when copying a line: change your names (label, id, value, set(...)), but keep the browser's words (type, min, required).
+
+Then try it on the website
+
+Your practice database has no saved children numbers yet, so I don't think you've tried it there. Do this one, because it's what you'd show the examiner:
+
+Open http://localhost:5173 and sign in as the demo student.
+Go to your records and add household details with 2 children in school.
+Click Edit on them. It should still say 2.
+Try typing a letter in the box. It shouldn't accept words.
+The two theory questions
+
+Both are still missing from theory.txt. These are typical database viva questions, so try them in your own words:
+
+Why do we add a new migration file instead of editing an old one?
+What would happen if you added the field to the page and server, but forgot the migration?
+
+<details><summary>Hint for question 1</summary>
+
+The project remembers which migration files have already run. What happens to a file that's on that list?
+</details>
+
+
+1. API logic: saving a bookmark
+
+"The page sends PUT /api/discovery/bookmarks/:programId. The route first checks that the user is logged in and is a student. 
+It calls the service, which checks that the scholarship exists. The repository then runs the INSERT into the bookmarks table. 
+The server replies, and the page shows a success message."
+Remember: page → route → service → repository → database.
+
+2. Error handling
+
+"The first part is the message for people. The second is a code the page uses to choose the right text in English or Bangla.
+ The third, 409, is the HTTP status: the request conflicts with the current data. 
+ Payments run inside a transaction, so if anything fails, ROLLBACK undoes everything."
+
+Remember: message, code, status. BEGIN → COMMIT, or ROLLBACK.
+
+3. Database design
+
+"Each migration file runs only once, and the schema_migrations table remembers it. If I edit an old file, 
+databases that already ran it won't get the change. I left out NOT NULL because the field is optional and the old rows have no value for it."
+
+4. Fixing a wrong payment
+
+"The provider can correct or void a payment, and must give a reason. 
+Each one adds a new entry to the ledger, so the old entries stay. 
+Every entry contains the hash of the one before it, so if someone secretly changes an old entry, 
+the check fails. This matters because donors and students need to trust where the money went."
+
+Remember: never erase, always add. The hash chain shows tampering.
+
+5. Deployment and security
+
+".env contains secrets like the database password and API keys, 
+so it's in .gitignore. On a new server, I set those values as environment variables, 
+then run npm run db:migrate to create the tables, and then start the server."
+
+
+
+
+
+
+
+
+
+
+THE TWO DRILL 8 QUESTIONS
+Q1. Why do we add a new migration file instead of editing an old one?
+Each migration runs only once, and the schema_migrations table remembers which ones have run.
+If I edit an old file, databases that already ran it will skip it, so they never get my change.
+A new file runs everywhere.
+
+Q2. What would happen if you added the field to the page and server, but forgot the migration?
+The SQL would use a column that does not exist, so PostgreSQL gives the error
+column "school_children" does not exist. Both loading the records and saving household details would fail.
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill9
+"When a provider adds one more installment to an existing payment plan, the amount must not be more than ৳50,000. Show a clear error message."
+
+
+MOCK 1: when a provider adds one more installment to an existing payment plan,
+the amount must not be more than 50,000. Show a clear error message.
+
+
+STEP BY STEP: HOW TO FIND THE PLACE
+1. Verb: "This runs when the provider ADDS an installment."
+2. Page: client/src/features/disbursements/ScholarPayments.jsx
+   The pop-up is InstallmentDialog in shared.jsx (same folder).
+3. Address in the pop-up: api(`/applications/.../installments/add`, { method: 'POST' })
+4. Route: server/src/modules/disbursements/routes.js
+   router.post('/applications/:id/installments/add') calls service.addInstallment
+5. Function: addInstallment in server/src/modules/disbursements/service.js
+
+
+THE CODE (one line, in addInstallment, after the "Too many installments" check)
+if (data.amount>50000) throw err('Installment amount cannot exceed ৳50,000', 'AMOUNT_TOO_HIGH', 409);
+
+err(message, code, status): the message the user reads, the code name, the HTTP number.
+Better place: at the top of the function beside the date checks, because it needs no database.
+Better code name: INSTALLMENT_TOO_HIGH, because drill 4 already uses AMOUNT_TOO_HIGH.
+
+
+WHAT HAPPENS WHEN IT RUNS
+provider presses Save
+-> api() sends the amount and date to the server
+-> the route checks the login, the role and the input (zod)
+-> addInstallment: BEGIN
+-> checks: does it exist, is it mine, approved, not ended, has a schedule, not too many, NOT OVER 50,000
+-> insert the installment
+-> save the notification
+-> COMMIT
+-> reply to the page
+If any step before COMMIT fails: catch -> ROLLBACK -> the error shows in the pop-up.
+
+
+TESTS
+50,001 -> error message
+50,000 -> added
+1,000  -> added
+
+
+VIVA QUESTIONS AND ANSWERS
+Q1. Which function did you choose, and why?
+When the provider saves a new installment, the page calls /installments/add.
+That route calls addInstallment, so I put the rule there, before the row is inserted.
+
+Q2. Your check runs after BEGIN. What happens to the database when it throws?
+No row was written, because the check is before the insert. The catch block runs ROLLBACK,
+which ends the transaction and undoes any changes since BEGIN. Then the error goes to the user.
+Remember: the check PREVENTS, ROLLBACK UNDOES.
+
+Q3. Why check on the server and not only on the page?
+Someone can bypass the page and send the request straight to the server, so the server must check.
+A check on the page only helps the user see the mistake sooner.
+
+Q4. The installment is inserted, but then saving the notification fails. Is the installment saved?
+No. The notification is saved in the same transaction, before COMMIT, so ROLLBACK removes both.
+But if only the email or SMS fails, the installment stays, because they are sent after the save.
+
+Q5. COMMIT is done, then the provider's internet drops. Is the installment saved?
+Yes. The reply is sent after COMMIT, so losing the internet cannot undo it.
+If the provider presses Save again, a second one could be added. Refresh the page and check first.
+
+RULE: find COMMIT. Failed before it = everything is undone. Failed after it = the data stays saved.

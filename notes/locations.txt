@@ -1,0 +1,94 @@
+Every feature uses the same chain, so start at the page and follow it:
+
+page → api('/address') → routes.js → service.js → repository.js
+
+Say it: "This runs when the user ___." Pick the verb: pay, void, save, submit.
+Find the page: look at the browser's address, then find that path in the feature's routes.jsx. It names the page file.
+Find the address: in that page, press Ctrl+F and search api(.
+useApi(...) loads data.
+api(..., { method: 'POST' }) changes data.
+If it isn't there, check shared.jsx. The payment dialogs are in that file.
+Find the route: search the last word of the address in the server's routes.js.
+Jump to the function: the route calls service.something(...). Click something and press F12.
+
+Example: paying an installment
+PayDialog in shared.jsx → /installments/:id/disburse → router.post(...) → service.disburse
+
+Shortcut: start from words on the screen
+Press Ctrl+Shift+F and search the button or error text.
+If it's in a locales file, copy its key and search that to find the page.
+If you know an error code, such as AMOUNT_TOO_HIGH, search it to find the server rule.
+
+
+
+
+
+
+
+The task says	Go to
+Minimum, maximum, length, required	The zod schema: routes.js, or schemas.js for donations
+"Not allowed if…" and you must check the database	service.js
+Filter, sort or show different data	repository.js, or the page if it's only visual
+Button, text or colour	The page .jsx
+New field to save	Migration → server → page
+Your function map
+
+All server paths start with server/src/modules/.
+
+Discovery: discovery/service.js
+
+When the user…	Function
+Searches scholarships	search
+Opens one scholarship	detail
+Adds or removes a bookmark	bookmark
+Sees their bookmarks	bookmarks (with an s)
+Starts an application	createDraft
+Saves the statement	saveStatement
+Submits	submit
+Deletes a draft	discardDraft
+
+The eligibility rules are in evaluate, in eligibility.js.
+
+Records: records/routes.js (no service file; the SQL is inside the routes)
+
+When the user…	Look for
+Adds, edits or deletes a result	router.post, put or delete with /academic
+Adds, edits or deletes household information	The same three with /household
+Breaks an input rule	academicSchema, householdSchema
+
+For renewals, open renewals/service.js. decide handles the provider's decision, and openForNewTerm opens a renewal.
+
+Disbursements: disbursements/service.js
+
+When the user…	Function
+Creates the payment plan	createSchedule
+Adds an installment	addInstallment
+Edits a planned installment	editInstallment
+Pays an installment	disburse
+Edits a payment already made	editDisbursement
+Cancels a payment	voidDisbursement
+Confirms they received it	confirmReceipt
+Checks the ledger	verify
+
+Donations: donations/service.js
+
+When the user…	Function
+Presses donate	createOrder
+Has their payment confirmed	confirmDonation
+Sees their donations	listMine
+Changes a monthly gift	setRecurring
+Opens a receipt	receipt
+Views donations received (provider)	providerReceived
+
+
+
+Where the locales files are
+
+Feature	Folder
+Discovery and records	client/src/features/discovery/locales/
+Disbursements	client/src/features/disbursements/locales/
+Donations	client/src/features/donations/locales/
+Renewals	client/src/features/renewals/locales/
+Shared words (Save, Cancel)	client/src/common/i18n/locales/
+
+Quick way: press Ctrl+P and type disbursements en.json.

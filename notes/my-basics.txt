@@ -1,0 +1,320 @@
+JavaScript: The main language. It runs in both the browser and the server.
+
+SQL: The language for asking the database to read or save data.
+
+HTML: What is on the page: headings, buttons, forms.
+
+CSS: How the page looks: colours, sizes, spacing.
+
+JSON: A text format for sending data between client and server.These are tools, not languages. They are written in JavaScript or used with it:
+
+Node.js:Runs JavaScript outside the browser, so it can be a server.
+
+Express:Connects web addresses to functions on the server.
+
+zod:Checks that incoming data is valid.
+
+React:Builds pages from reusable pieces called components.
+
+Tailwind:Ready-made CSS class names.
+
+Vite:Runs and builds the client.
+
+File endings: .js is JavaScript. .jsx is JavaScript with HTML-like tags. .sql is SQL. .json is data or settings.
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]2. JavaScript
+
+]]2.1.Variables: names for values
+// Example
+const minimum = 50;     // cannot be reassigned
+let total = 0;          // can change
+total = total + 500;    // total is now 500
+Use const unless the value must change. // starts a comment, which the computer ignores.
+
+
+]]2.2.Kinds of values
+// Example
+const name = 'Rafi';                      // string (text)
+const amount = 500;                       // number
+const paid = false;                       // boolean: true or false
+const methods = ['bkash', 'nagad'];       // array (a list)
+const gift = { amount: 500, tip: 20 };    // object (named values)
+
+]]2.3.How to access array indices and dictionary items
+methods[0]     // 'bkash' (counting starts at 0)
+gift.amount    // 500
+null means "empty on purpose". undefined means "no value was given".
+
+
+]]2.4.Functions: how they are declared and used later
+// Example
+function add(a, b) {
+  return a + b;
+}
+const addShort = (a, b) => a + b;   // same thing, arrow style
+
+add(2, 3)   // 5
+a and b are inputs. return gives the answer back and ends the function.
+
+
+
+]]2.5.if: make a decision
+]This is your date rule in disbursements/service.js:
+
+function assertNotPast(iso, field = 'due_date') {
+  if (iso < todayDhakaIso()) {
+    throw err(`${field} cannot be in the past`,
+      'DUE_DATE_IN_PAST', 400, { [field]: iso });
+  }
+}
+]iso is the date the provider entered, such as '2026-12-30'.
+]field = 'due_date' is a default, used if no field is given.
+]If the date is before today, throw stops the work with an error.
+]${field} puts a value inside text. It needs backticks, not normal quotes.
+
+
+]]2.6.Symbols you will see often
+
+] === and !==
+  is equal to, is not equal to
+
+] =
+  stores a value. It does not compare.
+
+] < > <= >=
+  less, more, "or equal"
+
+] &&
+  and
+
+] ||
+  or
+
+] !
+  not
+
+] a ? b : c
+  if a is true use b, otherwise c
+
+]data?.items
+get items, but don't crash if data is empty
+
+]...student
+spread: put each item of the list here
+
+
+]]2.7.Working with lists
+// Example
+const amounts = [100, 500, 900];
+amounts.filter((a) => a >= 500)   // [500, 900]  keep some
+amounts.map((a) => a * 2)         // [200, 1000, 1800]  change each
+amounts.length                    // 3
+]]]]]]Basically the we can perform operations on lists like these and get values in these shortcuts
+]]]]]]by assigning a single variable as the representative of all the elements in that list we can simply perform operations on said representative
+]]]]]] .filter((representative)=> filter we want to apply to it)
+]]]]]] .map((represenative)=> operation we want to apply on this array)
+]]]]]] .length    get the number of current components present in it
+
+
+
+
+
+const amounts = [100, 500, 900];
+amounts.map((a) => a * 2);                  // makes [200, 1000, 1800]
+amounts;                                    // still [100, 500, 900]
+const doubled = amounts.map((a) => a * 2);  // keep the result like this
+"this makes a new list, and the original list stays the same"
+
+
+
+
+
+
+]]2.8.async and await: wait for slow work
+The database takes time to answer. await waits for it. You can use await inside a function marked async.
+
+export async function bookmark(user, programId, on) {
+  const program = await repo.programForStudent(user.id, programId);
+  if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
+  if (on) await repo.addBookmark(user.id, programId);
+  else await repo.removeBookmark(user.id, programId);
+  return { program_id: programId, bookmarked: on };
+}
+]]2.9.In plain words: find the programme. If there is none, stop with a 404 error. If on is true, save the bookmark, otherwise remove it. Then send back the result.
+
+]]2.10.Common mistake: forgetting await. You then get a "promise" instead of the data.
+
+]]2.11.import and export: share code between files
+import * as service from './service.js';   // bring in everything exported
+export async function bookmark(...) { }     // let other files use this
+
+]]2.11.try, catch, finally: handle errors
+try runs the code. catch runs if something failed. finally always runs.
+
+
+
+//BASICALLY, let == can change, const == can not change , works mostly like python with slight difference for dictionary,function
+
+
+
+
+
+
+
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]3. The server: Node, Express and zod
+]]3.1.A route in Express
+
+const student = [authJwt, requireRole('student')];
+
+router.put('/bookmarks/:programId', ...student, handle(async (req, res) => {
+  res.json(await service.bookmark(req.user, Number(req.params.programId), true));
+}));
+
+
+]* router.put answers PUT requests at this address.
+]* :programId is a blank in the address. In /bookmarks/7 it is 7.
+]* authJwt checks that you are logged in. If not: 401.
+]* requireRole checks that you are a student. If not: 403.
+]* req is what came in. res is what goes back.
+]* Number(...) turns the text '7' into the number 7.
+]* res.json sends the answer as JSON.
+
+
+
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]3.2. Checking input with zod
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]From donations/schemas.js:
+export const orderSchema = z.object({
+  amount: z.number().min(10).max(10_000_000),
+  recurring: z.boolean().optional().default(false),
+  donor_name: z.string().trim().min(2).max(120).optional(),
+  provider: z.enum(['sslcommerz', 'shurjopay']).optional(),
+});
+]* For a number, min(10) means at least 10. For a string, min(2) means at least 2 characters.
+]* optional() means it can be left out.
+]* enum means only these choices are allowed. and they are not numbered
+]* trim() removes spaces at both ends.
+]* Many small live changes happen here. To raise the minimum donation to ৳50, change min(10) to min(50). Then change the page too:
+]* Checkout.jsx has its own limit of 10 in two places, the error check and the min="10" on the input.
+
+
+
+
+
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]4. SQL and PostgreSQL
+]A database holds tables. A table has columns (kinds of data) and rows (the records).
+
+]4.1.Make a table
+
+CREATE TABLE bookmarks (
+  student_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  program_id BIGINT NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (student_id, program_id)
+);
+
+
+}*BIGINT is a whole number. TIMESTAMPTZ is a date and time.
+NOT NULL means it cannot be empty.
+REFERENCES users(id) is a foreign key: the student must exist in users.
+ON DELETE CASCADE means if the student is deleted, their bookmarks go too.
+PRIMARY KEY identifies each row and stops duplicates. Here, a student can save a programme only once.
+The four main commands
+-- Examples
+SELECT title, status FROM programs WHERE status = 'open';   -- read
+INSERT INTO bookmarks (student_id, program_id) VALUES (5, 7);  -- add
+UPDATE programs SET title = 'New name' WHERE id = 7;        -- change
+DELETE FROM bookmarks WHERE student_id = 5 AND program_id = 7; -- remove
+Be careful: UPDATE or DELETE without WHERE affects every row. Your group shares one database, so don't try these on it.
+
+JOIN: combine tables
+SELECT p.title, u.name AS provider_name
+FROM bookmarks b
+JOIN programs p ON p.id = b.program_id
+JOIN users u ON u.id = p.provider_id
+WHERE b.student_id = $1
+ORDER BY b.created_at DESC
+b, p and u are short names for the tables.
+ON says which rows belong together.
+JOIN keeps only rows that match. LEFT JOIN keeps all rows from the first table, even without a match.
+DESC means newest or biggest first. ASC is the opposite.
+Why $1?
+$1 is a blank filled in safely with the first value in the list sent beside the query. We never glue user text into SQL, because someone could type SQL and run it. That attack is called SQL injection.
+
+Transactions: all or nothing
+BEGIN      start
+COMMIT     save everything
+ROLLBACK   undo everything
+When a payment is made, several rows change. If one step fails, none should be saved.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]5. React and JSX
+A component is a function that returns what to show. Its name starts with a capital letter.
+
+// Example
+import { useState } from 'react';
+
+export default function Counter() {
+  const [count, setCount] = useState(0);
+  return (
+    <button onClick={() => setCount(count + 1)}>
+      Clicked {count} times
+    </button>
+  );
+}
+State is what the component remembers. useState(0) starts it at 0.
+Calling setCount changes the state, and React redraws the component.
+{ } inside the tags means "put JavaScript here".
+onClick runs a function when the button is clicked.
+Props are inputs passed to a component. In <Card key={p.id}>, Card is a component. key is a special label that helps React track items in a list.
+
+Real pieces from Bookmarks.jsx
+const { data, error, loading } = useApi('/discovery/bookmarks');
+const items = data?.items || [];
+Ask the server for bookmarks. Use the list, or an empty list while there is no data. useApi is your project's own helper.
+
+{!error && loading && <SkeletonRows rows={3} />}
+If there is no error and it is loading, show grey placeholder rows.
+
+{items.map((p) => (
+  <Card key={p.id}>{p.title}</Card>
+))}
+Draw one card for each programme.
+
+Text on the page
+t('discovery:bookmarks.title') looks up text in en.json or bn.json. To change those words, edit the JSON files, not the page. Change both languages.

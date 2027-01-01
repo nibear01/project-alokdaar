@@ -1,0 +1,10 @@
+Ctrl+Shift+O lists every function in the file, so you can jump to one.
+Ctrl+Shift+[ folds the block your cursor is in, and Ctrl+Shift+] opens it again.
+
+
+Ctrl+P	Open a file by name
+Ctrl+Shift+F	Search the whole project
+Ctrl+Shift+O	List the functions in this file
+F12	Jump to a function
+Shift+F12	See where it is used
+Alt+←	Go back
