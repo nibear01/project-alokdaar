@@ -1,0 +1,114 @@
+CHANGING THE DATABASE, AND WHERE MY DATABASES ARE
+
+NEVER write a password in this file. This file is on GitHub. Passwords are only in server/.env.
+
+
+============================================================
+1. THE DATABASES I USE
+============================================================
+
+PRACTICE COPY (I use this one now)
+  Where:     on my own laptop, in PostgreSQL 17, at localhost, port 5432
+  Name:      alokdaar_practice
+  Used for:  drills, mocks and trying things. My changes here cannot hurt the team's data.
+  Internet:  not needed for the database
+
+TEAM DATABASE (shared)
+  Where:     online, at Neon (neon.tech), which also runs PostgreSQL
+  Used for:  the real data of our whole team
+  Internet:  needed
+  Careful:   anything I save, void or delete here is real for my teammates
+
+Which one is used? The line DATABASE_URL in server/.env decides.
+server/src/config/db.js reads that line and connects. No other code has to change.
+
+
+============================================================
+2. SWITCH TO THE TEAM DATABASE (only if asked)
+============================================================
+DO THIS BEFORE THE RECORDING STARTS. server/.env shows real passwords.
+
+1. Ctrl+P, type server/.env, press Enter.
+2. Line 11, starts with  #DATABASE_URL="postgresql...   -> DELETE the # at the start.
+3. Line 13, ends with    localhost:5432/alokdaar_practice -> ADD a # at the start.
+4. Save, then CLOSE the file.
+5. In the terminal that runs the website: Ctrl+C, then
+       npm run dev
+6. Open http://localhost:5173 and sign in again.
+
+                    line 11 (team)        line 13 (practice)
+  Practice copy     #DATABASE_URL=...     DATABASE_URL=...
+  Team database     DATABASE_URL=...      #DATABASE_URL=...
+
+# means OFF. Exactly ONE of the two lines must be on.
+Leave lines 14 and 15 alone. They keep the automatic jobs and real emails off.
+
+
+============================================================
+3. GO BACK TO THE PRACTICE COPY
+============================================================
+1. Put the # back on line 11.
+2. Remove the # from line 13.
+3. Save, close the file, Ctrl+C in the terminal, then npm run dev.
+
+
+============================================================
+4. IF IT DOES NOT START: READ THE FIRST RED LINE
+============================================================
+ECONNREFUSED with 5432   The practice database is not running.
+                         Open Windows Services, find postgresql-x64-17, press Start.
+ENOTFOUND or a timeout   No internet, so the team database cannot be reached.
+EADDRINUSE               The website is already running. Close the other terminal.
+
+Do NOT run  npm run db:migrate  on the team database unless the team agrees.
+It changes the database for everyone.
+
+
+============================================================
+5. MY TABLES: WHAT EACH ONE IS FOR
+============================================================
+The files that create them are in server/src/db/migrations. The number is the start of the file name.
+
+DISCOVERY AND APPLICATIONS
+  programs             001   the scholarships
+  applications         003   each student's application and its status
+  application_events   003   the history of an application (the timeline)
+  bookmarks            012   the scholarships a student saved
+  student_profiles     011   the student's district, education level ...
+
+RECORDS AND RENEWALS
+  academic_records     004   semester results
+  household_records    004   family size, earners, income, source
+  record_history       016   every add, edit and delete of those records
+  renewals             016   does the scholar keep the scholarship after a new result
+
+DISBURSEMENTS (money going OUT to students)
+  installments         013   the PLAN: amount and due date
+  disbursements        013   the REAL PAYMENT: amount, method, reference, paid_at
+  ledger_entries       013   the hash chain. Shows if someone changed an old payment
+  award_letters        013   the award letter and its check code
+
+DONATIONS (money coming IN)
+  donations            010   every donation, one-time and monthly
+  receipts             010   the receipt of a confirmed donation
+
+USED BY ALL
+  users                001   everybody who can sign in, with their role
+  notifications        007   the messages a user sees in the app
+
+WHERE IS THE SQL?
+  To create or change a table:   server/src/db/migrations
+  To read and save every day:    repository.js of each feature
+  Only for records:              server/src/modules/records/routes.js
+
+
+============================================================
+6. IF THE EXAMINER ASKS
+============================================================
+Q. Where is your database?
+"We use PostgreSQL. The team's database is online at Neon. For practice I use a copy on my own laptop,
+so I cannot damage the shared data. The DATABASE_URL in .env decides which one is used."
+
+Q. Why is the address in .env and not in the code?
+"It has a password in it, so it must not be on GitHub. It also lets us change the database without
+changing any code."
