@@ -218,6 +218,13 @@ const householdSchema = z.object({
   source: z.string().trim().max(200).nullable().optional(),
 // refine checks two fields together: more earners than family members is impossible.
 }).refine((d) => d.earners <= d.family_size, { message: 'Earning members cannot exceed family size', path: ['earners'] });
+// MOCK 3 (1 of 3): income above 100,000 needs a source. Works for adding and editing.
+// To use it: remove the ; at the end of the line above, then uncomment the next line.
+// .refine((d) => d.source || d.monthly_income <= 100000, { message: 'The source is not optional for values over 100000', path: ['source'] });
+// (If drill 6 is also on, keep the ; only on the last .refine.)
+// MOCK 3 (2 of 3): in client discovery/locales/en.json and bn.json, add this under earnersTooMany:
+//   "incomeSourceRequired": "The source is required for incomes over 100,000",
+//   "incomeSourceRequired": "১০০,০০০-এর বেশি আয়ের জন্য উৎস অবশ্যই দিতে হবে",
 // DRILL 6: if there is income, at least one family member must be earning.
 // To use it: remove the ; at the end of the line above, then uncomment the next line.
 // .refine((d) => d.monthly_income === 0 || d.earners > 0, { message: 'you can not have zero earners with a non-zero income', path: ['earners'] });

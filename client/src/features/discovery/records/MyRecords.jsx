@@ -670,6 +670,8 @@ function HouseholdCard({ rows, onSaved }) {
   const submit = async (e) => {
     e.preventDefault();
     if (Number(form.earners || 0) > Number(form.family_size)) { setFailure({ message: t('discovery:records.earnersTooMany') }); return; }
+    // MOCK 3 (3 of 3): income above 100,000 needs a source, the error on the page. Uncomment the line below.
+    // if (Number(form.monthly_income) > 100000 && !form.source.trim()) { setFailure({ message: t('discovery:records.incomeSourceRequired') }); return; }
     setBusy(true);
     setFailure(null);
 
