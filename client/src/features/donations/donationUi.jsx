@@ -40,6 +40,9 @@ import { displayName, formatDate, formatNumber, formatTaka, localDigits } from '
 // ============================================================================
 // AMOUNTS AND FUNDING RING
 // ============================================================================
+
+
+
 // DRILL 2: add a 2,500 taka quick amount on the checkout page. Swap with the line below. The server needs no change.
 // export const PRESET_AMOUNTS = [500, 1000, 2500, 5000, 10000];
 export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];

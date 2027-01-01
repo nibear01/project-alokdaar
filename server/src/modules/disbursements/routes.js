@@ -168,6 +168,9 @@ const disburseSchema = z.object({
 
 // A reason is always required, because it is written in the ledger forever.
 // Must be sent: reason.
+
+
+
 // DRILL 3 (1 of 6): the reason must have at least 15 characters, when voiding. Swap with the line below.
 // const voidSchema = z.object({ reason: z.string().trim().min(15).max(1000) });
 const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
@@ -190,9 +193,15 @@ const editPaymentSchema = z.object({
   method: z.enum(['bkash', 'nagad', 'bank', 'cash']).optional(),
   ref: z.string().trim().min(3).max(100).optional(),
   note: z.string().trim().max(500).optional(),
+
+
+
   // DRILL 3 (2 of 6): the same rule when correcting a payment. Swap with the line below.
   // reason: z.string().trim().min(15).max(1000),
   reason: z.string().trim().min(5).max(1000),
+
+
+
 });
 
 

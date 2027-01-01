@@ -743,6 +743,9 @@ export function VoidDialog({ payment, onClose, onDone }) {
     <Dialog open onClose={onClose} icon="alert" tone="bad" title={t('disbursements:voidPay.title', { seq: payment.seq })}
       footer={<>
         <Button variant="outline" onClick={onClose}>{t('actions.cancel')}</Button>
+
+
+
         {/* DRILL 3 (5 of 6): voiding needs 15 characters. In the line below, change < 5 to < 15. */}
         <HoldButton onConfirm={submit} loading={busy} disabled={reason.trim().length < 5} label={t('disbursements:voidPay.submit')} />
       </>}>

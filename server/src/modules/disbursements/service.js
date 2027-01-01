@@ -515,6 +515,8 @@ export async function addInstallment(actor, applicationId, data) {
     const seq = Number(stats[0].max_seq) + 1;
     if (seq > 60) throw err('Too many installments', 'TOO_MANY', 409);
 
+
+
     // MOCK 1 (1 of 1): an installment added to an existing plan cannot be more than 50,000. Uncomment the line below.
     // if (data.amount>50000) throw err('Installment amount cannot exceed ৳50,000', 'AMOUNT_TOO_HIGH', 409);
 

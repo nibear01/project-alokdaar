@@ -705,3 +705,57 @@ HOW TO ANSWER
 Direct answer first, then one reason, then a real file name.
 If I don't know: "I'm not sure, but I would check it in ___."
 Hash chain belongs ONLY to the disbursement ledger.
+
+
+========== VIVA ROUND 2: THE BOOKMARK PATH ==========
+
+Q7. A student bookmarks a scholarship. What happens from the button to the database?
+The student clicks BookmarkButton in discovery/shared.jsx, which runs toggle().
+It sends a PUT to /discovery/bookmarks/:programId. The route checks that they are a logged-in student and
+calls bookmark in service.js. That checks the scholarship exists, then addBookmark in repository.js
+inserts the row.
+REMEMBER 5 STOPS: button -> method and address -> route -> service -> repository.
+
+  PUT     /api/discovery/bookmarks/:programId   save
+  DELETE  /api/discovery/bookmarks/:programId   remove
+  GET     /api/discovery/bookmarks              show the list
+
+Q8. What if they save it twice?
+Nothing breaks. The SQL has ON CONFLICT DO NOTHING, so there is only one row.
+
+MY MISTAKES
+Bookmarks.jsx only LISTS saved bookmarks, and its button REMOVES them. The save button is in shared.jsx.
+I forgot the method (PUT) and the id in the address.
+Exact names: service.js (not services.js), addBookmark (not addbookmarks).
+bookmark = save or remove (on = true / false).  bookmarks = show the list.
+
+
+WHAT IS IN EACH SHARED FILE (a piece used on more than one page, or a pop-up)
+
+client/src/features/discovery/shared.jsx
+  BookmarkButton      the save button      -> scholarship cards, ProgrammeDetail.jsx
+  ProgrammeCard       one scholarship card -> FindScholarships.jsx
+  EligibilityBadge    eligible or not      -> Bookmarks.jsx, and the card
+  DaysLeftPill        "x days left"        -> Bookmarks.jsx, and the card
+  failReason          why not eligible     -> ProgrammeDetail.jsx, ApplyWizard.jsx
+
+client/src/features/disbursements/shared.jsx
+  ScheduleDialog      pop-up: make the payment plan      -> ScholarPayments.jsx
+  InstallmentDialog   pop-up: add or edit an installment -> ScholarPayments.jsx
+  PayDialog           pop-up: pay                        -> ScholarPayments.jsx
+  EditPaymentDialog   pop-up: correct a payment          -> ScholarPayments.jsx
+  VoidDialog          pop-up: void a payment             -> ScholarPayments.jsx
+  ReasonField         the reason box                     -> inside the correct and void pop-ups
+  AwardCard           the award letter card              -> ScholarPayments.jsx, MyScholarships.jsx
+  InstallmentBadge    paid, overdue, on hold ...         -> ScholarPayments.jsx, MyScholarships.jsx
+  useErrorText        turns an error code into words     -> the pop-ups, MyScholarships.jsx
+
+client/src/features/donations/donationUi.jsx  (donations has no shared.jsx, this is the same idea)
+  AmountChips, PRESET_AMOUNTS   the quick amount buttons
+  CampaignCard                  one campaign card
+  PaymentOptions                the list of payment companies
+
+records: no shared file. Everything is in MyRecords.jsx.
+
+TIP: if a button or pop-up is not in the page file, look at the import lines at the top of the page.
+They say which file it comes from.

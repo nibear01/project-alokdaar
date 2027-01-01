@@ -212,19 +212,34 @@ const academicSchema = z.object({
 const householdSchema = z.object({
   family_size: z.number().int().min(1).max(30),
   earners: z.number().int().min(0).max(30),
+
+
+
   // DRILL 8 (2 of 10): the rule for the new field. Uncomment the line below.
   // school_children: z.number().int().min(0).max(30).nullable().optional(),
+
+
+
   monthly_income: z.number().min(0).max(10_000_000),
   source: z.string().trim().max(200).nullable().optional(),
 // refine checks two fields together: more earners than family members is impossible.
 }).refine((d) => d.earners <= d.family_size, { message: 'Earning members cannot exceed family size', path: ['earners'] });
+
+
+
 // MOCK 3 (1 of 3): income above 100,000 needs a source. Works for adding and editing.
 // To use it: remove the ; at the end of the line above, then uncomment the next line.
 // .refine((d) => d.source || d.monthly_income <= 100000, { message: 'The source is not optional for values over 100000', path: ['source'] });
 // (If drill 6 is also on, keep the ; only on the last .refine.)
+
+
+
 // MOCK 3 (2 of 3): in client discovery/locales/en.json and bn.json, add this under earnersTooMany:
 //   "incomeSourceRequired": "The source is required for incomes over 100,000",
 //   "incomeSourceRequired": "১০০,০০০-এর বেশি আয়ের জন্য উৎস অবশ্যই দিতে হবে",
+
+
+
 // DRILL 6: if there is income, at least one family member must be earning.
 // To use it: remove the ; at the end of the line above, then uncomment the next line.
 // .refine((d) => d.monthly_income === 0 || d.earners > 0, { message: 'you can not have zero earners with a non-zero income', path: ['earners'] });
@@ -464,10 +479,16 @@ router.get('/records', ...student, handle(async (req, res) => {
                   EXISTS (SELECT 1 FROM renewals r WHERE r.academic_record_id = ar.id) AS locked,
                   ARRAY(SELECT DISTINCT r.status FROM renewals r WHERE r.academic_record_id = ar.id) AS renewal_statuses
            FROM academic_records ar WHERE ar.student_id = $1 ORDER BY academic_term_key(ar.term), ar.created_at`, [req.user.id]),
+
+
+
     // DRILL 8 (3 of 10): read the field. Swap with the SELECT line below.
     // query(`SELECT id, family_size, earners, monthly_income, school_children, source, created_at, updated_at
     query(`SELECT id, family_size, earners, monthly_income, source, created_at, updated_at
            FROM household_records WHERE student_id = $1 ORDER BY created_at DESC, id DESC`, [req.user.id]),
+
+
+
     query(`SELECT id, record_type, record_id, action, before, after, created_at
            FROM record_history WHERE student_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`, [req.user.id]),
   ]);
@@ -713,6 +734,9 @@ router.post('/household', ...student, handle(async (req, res) => {
 
   const record = await tx(async (client) => {
     const { rows } = await client.query(
+
+
+
       // DRILL 8 (4 of 10): add the field when saving. Swap these 3 lines with the 3 lines below.
       // `INSERT INTO household_records (student_id, family_size, earners, school_children, monthly_income, source)
       //  VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
@@ -720,6 +744,9 @@ router.post('/household', ...student, handle(async (req, res) => {
       `INSERT INTO household_records (student_id, family_size, earners, monthly_income, source)
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
       [req.user.id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+
+
+
     );
 
 
@@ -756,6 +783,9 @@ router.put('/household/:id', ...student, handle(async (req, res) => {
 
 
     const { rows } = await client.query(
+
+
+
       // DRILL 8 (5 of 10): the same when editing. Swap these 3 lines with the 3 lines below.
       // `UPDATE household_records SET family_size = $2, earners = $3, school_children = $4, monthly_income = $5, source = $6, updated_at = now()
       //  WHERE id = $1 RETURNING *`,
@@ -763,6 +793,9 @@ router.put('/household/:id', ...student, handle(async (req, res) => {
       `UPDATE household_records SET family_size = $2, earners = $3, monthly_income = $4, source = $5, updated_at = now()
        WHERE id = $1 RETURNING *`,
       [id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+
+
+
     );
 
 
