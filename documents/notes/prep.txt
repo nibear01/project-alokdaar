@@ -1,0 +1,429 @@
+PREP: THE BASICS BEHIND THE 3 COMMON EXAM TASKS
+(button, note box, component)
+
+The full recipes are in examPatterns.txt. The same text with colours is in prep.html.
+
+
+============================================================
+1. THE BIG PICTURE
+============================================================
+
+* The five stops
+  A click on the page travels through five stops, and the answer comes back the same way.
+
+      button -> method and address -> route -> service -> repository (database)
+
+* What each file does
+  Page (.jsx): what the user sees.
+  routes.js: receives the request, checks who it is and what was sent.
+  service.js: the rules.
+  repository.js: the SQL.
+  migrations: create or change tables.
+  en.json and bn.json: the words.
+
+* The first question
+  Must it still be there after a refresh?
+  NO: change only the page (useState).
+  YES: database + server + page.
+
+
+============================================================
+2. JAVASCRIPT I NEED
+============================================================
+
+* const and let
+  const is a name that is not given a new value. let can be given a new value.
+
+      const name = 'Rafi';
+      let count = 0;
+      count = count + 1;
+
+* Function
+  A piece of work with a name. It runs only when it is called with ( ).
+
+      const add = (a, b) => {
+        return a + b;
+      };
+      add(2, 3);   // 5
+
+* Object
+  Values that belong together. Read one with a dot.
+
+      const program = { id: 5, title: 'Merit' };
+      program.title   // 'Merit'
+
+* Taking values out of an object
+  Short way to write const note = body.note.
+
+      const { note } = body;
+      const { data: savedCount } = useApi('...');   // take data, call it savedCount
+
+* Array
+  A list. Counting starts at 0.
+
+      items.length                  // how many
+      items[0]                      // the first one
+      items.map((p) => p.title)     // change every item
+      items.filter((p) => p.open)   // keep only some
+
+* if and !
+  ! means NOT. return stops the function.
+
+      if (!program) return;   // no program: stop here
+
+* && and || and ? :
+  && : both must be true.
+  || : one is enough. It also gives a spare value.
+  ? : is a short if / else.
+
+      note || ''               // note, or empty text if there is none
+      open ? 'Open' : 'Closed'
+
+* async and await
+  The server needs time. await waits for the answer. await may only be used inside an async function.
+
+      const save = async () => {
+        await api('/address', { method: 'PATCH', body: { note } });
+      };
+
+* try, catch, finally
+  try: do it. catch: runs if it failed. finally: runs always.
+
+      try {
+        await api(...);
+        toast('Saved');
+      } catch (err) {
+        toast(err.message, 'bad');
+      } finally {
+        setBusy(false);
+      }
+
+* Text with a value inside
+  Use the key left of 1, not a normal quote.
+
+      `/discovery/bookmarks/${program.id}/note`
+
+* import and export
+  export lets other files use it. import brings it in. Without export, the other file cannot find it.
+
+      export function NoteBox() { ... }        // in shared.jsx
+      import { NoteBox } from './shared.jsx';   // in the page
+
+
+============================================================
+3. REACT I NEED
+============================================================
+
+* Component
+  A function that gives back a piece of the page. The name starts with a CAPITAL letter. It gives back ONE outer element.
+
+      function Hello() {
+        return <p>Hello</p>;
+      }
+
+      <Hello />   // use it
+
+* Props
+  Values a component gets from outside. The name on the left must be the same in both places.
+
+      function Hello({ name }) {
+        return <p>Hello {name}</p>;
+      }
+
+      <Hello name="Rafi" />
+
+* useState
+  The memory of the page. note is the value, setNote changes it, and the page is drawn again. The value in ( ) is the start value.
+
+      const [note, setNote] = useState('');
+      setNote('new words');   // right
+      note = 'new words';     // WRONG, the page does not change
+
+* Where useState goes
+  At the top of the component, above return. Never inside if or map.
+
+* { } inside the page
+  Words without { } are shown as they are. { } means: this is JavaScript.
+
+      <p>note</p>     shows the word note
+      <p>{note}</p>   shows what is inside note
+
+* Show something only sometimes
+  If the left side is true, the right side is shown.
+
+      {items.length > 0 && <Button>Remove all</Button>}
+
+* Show a list
+  key tells React which row is which. Use the id.
+
+      {items.map((p) => (
+        <Card key={p.id}>{p.title}</Card>
+      ))}
+
+* useApi
+  Gets data when the page opens. data is empty until the answer arrives. reload() asks again.
+
+      const { data, error, loading, reload } = useApi('/discovery/bookmarks');
+
+* useApi or api?
+  useApi: READ when the page opens.
+  api: DO something when I click (save, change, delete).
+
+
+============================================================
+4. TASK 1: THE BUTTON
+============================================================
+
+* The two parts
+  A function, and a button that runs it.
+
+      const clearAll = async () => { ... };
+
+      <Button onClick={clearAll}>Remove all</Button>
+
+* onClick, three ways
+  Only the first and the last are right.
+
+      onClick={clearAll}            // right: runs on click
+      onClick={clearAll()}          // WRONG: runs when the page opens
+      onClick={() => remove(p.id)}  // right: when it needs a value
+
+* How a button can look
+  These are ready in common/components/ui.jsx.
+
+      <Button size="sm">                    small
+      <Button variant="outline">            only a border
+      <Button disabled={busy}>              cannot be clicked
+      <Button loading={busy}>               shows a spinner
+      <Button to="/student/scholarships">   goes to a page
+
+* Ask before deleting
+  window.confirm gives true for OK and false for Cancel.
+
+      if (!window.confirm('Are you sure?')) return;
+
+* Tell the user
+  toast is a small message. Add 'bad' for an error.
+
+      const toast = useToast();
+      toast('Saved');
+      toast(err.message, 'bad');
+
+
+============================================================
+5. TASK 2: THE NOTE BOX
+============================================================
+
+* The three parts
+  Memory, box, save.
+
+      const [note, setNote] = useState('');
+
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+      <Button onClick={save}>Save</Button>
+
+* What is e.target.value?
+  e is what just happened. e.target is the box. e.target.value is the text in the box.
+
+* value and onChange work together
+  value shows the memory in the box. onChange puts what I type into the memory. Without onChange I cannot type.
+
+* Input or Textarea?
+  Input is one line. Textarea is many lines. Both come from ui.jsx.
+
+* Show the old note
+  Start the memory with the saved note.
+
+      useState(program.note || '')
+
+* Why every card has its own NoteBox
+  Each NoteBox has its own memory. With one memory in the page, every box would show the same words.
+
+
+============================================================
+6. TASK 3: COMPONENTS
+============================================================
+
+* New component
+  1. Write the function with a capital name.
+  2. Move the page code into its return.
+  3. Give it what it needs as props.
+  4. Use it: <Name ... />
+
+* Combine two components
+  Put both inside one outer element.
+
+      export function ProgrammeLabels({ program, open }) {
+        return (
+          <div>
+            <EligibilityBadge eligibility={program.eligibility} />
+            {open && <DaysLeftPill days={program.days_left} />}
+          </div>
+        );
+      }
+
+* Which props does it need?
+  Look at every name inside the code I moved. If it is not made inside the component, it must come in as a prop or an import.
+
+* Where do I put it?
+  One page uses it: in that page file, above the page.
+  Many pages use it: in shared.jsx, with export.
+
+* No extra div
+  <> ... </> is an outer element that adds nothing to the page.
+
+
+============================================================
+7. THE SERVER
+============================================================
+
+* The methods
+  GET reads. POST creates. PUT sets or replaces. PATCH changes a part. DELETE removes.
+
+* A route
+  Method, address, who may use it, and which service function runs.
+
+      router.patch('/bookmarks/:programId/note', ...student, handle(async (req, res) => {
+        const { note } = validate(noteSchema, req.body);
+        res.json(await service.bookmarkNote(req.user, Number(req.params.programId), note));
+      }));
+
+* Where values come from
+  req.params : from the address (:programId)
+  req.body   : what the page sent
+  req.query  : after the ? in the address
+  req.user   : who is logged in. The page cannot fake it.
+
+* zod checks what was sent
+  Wrong data gets 400 before the service runs.
+
+      z.object({ note: z.string().trim().max(200) })
+
+* An error from the service
+  Message, code name, status number.
+
+      if (!program) throw err('Programme not found', 'NOT_FOUND', 404);
+
+* Status numbers
+  200 works
+  400 wrong data was sent
+  401 not signed in
+  403 signed in, but not allowed
+  404 not found, or a wrong address
+  409 not allowed in this situation
+  500 the server code failed: read the terminal
+
+
+============================================================
+8. THE DATABASE
+============================================================
+
+* Four commands
+
+      SELECT note FROM bookmarks WHERE student_id = $1;
+      INSERT INTO bookmarks (student_id, program_id) VALUES ($1, $2);
+      UPDATE bookmarks SET note = $3 WHERE student_id = $1 AND program_id = $2;
+      DELETE FROM bookmarks WHERE student_id = $1;
+
+* WHERE
+  Which rows. UPDATE or DELETE without WHERE changes EVERY row.
+
+* $1, $2, $3
+  Places for the values in the [ ] list, in the same order. They also stop SQL injection: what the user types is never read as SQL.
+
+* New column or new table?
+  One more value for something that exists: new column.
+  A new kind of thing, or many for each person: new table.
+
+      ALTER TABLE bookmarks ADD COLUMN IF NOT EXISTS note TEXT;
+
+* Types
+  TEXT words
+  INT whole number
+  NUMERIC money
+  BOOLEAN true or false
+  TIMESTAMPTZ date and time
+
+* Migration
+  A file with SQL that changes the tables. Save it first, then run npm run db:migrate. Each file runs only once.
+
+* After adding a column
+  Add it to the SELECT too. If not, it is saved but never shown.
+
+
+============================================================
+9. THE WORDS ON THE PAGE
+============================================================
+
+* t( )
+  Finds the words in en.json or bn.json. Add the key to BOTH files, and do not forget the comma.
+
+      t('discovery:bookmarks.clear')
+
+      discovery   the feature
+      bookmarks   the block in the file
+      clear       the key
+
+* The page shows the key name
+  Refresh first. Then check the spelling and the block.
+
+
+============================================================
+10. WHEN IT DOES NOT WORK
+============================================================
+
+* Where to look
+  Red in the terminal: the server.
+  White page or red in F12 Console: the page.
+  F12 Network: was the request sent, and which status came back?
+
+* Common messages
+  X is not defined: the import is missing, or a spelling mistake.
+  X is not a function: wrong name, or export is missing.
+  Cannot read properties of undefined: the data has not arrived. Use data && or data?.
+  Unexpected token: a missing ) } or ,
+  column does not exist: the migration did not run.
+
+* Work in small steps
+  Save after each part and look at the terminal. If it breaks, the mistake is in the last thing I typed. Ctrl+Z brings it back.
+
+
+============================================================
+11. TEST MYSELF (cover the answers)
+============================================================
+
+Q1. What is useState?
+    The memory of the page. When I change it, React draws the page again.
+
+Q2. What are props?
+    Values a component gets from outside.
+
+Q3. What is the difference between onClick={save} and onClick={save()}?
+    The first runs when I click. The second runs at once when the page is drawn.
+
+Q4. Why does a box need onChange?
+    It puts what I type into the memory. Without it I cannot type.
+
+Q5. When do I use api, and when useApi?
+    useApi reads when the page opens. api does something when I click.
+
+Q6. My note is gone after a refresh. Where do I look?
+    F12 Network: was it saved? Then the SELECT: is the column in it?
+
+Q7. Why is the student id taken from req.user?
+    It comes from the login, so nobody can send another student's id.
+
+Q8. Why check the length in zod if the box has maxLength?
+    Someone can send a request without the page. The server is the real check.
+
+Q9. What happens if DELETE has no WHERE?
+    Every row in the table is deleted.
+
+Q10. When do I make a component?
+    When the same piece is used more than once, or each row needs its own memory.
+
+Q11. New column or new table for one note on each bookmark?
+    New column, because each bookmark has only one note.
+
+Q12. What does await do?
+    It waits for the answer before the next line runs.
