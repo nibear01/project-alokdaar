@@ -1,0 +1,253 @@
+THE 3 COMMON EXAM TASKS: BUTTON, NOTE BOX, COMPONENT
+
+All examples are on one page: client/src/features/discovery/Bookmarks.jsx
+Server files are in: server/src/modules/discovery
+
+
+============================================================
+FIRST: 3 QUESTIONS FOR EVERY TASK
+============================================================
+1. Must it still be there after a refresh?
+     NO   -> only the page changes (useState). See drill 7.
+     YES  -> database + server + page.
+2. Is there already a column or an address for it?
+3. Which page, and who uses it?
+If the task is not clear, ASK the examiner question 1.
+
+
+============================================================
+TASK 1. A NEW BUTTON WITH A FUNCTION
+============================================================
+"Add a button that removes all my saved scholarships."
+
+A button always has 2 parts:
+  the FUNCTION      const clearAll = async () => { ... }
+  the BUTTON        <Button onClick={clearAll}>words</Button>
+onClick={clearAll}         runs when I click.
+onClick={clearAll()}       WRONG: runs at once when the page opens.
+onClick={() => remove(5)}  when the function needs a value.
+
+1a. repository.js, below removeBookmark
+
+export async function removeAllBookmarks(studentId) {
+  const { rowCount } = await query(
+    `DELETE FROM bookmarks WHERE student_id = $1`,
+    [studentId],
+  );
+  return rowCount;
+}
+
+DANGER: without WHERE it deletes the bookmarks of EVERY student.
+
+1b. service.js, below bookmark
+
+export async function clearBookmarks(user) {
+  return { removed: await repo.removeAllBookmarks(user.id) };
+}
+
+1c. routes.js, next to the other bookmark routes
+
+router.delete('/bookmarks', ...student, handle(async (req, res) => {
+  res.json(await service.clearBookmarks(req.user));
+}));
+
+1d. Bookmarks.jsx, the function. Put it below the remove function, ABOVE return (
+
+  const clearAll = async () => {
+    if (!window.confirm(t('discovery:bookmarks.clearAsk'))) return;
+    try {
+      await api('/discovery/bookmarks', { method: 'DELETE' });
+      toast(t('discovery:bookmarks.cleared'));
+      reload();
+    } catch (err) {
+      toast(err.message, 'bad');
+    }
+  };
+
+1e. Bookmarks.jsx, the button. Put it ABOVE <div className="space-y-3">
+
+      {items.length > 0 && (
+        <Button size="sm" variant="outline" className="mb-4" onClick={clearAll}>
+          {t('discovery:bookmarks.clear')}
+        </Button>
+      )}
+
+TEST: Cancel -> nothing changes.  OK -> the list is empty.  Refresh -> still empty.
+
+
+============================================================
+TASK 2. A NEW COMMENT OR NOTE BOX
+============================================================
+"Let the student write a private note on each saved scholarship."
+
+A box always has 3 parts:
+  the MEMORY     const [note, setNote] = useState('');
+  the BOX        <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+  the SAVE       a button that sends note to the server
+value without onChange = I cannot type in the box.
+
+2a. DATABASE: a new file server/src/db/migrations/027_bookmark_note.sql
+
+ALTER TABLE bookmarks ADD COLUMN IF NOT EXISTS note TEXT;
+
+Save it, then:  npm run db:migrate
+(If 027 is already used, take the next number.)
+
+2b. repository.js, below removeBookmark
+
+export async function saveBookmarkNote(studentId, programId, note) {
+  const { rowCount } = await query(
+    `UPDATE bookmarks SET note = $3 WHERE student_id = $1 AND program_id = $2`,
+    [studentId, programId, note],
+  );
+  return rowCount;
+}
+
+AND in listBookmarks, or the note is saved but never shown:
+  change   b.created_at AS bookmarked_at,
+  to       b.created_at AS bookmarked_at, b.note,
+
+2c. service.js, below bookmark
+
+export async function bookmarkNote(user, programId, note) {
+  const changed = await repo.saveBookmarkNote(user.id, programId, note || null);
+  if (!changed) throw err('Save this scholarship first', 'NOT_SAVED', 404);
+  return { program_id: programId, note };
+}
+
+2d. routes.js, next to the other bookmark routes
+
+const noteSchema = z.object({ note: z.string().trim().max(200) });
+
+router.patch('/bookmarks/:programId/note', ...student, handle(async (req, res) => {
+  const { note } = validate(noteSchema, req.body);
+  res.json(await service.bookmarkNote(req.user, Number(req.params.programId), note));
+}));
+
+2e. Bookmarks.jsx, the box. It is a small component of its own, ABOVE export default function Bookmarks
+
+function NoteBox({ program }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [note, setNote] = useState(program.note || '');
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api(`/discovery/bookmarks/${program.id}/note`, { method: 'PATCH', body: { note } });
+      toast(t('discovery:bookmarks.noteSaved'));
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3">
+      <Textarea rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}
+        aria-label={t('discovery:bookmarks.note')} placeholder={t('discovery:bookmarks.note')} />
+      <Button size="sm" variant="outline" className="mt-2" loading={busy} onClick={save}>
+        {t('discovery:bookmarks.noteSave')}
+      </Button>
+    </div>
+  );
+}
+
+2f. Bookmarks.jsx, the imports at the top
+  import { useState } from 'react';
+  add Textarea to the line that ends with  ui.jsx
+
+2g. Bookmarks.jsx, show it. Inside items.map, below the </div> that closes
+    <div className="mt-2 flex flex-wrap gap-2">
+
+                <NoteBox program={p} />
+
+Why its own component? Every card needs its OWN memory. One useState in the page would put
+the same words in every box. And useState is not allowed inside items.map.
+
+TEST: save a note, refresh -> still there.  Two cards -> two different notes.
+Empty it and save -> it is removed.
+
+
+============================================================
+TASK 3. NEW OR COMBINED COMPONENTS
+============================================================
+"Put the eligibility label and the days-left label together in one component."
+
+A component is a function that gives back a piece of the page.
+  the name starts with a CAPITAL letter
+  it gets its values in { }           (these are called props)
+  it gives back ONE outer element
+
+3a. discovery/shared.jsx, at the END of the file
+
+export function ProgrammeLabels({ program, open }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      <EligibilityBadge eligibility={program.eligibility} />
+      {open ? <DaysLeftPill days={program.days_left} /> : <Pill tone="neutral">{t('discovery:card.closed')}</Pill>}
+    </div>
+  );
+}
+
+3b. Bookmarks.jsx: import it from ./shared.jsx, then use it INSTEAD of the old
+    <div className="mt-2 flex flex-wrap gap-2"> ... </div>
+
+                <ProgrammeLabels program={p} open={open} />
+
+TEST: the page must look exactly the SAME as before. Less code, same result.
+
+Used on one page     -> keep the component in that page's file, above the page.
+Used on many pages   -> put it in shared.jsx with export.
+
+
+============================================================
+THE WORDS FOR ALL 3 (inside "bookmarks", in BOTH files)
+============================================================
+en.json
+
+    "clear": "Remove all",
+    "clearAsk": "Remove all saved scholarships?",
+    "cleared": "All removed",
+    "note": "Write a private note",
+    "noteSave": "Save note",
+    "noteSaved": "Note saved",
+
+bn.json
+
+    "clear": "সব সরান",
+    "clearAsk": "সংরক্ষিত সব বৃত্তি সরাবেন?",
+    "cleared": "সব সরানো হয়েছে",
+    "note": "ব্যক্তিগত নোট লিখুন",
+    "noteSave": "নোট সংরক্ষণ",
+    "noteSaved": "নোট সংরক্ষিত হয়েছে",
+
+
+============================================================
+IF IT DOES NOT WORK
+============================================================
+Textarea / useState is not defined   the import at the top is missing
+I cannot type in the box             onChange is missing
+It is gone after a refresh           not saved, or missing in the SELECT (2b)
+column "note" does not exist         the migration did not run
+It runs when the page opens          onClick={f()} must be onClick={f}
+Nothing happens when I click         F12 -> Network: is a request sent?  Then read its status.
+
+
+============================================================
+IF THE EXAMINER ASKS
+============================================================
+Q. What is useState?
+"It is the page's memory. When I change it with setNote, React draws the page again."
+
+Q. What are props?
+"The values a component gets from outside, like program in NoteBox."
+
+Q. Why check the length on the server if the box has maxLength?
+"Someone can send a request without using my page. The server is the real check."
+
+Q. Why DELETE, PATCH, PUT, POST, GET?
+"GET reads, POST creates, PUT sets or replaces, PATCH changes a part, DELETE removes."
