@@ -750,6 +750,13 @@ export async function voidDisbursement(actor, disbursementId, { reason }) {
 
 
 
+    // MOCK 4 (1 of 1): a payment can only be voided within 7 days after it was paid. Uncomment the 3 lines below.
+    // if (Date.now() - new Date(d.paid_at).getTime() > 7 * 24 * 60 * 60 * 1000) {
+    //   throw err('A payment can only be voided in 7 days', 'VOID_TOO_LATE', 409);
+    // }
+
+
+
     const upd = await client.query(
       `UPDATE disbursements SET voided = TRUE, void_reason = $2, voided_by = $3, voided_at = now()
        WHERE id = $1 AND NOT voided AND receipt_confirmed_at IS NULL`,

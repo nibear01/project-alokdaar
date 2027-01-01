@@ -759,3 +759,57 @@ records: no shared file. Everything is in MyRecords.jsx.
 
 TIP: if a button or pop-up is not in the page file, look at the import lines at the top of the page.
 They say which file it comes from.
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill12
+"A provider must not be able to void a payment more than 7 days after it was paid. Show a clear error. Correcting an old payment must still work."
+
+
+STEP BY STEP: HOW TO FIND THE PLACE
+1. Verb: "This runs when the provider VOIDS a payment."
+2. Page: VoidDialog in client/src/features/disbursements/shared.jsx
+3. Address: POST /disbursements/:id/void
+4. Route: disbursements/routes.js calls service.voidDisbursement
+5. Function: voidDisbursement in server/src/modules/disbursements/service.js
+   NOT editDisbursement: that one CORRECTS a payment, and its first lines look almost the same.
+
+
+WHERE DOES THE DATE COME FROM?
+The page does not send it. It is in the database, and the function already loads it:
+  const d = await repo.disbursementContext(...)
+F12 on disbursementContext shows SELECT d.*, which means every column of disbursements.
+The column names are in migrations/013_disbursements.sql. The one I need is paid_at, so: d.paid_at
+RULE: if the page does not send a value, look at what the function loads from the database.
+
+
+THE CODE (after the other if checks, before the first UPDATE)
+  if (Date.now() - new Date(d.paid_at).getTime() > 7 * 24 * 60 * 60 * 1000) {
+    throw err('A payment can only be voided in 7 days', 'VOID_TOO_LATE', 409);
+  }
+age = now - then. JavaScript counts in milliseconds: days * 24 * 60 * 60 * 1000.
+
+
+TESTS
+Void a payment older than 7 days     -> error
+Correct a payment older than 7 days  -> saved
+Void a payment made today            -> voided
+
+
+MISTAKES I MADE
+1. I put the rule in editDisbursement, twice. Look at the function name at the top of the editor before typing.
+2. d.paid_at || ... was always true, because every payment has a date. It blocked everything.
+3. I wrote then - now. It is now - then.
+4. I copied another rule's code name (RECEIPT_CONFIRMED). Each rule needs its own.
+5. I did not run the three tests. The first one shows the wrong function straight away.
+
+
+VIVA
+Q. Why is this rule in the service and not in the zod schema?
+The payment date is in the database. The page does not send it, so zod never sees it.
+The service loads the payment first, so it can check the date.
+
+Q. Why not take the date from the page?
+Someone could send a false date. The date in the database can be trusted.

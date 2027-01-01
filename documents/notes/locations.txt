@@ -106,3 +106,15 @@ Reminders are sent	sendRecurringReminders
 
 
 Quick way: press Ctrl+P and type disbursements en.json.
+
+
+
+What the shared files handle
+
+A piece goes there when several pages use it, or when it's a pop-up.
+
+File	What's in it
+discovery/shared.jsx	Save button, scholarship card, "eligible" label, "days left" label
+disbursements/shared.jsx	All five money pop-ups (plan, add/edit, pay, correct, void), reason box, award letter card, status labels
+donations/donationUi.jsx	Quick amounts, campaign card, payment company list
+Records	No shared file; it's all in MyRecords.jsx
