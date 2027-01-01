@@ -303,18 +303,29 @@ Calling setCount changes the state, and React redraws the component.
 onClick runs a function when the button is clicked.
 Props are inputs passed to a component. In <Card key={p.id}>, Card is a component. key is a special label that helps React track items in a list.
 
-Real pieces from Bookmarks.jsx
+
+
+
+]]5.1.Real pieces from Bookmarks.jsx
 const { data, error, loading } = useApi('/discovery/bookmarks');
 const items = data?.items || [];
-Ask the server for bookmarks. Use the list, or an empty list while there is no data. useApi is your project's own helper.
 
+
+Ask the server for bookmarks. Use the list, or an empty list while there is no data. useApi is our project's own helper.
+
+]]5.2.When there is no error and it needs time to load
 {!error && loading && <SkeletonRows rows={3} />}
 If there is no error and it is loading, show grey placeholder rows.
+
+]]5.3.When there are multiple items we want to show and 
+]]we want them  in form of cards
 
 {items.map((p) => (
   <Card key={p.id}>{p.title}</Card>
 ))}
 Draw one card for each programme.
 
-Text on the page
-t('discovery:bookmarks.title') looks up text in en.json or bn.json. To change those words, edit the JSON files, not the page. Change both languages.
+]]5.4.Text on the page(when wwe want something to appear on a page)
+t('discovery:bookmarks.title') 
+looks up text in en.json or bn.json. To change those words, edit the JSON files, not the page. Change both languages.
+which is in the language files in locations.txt.

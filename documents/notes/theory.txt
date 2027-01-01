@@ -610,3 +610,98 @@ The hash chain has nothing to do with donations.
 
 recurring  = this is a NEW monthly gift
 renewal_of = this is a later payment of an OLD monthly gift
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill11
+
+MOCK 3: "When a student saves household information with a monthly income above ৳100,000, they must also
+say where the income comes from. Otherwise, show an error. For lower incomes, it stays optional."
+
+
+STEP BY STEP: HOW TO FIND THE PLACE
+1. Verb: "This runs when the student SAVES household information."
+2. Page: client/src/features/discovery/records/MyRecords.jsx, in HouseholdCard, function submit
+3. Address: /me/household (POST = add, PUT = edit)
+4. Server: server/src/modules/records/routes.js. Records has no service file.
+5. Place: householdSchema, because both numbers and text are sent by the student.
+   Adding and editing both use this schema, so the rule covers both.
+
+
+THE CODE (3 places)
+Server, one more .refine on householdSchema (the ; goes only after the last .refine):
+  .refine((d) => d.source || d.monthly_income <= 100000, { message: 'The source is not optional for values over 100000', path: ['source'] });
+
+Page, in submit, below the earnersTooMany line:
+  if (Number(form.monthly_income) > 100000 && !form.source.trim()) { setFailure({ message: t('discovery:records.incomeSourceRequired') }); return; }
+
+Words, in discovery/locales/en.json AND bn.json. The key must be the same in both:
+  "incomeSourceRequired": "..."
+
+
+TESTS
+100,001 and empty        -> error
+100,001 and only spaces  -> error
+100,001 and Shop         -> saved
+100,000 and empty        -> saved
+15,000 and empty         -> saved
+15,000 and Shop          -> saved
+Edit to 150,000, empty   -> error
+
+
+MISTAKES I MADE, AND WHAT TO REMEMBER
+1. I wrote .redefine. It is .refine. The whole server stopped.
+   The server loads every file when it starts, so one wrong word stops all of it.
+   READ THE FIRST RED LINE in the terminal: it gives the file, the line and the reason.
+2. I wrote the rule backwards.
+   if (...) throw  = describe what is WRONG.
+   .refine(...)    = describe what is OK.
+   To turn one into the other, flip everything:
+     > 100000     becomes  <= 100000
+     &&           becomes  ||
+     no source    becomes  has a source
+3. The Bangla key had another name than the English key.
+4. "Only spaces" passed on the page, because I forgot .trim().
+5. I did not notice that Shop was refused. ALSO TEST THE CASE THAT SHOULD SUCCEED.
+
+
+========== VIVA ROUND 1 ==========
+
+Q1. Which features did you build? Pick one and explain it.
+I built scholarship discovery, student records, disbursements and online donations.
+In records, a student saves semester results and household information, which decides which
+scholarships they qualify for. The page is MyRecords.jsx and the server file is records/routes.js.
+REMEMBER: say what the user gets first, then the files.
+server/src/db has the migrations, which create the tables. The everyday SQL is in repository.js
+(for records, it is in routes.js).
+
+Q2. A provider pays an installment. What happens from the button to the database?
+The provider presses pay in PayDialog, in disbursements/shared.jsx. It sends a POST to
+/installments/:id/disburse. routes.js checks the login, the role and the input, then calls disburse in
+service.js. That checks the rules, saves the payment and the ledger entry in one transaction, and commits.
+REMEMBER: page -> route -> service -> database.
+
+Q3. What is the difference between checking in a schema and in a service?
+The schema checks only what the user SENT. The service can also check what is IN THE DATABASE,
+like whether an installment is already paid.
+If they push: the monthly donation rule (mock 2) uses only sent values, so a schema would work there too.
+
+Q4. Why are installments and disbursements two tables?
+installments is the PLAN: amount and due date.
+disbursements is the REAL PAYMENT: amount, method and reference.
+If a payment is voided, its row stays as history and the installment can be paid again.
+
+Q5. What is your GitHub contribution, and why a branch?
+Early on I had laptop problems, so a teammate committed some of my work. Since then I have committed under
+my own name, for example the fix that blocks past installment dates.
+I use a branch (exam/rafi) so unfinished work cannot break main.
+To show my commits: git log --author=Rafi
+
+Q6. Why is .env not on GitHub, and what does a new server need?
+.env holds secrets like the database password, so it is in .gitignore.
+A new server needs Node.js, npm install, its environment variables and a PostgreSQL database.
+Then npm run db:migrate creates the tables, and npm start starts the server.
+The steps for Render are in README.md, under "Deploy (Render)".
+
+HOW TO ANSWER
+Direct answer first, then one reason, then a real file name.
+If I don't know: "I'm not sure, but I would check it in ___."
+Hash chain belongs ONLY to the disbursement ledger.
