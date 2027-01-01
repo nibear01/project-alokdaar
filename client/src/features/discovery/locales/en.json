@@ -51,6 +51,7 @@
   "find": {
     "title": "Find scholarships",
     "subtitle": "{{total}} programmes open · {{match}} match your profile",
+    "savedCount": "You have saved {{total}} scholarships",
     "searchPlaceholder": "Search by programme, provider or subject…",
     "sort": "Sort",
     "sortDeadline": "Sort: Deadline soonest",

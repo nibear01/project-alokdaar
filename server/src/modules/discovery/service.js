@@ -274,6 +274,15 @@ export async function bookmarks(user) {
 
 
 
+// DRILL 13 (2 of 5): the answer that is sent to the page. Uncomment the 3 lines below.
+// export async function bookmarkCount(user) {
+//   return { total: await repo.countBookmarks(user.id) };
+// }
+
+
+
+
+
 
 
 

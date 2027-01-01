@@ -106,6 +106,15 @@ export default function FindScholarships() {
 
 
 
+
+  // DRILL 13 (4 of 5): ask the new API for the number. Uncomment the line below.
+  // const { data: savedCount } = useApi('/discovery/bookmarks/count');
+
+
+
+
+
+
   // Runs when the page opens and when data, page, filterKey changes.
   useEffect(() => {
     if (!data?.items || data.page !== page) return;
@@ -210,6 +219,19 @@ export default function FindScholarships() {
         )}
       />
 
+
+
+
+
+
+      {/* DRILL 13 (5 of 5): show the number. The words are find.savedCount in en.json and bn.json.
+          To switch it on: delete these two lines and the last line of this comment.
+      {savedCount && (
+        <p className="mb-4 text-sm text-muted">
+          {t('discovery:find.savedCount', { total: formatNumber(savedCount.total) })}
+        </p>
+      )}
+      */}
 
 
       {/* Form. Sending it runs onSearch(). */}

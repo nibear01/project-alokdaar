@@ -228,6 +228,11 @@ router.get('/bookmarks', ...student, handle(async (req, res) => {
 
 
 
+// DRILL 13 (3 of 5): GET /api/discovery/bookmarks/count. Uncomment the 3 lines below.
+// router.get('/bookmarks/count', ...student, handle(async (req, res) => {
+//   res.json(await service.bookmarkCount(req.user));
+// }));
+
 
 
 

@@ -319,6 +319,20 @@ export async function listBookmarks(studentId) {
 
 
 
+// DRILL 13 (1 of 5): count the saved scholarships of one student. ::int makes the answer a number.
+// Uncomment the 7 lines below.
+// export async function countBookmarks(studentId) {
+//   const { rows } = await query(
+//     `SELECT count(*)::int AS total FROM bookmarks WHERE student_id = $1`,
+//     [studentId],
+//   );
+//   return rows[0].total;
+// }
+
+
+
+
+
 // ---- applications, student side (FR-DA-04..06) ----
 
 // ============================================================================

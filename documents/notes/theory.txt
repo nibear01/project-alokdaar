@@ -813,3 +813,46 @@ The service loads the payment first, so it can check the date.
 
 Q. Why not take the date from the page?
 Someone could send a false date. The date in the database can be trusted.
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill13
+API INTEGRATION
+"On the Find scholarships page, show the student how many scholarships they have saved.
+The number must come from a new API."
+
+
+THE PATH
+page opens -> useApi sends GET /api/discovery/bookmarks/count -> routes.js checks it is a logged-in student
+-> bookmarkCount in service.js -> countBookmarks in repository.js counts the rows
+-> { total: 2 } goes back -> savedCount gets it -> the page shows the words.
+
+
+THE 6 STEPS
+1. repository.js          countBookmarks    SELECT count(*)::int AS total ... WHERE student_id = $1
+2. service.js             bookmarkCount     returns { total: ... }
+3. routes.js              router.get('/bookmarks/count', ...student, ...)
+4. FindScholarships.jsx   const { data: savedCount } = useApi('/discovery/bookmarks/count');
+5. FindScholarships.jsx   {savedCount && ( ... )}
+6. en.json AND bn.json    "savedCount" inside "find"
+
+
+IF THE PAGE SHOWS find.savedCount INSTEAD OF THE WORDS
+The page cannot find the words. First refresh the page (F5).
+Still there? Look for the key in en.json: the same spelling, and inside "find".
+
+
+TEST THE API (F12 -> Network -> click count)
+200 works.  401 not signed in.  403 not a student.  404 wrong address.  500 read the terminal.
+
+
+VIVA
+Q. Why savedCount and not data?
+The page already has a variable called data. "data: savedCount" gives the new one another name.
+
+Q. Why savedCount && ?
+It is empty until the answer arrives. Without it the page would crash on savedCount.total.
+
+Q. Can a student see another student's number?
+No. The id comes from the login (req.user), not from the page.
+
+Q. Why does the number not change when I save one more?
+The page asks the API when it opens. After a refresh it asks again.
