@@ -1,3 +1,12 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * studentId, programId, applicationId  the ids used to find rows
+ * client                               the connection of the running transaction. Use it, not query, inside one
+ * rows                                 the list the database gives back. rows[0] = the first one
+ * $1, $2                               the 1st and 2nd value in the list after the SQL
+ * a, p, u, i                           short table names: applications, programs, users, interviews
+ */
+
 import { query } from '../../config/db.js';
 
 

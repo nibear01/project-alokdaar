@@ -8,6 +8,21 @@
  *          hash-chained ledger trust note with the latest block hash, anonymised
  *          recent donations, and a sticky donate card.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id               the campaign's id, from the page address
+ * user             who is logged in (empty for a guest). user.role = donor, student, provider or admin
+ * data             the server's answer for this campaign
+ * c                the campaign itself: c.title, c.status, c.provider_id ...
+ * amount           the amount chosen in the donate box
+ * ledger, entries  the public payment records, and the list of them
+ * latest           the newest ledger entry
+ * ledgerOpen       true = the ledger part is opened
+ * closed           true = the campaign is not open any more
+ * own              true = the logged-in provider owns this campaign (cannot donate to it)
+ */
+
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

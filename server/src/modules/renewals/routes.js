@@ -8,6 +8,16 @@
  * Admins are deliberately excluded (403): renewing a scholarship is the NGO's call.
  * Semester results themselves are uploaded through POST /api/me/academic (student only).
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * req.user        the logged-in user
+ * listSchema      the filters of the renewal list: status, program_id
+ * decisionSchema  the provider's decision: decision, note
+ * idParam()       checks the id in the address
+ * ngo             the guard: logged in AND a provider
+ */
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';

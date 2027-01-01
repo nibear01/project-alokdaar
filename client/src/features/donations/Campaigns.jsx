@@ -7,6 +7,18 @@
  * PURPOSE: Public donation landing — hero with "This month on Alokdaar",
  *          filterable campaign cards, a featured campaign and the general fund.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * items           the campaigns shown on the page
+ * page            which page of the list
+ * closingSoon     true = the "closing soon" filter is on
+ * featured        the one big campaign: highest progress that is still under 100%
+ * featuredAmount  the amount chosen on the big campaign
+ * generalAmount   the amount chosen for the general fund
+ * impact          the public impact numbers
+ */
+
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

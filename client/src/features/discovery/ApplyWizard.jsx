@@ -13,6 +13,27 @@
  *          entry so the statement autosaves; submit re-checks everything on the
  *          server and any refusal (missing docs, short statement…) is shown verbatim.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * programId             the scholarship's id, from the page address
+ * step                  which step is open (0 = the first one)
+ * state                 everything loaded: state.program, state.app, state.profile, state.error
+ * program               the scholarship
+ * app                   the student's application (a draft until it is submitted)
+ * profile               the student's details
+ * form                  step 1: what is typed in the boxes (form.district, ...)
+ * locked                step 1: which details are already saved and cannot be changed here
+ * missing               step 2: how many documents are missing. Step 4: the list of them
+ * text, words           step 3: the statement being typed, and its number of words
+ * tooShort, tooLong     step 3: true = under 50 words, or over 500
+ * blocked               step 4: true = it cannot be submitted yet
+ * confirm               step 4: a true / false value the submit step remembers
+ * MIN_WORDS, MAX_WORDS  the word limits, 50 and 500. The server has its own check too
+ * submit()              runs when the student submits
+ * discardDraft()        runs when the student deletes the draft
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

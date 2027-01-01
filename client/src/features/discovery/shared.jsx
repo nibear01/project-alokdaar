@@ -6,6 +6,17 @@
  *          eligibility badge (exact failed criterion), programme card (grid +
  *          list variants), bookmark toggle, document-kind labels.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * EligibilityBadge  the "eligible / not eligible" label. failed = the first rule not passed
+ * DaysLeftPill      the "x days left" label. days = the number
+ * BookmarkButton    the save button. saved = true if it is bookmarked
+ * toggle()          runs when the student clicks the save button
+ * ProgrammeCard     one scholarship card. p = the scholarship, eligible = true or false
+ * failReason()      turns a failed rule into a sentence
+ */
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

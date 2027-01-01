@@ -10,6 +10,27 @@
  *      PATCH /api/disbursements/:id · POST /api/disbursements/:id/void
  *      GET /api/applications/:id/award-letter?format=pdf
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * amount               what is typed in the amount box, as TEXT. Use Number(amount) to compare
+ * due                  the chosen due date (InstallmentDialog)
+ * adding               true = adding a new installment, false = editing one
+ * installment          the planned payment being paid (PayDialog)
+ * payment              the payment already made (EditPaymentDialog, VoidDialog)
+ * method               bkash, nagad, bank or cash
+ * ref                  the transaction number of the payment
+ * note                 an optional comment
+ * reason               why a payment is corrected or voided
+ * fundLeft             the money left in the programme
+ * mode                 equal = same amount every month, otherwise own rows (ScheduleDialog)
+ * months, start, rows  number of months, first date, own list (ScheduleDialog)
+ * plan, total          the installments that will be made, and their sum (ScheduleDialog)
+ * valid                true = the Save button can be pressed
+ * error                the error the server sent back
+ * submit()             runs when Save is pressed. Each pop-up has its OWN submit
+ */
+
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, downloadFile } from '../../common/api/client.js';

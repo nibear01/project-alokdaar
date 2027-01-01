@@ -1,3 +1,22 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * actor                    who is doing it. actor.id, actor.role (provider, admin or student)
+ * data                     what the page sent: data.amount, data.due_date, data.method, data.ref ...
+ * inst                     the planned installment: inst.amount (planned), inst.status, inst.seq
+ * amount                   the money being paid now (in disburse)
+ * d                        the payment already made: d.amount, d.voided, d.receipt_confirmed_at
+ * ctx                      the application with its programme: ctx.status, ctx.provider_id, ctx.total_fund
+ * total                    the programme's whole budget (0 = no limit), in disburse
+ * seq                      the installment's number: 1, 2, 3 ...
+ * reason                   why a payment is voided
+ * next, changed, delta     new values, what changed, and the difference in money (editDisbursement)
+ * payload, prevHash, hash  the ledger entry, the hash before it, and its own hash
+ * client                   the database connection of one transaction
+ * repo                     the functions in repository.js, where the SQL is
+ *
+ * To see every field inside data, look at the schema in routes.js: disburseSchema, addInstallmentSchema ...
+ */
+
 import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
 import { GENESIS, crossCheck, entryHash, verifyChain } from '../../lib/ledger.js';

@@ -7,6 +7,21 @@
  * PURPOSE: Search open programmes with filter chips, sort, grid/list view and a
  *          per-card eligibility badge that names the exact failed criterion.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * params                      the filters, kept in the page address
+ * filters                     the same filters as sent to the server (district, min_amount, sort ...)
+ * searchText                  what is typed in the search box
+ * items                       the scholarships shown
+ * page                        which page of the list
+ * view                        how the cards are laid out (starts as grid)
+ * providers                   the list for the provider filter
+ * hasFilters                  true = at least one filter is on
+ * setParam(), toggleFilter()  change one filter
+ * clearAll()                  removes every filter
+ */
+
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

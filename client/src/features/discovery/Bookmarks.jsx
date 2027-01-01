@@ -7,6 +7,17 @@
  * PURPOSE: Saved programmes with live eligibility; Apply is disabled (greyed row)
  *          when the student is not eligible, Remove un-saves.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * data             the server's answer
+ * items            ALL the bookmarked scholarships
+ * p                one scholarship inside a loop: p.title, p.deadline, p.days_left
+ * isOpen(p)        true = this scholarship is still open
+ * closingThisWeek  how many close in the next 7 days
+ * remove(id)       runs when the student removes a bookmark
+ */
+
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';

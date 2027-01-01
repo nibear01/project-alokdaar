@@ -8,6 +8,24 @@
  *          next due date and "Pay this month" (the reminder job also emails it).
  *          Also the donor account's home page (/donor).
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * items              all my donations on this page of the history
+ * confirmed          only the donations that were really paid
+ * total              all the money I gave
+ * confirmedCount     how many paid donations
+ * programmes         how many different programmes I supported
+ * recurring          the LIST of my monthly gifts (in Checkout.jsx it is only true / false)
+ * isDue(d)           true = this monthly gift must be paid now
+ * dueNow             the monthly gifts that must be paid now
+ * monthly            the money of all active monthly gifts added together
+ * d.recurring_state  active, paused or cancelled
+ * busy               which button is waiting for the server
+ * cancelling         the gift in the "Are you sure?" pop-up (null = closed)
+ * act(d, action)     runs when the donor pauses, resumes or cancels
+ */
+
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';

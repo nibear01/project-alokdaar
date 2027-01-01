@@ -1,3 +1,20 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * orderSchema                           the donation form. Its fields become data.… in createOrder:
+ * amount                                the donation. .min(10) is the lowest allowed
+ * tip_amount                            the tip
+ * recurring                             true = monthly
+ * anonymous                             true = hide the name
+ * donor_name, donor_email, donor_phone  the guest's details
+ * provider                              the payment company
+ * renewal_of                            the first donation's id, when paying a later month
+ * mineQuerySchema                       the filters of My donations
+ * providerQuerySchema                   the filters of Donations received
+ * listCampaignsQuerySchema              the filters of the campaign list
+ * ipnSchema                             the message from the payment company
+ * validate()                            runs a schema and throws VALIDATION_ERROR if something is wrong
+ */
+
 import { z } from 'zod';
 
 

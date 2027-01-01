@@ -1,3 +1,24 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * user             who is logged in (null = guest). user.id, user.role
+ * data             what the page sent. In createOrder:
+ * data.amount      the donation
+ * data.tip_amount  the tip
+ * data.recurring   true = a NEW monthly gift
+ * data.renewal_of  filled = paying the next month of an OLD monthly gift
+ * data.program_id  the campaign (null = general fund)
+ * data.provider    the payment company, NOT the scholarship provider
+ * root             the first donation of a monthly gift. Exists only where it was created
+ * p                the campaign (p.status, p.provider_id)
+ * donation, d      a donation row from the database
+ * tranId           our order number for the payment
+ * provider         the payment company used
+ * action, state    pause / resume / cancel, and the word saved for it (setRecurring)
+ * repo             the functions in repository.js, where the SQL is
+ *
+ * To see every field inside data, look at orderSchema in schemas.js.
+ */
+
 import crypto from 'crypto';
 import { getClient } from '../../config/db.js';
 import { notify, notifyAfterCommit } from '../../lib/notify.js';

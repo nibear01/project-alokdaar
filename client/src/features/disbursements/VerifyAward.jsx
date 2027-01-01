@@ -7,6 +7,15 @@
  *          provider issued it, and how much has been paid so far. Only the scholar's
  *          initials are shown.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * code   the award letter's code, from the page address
+ * data   the server's answer
+ * state  invalid (no such code), valid, or inactive
+ * look   the colour and words for each state
+ */
+
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';

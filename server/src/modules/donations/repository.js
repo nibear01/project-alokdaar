@@ -1,3 +1,16 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id, programId, donorId  the ids used to find rows
+ * rows                    the list the database gives back. rows[0] = the first one
+ * d                       short name for the donations table
+ * x                       the donations table again, to count all payments of one monthly gift
+ * p, u, r                 short table names: programs, users, receipts
+ * recurring               true = this is the first donation of a monthly gift
+ * renewal_of              the id of that first donation (filled = a later month)
+ * recurring_state         active, paused or cancelled
+ * tran_id                 our order number for the payment
+ */
+
 import { query } from '../../config/db.js';
 
 

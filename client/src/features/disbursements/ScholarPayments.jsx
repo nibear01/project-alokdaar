@@ -8,6 +8,23 @@
  *          voiding a wrong payment with a reason. The ledger trail at the bottom shows every
  *          payment, correction and void in order. Nothing is ever deleted.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * applicationId  from the page address. One application = one scholar
+ * app            the application: app.status ...
+ * approved       true = the scholar is approved
+ * fund           the programme's money
+ * installments   the PLANNED payments
+ * payments       the payments ALREADY MADE
+ * live           installments that are not cancelled
+ * nextSeq        the number of the next installment
+ * lastDue        the due date of the last installment
+ * ledger         the ledger entries of this scholar
+ * dialog         which pop-up is open (null = none)
+ * done()         closes the pop-up and loads the page again
+ */
+
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

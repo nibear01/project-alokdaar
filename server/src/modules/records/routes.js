@@ -1,3 +1,19 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * req.user.id      the logged-in student's id
+ * id               the record's id, from the address
+ * d                what the page sent, already checked: d.cgpa, d.earners, d.monthly_income ...
+ * academicSchema   the rules for a semester result
+ * householdSchema  the rules for household information
+ * prev             the result that was already saved for this term (only when adding a result)
+ * scale            4 or 5: the highest grade possible
+ * record           the saved row
+ * out              the answer that goes back to the page
+ * client           the database connection of one transaction
+ * tx()             runs BEGIN, your code, COMMIT (or ROLLBACK if it fails)
+ * student          the guard: logged in AND a student
+ */
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { getClient, query } from '../../config/db.js';

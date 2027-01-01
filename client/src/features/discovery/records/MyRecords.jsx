@@ -12,6 +12,26 @@
  *          scholarship sends it to the provider for renewal and locks that result;
  *          below the programme's renewal minimum the next installment is held.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * form                                      what is typed in the boxes: form.cgpa, form.earners ...
+ * editing                                   the record being edited (null = adding a new one)
+ * rows                                      the saved records
+ * toDelete                                  the record in the "delete?" pop-up (null = closed)
+ * busy                                      true = waiting for the server
+ * failure                                   the error the server sent back
+ * set('name')                               saves what is typed in one box into form
+ * startEdit(r)                              fills the boxes when Edit is pressed. r = that record
+ * submit()                                  runs when Save is pressed. body = what is sent to the server
+ * term                                      year and season together, like 2026-fall (results only)
+ * scale                                     4 or 5: the highest grade possible (results only)
+ * sorted                                    the results, newest first
+ * latest                                    the newest household record
+ * EMPTY_TERM, EMPTY_HH                      the empty forms: results, household
+ * ProfileCard, AcademicCard, HouseholdCard  the three parts of the page. Each has its OWN form and busy
+ */
+
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../../common/api/client.js';

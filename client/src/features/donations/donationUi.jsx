@@ -6,6 +6,19 @@
  *          "verifying payment" poll, the payment-option picker, and the
  *          donor/student base path.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * PRESET_AMOUNTS                the ready-made amount buttons
+ * AmountChips                   draws those buttons. value = the chosen one, onChange = runs on click
+ * CampaignCard                  one campaign card. c = the campaign, pctVal = percent collected, daysLeft = days left
+ * FundingRing                   the progress circle. pct = percent
+ * PaymentOptions                the list of payment companies. onPick = runs on click
+ * chosenGateway()               the company the donor picked, or the default one
+ * GATEWAY_NAMES                 the names shown for the payment companies
+ * rememberTran(), recallTran()  save and read back the order number in the browser
+ */
+
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../common/auth/AuthContext.jsx';

@@ -1,3 +1,15 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * installmentId   the id of a PLANNED payment
+ * disbursementId  the id of a payment ALREADY MADE
+ * applicationId   the id of the scholar's application
+ * providerId      the provider's id (null = admin, who sees everything)
+ * client          the connection of the running transaction. Use it, not query, inside one
+ * forUpdate       true = lock the row until the transaction ends
+ * rows            the list the database gives back. rows[0] = the first one
+ * i, d, a, p, u   short table names: installments, disbursements, applications, programs, users
+ */
+
 import { query } from '../../config/db.js';
 
 

@@ -9,6 +9,19 @@
  *          installments are voided). Only mounted for providers — admins have no access
  *          (the API answers 403 for them too).
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * r            one renewal: r.status, r.below_threshold ...
+ * target       the renewal in the pop-up, with the chosen decision
+ * decision     renew, hold or terminate
+ * note         the reason the provider types
+ * needsReason  true = a reason must be given
+ * ACTIONS      which buttons each status has
+ * TONE         the colour of each status
+ * submit()     runs when the provider confirms the decision
+ */
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

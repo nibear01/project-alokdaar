@@ -7,6 +7,18 @@
  * PURPOSE: Every application (incl. drafts) with status tabs + counts, the
  *          interview time or rank under the status pill, and a View action.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * items       ALL my applications
+ * tab         the chosen tab
+ * visible     only the applications of that tab
+ * TABS        each tab's name and its rule
+ * count(key)  how many applications are in a tab
+ * a.status    submitted, under_review, shortlisted, approved, waitlisted, rejected ...
+ * STEP_OF     which step of the progress line belongs to each status
+ */
+
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';

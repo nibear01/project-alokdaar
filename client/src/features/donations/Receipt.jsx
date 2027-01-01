@@ -7,6 +7,15 @@
  * PURPOSE: Receipt page. "Download PDF" fetches a real PDF from the server
  *          (GET /api/donations/:id/receipt?format=pdf); "Print" still works.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id          the donation's id, from the page address
+ * r           the receipt itself
+ * rows        the lines shown on the receipt
+ * download()  downloads the PDF
+ */
+
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';

@@ -8,6 +8,22 @@
  *          the chain AND compares every payment record with the ledger, so a record changed
  *          directly in the database is named. Providers see their own programmes; admins all.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * tab        scholars or ledger
+ * programId  the programme filter
+ * q          what is typed in the search box
+ * rows       the scholars shown, after the filters
+ * funds      each programme's money: fund.total_fund, fund.remaining
+ * totals     the numbers on the cards at the top
+ * items      the ledger entries
+ * page       which page of the ledger
+ * result     the answer of the ledger check
+ * checking   true = the ledger check is running
+ * verify()   runs when "verify ledger" is pressed
+ */
+
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

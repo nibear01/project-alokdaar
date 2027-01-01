@@ -8,6 +8,22 @@
  *          and donor as the first gift; the donor only picks how to pay.
  *          Guests open it with ?t=<first gift's transaction ref> from their email.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id         the id of the FIRST donation of the monthly gift
+ * token      the secret from the reminder link, so a guest can open this page
+ * s          the monthly gift: s.amount, s.tip_amount
+ * total      amount + tip
+ * provider   the chosen payment company
+ * simulated  true = no real gateway is set up
+ * busy       true = waiting for the server
+ * failure    the error the server sent back
+ * pay()      runs when the donor pays this month
+ *
+ * Sent to the server in pay(): id becomes data.renewal_of there.
+ */
+
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

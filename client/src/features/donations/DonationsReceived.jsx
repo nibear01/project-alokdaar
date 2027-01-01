@@ -7,6 +7,18 @@
  * PURPOSE: Provider/admin view of confirmed donations to their programmes, with
  *          programme + date filters and CSV export. Anonymous donors stay hidden.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * programId, from, to  the filters: programme, start date, end date
+ * query                those filters together, as sent to the server
+ * items                the donations in the table
+ * s                    the summary numbers (s.total_raised, s.recurring_amount)
+ * recurringPct         how many percent of the money came from monthly gifts
+ * programs             the programmes for the filter list
+ * exportCsv()          downloads the table as a file
+ */
+
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadFile } from '../../common/api/client.js';

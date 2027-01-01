@@ -1,3 +1,14 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * req.user       the logged-in user (can be empty, because guests may donate)
+ * req.params.id  the id in the address
+ * req.query      values after the ? in the address (filters)
+ * req.body       what the page sent
+ * data           req.body after the schema has checked it
+ * filters        req.query after the schema has checked it
+ * service        the functions in service.js
+ */
+
 import { Router } from 'express';
 import { authJwt, requireRole } from '../../middleware/auth.js';
 import { verifyAccessToken } from '../../utils/tokens.js';

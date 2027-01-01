@@ -10,6 +10,18 @@
  * Grades are never converted between scales: a GPA is only compared with a GPA minimum.
  */
 
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * criteria        the scholarship's rules
+ * grade           the student's new result
+ * scale           4 or 5: the highest grade possible
+ * threshold       the lowest grade needed to keep the scholarship
+ * below           true = the grade is under it
+ * decision, note  what the provider chose, and the reason
+ * hasNote         true = the reason has at least 5 characters
+ */
+
+
 
 
 

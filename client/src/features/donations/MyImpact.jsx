@@ -7,6 +7,15 @@
  * PURPOSE: Shows what the donor's money achieved without exposing any student:
  *          totals, districts reached and the cohort's average CGPA first → latest term.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * i       the impact numbers from the server
+ * first   average CGPA in the first term
+ * latest  average CGPA in the latest term
+ * delta   latest - first, so how much it went up or down
+ */
+
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';
 import { Button, Card, PageHeader, StatCard } from '../../common/components/ui.jsx';

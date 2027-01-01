@@ -8,6 +8,21 @@
  *          student's eligibility checklist (✓/✗ with exact values), required
  *          documents vs vault, and the "Ready to apply?" call to action.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id                the scholarship's id, from the page address
+ * p                 the scholarship: p.title, p.status, p.deadline ...
+ * elig              the eligibility result for this student
+ * elig.checks       every rule, each one with pass = true or false
+ * passed            how many rules the student passes
+ * missing           how many documents are missing
+ * seatsLeft         how many places are left
+ * isClosed          true = closed, or the deadline is over
+ * p.application_id  filled = the student already has an application here
+ * cta               the main button (apply, continue ...)
+ */
+
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '../../common/api/useApi.js';

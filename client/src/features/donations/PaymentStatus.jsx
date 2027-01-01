@@ -8,6 +8,20 @@
  *          IPN has been validated — success is shown ONLY when the server says
  *          `confirmed`, never on the redirect alone (RULES §2 Money).
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id                   the donation's id, from the page address
+ * tranId               our order number for this payment
+ * donation             the donation the server sent
+ * phase                what the page shows: verifying, confirmed, pending, failed, cancelled or error
+ * error                the status could not be loaded
+ * actionError          a button on this page failed
+ * check()              asks the server "is it paid yet?"
+ * POLL_MS, GIVE_UP_MS  ask again every 2.5 seconds, stop after 90 seconds
+ * simulate()           pretends the payment worked (only on a practice computer)
+ */
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

@@ -1,3 +1,16 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * req.user           the logged-in user. req.user.id, req.user.role
+ * req.params         values in the address, like :id
+ * req.query          values after the ? in the address (filters)
+ * req.body           what the page sent
+ * searchSchema       the allowed filters of Find scholarships
+ * createDraftSchema  starting an application: program_id
+ * statementSchema    saving the statement
+ * mineSchema         the filters of My applications
+ * student            the guard: logged in AND a student
+ */
+
 import { Router } from 'express';
 import { z } from 'zod';
 import { authJwt, requireRole } from '../../middleware/auth.js';

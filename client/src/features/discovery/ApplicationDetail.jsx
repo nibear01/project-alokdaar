@@ -10,6 +10,28 @@
  *          shortlisted → interview → decision → first disbursement), interview
  *          block, statement (editable while allowed), provider remarks, withdraw.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * id                        the application's id, from the page address
+ * app                       the application: app.status, app.statement ...
+ * timeline                  the steps shown on the page
+ * currentStep               which step the application is on now
+ * interviewAt, meetLink     the interview's time and its link
+ * decided                   true = approved, rejected or waitlisted
+ * deadline                  the scholarship's last date
+ * deadlinePassed            true = that date is over
+ * programClosed             true = the scholarship is not open any more
+ * locked                    true = the statement can no longer be edited
+ * editing                   true = the statement box is open
+ * draft                     the statement being typed
+ * draftWords, draftTooLong  its number of words, and true if that is over 500
+ * reason                    why the student is withdrawing
+ * failure                   the error the server sent back
+ * saveStatement()           runs when the student saves the statement
+ * withdraw()                runs when the student withdraws
+ */
+
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

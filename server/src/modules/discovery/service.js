@@ -1,3 +1,19 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * user       the logged-in student. user.id = their id
+ * programId  the scholarship's id, from the address
+ * on         true = save the bookmark, false = remove it
+ * f          the search filters (f.page, f.limit ...)
+ * program    the scholarship: program.deadline, program.status
+ * snapshot   the student's facts: cgpa, monthly_income, district ...
+ * elig       the eligibility result: elig.eligible, elig.checks, elig.missing_docs
+ * app        the application: app.status, app.deadline, app.statement
+ * id         the application's id
+ * statement  the text the student wrote
+ * client     the database connection of one transaction
+ * repo       the functions in repository.js, where the SQL is
+ */
+
 import { getClient } from '../../config/db.js';
 import { notify } from '../../lib/notify.js';
 import { generateSummaryInBackground } from '../assistant/service.js';

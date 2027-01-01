@@ -10,6 +10,30 @@
  *          (or, in dev without keys, to the verifying screen). The fund is NOT
  *          credited here — only after the validated IPN (FR-DN-09).
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * recurring     true = the donor chose MONTHLY, false = one-time
+ * effective     the donation amount as a NUMBER (use this one in checks)
+ * amountInput   the same amount as TEXT, exactly as typed in the box
+ * tipAmount     the tip in taka
+ * total         effective + tipAmount
+ * general       true = giving to the general fund, not to one campaign
+ * c             the campaign (c.title, c.provider_id)
+ * user          who is logged in (empty for a guest)
+ * name, email   what a guest typed
+ * anonymous     true = hide the donor's name
+ * ownProgramme  true = a provider is looking at their own campaign
+ * provider      the chosen payment company (sslcommerz or shurjopay), NOT the scholarship provider
+ * simulated     true = no real gateway is set up, so the payment is pretend
+ * errs, errors  messages under the boxes. errs is being filled in pay(), errors is what is shown
+ * failure       the error the SERVER sent back
+ * busy          true = waiting for the server
+ * pay()         runs when the donor presses the pay button
+ *
+ * Sent to the server in pay(): recurring here becomes data.recurring there, and effective becomes data.amount.
+ */
+
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';

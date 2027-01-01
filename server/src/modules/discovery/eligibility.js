@@ -10,6 +10,20 @@
  * (GPA/5 for SSC/HSC, CGPA/4 for diploma/university — lib/grades.js). The scales are never
  * converted, so a 4.8/5 GPA can't pass a 3.5/4 CGPA rule.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * criteria      the scholarship's rules: min_cgpa, max_household_income, districts ...
+ * requiredDocs  the documents it asks for
+ * student       the student's facts: cgpa, monthly_income, district ...
+ * checks        the results, one for each rule
+ * add()         adds one result to checks
+ * needed        the lowest grade allowed
+ * have          what the student has
+ * pass          true = this rule is passed
+ * scale         4 or 5: the highest grade possible
+ */
+
 import { gradeName, scaleForLevel } from '../../lib/grades.js';
 
 

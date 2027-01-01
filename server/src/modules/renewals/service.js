@@ -9,6 +9,21 @@
  * decides. Only the programme's own provider (NGO) can renew / hold / terminate —
  * admins and other providers get 403.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * actor        the provider who decides. actor.id
+ * id           the renewal's id
+ * decision     renew, hold or terminate
+ * note         the reason the provider typed
+ * r            the renewal row: r.status, r.provider_id, r.application_status
+ * problem      the error sentence, if this decision is not allowed
+ * to           the new status: renewed, on_hold or terminated
+ * installment  the planned payment being checked (assertPayable)
+ * lock         tells if a result is locked because of a renewal
+ * client       the database connection of one transaction
+ */
+
 import { getClient, query } from '../../config/db.js';
 import { gradeName } from '../../lib/grades.js';
 import { notifyAfterCommit } from '../../lib/notify.js';

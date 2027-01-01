@@ -8,6 +8,21 @@
  *          button on every payment not yet confirmed, and the full history — corrections
  *          and voided payments included, with the provider's reason.
  */
+
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * scholarships  the student's scholarships
+ * sc            one scholarship inside a loop
+ * items         the installments (planned payments)
+ * history       the payments already made
+ * live          installments that are not cancelled (in ScholarshipCard)
+ * paid          HOW MANY installments are paid (a number)
+ * received      the money received so far
+ * totals        the numbers on the cards at the top
+ * confirming    the payment in the "I received it" pop-up (null = closed)
+ * confirm()     runs when the student presses "I received it"
+ */
+
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';

@@ -1,3 +1,19 @@
+/*
+ * =================== WHICH VARIABLE IS WHAT ===================
+ * req.user               the logged-in user. The service calls it actor
+ * req.params.id          the id in the address
+ * req.body               what the page sent. After validate() the service calls it data
+ * bdt                    the rule for any amount of money
+ * day                    the rule for any date
+ * scheduleSchema         creating the payment plan
+ * addInstallmentSchema   adding one installment
+ * editInstallmentSchema  editing a planned installment
+ * disburseSchema         paying
+ * editPaymentSchema      correcting a payment (with a reason)
+ * voidSchema             voiding a payment (the reason)
+ * mgmt                   the guard: logged in AND a provider or admin
+ */
+
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
