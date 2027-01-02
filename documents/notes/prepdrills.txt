@@ -1774,3 +1774,245 @@ No. The id comes from the login (req.user), not from the page.
 
 Q. Why does the number not change when I save one more?
 The page asks the API when it opens. After a refresh it asks again.
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill14
+
+============================================================
+DRILL 14: ALL THE STEPS
+============================================================
+"On the Bookmarked page, add a dropdown with All, Open and Closed. The list must show only the chosen ones."
+
+LAYERS: PAGE + WORDS. No server, no database: it does not have to stay after a refresh.
+It is DRILL 7 (the "Show Open Only" button) made into a dropdown.
+
+A dropdown always has 3 parts:
+  the MEMORY     const [show, setShow] = useState('all');
+  the BOX        <Select value={show} onChange={(e) => setShow(e.target.value)}>
+  the CHOICES    <option value="open">Open</option>
+value="open" is what the CODE uses.  The word between > and < is what the USER sees.
+Button or dropdown? 2 choices = a button is enough.  3 or more = a dropdown.
+
+
+
+
+
+14a. the imports, at the top
+    File: client/src/features/discovery/Bookmarks.jsx
+
+ADD THIS:
+import { useState } from 'react';
+
+and add  Select  to the line that ends with  ui.jsx
+
+
+
+
+
+14b. the memory
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: BELOW  const toast = useToast();
+
+ADD THIS:
+  const [show, setShow] = useState('all');
+
+
+
+
+
+14c. the shorter list
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: BELOW  const isOpen = ...   because it uses isOpen
+
+ADD THIS:
+  const shown = items.filter((p) => {
+    if (show === 'open') return isOpen(p);
+    if (show === 'closed') return !isOpen(p);
+    return true;
+  });
+
+filter keeps an item when the answer is true. return true = keep all of them.
+
+
+
+
+
+14d. the dropdown
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: ABOVE  <div className="space-y-3">   NOT inside map
+
+ADD THIS:
+      <Select value={show} onChange={(e) => setShow(e.target.value)} className="mb-4 w-auto" aria-label={t('discovery:bookmarks.show')}>
+        <option value="all">{t('discovery:bookmarks.showAll')}</option>
+        <option value="open">{t('discovery:bookmarks.showOpen')}</option>
+        <option value="closed">{t('discovery:bookmarks.showClosed')}</option>
+      </Select>
+
+
+
+
+
+14e. show the shorter list
+    File: client/src/features/discovery/Bookmarks.jsx
+
+CHANGE THIS:
+{items.map((p) => {
+
+TO THIS:
+{shown.map((p) => {
+
+
+
+
+
+14f. the words, in "bookmarks"
+    File: client/src/features/discovery/locales/en.json
+
+ADD THIS:
+    "show": "Show",
+    "showAll": "All",
+    "showOpen": "Open",
+    "showClosed": "Closed",
+
+    File: client/src/features/discovery/locales/bn.json
+
+ADD THIS:
+    "show": "দেখান",
+    "showAll": "সব",
+    "showOpen": "খোলা",
+    "showClosed": "বন্ধ",
+
+
+
+
+
+TEST:
+  All -> every saved scholarship
+  Open -> only the open ones
+  Closed -> only the closed ones
+  The number at the top does not change
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 14
+------------------------------------------------------------
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill15
+
+============================================================
+DRILL 15: ALL THE STEPS
+============================================================
+"In household information, the student types the income source. Change the text box into a dropdown with fixed choices."
+
+LAYERS: PAGE + WORDS. The database does not change: source is still words (TEXT).
+COPY FROM: the district dropdown in the same file. Search for:  <Select id="r-dist"
+
+What changes?   <Input ... />   becomes   <Select ...> choices </Select>
+value and onChange stay the same. Select is already imported in this file.
+
+
+
+
+
+15a. the list of choices
+    File: client/src/features/discovery/records/MyRecords.jsx
+    Place: ABOVE  const EMPTY_HH
+
+ADD THIS:
+const SOURCES = ['Job', 'Farming', 'Business', 'Daily labour', 'Money from abroad', 'Other'];
+
+
+
+
+
+15b. the box
+    File: client/src/features/discovery/records/MyRecords.jsx
+
+CHANGE THIS:
+        <Field label={t('discovery:records.source')} htmlFor="h-src"><Input id="h-src" value={form.source} onChange={set('source')} /></Field>
+
+TO THIS:
+        <Field label={t('discovery:records.source')} htmlFor="h-src">
+          <Select id="h-src" value={form.source} onChange={set('source')}>
+            <option value="">{t('discovery:records.sourcePick')}</option>
+            {form.source && !SOURCES.includes(form.source) && <option value={form.source}>{form.source}</option>}
+            {SOURCES.map((s) => <option key={s} value={s}>{t(`discovery:records.sources.${s}`)}</option>)}
+          </Select>
+        </Field>
+
+<option value="">       the empty choice. source is optional, so the student may leave it.
+SOURCES.map             makes one <option> for every word in the list.
+!SOURCES.includes(...)  keeps an OLD answer that is not in my list. Without it, editing an old record
+                        shows an empty box, and the student cannot see what was saved.
+
+
+
+
+
+15c. the words, in "records", under "source"
+    File: client/src/features/discovery/locales/en.json
+
+ADD THIS:
+    "sourcePick": "Choose a source",
+    "sources": {
+      "Job": "Job",
+      "Farming": "Farming",
+      "Business": "Business",
+      "Daily labour": "Daily labour",
+      "Money from abroad": "Money from abroad",
+      "Other": "Other"
+    },
+
+    File: client/src/features/discovery/locales/bn.json
+
+ADD THIS:
+    "sourcePick": "উৎস বেছে নিন",
+    "sources": {
+      "Job": "চাকরি",
+      "Farming": "কৃষিকাজ",
+      "Business": "ব্যবসা",
+      "Daily labour": "দিনমজুরি",
+      "Money from abroad": "বিদেশ থেকে পাঠানো টাকা",
+      "Other": "অন্যান্য"
+    },
+
+The names on the left must be the same as in SOURCES.
+
+
+
+
+
+TEST:
+  Choose Farming, save, click Edit -> it still says Farming
+  Leave "Choose a source" -> it can be saved
+  Edit an old record -> its old source is still in the box
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 15
+------------------------------------------------------------
+
+VIVA
+Q. Why a dropdown and not a text box?
+"Everyone uses the same words, so there are no spelling mistakes, and the data is easy to count."
+
+Q. Is the dropdown enough to stop wrong data?
+"No. Someone can send a request without my page. To be strict, the server needs a list too:
+in householdSchema, z.enum([...]) allows only those words. I left it out, because old records
+have other words, and the student could not save them again."
+
+Q. What is the difference between value and the word inside <option>?
+"value is what is saved. The word is what the user sees, so it can be in Bangla."
