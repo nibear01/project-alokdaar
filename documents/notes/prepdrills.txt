@@ -1,3 +1,224 @@
+============================================================
+LAST MINUTE REVIEW
+============================================================
+Read this part first. The full steps of every drill are below it.
+Ctrl+G, type the line number, Enter = go to that drill.
+
+line 226   DRILL 1   minimum donation 50
+line 302   DRILL 2   quick amount 2,500
+line 347   DRILL 3   reason 15 characters
+line 476   DRILL 4   not more than planned
+line 620   DRILL 5   no saving after the deadline
+line 716   DRILL 6   income needs an earner
+line 785   DRILL 7   button: only open ones
+line 916   DRILL 8   new field: children in school
+line 1283  DRILL 9   added installment max 50,000 (mock 1)
+line 1390  DRILL 10  monthly minimum 200 (mock 2)
+line 1537  DRILL 11  source for high income (mock 3)
+line 1762  DRILL 12  no voiding after 7 days (mock 4)
+line 1852  DRILL 13  saved count, new API
+line 2006  DRILL 14  dropdown: All, Open, Closed
+line 2147  DRILL 15  dropdown: income source
+line 2261  DRILL 16  eligibility: attendance 60%
+
+The 4 tasks (remove all, note box, labels, pin) are in prep2.txt, with all the steps.
+
+
+
+------------------------------------------------------------
+BEFORE I TYPE: 4 QUESTIONS
+------------------------------------------------------------
+1. Must it still be there after a refresh?      yes = server + database     no = page only
+2. Is it a rule about what the user TYPED?      yes = zod (.min, .max, .refine)
+3. Must I look in the DATABASE to decide?       yes = service.js, if + throw err
+4. Which of my drills is most like this?        copy that one
+
+ORDER OF THE FILES:
+migration -> repository.js -> service.js -> routes.js -> page -> en.json + bn.json
+(records has no service.js and no repository.js: the SQL is in records/routes.js)
+
+
+
+------------------------------------------------------------
+EVERY DRILL IN A FEW LINES
+------------------------------------------------------------
+
+DRILL 1   Minimum donation 10 -> 50
+  donations/schemas.js   z.number().min(50)
+  Checkout.jsx           the check, the number in the message, and min="50" on the box
+  WHY: the page shows the error fast. The server is the real protection.
+
+DRILL 2   Quick amount 2,500
+  donationUi.jsx         add 2500 to PRESET_AMOUNTS
+  WHY: the page uses map, so it draws one button for every number in the list.
+
+DRILL 3   Reason must have 15 characters
+  disbursements/routes.js     voidSchema AND editPaymentSchema
+  disbursements/shared.jsx    ReasonField, EditPaymentDialog, VoidDialog
+  en.json + bn.json           reasonMin
+  WHY trim(): 15 spaces are not a reason.
+
+DRILL 4   Do not pay more than planned
+  disbursements/service.js, in disburse     if (amount > Number(inst.amount)) throw err(...)
+  WHY not zod: zod sees only what was typed. The planned amount is in the database.
+
+DRILL 5   Do not save after the deadline
+  discovery/service.js, in bookmark         if (on && program.deadline && new Date(program.deadline) <= new Date())
+  WHY on: only saving is stopped. Removing must still work.
+  WHY program.deadline first: some scholarships have no deadline.
+
+DRILL 6   Income needs at least one earner
+  records/routes.js, householdSchema        .refine((d) => d.monthly_income === 0 || d.earners > 0, ...)
+  WHY refine: it compares two things the user typed. It says what is OK.
+
+DRILL 7   Button: show only open ones
+  Bookmarks.jsx          useState, filter, button, items.map -> shown.map
+  WHY no server: it does not have to stay after a refresh.
+
+DRILL 8   New field: children in school
+  migration -> householdSchema -> SELECT, INSERT, UPDATE -> EMPTY_HH, startEdit, body, input box -> words
+  WHY so many places: the value is checked, saved, read back, and shown again.
+  COUNT in the INSERT: columns = dollar numbers = values.
+
+DRILL 9   Added installment: at most 50,000
+  disbursements/service.js, in addInstallment     if (data.amount > 50000) throw err(...)
+  WHY not zod here: I put it in the function that only adds ONE installment, so the payment plan is not changed.
+
+DRILL 10  Monthly donation: at least 200
+  donations/service.js, in createOrder      if (data.recurring && data.amount < 200) throw err(...)
+  Checkout.jsx, in pay()                    if (recurring && effective < 200) ...
+  WHY data.recurring: a one-time donation stays as it is.
+
+DRILL 11  Income over 100,000 needs a source
+  records/routes.js      .refine((d) => d.source || d.monthly_income <= 100000, ...)
+  MyRecords.jsx          the same check in submit, and the words
+  DRILL 6 + 11 together: only the LAST .refine ends with ;
+
+DRILL 12  No voiding after 7 days
+  disbursements/service.js, in voidDisbursement    if (Date.now() - new Date(d.paid_at).getTime() > 7 * 24 * 60 * 60 * 1000)
+  WHY these numbers: 7 days x 24 hours x 60 minutes x 60 seconds x 1000 milliseconds.
+  NOT in editDisbursement: correcting must still work.
+
+DRILL 13  Number of saved scholarships, from a new API
+  repository.js (count) -> service.js -> routes.js (router.get) -> useApi in FindScholarships.jsx -> words
+  WHY savedCount && : it is empty until the answer arrives.
+
+DRILL 14  Dropdown: All, Open, Closed
+  Bookmarks.jsx          useState('all'), filter, <Select>, items.map -> shown.map, and the words
+  Use DRILL 7 or DRILL 14, not both: both make a list called shown.
+
+DRILL 15  Income source as a dropdown
+  MyRecords.jsx          const SOURCES = [...], and <Input> becomes <Select>
+  WHY the extra <option>: an old answer that is not in my list must still show.
+
+DRILL 16  Attendance below 60% = not eligible
+  eligibility.js         if (student.attendance_pct != null) { ... add('min_attendance', ...) }
+  shared.jsx, ProgrammeDetail.jsx, words (2 places in each file)
+  WHY != null: no attendance given = not checked, so not blocked.
+
+
+
+------------------------------------------------------------
+WHICH DRILL DO I COPY?
+------------------------------------------------------------
+"at least / at most / longer"            1, 3, 9, 10
+"only if", two things the user typed     6, 11
+"not allowed if", look in the database   4, 5
+"not after ... days"                     12
+"a new field to save"                    8, and TASK 2
+"a button that filters"                  7
+"a dropdown"                             14, 15
+"show a number / a new API"              13
+"a new eligibility rule"                 16
+"a button that changes the database"     TASK 1, TASK 4
+"combine two parts"                      TASK 3
+
+
+
+------------------------------------------------------------
+MY MISTAKES: CHECK THESE BEFORE I SAY I AM FINISHED
+------------------------------------------------------------
+[ ] Am I in the right function? voidDisbursement is not editDisbursement, disburse is not editInstallment
+[ ] Are the words in BOTH en.json and bn.json, with the same key?
+[ ] Did I add the import at the top? (the build can pass, and the page still crashes)
+[ ] Is the name spelled the same in every file?
+[ ] Is every { ( < closed?
+[ ] zod uses .max(200).  maxLength is only for the box on the page.
+[ ] Did I test the number just below, and the exact number?
+
+
+
+------------------------------------------------------------
+IF IT DOES NOT WORK
+------------------------------------------------------------
+400   the data is wrong: read the message, look at the zod schema
+401   not signed in
+403   signed in with the wrong role
+404   wrong address, or the thing does not exist
+409   my own rule stopped it
+500   the server crashed: read the terminal
+White page            F12 -> Console, read the first red line
+I see bookmarks.pin   the words are missing in en.json or bn.json
+Nothing changed       did I save the file? Refresh with F5
+
+
+
+------------------------------------------------------------
+EXTERNAL API: THE PAYMENT GATEWAY (donations)
+------------------------------------------------------------
+Internal API = my page calls our server.   External API = our server calls another company.
+
+1. Checkout.jsx          the donor clicks, our server is called
+2. createOrder           in donations/service.js, saves the donation as PENDING
+3. createSession         in services/shurjopay.js, gets a token, sends the amount and our order number
+4. gateway_url           the browser goes to ShurjoPay's page. Card details never reach our server
+5. settleShurjopay       the donor comes back, and our server ASKS ShurjoPay if it is really paid
+6. confirmDonation       amount and BDT are correct -> CONFIRMED, and a receipt number
+
+Q. Why not trust the browser?      "Anyone can open that address. So our server asks the gateway."
+Q. Why check the amount?           "Someone could pay 10 taka and use it for a 10,000 taka donation."
+Q. What if the gateway is down?    "We wait 15 seconds at most, mark the order as failed, and show a message (502)."
+Q. What if it is confirmed twice?  "The second time changes nothing, so the money is not counted twice."
+Q. Where are the keys?             "In .env, which is not on GitHub."
+Q. Is it real money?               "No, it is the sandbox, for testing."
+Q. Who wrote the gateway files?    "My teammates. My donations feature uses them, and I can explain how."
+
+
+
+------------------------------------------------------------
+QUESTIONS I WILL PROBABLY GET
+------------------------------------------------------------
+Q. What happens when I click the button?
+"The button runs a function. It sends a request to an address. The route checks the login and the data.
+The service checks the rules. The repository writes to the database. Then the page shows the result."
+
+Q. Why check on the server if the page already checks?
+"Someone can send a request without my page. The page check is only for speed and comfort."
+
+Q. What are $1 and $2?
+"Places for values. The values are sent separately, so nobody can put SQL in them (SQL injection)."
+
+Q. How do you know which student it is?
+"From the login, req.user. Not from the page, so a student cannot change another student's data."
+
+Q. What is useState?
+"The memory of the page. When it changes, the page is drawn again. After a refresh it is empty."
+
+Q. What are BEGIN, COMMIT and ROLLBACK?
+"Everything between BEGIN and COMMIT is saved together. If something fails, ROLLBACK undoes all of it."
+
+Q. Did you use AI?
+"Yes, to practise and to organise my notes. I typed most of the drills myself. AI wrote the last three,
+and I studied them. I did not use AI in the exam."
+(Cannot explain my code = zero. So if I cannot explain a drill, I do not use it.)
+============================================================
+END OF THE REVIEW
+============================================================
+
+
+
+
+
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill1
 
@@ -1902,6 +2123,19 @@ TEST:
 ------------------------------------------------------------
 MY NOTES FOR DRILL 14
 ------------------------------------------------------------
+
+VIVA
+Q. Why a dropdown and not a button?
+"There are three choices. A button can only switch between two."
+
+Q. What is e.target.value?
+"The value of the option that the user chose: all, open or closed."
+
+Q. Why does the list change without calling the server?
+"The page already has all the saved scholarships. filter only chooses which ones to show."
+
+Q. Why is the dropdown above map and not inside it?
+"Inside map, every card would get its own dropdown."
 
 
 
