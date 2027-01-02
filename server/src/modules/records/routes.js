@@ -3,17 +3,23 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 6
- *   line    265
+ *   "If a family has a monthly income, at least one member must be earning. Otherwise,
+ *   show an error."
+ *   line    271
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *
  * DRILL 8
- *   lines   240, 507, 762, 811
+ *   "In household information, let the student also save how many children in the
+ *   family go to school. It's optional, and it can't be negative."
+ *   lines   246, 513, 768, 817
  *   before  026_household_school_children.sql.txt
  *   after   records/MyRecords.jsx
  *
  * MOCK 3 (drill 11 in my notes)
- *   lines   252, 259
+ *   "If the monthly household income is more than ৳100,000, the student must write
+ *   where it comes from. Otherwise, the source stays optional."
+ *   lines   258, 265
  *   before  nothing, start here
  *   after   records/MyRecords.jsx
  *

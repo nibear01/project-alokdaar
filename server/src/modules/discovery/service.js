@@ -3,22 +3,36 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * TASK 1
- *   line    289
+ *   "Add a button that removes all my saved scholarships."
+ *   line    311
  *   before  discovery/repository.js
  *   after   discovery/routes.js
  *
  * TASK 2
- *   line    297
+ *   "Let the student write a private note on each saved scholarship."
+ *   line    319
+ *   before  discovery/repository.js
+ *   after   discovery/routes.js
+ *
+ * TASK 4 (the final task in my notes)
+ *   "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned'
+ *   label and come first in the list. Clicking the button again removes the pin. It
+ *   must still be pinned after a refresh."
+ *   line    300
  *   before  discovery/repository.js
  *   after   discovery/routes.js
  *
  * DRILL 5
- *   line    267
+ *   "A student can bookmark a scholarship even after its deadline has passed. Stop
+ *   that and show an error. They must still be able to remove an old bookmark."
+ *   line    281
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *
  * DRILL 13
- *   line    322
+ *   "On the Find scholarships page, show the student how many scholarships they have
+ *   saved. The number must come from a new API."
+ *   line    344
  *   before  discovery/repository.js
  *   after   discovery/routes.js
  *
@@ -281,6 +295,14 @@ export async function bookmark(user, programId, on) {
   else await repo.removeBookmark(user.id, programId);
   return { program_id: programId, bookmarked: on };
 }
+
+
+// TASK 4 (4 of 8): uncomment the lines below.
+// export async function bookmarkPin(user, programId, pinned) {
+//   const changed = await repo.saveBookmarkPin(user.id, programId, pinned);
+//   if (!changed) throw err('Save this scholarship first', 'NOT_SAVED', 404);
+//   return { program_id: programId, pinned };
+// }
 
 
 

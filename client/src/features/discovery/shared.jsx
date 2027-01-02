@@ -3,7 +3,8 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * TASK 3
- *   line    319
+ *   "Put the eligibility label and the days-left label together in one component."
+ *   line    320
  *   before  nothing, start here
  *   after   discovery/Bookmarks.jsx
  *

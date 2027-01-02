@@ -3,7 +3,9 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * MOCK 2 (drill 10 in my notes)
- *   line    396
+ *   "A monthly donation must be at least ৳200. A one-time donation can stay as it is
+ *   now. Check it on the page and on the server."
+ *   line    398
  *   before  nothing, start here
  *   after   donations/Checkout.jsx
  *

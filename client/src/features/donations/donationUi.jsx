@@ -3,7 +3,8 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 2
- *   line    58
+ *   "Add ৳2,500 as a quick amount button on the donation page."
+ *   line    59
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *

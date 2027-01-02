@@ -2,7 +2,8 @@
 -- Ctrl+G, type the number, Enter = go to that line.
 --
 -- TASK 2
---   line    12
+--   "Let the student write a private note on each saved scholarship."
+--   line    13
 --   before  nothing, start here
 --   after   discovery/repository.js
 --

@@ -3,7 +3,9 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 3
- *   lines   186, 211
+ *   "When a provider corrects or voids a payment, 5 characters is too short for the
+ *   reason. Make it at least 15."
+ *   lines   188, 213
  *   before  nothing, start here
  *   after   disbursements/shared.jsx
  *

@@ -3,7 +3,9 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 3
- *   lines   333, 668, 761
+ *   "When a provider corrects or voids a payment, 5 characters is too short for the
+ *   reason. Make it at least 15."
+ *   lines   335, 670, 763
  *   before  disbursements/routes.js
  *   after   disbursements/locales: en.json + bn.json
  *

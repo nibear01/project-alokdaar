@@ -3,17 +3,29 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * TASK 1
- *   line    326
+ *   "Add a button that removes all my saved scholarships."
+ *   line    353
  *   before  nothing, start here
  *   after   discovery/service.js
  *
  * TASK 2
- *   lines   314, 348
+ *   "Let the student write a private note on each saved scholarship."
+ *   lines   341, 375
  *   before  027_bookmark_note.sql.txt
  *   after   discovery/service.js
  *
+ * TASK 4 (the final task in my notes)
+ *   "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned'
+ *   label and come first in the list. Clicking the button again removes the pin. It
+ *   must still be pinned after a refresh."
+ *   lines   325, 377
+ *   before  028_bookmark_pinned.sql.txt
+ *   after   discovery/service.js
+ *
  * DRILL 13
- *   line    373
+ *   "On the Find scholarships page, show the student how many scholarships they have
+ *   saved. The number must come from a new API."
+ *   line    403
  *   before  nothing, start here
  *   after   discovery/service.js
  *
@@ -310,6 +322,21 @@ export async function removeBookmark(studentId, programId) {
 
 
 
+// TASK 4 (2 of 8): save if a scholarship is pinned. Uncomment the code lines.
+// export async function saveBookmarkPin(studentId, programId, pinned) {
+//   const { rowCount } = await query(
+//     `UPDATE bookmarks SET pinned = $3 WHERE student_id = $1 AND program_id = $2`,
+//     [studentId, programId, pinned],
+//   );
+//   return rowCount;
+// }
+
+
+
+
+
+
+
 
 // TASK 2 (2 of 7): save the note of one saved scholarship. Uncomment the code lines.
 // export async function saveBookmarkNote(studentId, programId,note) {
@@ -347,6 +374,9 @@ export async function removeBookmark(studentId, programId) {
 // Database: reads bookmarks, programs, users, applications.
 // TASK 2 (3 of 7): in the SELECT below, after "bookmarked_at," add:  b.note,
 // Without it the note is saved but never shown.
+// TASK 4 (3 of 8): two changes in the SELECT below:
+//   after "bookmarked_at," add:  b.pinned,
+//   change the last line to:  ORDER BY b.pinned DESC, b.created_at DESC
 export async function listBookmarks(studentId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.criteria, p.required_docs, p.amount_per_student,

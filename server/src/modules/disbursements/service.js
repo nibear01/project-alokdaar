@@ -3,17 +3,23 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 4
- *   line    637
+ *   "A provider can type any amount when paying an installment. Don't let them pay
+ *   more than the planned amount. Show an error."
+ *   line    643
  *   before  nothing, start here
  *   after   disbursements/locales: en.json + bn.json
  *
  * MOCK 1 (drill 9 in my notes)
- *   line    542
+ *   "When a provider adds one more installment to an existing payment plan, the amount
+ *   must not be more than ৳50,000."
+ *   line    548
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *
  * MOCK 4 (drill 12 in my notes)
- *   line    775
+ *   "A provider must not be able to void a payment more than 7 days after it was paid.
+ *   Correcting an old payment must still work."
+ *   line    781
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *

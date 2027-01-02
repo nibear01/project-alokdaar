@@ -3,22 +3,35 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * TASK 1
- *   lines   170, 221
+ *   "Add a button that removes all my saved scholarships."
+ *   lines   193, 244
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * TASK 2
- *   lines   59, 81, 269
+ *   "Let the student write a private note on each saved scholarship."
+ *   lines   72, 94, 294
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * TASK 3
- *   lines   57, 259
+ *   "Put the eligibility label and the days-left label together in one component."
+ *   lines   70, 282
  *   before  discovery/shared.jsx
  *   after   nothing, this is the last file
  *
+ * TASK 4 (the final task in my notes)
+ *   "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned'
+ *   label and come first in the list. Clicking the button again removes the pin. It
+ *   must still be pinned after a refresh."
+ *   lines   178, 287, 318
+ *   before  discovery/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
  * DRILL 7
- *   lines   62, 120, 138, 209, 238
+ *   "On the Bookmarked page, add a button that shows only the scholarships that are
+ *   still open. Clicking it again should show all of them."
+ *   lines   75, 133, 151, 232, 261
  *   before  nothing, start here
  *   after   nothing, this is the last file
  *
@@ -162,6 +175,16 @@ export default function Bookmarks() {
 
 
 
+  // TASK 4 (6 of 8): runs when the student clicks Pin or Unpin. Uncomment the lines below.
+  // const togglePin = async (p) => {
+  //   try {
+  //     await api(`/discovery/bookmarks/${p.id}/pin`, { method: 'PATCH', body: { pinned: !p.pinned } });
+  //     toast(p.pinned ? t('discovery:bookmarks.unpinned') : t('discovery:bookmarks.pinned'));
+  //     reload();
+  //   } catch (err) {
+  //     toast(err.message, 'bad');
+  //   }
+  // };
 
 
 
@@ -261,6 +284,8 @@ export default function Bookmarks() {
                 <div className="mt-2 flex flex-wrap gap-2">
                   <EligibilityBadge eligibility={p.eligibility} />
 
+                  {/* TASK 4 (7 of 8): the label. Uncomment the line below. */}
+                  {/* {p.pinned && <Pill tone="dark">{t('discovery:bookmarks.pinned')}</Pill>} */}
 
 
                   {/* Two versions: the first if `!open`, otherwise the second. */}
@@ -290,6 +315,12 @@ export default function Bookmarks() {
 
 
                 {/* Button "Remove": runs remove(). */}
+                {/* TASK 4 (8 of 8): the button. The words are pin, unpin, pinned, unpinned in en.json and bn.json.
+                    To switch it on: delete these two lines and the last line of this comment.
+                <Button size="sm" variant="outline" onClick={() => togglePin(p)}>
+                  {p.pinned ? t('discovery:bookmarks.unpin') : t('discovery:bookmarks.pin')}
+                </Button>
+                */}
                 <Button size="sm" variant="outline" onClick={() => remove(p.id)}>
                   <Icon name="bookmark" className="h-3.5 w-3.5 fill-amber text-amber-dark" /> {t('discovery:bookmarks.remove')}
                 </Button>

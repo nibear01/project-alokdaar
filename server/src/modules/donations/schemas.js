@@ -3,7 +3,8 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 1
- *   line    54
+ *   "The minimum donation is ৳10. Make it ৳50."
+ *   line    55
  *   before  nothing, start here
  *   after   donations/Checkout.jsx
  *

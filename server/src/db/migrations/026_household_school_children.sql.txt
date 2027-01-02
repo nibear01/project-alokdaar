@@ -2,7 +2,9 @@
 -- Ctrl+G, type the number, Enter = go to that line.
 --
 -- DRILL 8
---   line    12
+--   "In household information, let the student also save how many children in the
+--   family go to school. It's optional, and it can't be negative."
+--   line    14
 --   before  nothing, start here
 --   after   records/routes.js
 --

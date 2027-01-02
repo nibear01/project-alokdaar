@@ -385,7 +385,6 @@ FINAL TASK. PIN A SAVED SCHOLARSHIP (button + database + label + order)
 "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned' label and come
 first in the list. Clicking the button again removes the pin. It must still be pinned after a refresh."
 
-TRY IT ALONE FIRST. Open these steps only when I am stuck.
 
 LAYERS: DATABASE + SERVER + PAGE + WORDS.
 It is TASK 2 (the note box) again, with true / false instead of text.

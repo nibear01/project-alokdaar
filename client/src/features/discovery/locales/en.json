@@ -87,6 +87,10 @@
     "note": "Write a private note",
     "noteSave": "Save note",
     "noteSaved": "Note saved",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "unpinned": "Pin removed",
     "emptyBody": "Tap the bookmark on any programme to keep it here."
   },
   "detail": {

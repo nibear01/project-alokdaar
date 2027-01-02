@@ -3,12 +3,15 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 1
- *   lines   174, 291
+ *   "The minimum donation is ৳10. Make it ৳50."
+ *   lines   177, 294
  *   before  donations/schemas.js
  *   after   nothing, this is the last file
  *
  * MOCK 2 (drill 10 in my notes)
- *   line    180
+ *   "A monthly donation must be at least ৳200. A one-time donation can stay as it is
+ *   now. Check it on the page and on the server."
+ *   line    183
  *   before  donations/service.js
  *   after   nothing, this is the last file
  *

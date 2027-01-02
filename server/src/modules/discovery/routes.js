@@ -3,17 +3,29 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * TASK 1
- *   line    240
+ *   "Add a button that removes all my saved scholarships."
+ *   line    264
  *   before  discovery/service.js
  *   after   discovery/Bookmarks.jsx
  *
  * TASK 2
- *   line    248
+ *   "Let the student write a private note on each saved scholarship."
+ *   line    272
+ *   before  discovery/service.js
+ *   after   discovery/Bookmarks.jsx
+ *
+ * TASK 4 (the final task in my notes)
+ *   "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned'
+ *   label and come first in the list. Clicking the button again removes the pin. It
+ *   must still be pinned after a refresh."
+ *   line    239
  *   before  discovery/service.js
  *   after   discovery/Bookmarks.jsx
  *
  * DRILL 13
- *   line    273
+ *   "On the Find scholarships page, show the student how many scholarships they have
+ *   saved. The number must come from a new API."
+ *   line    297
  *   before  discovery/service.js
  *   after   discovery/FindScholarships.jsx
  *
@@ -219,6 +231,18 @@ router.get('/programs/:id', ...student, handle(async (req, res) => {
 router.put('/bookmarks/:programId', ...student, handle(async (req, res) => {
   res.json(await service.bookmark(req.user, Number(req.params.programId), true));
 }));
+
+
+
+
+
+// TASK 4 (5 of 8): PATCH /api/discovery/bookmarks/:programId/pin. Uncomment the code lines.
+// const pinSchema = z.object({ pinned: z.boolean() });
+//
+// router.patch('/bookmarks/:programId/pin', ...student, handle(async (req, res) => {
+//   const { pinned } = validate(pinSchema, req.body);
+//   res.json(await service.bookmarkPin(req.user, Number(req.params.programId), pinned));
+// }));
 
 
 

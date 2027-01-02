@@ -3,12 +3,16 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 8
- *   lines   638, 680, 717, 844
+ *   "In household information, let the student also save how many children in the
+ *   family go to school. It's optional, and it can't be negative."
+ *   lines   642, 684, 721, 848
  *   before  records/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * MOCK 3 (drill 11 in my notes)
- *   line    702
+ *   "If the monthly household income is more than ৳100,000, the student must write
+ *   where it comes from. Otherwise, the source stays optional."
+ *   line    706
  *   before  records/routes.js
  *   after   discovery/locales: en.json + bn.json
  *

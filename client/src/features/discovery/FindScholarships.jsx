@@ -3,7 +3,9 @@
  * Ctrl+G, type the number, Enter = go to that line.
  *
  * DRILL 13
- *   lines   122, 239
+ *   "On the Find scholarships page, show the student how many scholarships they have
+ *   saved. The number must come from a new API."
+ *   lines   124, 241
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
