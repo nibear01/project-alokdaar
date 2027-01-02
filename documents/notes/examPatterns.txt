@@ -380,6 +380,182 @@ Used on many pages   -> put it in shared.jsx with export.
 
 
 ============================================================
+FINAL TASK. PIN A SAVED SCHOLARSHIP (button + database + label + order)
+============================================================
+"Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned' label and come
+first in the list. Clicking the button again removes the pin. It must still be pinned after a refresh."
+
+TRY IT ALONE FIRST. Open these steps only when I am stuck.
+
+LAYERS: DATABASE + SERVER + PAGE + WORDS.
+It is TASK 2 (the note box) again, with true / false instead of text.
+  new column, not a new table    each bookmark is pinned or not
+  type BOOLEAN                   true or false
+
+
+
+
+
+
+4a. DATABASE: a new file server/src/db/migrations/028_bookmark_pinned.sql
+
+ALTER TABLE bookmarks ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+
+Save it, then:  npm run db:migrate
+I should see:   [migrate] applied 028_bookmark_pinned.sql
+DEFAULT false = all the old bookmarks start as not pinned.
+
+
+
+
+
+
+4b. repository.js, below removeBookmark
+
+export async function saveBookmarkPin(studentId, programId, pinned) {
+  const { rowCount } = await query(
+    `UPDATE bookmarks SET pinned = $3 WHERE student_id = $1 AND program_id = $2`,
+    [studentId, programId, pinned],
+  );
+  return rowCount;
+}
+
+
+
+
+
+
+4c. repository.js, in listBookmarks: TWO changes
+
+READ it:
+  change   b.created_at AS bookmarked_at,
+  to       b.created_at AS bookmarked_at, b.pinned,
+
+ORDER it:
+  change   ORDER BY b.created_at DESC
+  to       ORDER BY b.pinned DESC, b.created_at DESC
+
+The first thing in ORDER BY matters most. DESC puts true before false.
+
+
+
+
+
+
+4d. service.js, below bookmark
+
+export async function bookmarkPin(user, programId, pinned) {
+  const changed = await repo.saveBookmarkPin(user.id, programId, pinned);
+  if (!changed) throw err('Save this scholarship first', 'NOT_SAVED', 404);
+  return { program_id: programId, pinned };
+}
+
+
+
+
+
+
+4e. routes.js, next to the other bookmark routes
+
+const pinSchema = z.object({ pinned: z.boolean() });
+
+router.patch('/bookmarks/:programId/pin', ...student, handle(async (req, res) => {
+  const { pinned } = validate(pinSchema, req.body);
+  res.json(await service.bookmarkPin(req.user, Number(req.params.programId), pinned));
+}));
+
+Save, and look at the terminal. No red? Go on.
+
+
+
+
+
+
+4f. Bookmarks.jsx, the function. Below the remove function, ABOVE return (
+
+  const togglePin = async (p) => {
+    try {
+      await api(`/discovery/bookmarks/${p.id}/pin`, { method: 'PATCH', body: { pinned: !p.pinned } });
+      toast(p.pinned ? t('discovery:bookmarks.unpinned') : t('discovery:bookmarks.pinned'));
+      reload();
+    } catch (err) {
+      toast(err.message, 'bad');
+    }
+  };
+
+!p.pinned = the opposite of what it is now.
+reload() asks the server again, so the list comes back in the new order.
+
+
+
+
+
+
+4g. Bookmarks.jsx, the label. Inside items.map, directly below <EligibilityBadge ... />
+
+                  {p.pinned && <Pill tone="dark">{t('discovery:bookmarks.pinned')}</Pill>}
+
+
+
+
+
+
+4h. Bookmarks.jsx, the button. ABOVE the "Remove" button
+
+                <Button size="sm" variant="outline" onClick={() => togglePin(p)}>
+                  {p.pinned ? t('discovery:bookmarks.unpin') : t('discovery:bookmarks.pin')}
+                </Button>
+
+It needs () => because togglePin must know WHICH scholarship.
+
+
+
+
+
+
+4i. THE WORDS, inside "bookmarks", in BOTH files
+
+en.json
+
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "unpinned": "Pin removed",
+
+bn.json
+
+    "pin": "পিন করুন",
+    "unpin": "পিন সরান",
+    "pinned": "পিন করা",
+    "unpinned": "পিন সরানো হয়েছে",
+
+
+
+
+
+
+TEST: Pin one -> the label shows, and it goes to the top.  Refresh -> still pinned, still first.
+Click again -> the label is gone.  Pin two -> both are above the others.
+Try it in Bangla.  No red in the terminal and in F12 Console.
+
+IF IT DOES NOT WORK
+The label never shows              b.pinned is missing in the SELECT (4c)
+The label shows, but not on top    ORDER BY (4c)
+It works only after a refresh      reload() is missing (4f)
+column "pinned" does not exist     the migration did not run (4a)
+
+Q. Why a BOOLEAN and not a new table?
+"Each bookmark is pinned or not pinned. That is one value for a row that already exists."
+
+Q. Why is the order made in SQL and not on the page?
+"The database already sorts the list, so every page that uses this API gets the same order."
+
+
+
+
+
+
+============================================================
 THE WORDS FOR ALL 3 (inside "bookmarks", in BOTH files)
 ============================================================
 en.json
@@ -504,8 +680,8 @@ BEFORE I TYPE
 2. What do they do? (save, add, edit, delete, see a list)
 3. Does it need a new table, a new column, or nothing new in the database?
    on / off for each person        -> new table, copy bookmarks (this file)
-   one more box in a form          -> new column, see drill8 in theory.txt
-   only a new rule                 -> no database change, see the mocks in theory.txt
+   one more box in a form          -> new column, see drill8 in prepdrills.txt
+   only a new rule                 -> no database change, see the mocks in prepdrills.txt
 4. Which old feature is most like it? Copy that one.
 
 

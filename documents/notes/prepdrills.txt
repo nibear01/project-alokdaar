@@ -1,5 +1,72 @@
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill1
+
+============================================================
+DRILL 1: ALL THE STEPS
+============================================================
+"The minimum donation is ৳10. Make it ৳50."
+
+LAYERS: SERVER + PAGE. No database.
+
+
+
+
+
+1a. the server rule, in orderSchema
+    File: server/src/modules/donations/schemas.js
+
+CHANGE THIS:
+amount: z.number().min(10).max(10_000_000),
+
+TO THIS:
+amount: z.number().min(50).max(10_000_000),
+
+
+
+
+
+1b. the error on the page, in pay()
+    File: client/src/features/donations/Checkout.jsx
+
+CHANGE THIS:
+if (!effective || effective < 10) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(10) });
+
+TO THIS:
+if (!effective || effective < 50) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(50) });
+
+Change BOTH numbers: the check and the one in the message.
+
+
+
+
+
+1c. the input box on the same page
+    File: client/src/features/donations/Checkout.jsx
+
+CHANGE THIS:
+<Input id="amount" type="number" min="10"
+
+TO THIS:
+<Input id="amount" type="number" min="50"
+
+
+
+
+
+TEST:
+  49 -> "Minimum donation is ৳50"
+  50 -> continues
+
+No new words. The message already takes the amount.
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 1
+------------------------------------------------------------
+
 1. Why change both the server and the page?
 
 =>The page shows the donor a quick, friendly error. The server is the real protection, because someone can skip the page and send a request directly.
@@ -9,12 +76,167 @@
 =>The page would refuse ৳20, but a request sent straight to the server would still be accepted.
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill2
+
+============================================================
+DRILL 2: ALL THE STEPS
+============================================================
+"Add ৳2,500 as a quick amount button on the donation page."
+
+LAYERS: PAGE only.
+
+
+
+
+
+2a. the list of quick amounts
+    File: client/src/features/donations/donationUi.jsx
+
+CHANGE THIS:
+export const PRESET_AMOUNTS = [500, 1000, 5000, 10000];
+
+TO THIS:
+export const PRESET_AMOUNTS = [500, 1000, 2500, 5000, 10000];
+
+The page draws one button for every number in the list.
+
+
+
+
+
+TEST:
+  The 2,500 button shows
+  Click it -> the amount box says 2500
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 2
+------------------------------------------------------------
+
 1. 
 Why is there no change on the server?
 The button only puts 2,500 in the amount box on the page (frontend). The server sees the number only
 after the donor submits. Its rule allows anything from 10 to 1 crore, and 2,500 is already inside that. 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill3
+
+============================================================
+DRILL 3: ALL THE STEPS
+============================================================
+"When a provider corrects or voids a payment, 5 characters is too short for the reason. Make it at least 15."
+
+LAYERS: SERVER + PAGE + WORDS. No database.
+
+
+
+
+
+3a. the rule for VOIDING, voidSchema
+    File: server/src/modules/disbursements/routes.js
+
+CHANGE THIS:
+const voidSchema = z.object({ reason: z.string().trim().min(5).max(1000) });
+
+TO THIS:
+const voidSchema = z.object({ reason: z.string().trim().min(15).max(1000) });
+
+
+
+
+
+3b. the rule for CORRECTING, in editPaymentSchema
+    File: server/src/modules/disbursements/routes.js
+
+CHANGE THIS:
+reason: z.string().trim().min(5).max(1000),
+
+TO THIS:
+reason: z.string().trim().min(15).max(1000),
+
+
+
+
+
+3c. the red warning, in ReasonField
+    File: client/src/features/disbursements/shared.jsx
+
+CHANGE THIS:
+const short = value.trim().length > 0 && value.trim().length < 5;
+
+TO THIS:
+const short = value.trim().length > 0 && value.trim().length < 15;
+
+
+
+
+
+3d. the Save button, in EditPaymentDialog
+    File: client/src/features/disbursements/shared.jsx
+
+CHANGE THIS:
+ref.trim().length >= 3 && reason.trim().length >= 5;
+
+TO THIS:
+ref.trim().length >= 3 && reason.trim().length >= 15;
+
+
+
+
+
+3e. the void button, in VoidDialog
+    File: client/src/features/disbursements/shared.jsx
+
+CHANGE THIS:
+disabled={reason.trim().length < 5}
+
+TO THIS:
+disabled={reason.trim().length < 15}
+
+
+
+
+
+3f. the words, English
+    File: client/src/features/disbursements/locales/en.json
+
+CHANGE THIS:
+"reasonMin": "At least 5 characters.",
+
+TO THIS:
+"reasonMin": "At least 15 characters.",
+
+
+
+
+
+3g. the words, Bangla
+    File: client/src/features/disbursements/locales/bn.json
+
+CHANGE THIS:
+"reasonMin": "অন্তত ৫ অক্ষর লিখুন।",
+
+TO THIS:
+"reasonMin": "অন্তত ১৫ অক্ষর লিখুন।",
+
+
+
+
+
+TEST:
+  14 letters -> warning, and the button stays off
+  15 letters -> it can be saved
+  Test BOTH pop-ups: correct and void
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 3
+------------------------------------------------------------
+
 The examiner says: "When a provider corrects or voids a payment, 5 characters is too short for the reason. Make it at least 15."
 
 *<details><summary>Hint: what to search for</summary>
@@ -28,6 +250,64 @@ Messages: press Ctrl+Shift+F and search for reasonMin. The two lines with the ac
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill4
+
+============================================================
+DRILL 4: ALL THE STEPS
+============================================================
+"A provider can type any amount when paying an installment. Don't let them pay more than the planned amount. Show an error."
+
+LAYERS: SERVER + WORDS. No database: the planned amount is already saved there.
+
+
+
+
+
+4a. the rule, in the function disburse
+    File: server/src/modules/disbursements/service.js
+    Place: BELOW  const total = Number(inst.total_fund);   NOT in editInstallment
+
+ADD THIS:
+    if (amount > Number(inst.amount)) {
+      throw err('You can not pay more than the planned amount', 'AMOUNT_TOO_HIGH', 409);
+    }
+
+
+
+
+
+4b. the words, English, under "FUND_EXHAUSTED"
+    File: client/src/features/disbursements/locales/en.json
+
+ADD THIS:
+    "AMOUNT_TOO_HIGH": "You cannot pay more than the planned amount.",
+
+
+
+
+
+4c. the words, Bangla, under "FUND_EXHAUSTED"
+    File: client/src/features/disbursements/locales/bn.json
+
+ADD THIS:
+    "AMOUNT_TOO_HIGH": "আপনি পরিকল্পিত পরিমাণের বেশি পেমেন্ট করতে পারবেন না।",
+
+
+
+
+
+TEST:
+  More than planned -> error
+  Exactly the planned amount -> paid
+  Less than planned -> paid
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 4
+------------------------------------------------------------
+
 The examiner says: "A provider can type any amount when paying an installment. Don't let them pay more than the planned amount. Show an error."
 
 
@@ -114,6 +394,46 @@ every installment. The service reads it from the database, so only the service c
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill5
+
+============================================================
+DRILL 5: ALL THE STEPS
+============================================================
+"A student can bookmark a scholarship even after its deadline has passed. Stop that and show an error. They must still be able to remove an old bookmark."
+
+LAYERS: SERVER only. The button already shows the server's message.
+
+
+
+
+
+5a. the rule, in the function bookmark
+    File: server/src/modules/discovery/service.js
+    Place: BELOW the 'NOT_FOUND' check, ABOVE  if (on) await repo.addBookmark
+
+ADD THIS:
+  if (on && program.deadline && new Date(program.deadline) <= new Date()) {
+    throw err('The deadline has passed', 'DEADLINE_PASSED', 409);
+  }
+
+on = saving.  program.deadline = it has a deadline.  <= new Date() = it is in the past.
+
+
+
+
+
+TEST:
+  Save after the deadline -> error
+  Remove after the deadline -> works
+  No deadline -> it can be saved
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 5
+------------------------------------------------------------
+
  "A student can bookmark a scholarship even after its deadline has passed. Stop that and show an error. They must still be able to remove an old bookmark."
 
 ]Step 1: Read the function (5 min)
@@ -171,6 +491,56 @@ when we use any variable as condition and the value is NULL it acts like False i
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]drill6
 
+============================================================
+DRILL 6: ALL THE STEPS
+============================================================
+"If a family has a monthly income, at least one member must be earning. Otherwise, show an error."
+
+LAYERS: SERVER only (zod). Both values are typed by the student.
+
+
+
+
+
+6a. end of householdSchema: take away the last ;
+    File: server/src/modules/records/routes.js
+
+CHANGE THIS:
+message: 'Earning members cannot exceed family size', path: ['earners'] });
+
+TO THIS:
+message: 'Earning members cannot exceed family size', path: ['earners'] })
+
+
+
+
+
+6b. add this line directly below it
+    File: server/src/modules/records/routes.js
+
+ADD THIS:
+.refine((d) => d.monthly_income === 0 || d.earners > 0, { message: 'you can not have zero earners with a non-zero income', path: ['earners'] });
+
+.refine says what is OK (true). if + throw says what is WRONG.
+
+
+
+
+
+TEST:
+  Income 5000, earners 0 -> error
+  Income 0, earners 0 -> saved
+  Income 5000, earners 1 -> saved
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 6
+------------------------------------------------------------
+
+
 "A student can save household information with a monthly income but zero earning members. 
 That makes no sense. If there is income, at least one family member must be earning. Otherwise, show an error."
 
@@ -189,6 +559,89 @@ Why .refine and not .min(1): a family with zero income is allowed to have zero e
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill7
+
+============================================================
+DRILL 7: ALL THE STEPS
+============================================================
+"On the Bookmarked page, add a button that shows only the scholarships that are still open. Clicking it again should show all of them."
+
+LAYERS: PAGE only. It does not have to stay after a refresh.
+
+
+
+
+
+7a. the import, at the top
+    File: client/src/features/discovery/Bookmarks.jsx
+
+ADD THIS:
+import { useState } from 'react';
+
+
+
+
+
+7b. the memory, at the top of Bookmarks()
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: BELOW  const toast = useToast();
+
+ADD THIS:
+  const [openOnly, setOpenOnly] = useState(false);
+
+
+
+
+
+7c. the shorter list
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: BELOW  const isOpen = ...   because it uses isOpen
+
+ADD THIS:
+  const shown = openOnly ? items.filter((item) => isOpen(item)) : items;
+
+
+
+
+
+7d. the button
+    File: client/src/features/discovery/Bookmarks.jsx
+    Place: ABOVE  <div className="space-y-3">   NOT inside map, or every card gets one
+
+ADD THIS:
+      <Button size="sm" onClick={() => setOpenOnly(!openOnly)}>
+        {openOnly ? 'Show All' : 'Show Open Only'}
+      </Button>
+
+
+
+
+
+7e. show the shorter list
+    File: client/src/features/discovery/Bookmarks.jsx
+
+CHANGE THIS:
+{items.map((p) => {
+
+TO THIS:
+{shown.map((p) => {
+
+
+
+
+
+TEST:
+  Click -> only open ones
+  Click again -> all of them
+  The number at the top does not change
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 7
+------------------------------------------------------------
+
 
 "On the student's Bookmarked page, add a button that shows only the scholarships that are still open. Clicking it again should show all of them."
 
@@ -237,6 +690,165 @@ Keep in mind: the count at the top, "saved", should still count all bookmarks. E
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill8
+
+============================================================
+DRILL 8: ALL THE STEPS
+============================================================
+"In household information, let the student also save how many children in the family go to school. It's optional, and it can't be negative."
+
+LAYERS: DATABASE + SERVER + PAGE + WORDS.
+
+
+
+
+
+8a. DATABASE: a new file
+    File: server/src/db/migrations/026_household_school_children.sql
+
+ADD THIS:
+ALTER TABLE household_records
+  ADD COLUMN IF NOT EXISTS school_children INT CHECK (school_children >= 0);
+
+Save it, then:  npm run db:migrate      (Already done on my practice database.)
+
+
+
+
+
+8b. the rule, in householdSchema
+    File: server/src/modules/records/routes.js
+    Place: BELOW earners
+
+ADD THIS:
+  school_children: z.number().int().min(0).max(30).nullable().optional(),
+
+
+
+
+
+8c. READ it: the SELECT in GET /records
+    File: server/src/modules/records/routes.js
+
+CHANGE THIS:
+query(`SELECT id, family_size, earners, monthly_income, source, created_at, updated_at
+
+TO THIS:
+query(`SELECT id, family_size, earners, monthly_income, school_children, source, created_at, updated_at
+
+
+
+
+
+8d. SAVE it: router.post('/household'
+    File: server/src/modules/records/routes.js
+
+CHANGE THIS:
+      `INSERT INTO household_records (student_id, family_size, earners, monthly_income, source)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [req.user.id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+
+TO THIS:
+      `INSERT INTO household_records (student_id, family_size, earners, school_children, monthly_income, source)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [req.user.id, d.family_size, d.earners, d.school_children, d.monthly_income, d.source ?? null],
+
+COUNT: 6 columns, 6 dollar numbers, 6 values. The same order in all three.
+
+
+
+
+
+8e. CHANGE it: router.put('/household/:id'
+    File: server/src/modules/records/routes.js
+
+CHANGE THIS:
+      `UPDATE household_records SET family_size = $2, earners = $3, monthly_income = $4, source = $5, updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, d.family_size, d.earners, d.monthly_income, d.source ?? null],
+
+TO THIS:
+      `UPDATE household_records SET family_size = $2, earners = $3, school_children = $4, monthly_income = $5, source = $6, updated_at = now()
+       WHERE id = $1 RETURNING *`,
+      [id, d.family_size, d.earners, d.school_children, d.monthly_income, d.source ?? null],
+
+
+
+
+
+8f. the empty form, EMPTY_HH
+    File: client/src/features/discovery/records/MyRecords.jsx
+
+CHANGE THIS:
+const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' };
+
+TO THIS:
+const EMPTY_HH = { family_size: '', earners: '', school_children: '', monthly_income: '', source: '' };
+
+
+
+
+
+8g. fill the form when editing, in startEdit
+    File: client/src/features/discovery/records/MyRecords.jsx
+
+CHANGE THIS:
+setForm({ family_size: r.family_size, earners: r.earners, monthly_income: Number(r.monthly_income), source: r.source || '' });
+
+TO THIS:
+setForm({ family_size: r.family_size, earners: r.earners, school_children: r.school_children || '', monthly_income: Number(r.monthly_income), source: r.source || '' });
+
+
+
+
+
+8h. send it, in body inside submit
+    File: client/src/features/discovery/records/MyRecords.jsx
+    Place: BELOW the line with  earners: Number(...)
+
+ADD THIS:
+      school_children: Number(form.school_children),
+
+
+
+
+
+8i. the input box
+    File: client/src/features/discovery/records/MyRecords.jsx
+    Place: BELOW the earners <Field>
+
+ADD THIS:
+        <Field label={t('discovery:records.school_children')} htmlFor="h-chn"><Input id="h-chn" type="number" min="0" value={form.school_children} onChange={set('school_children')} /></Field>
+
+
+
+
+
+8j. the words, in "records", under "earners"
+    File: client/src/features/discovery/locales/en.json  AND  bn.json
+
+ADD THIS:
+    "school_children": "Children in school",
+    "school_children": "স্কুলে পড়া সন্তান",
+
+The first line is for en.json, the second for bn.json.
+
+
+
+
+
+TEST:
+  Save 2, then click Edit -> it still says 2
+  Leave it empty -> it can be saved
+  -1 -> refused
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 8
+------------------------------------------------------------
+
 "In household information, let the student also save how many children in the family go to school. It's optional, and it can't be negative."
 
 
@@ -445,6 +1057,41 @@ column "school_children" does not exist. Both loading the records and saving hou
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill9
+
+============================================================
+DRILL 9: ALL THE STEPS
+============================================================
+"When a provider adds one more installment to an existing payment plan, the amount must not be more than ৳50,000."
+
+LAYERS: SERVER only.
+
+
+
+
+
+9a. the rule, in the function addInstallment
+    File: server/src/modules/disbursements/service.js
+    Place: BELOW the 'TOO_MANY' check
+
+ADD THIS:
+    if (data.amount>50000) throw err('Installment amount cannot exceed ৳50,000', 'AMOUNT_TOO_HIGH', 409);
+
+
+
+
+
+TEST:
+  50,001 -> error
+  50,000 -> added
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 9
+------------------------------------------------------------
+
 "When a provider adds one more installment to an existing payment plan, the amount must not be more than ৳50,000. Show a clear error message."
 
 
@@ -517,6 +1164,58 @@ RULE: find COMMIT. Failed before it = everything is undone. Failed after it = th
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill10
+
+============================================================
+DRILL 10: ALL THE STEPS
+============================================================
+"A monthly donation must be at least ৳200. A one-time donation can stay as it is now. Check it on the page and on the server."
+
+LAYERS: SERVER + PAGE.
+
+
+
+
+
+10a. the rule, in the function createOrder
+    File: server/src/modules/donations/service.js
+    Place: BELOW the whole  if (data.renewal_of) { ... }  block, not inside it
+
+ADD THIS:
+  if (data.recurring && data.amount < 200) {
+    throw err('Donation amount must be at least ৳200', 'AMOUNT_TOO_LOW', 400);
+  }
+
+
+
+
+
+10b. the error on the page, in pay()
+    File: client/src/features/donations/Checkout.jsx
+    Place: BELOW the line with  effective < 10
+
+ADD THIS:
+    if (recurring && effective < 200) errs.amount = t('donations:checkout.minAmount', { amount: formatTaka(200) });
+
+The page says recurring and effective. The server says data.recurring and data.amount.
+
+
+
+
+
+TEST:
+  Monthly 199 -> error
+  Monthly 200 -> continues
+  One-time 100 -> continues
+  Never finish a payment.
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 10
+------------------------------------------------------------
+
 
 MOCK 2: "A monthly donation must be at least ৳200. A one-time donation can stay as it is now.
 The donor should see the error on the page, and the server must refuse it too."
@@ -612,6 +1311,78 @@ recurring  = this is a NEW monthly gift
 renewal_of = this is a later payment of an OLD monthly gift
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill11
+
+============================================================
+DRILL 11: ALL THE STEPS
+============================================================
+"If the monthly household income is more than ৳100,000, the student must write where it comes from. Otherwise, the source stays optional."
+
+LAYERS: SERVER (zod) + PAGE + WORDS.
+
+
+
+
+
+11a. end of householdSchema: take away the last ;
+    File: server/src/modules/records/routes.js
+
+CHANGE THIS:
+message: 'Earning members cannot exceed family size', path: ['earners'] });
+
+TO THIS:
+message: 'Earning members cannot exceed family size', path: ['earners'] })
+
+
+
+
+
+11b. add this line directly below it
+    File: server/src/modules/records/routes.js
+
+ADD THIS:
+.refine((d) => d.source || d.monthly_income <= 100000, { message: 'The source is not optional for values over 100000', path: ['source'] });
+
+
+
+
+
+11c. the error on the page, in submit of HouseholdCard
+    File: client/src/features/discovery/records/MyRecords.jsx
+    Place: BELOW the line with  earnersTooMany
+
+ADD THIS:
+    if (Number(form.monthly_income) > 100000 && !form.source.trim()) { setFailure({ message: t('discovery:records.incomeSourceRequired') }); return; }
+
+
+
+
+
+11d. the words, under "earnersTooMany"
+    File: client/src/features/discovery/locales/en.json  AND  bn.json
+
+ADD THIS:
+    "incomeSourceRequired": "The source is required for incomes over 100,000",
+    "incomeSourceRequired": "১০০,০০০-এর বেশি আয়ের জন্য উৎস অবশ্যই দিতে হবে",
+
+The first line is for en.json, the second for bn.json.
+
+
+
+
+
+TEST:
+  100,001 and no source -> error
+  100,001 with a source -> saved
+  100,000 and no source -> saved
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 11
+------------------------------------------------------------
+
 
 MOCK 3: "When a student saves household information with a monthly income above ৳100,000, they must also
 say where the income comes from. Otherwise, show an error. For lower incomes, it stays optional."
@@ -765,6 +1536,46 @@ They say which file it comes from.
 
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill12
+
+============================================================
+DRILL 12: ALL THE STEPS
+============================================================
+"A provider must not be able to void a payment more than 7 days after it was paid. Correcting an old payment must still work."
+
+LAYERS: SERVER only. The date is in the database: d.paid_at
+
+
+
+
+
+12a. the rule, in the function voidDisbursement
+    File: server/src/modules/disbursements/service.js
+    Place: BELOW the 'RECEIPT_CONFIRMED' check. NOT in editDisbursement
+
+ADD THIS:
+    if (Date.now() - new Date(d.paid_at).getTime() > 7 * 24 * 60 * 60 * 1000) {
+      throw err('A payment can only be voided in 7 days', 'VOID_TOO_LATE', 409);
+    }
+
+age = now - then. Look at the function name before typing.
+
+
+
+
+
+TEST:
+  Void an old payment -> error
+  Correct an old payment -> saved
+  Void a payment made today -> voided
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 12
+------------------------------------------------------------
+
 "A provider must not be able to void a payment more than 7 days after it was paid. Show a clear error. Correcting an old payment must still work."
 
 
@@ -815,6 +1626,113 @@ Q. Why not take the date from the page?
 Someone could send a false date. The date in the database can be trusted.
 
 ]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill13
+
+============================================================
+DRILL 13: ALL THE STEPS
+============================================================
+"On the Find scholarships page, show the student how many scholarships they have saved. The number must come from a new API."
+
+LAYERS: SERVER + PAGE + WORDS. No database change, only a new SELECT.
+
+
+
+
+
+13a. the SQL
+    File: server/src/modules/discovery/repository.js
+    Place: BELOW listBookmarks
+
+ADD THIS:
+export async function countBookmarks(studentId) {
+  const { rows } = await query(
+    `SELECT count(*)::int AS total FROM bookmarks WHERE student_id = $1`,
+    [studentId],
+  );
+  return rows[0].total;
+}
+
+
+
+
+
+13b. the service
+    File: server/src/modules/discovery/service.js
+    Place: BELOW bookmarks
+
+ADD THIS:
+export async function bookmarkCount(user) {
+  return { total: await repo.countBookmarks(user.id) };
+}
+
+
+
+
+
+13c. the address
+    File: server/src/modules/discovery/routes.js
+    Place: BELOW  router.get('/bookmarks'
+
+ADD THIS:
+router.get('/bookmarks/count', ...student, handle(async (req, res) => {
+  res.json(await service.bookmarkCount(req.user));
+}));
+
+
+
+
+
+13d. call the API
+    File: client/src/features/discovery/FindScholarships.jsx
+    Place: BELOW the other useApi line
+
+ADD THIS:
+  const { data: savedCount } = useApi('/discovery/bookmarks/count');
+
+
+
+
+
+13e. show the number
+    File: client/src/features/discovery/FindScholarships.jsx
+    Place: BELOW <PageHeader ... />, ABOVE the form
+
+ADD THIS:
+      {savedCount && (
+        <p className="mb-4 text-sm text-muted">
+          {t('discovery:find.savedCount', { total: formatNumber(savedCount.total) })}
+        </p>
+      )}
+
+
+
+
+
+13f. the words, in "find" (they are already there)
+    File: client/src/features/discovery/locales/en.json  AND  bn.json
+
+ADD THIS:
+    "savedCount": "You have saved {{total}} scholarships",
+    "savedCount": "আপনি {{total}}টি বৃত্তি সংরক্ষণ করেছেন",
+
+The first line is for en.json, the second for bn.json.
+
+
+
+
+
+TEST:
+  F12 -> Network -> count says 200
+  The number is the same as on the Bookmarked page
+  Save one more, refresh -> 1 higher
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 13
+------------------------------------------------------------
+
 API INTEGRATION
 "On the Find scholarships page, show the student how many scholarships they have saved.
 The number must come from a new API."
