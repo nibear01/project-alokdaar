@@ -51,6 +51,8 @@
     "notePlaceholder": "Called the student, spoke with the institution, agreed next steps…",
     "addNote": "Add note",
     "noteSaved": "Note added",
+    "deleteNote": "Delete note",
+    "noteDeleted": "Note deleted",
     "recommend": "Programmes they can still apply to",
     "recommendSub": "Open, before deadline, matching their district, not already applied.",
     "noPrograms": "No matching open programmes right now.",

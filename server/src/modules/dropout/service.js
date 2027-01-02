@@ -129,6 +129,16 @@ export async function addNote(user, id, { body }) {
   return { note: await repo.addNote(id, user.id, body) };
 }
 
+// PRACTICE 2 (3 of 6): no row came back = not your note, so send 404.
+// export async function deleteNote(user, id, noteId) {
+//   await loadCase(user, id);
+//   const row = await repo.deleteNote(id, user.id, noteId);
+//
+//   // No row: the note does not exist, or someone else wrote it.
+//   if (!row) throw err('Note not found', 'NOT_FOUND', 404);
+//   return { message: 'Note deleted' };
+// }
+
 
 
 

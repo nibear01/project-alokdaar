@@ -14,6 +14,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../common/api/client.js';
 import { useApi } from '../../common/api/useApi.js';
+// PRACTICE 2 (5 of 6): three places on this page. First the import:
+// import { useAuth } from '../../common/auth/AuthContext.jsx';
 import { Banner, ErrorState, SkeletonRows, useToast } from '../../common/components/Feedback.jsx';
 import Icon from '../../common/components/Icon.jsx';
 import { Button, Card, Chip, Textarea, cx } from '../../common/components/ui.jsx';
@@ -35,6 +37,8 @@ export default function CaseDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
+  // PRACTICE 2 (5 of 6): who is signed in.
+  // const { user } = useAuth();
   const base = useAreaBase();
 
   // Load the data from the server: GET /api/dropout/cases/{id}
@@ -187,6 +191,13 @@ export default function CaseDetail() {
                 <li key={n.id} className="rounded-xl bg-cream/70 px-3 py-2.5 text-sm">
                   <p className="whitespace-pre-line">{n.body}</p>
                   <p className="mt-1 text-[11px] text-muted">{n.author_name} · {formatDateTime(n.created_at)}</p>
+                  {/* PRACTICE 2 (5 of 6): the button, only under my own notes. The words (6 of 6) are deleteNote and noteDeleted in en.json and bn.json. */}
+                  {/* {String(n.author_id) === String(user?.id) && (
+                    <Button className="mt-2" size="sm" variant="danger-outline" loading={busy === `delete-${n.id}`}
+                      onClick={() => run(`delete-${n.id}`, () => api(`/dropout/cases/${id}/notes/${n.id}`, { method: 'DELETE' }), t('dropout:detail.noteDeleted'))}>
+                      {t('dropout:detail.deleteNote')}
+                    </Button>
+                  )} */}
                 </li>
               ))}
             </ol>

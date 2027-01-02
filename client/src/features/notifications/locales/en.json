@@ -18,6 +18,8 @@
     "emailHint": "Decisions, interviews and payment confirmations",
     "sms": "SMS",
     "smsHint": "Short alerts to your registered mobile number",
+    "weeklySummary": "Weekly summary",
+    "weeklySummaryHint": "A summary of the week's important updates",
     "saved": "Preferences saved",
     "statusTitle": "Check status by SMS",
     "statusBody": "Text STATUS followed by your application number (e.g. STATUS 4812) from your registered phone to get the current status."

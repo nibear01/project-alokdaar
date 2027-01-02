@@ -23,6 +23,9 @@ export const listQuerySchema = z.object({
 // COPY ME notifications 1/5 (schema): on/off settings. A new switch also needs a new BOOLEAN column (migration).
 /** PUT /api/notifications/preferences — in-app cannot be disabled */
 // May be left out: email_enabled, sms_enabled.
+// PRACTICE 1 (2 of 6): a weekly summary switch. Add the first line to .object({ }) and use the second line for .refine.
+//     weeklysummary_enabled: z.boolean().optional(),
+//   .refine((d) => d.email_enabled !== undefined || d.sms_enabled !== undefined || d.weeklysummary_enabled !== undefined, {
 export const preferencesSchema = z
   .object({
     email_enabled: z.boolean().optional(),

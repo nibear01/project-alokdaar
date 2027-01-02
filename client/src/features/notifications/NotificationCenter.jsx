@@ -134,6 +134,9 @@ function Preferences({ role }) {
             hint={t('notifications:prefs.emailHint')} onChange={(v) => update('email_enabled', v)} />
           <Toggle checked={prefs.sms_enabled} disabled={saving === 'sms_enabled'} label={t('notifications:prefs.sms')}
             hint={t('notifications:prefs.smsHint')} onChange={(v) => update('sms_enabled', v)} />
+          {/* PRACTICE 1 (5 of 6): the switch. The words (6 of 6) are weeklySummary and weeklySummaryHint in en.json and bn.json. */}
+          {/* <Toggle checked={prefs.weeklysummary_enabled} disabled={saving === 'weeklysummary_enabled'} label={t('notifications:prefs.weeklySummary')}
+            hint={t('notifications:prefs.weeklySummaryHint')} onChange={(v) => update('weeklysummary_enabled', v)} /> */}
         </div>
       )}
 

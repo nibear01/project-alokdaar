@@ -144,6 +144,21 @@ export async function markAllRead(userId) {
 // EMAIL AND SMS SETTINGS
 // ============================================================================
 // Database: reads users, notification_preferences.
+// PRACTICE 1 (3 of 6): use this getPreferences() and delete the one below it.
+// export async function getPreferences(userId) {
+//   const { rows } = await query(
+//     `SELECT COALESCE(p.email_enabled, TRUE) AS email_enabled,
+//             COALESCE(p.sms_enabled, TRUE) AS sms_enabled,
+//             COALESCE(p.weeklysummary_enabled, FALSE) AS weeklysummary_enabled
+//      FROM users u
+//      LEFT JOIN notification_preferences p ON p.user_id = u.id
+//      WHERE u.id = $1`,
+//     [userId],
+//   );
+//
+//   return rows[0] || { email_enabled: true, sms_enabled: true, weeklysummary_enabled: false };
+// }
+
 export async function getPreferences(userId) {
   const { rows } = await query(
     `SELECT COALESCE(p.email_enabled, TRUE) AS email_enabled,
@@ -162,6 +177,28 @@ export async function getPreferences(userId) {
 
 // COPY ME notifications 2/5 (repository): add the row, or update it if the user already has one. Also add a new switch to getPreferences().
 // Database: adds rows to notification_preferences.
+// PRACTICE 1 (4 of 6): use this upsertPreferences() and delete the one below it.
+// export async function upsertPreferences(userId, { email_enabled, sms_enabled, weeklysummary_enabled }) {
+//   const current = await getPreferences(userId);
+//
+//   const next = {
+//     email_enabled: email_enabled ?? current.email_enabled,
+//     sms_enabled: sms_enabled ?? current.sms_enabled,
+//     weeklysummary_enabled: weeklysummary_enabled ?? current.weeklysummary_enabled,
+//   };
+//
+//   const { rows } = await query(
+//     `INSERT INTO notification_preferences (user_id, email_enabled, sms_enabled, weeklysummary_enabled)
+//      VALUES ($1, $2, $3, $4)
+//      ON CONFLICT (user_id) DO UPDATE
+//        SET email_enabled = $2, sms_enabled = $3, weeklysummary_enabled = $4, updated_at = now()
+//      RETURNING email_enabled, sms_enabled, weeklysummary_enabled`,
+//     [userId, next.email_enabled, next.sms_enabled, next.weeklysummary_enabled],
+//   );
+//
+//   return rows[0];
+// }
+
 export async function upsertPreferences(userId, { email_enabled, sms_enabled }) {
   const current = await getPreferences(userId);
 

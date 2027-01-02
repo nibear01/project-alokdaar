@@ -164,6 +164,10 @@ router.post('/cases/:id/notes', ...guard, handle(async (req, res) => {
   res.status(201).json(await service.addNote(req.user, Number(req.params.id), validate(noteSchema, req.body)));
 }));
 
+// PRACTICE 2 (4 of 6): DELETE /api/dropout/cases/:id/notes/:noteId
+// router.delete('/cases/:id/notes/:noteId', ...guard, handle(async (req, res) => {
+//   res.json(await service.deleteNote(req.user, Number(req.params.id), Number(req.params.noteId)));
+// }));
 
 
 

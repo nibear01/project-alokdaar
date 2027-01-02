@@ -200,10 +200,32 @@ export async function addNote(caseId, authorId, body) {
   return rows[0];
 }
 
+// PRACTICE 2 (2 of 6): delete a note, only if this author wrote it.
+// export async function deleteNote(caseId, authorId, noteId) {
+//   const { rows } = await query(
+//     `DELETE FROM dropout_notes WHERE case_id = $1 AND author_id = $2 AND id = $3 RETURNING *`,
+//     [caseId, authorId, noteId],
+//   );
+//
+//   return rows[0];
+// }
+
 
 
 
 // Database: reads dropout_notes, users.
+// PRACTICE 2 (1 of 6): the page must know who wrote the note, so n.author_id is added. Use this notesFor() and delete the one below it.
+// export async function notesFor(caseId) {
+//   const { rows } = await query(
+//     `SELECT n.id, n.author_id, n.body, n.created_at, u.name AS author_name, u.role AS author_role
+//      FROM dropout_notes n LEFT JOIN users u ON u.id = n.author_id
+//      WHERE n.case_id = $1 ORDER BY n.created_at`,
+//     [caseId],
+//   );
+//
+//   return rows;
+// }
+
 export async function notesFor(caseId) {
   const { rows } = await query(
     `SELECT n.id, n.body, n.created_at, u.name AS author_name, u.role AS author_role

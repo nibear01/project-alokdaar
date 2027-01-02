@@ -1,0 +1,4 @@
+-- PRACTICE 1 (1 of 6): a new column. To use it, remove .txt from the file name and use the next free number.
+-- 026_weeklysummary_enabled.sql - a new on/off setting for each user
+ALTER TABLE notification_preferences
+  ADD COLUMN IF NOT EXISTS weeklysummary_enabled BOOLEAN NOT NULL DEFAULT FALSE;
