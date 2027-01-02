@@ -97,6 +97,27 @@ export default function Bookmarks() {
 
 
 
+
+
+
+
+
+  // TASK 1 (4 of 5): runs when the student clicks "Remove all". Uncomment the lines below.
+  // const clearAll = async () =>{
+  //   if (!window.confirm(t('discovery:bookmarks.clearAsk'))) return;
+  //   try{
+  //     await api('/discovery/bookmarks', {method: 'DELETE'});
+  //     toast(t('discovery:bookmarks.cleared'));
+  //     reload();
+  //   }catch (err) {
+  //     toast(err.message, 'bad')
+  //   }
+  // }
+
+
+
+
+
   // ==========================================================================
   // WHAT THE USER SEES ON THE SCREEN
   // ==========================================================================
@@ -129,6 +150,22 @@ export default function Bookmarks() {
 
       {/* CODE SEGMENT 24 - (list) One card for every item in `items`. */}
       {/* Also copy from this page: items, isOpen, remove. */}
+
+
+
+      {/* TASK 1 (5 of 5): the button. The words are clear, clearAsk, cleared in en.json and bn.json.
+          To switch it on: delete these two lines and the last line of this comment.
+      {items.length > 0 && (
+        <Button size="sm" variant="outline" className="mb-4" onClick={clearAll}>
+          {t('discovery:bookmarks.clear')}
+        </Button>
+      )}
+      */}
+
+
+
+      
+      
       <div className="space-y-3">
 
 

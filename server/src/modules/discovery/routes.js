@@ -215,6 +215,14 @@ router.delete('/bookmarks/:programId', ...student, handle(async (req, res) => {
 
 
 
+// TASK 1 (3 of 5): DELETE /api/discovery/bookmarks. Uncomment the 3 lines below.
+// router.delete('/bookmarks', ...student, handle(async (req, res) => {
+//   res.json(await service.clearBookmarks(req.user));
+// }));
+
+
+
+
 
 
 

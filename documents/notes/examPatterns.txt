@@ -15,10 +15,18 @@ FIRST: 3 QUESTIONS FOR EVERY TASK
 If the task is not clear, ASK the examiner question 1.
 
 
+
+
+
+
+
+
+
 ============================================================
 TASK 1. A NEW BUTTON WITH A FUNCTION
 ============================================================
 "Add a button that removes all my saved scholarships."
+
 
 A button always has 2 parts:
   the FUNCTION      const clearAll = async () => { ... }
@@ -26,6 +34,14 @@ A button always has 2 parts:
 onClick={clearAll}         runs when I click.
 onClick={clearAll()}       WRONG: runs at once when the page opens.
 onClick={() => remove(5)}  when the function needs a value.
+
+
+
+
+
+
+
+
 
 1a. repository.js, below removeBookmark
 
@@ -39,17 +55,43 @@ export async function removeAllBookmarks(studentId) {
 
 DANGER: without WHERE it deletes the bookmarks of EVERY student.
 
+
+
+
+
+
+
+
+
+
+
 1b. service.js, below bookmark
 
 export async function clearBookmarks(user) {
   return { removed: await repo.removeAllBookmarks(user.id) };
 }
 
+
+
+
+
+
+
+
+
+
 1c. routes.js, next to the other bookmark routes
 
 router.delete('/bookmarks', ...student, handle(async (req, res) => {
   res.json(await service.clearBookmarks(req.user));
 }));
+
+
+
+
+
+
+
 
 1d. Bookmarks.jsx, the function. Put it below the remove function, ABOVE return (
 
@@ -64,6 +106,16 @@ router.delete('/bookmarks', ...student, handle(async (req, res) => {
     }
   };
 
+
+
+
+
+
+
+
+
+
+
 1e. Bookmarks.jsx, the button. Put it ABOVE <div className="space-y-3">
 
       {items.length > 0 && (
@@ -73,6 +125,31 @@ router.delete('/bookmarks', ...student, handle(async (req, res) => {
       )}
 
 TEST: Cancel -> nothing changes.  OK -> the list is empty.  Refresh -> still empty.
+
+
+
+
+
+
+Press Ctrl+P, type discovery en.json, and find "bookmarks": { with the s, not "bookmark". Just below it, add:
+
+"clear": "Remove all",
+"clearAsk": "Remove all saved scholarships?",
+"cleared": "All removed",
+
+Then do the same in discovery bn.json:
+
+"clear": "সব সরান",
+"clearAsk": "সংরক্ষিত সব বৃত্তি সরাবেন?",
+"cleared": "সব সরানো হয়েছে",
+
+
+
+
+
+
+
+
 
 
 ============================================================

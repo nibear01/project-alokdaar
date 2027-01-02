@@ -4,6 +4,14 @@ PREP: THE BASICS BEHIND THE 3 COMMON EXAM TASKS
 The full recipes are in examPatterns.txt. The same text with colours is in prep.html.
 
 
+
+
+
+
+
+
+
+
 ============================================================
 1. THE BIG PICTURE
 ============================================================
@@ -13,6 +21,15 @@ The full recipes are in examPatterns.txt. The same text with colours is in prep.
 
       button -> method and address -> route -> service -> repository (database)
 
+
+
+
+
+
+
+
+
+
 * What each file does
   Page (.jsx): what the user sees.
   routes.js: receives the request, checks who it is and what was sent.
@@ -20,6 +37,14 @@ The full recipes are in examPatterns.txt. The same text with colours is in prep.
   repository.js: the SQL.
   migrations: create or change tables.
   en.json and bn.json: the words.
+
+
+
+
+
+
+
+
 
 * The first question
   Must it still be there after a refresh?

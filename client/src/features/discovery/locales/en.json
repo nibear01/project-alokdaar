@@ -36,6 +36,7 @@
     "saved": "Saved",
     "remove": "Remove bookmark",
     "added": "Programme saved",
+
     "removed": "Removed from bookmarks"
   },
   "card": {
@@ -80,6 +81,9 @@
     "remove": "Remove",
     "viewApplication": "View application",
     "emptyTitle": "No saved programmes yet",
+    "clear": "Remove all",
+    "clearAsk": "Remove all saved scholarships?",
+    "cleared": "All removed",
     "emptyBody": "Tap the bookmark on any programme to keep it here."
   },
   "detail": {

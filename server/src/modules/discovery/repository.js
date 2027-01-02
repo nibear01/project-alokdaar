@@ -288,6 +288,20 @@ export async function removeBookmark(studentId, programId) {
 
 
 
+// TASK 1 (1 of 5): remove ALL saved scholarships of one student. Uncomment the code lines.
+// ME: takes only one input studentId because we are deleting all the bookmarks
+// irrespective of their bookmarkId
+// export async function removeAllBookmarks(studentId){
+//    const { rowCount } = await query(
+//     `DELETE FROM bookmarks WHERE student_id = $1`,
+//     [studentId],
+//   );
+//   return rowCount;
+// }
+
+
+
+
 
 
 

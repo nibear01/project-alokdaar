@@ -259,6 +259,16 @@ export async function bookmark(user, programId, on) {
 
 
 
+// TASK 1 (2 of 5): uncomment the lines below.
+// export async function clearBookmarks(user)
+// {
+//   return { removed: await repo.removeAllBookmarks(user.id)};
+// }
+
+
+
+
+
 
 
 
