@@ -2016,3 +2016,133 @@ have other words, and the student could not save them again."
 
 Q. What is the difference between value and the word inside <option>?
 "value is what is saved. The word is what the user sees, so it can be in Bangla."
+
+
+
+
+
+]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]drill16
+
+============================================================
+DRILL 16: ALL THE STEPS  (eligibility.js)
+============================================================
+"A student whose attendance is below 60% must not be eligible for a scholarship. Show the reason.
+If the student has not given their attendance, do not block them."
+
+LAYERS: SERVER (the rule) + PAGE (the text) + WORDS. No database: attendance_pct is already loaded.
+COPY FROM: the income rule (max_household_income) in the same file.
+
+HOW eligibility.js WORKS
+It checks ONE student against ONE scholarship. Every rule adds one result to the list checks:
+  add(name of the rule, what is needed, what the student has, passed?, the reason if not)
+At the end:  eligible: checks.every((c) => c.pass)   = true only if ALL the rules passed.
+So I only add my rule. The badge, the Apply button and the submit check use it by themselves.
+
+WHERE DOES attendance_pct COME FROM?
+studentSnapshot in discovery/repository.js already has la.attendance_pct in its SELECT.
+If a new rule needs something that is NOT there, I must add it to that SELECT first.
+
+
+
+
+
+16a. the rule, in the function evaluate
+    File: server/src/modules/discovery/eligibility.js
+    Place: BELOW the whole income rule, ABOVE the districts rule
+
+ADD THIS:
+  if (student.attendance_pct != null) {
+    const have = Number(student.attendance_pct);
+    const pass = have >= 60;
+    add('min_attendance', 60, have, pass, pass ? null : `Attendance ${have}% < 60%`);
+  }
+
+!= null    the student gave their attendance. If not, there is no check, so they are not blocked.
+>= 60      says what is OK. Exactly 60 passes.
+Number()   the database can send the value as text.
+
+
+
+
+
+16b. the text when it FAILS (the red label), in failReason
+    File: client/src/features/discovery/shared.jsx
+    Place: BELOW the case 'max_household_income' and its return
+
+ADD THIS:
+    case 'min_attendance':
+      return t('discovery:elig.fail.min_attendance', { have: check.actual, need: check.required });
+
+
+
+
+
+16c. the text of the RULE, on the page of one scholarship
+    File: client/src/features/discovery/ProgrammeDetail.jsx
+    Place: BELOW  case 'max_household_income': ...
+
+ADD THIS:
+    case 'min_attendance': return t('discovery:detail.rule.min_attendance', { v: r });
+
+The name must be the same in all the files: min_attendance
+
+
+
+
+
+16d. the words, English: TWO places
+    File: client/src/features/discovery/locales/en.json
+
+ADD THIS in "elig" -> "fail":
+      "min_attendance": "Attendance {{have}}% is below {{need}}%",
+
+ADD THIS in "detail" -> "rule":
+      "min_attendance": "Attendance at least {{v}}%",
+
+
+
+
+
+16e. the words, Bangla: TWO places
+    File: client/src/features/discovery/locales/bn.json
+
+ADD THIS in "elig" -> "fail":
+      "min_attendance": "উপস্থিতি {{have}}%, প্রয়োজন {{need}}%",
+
+ADD THIS in "detail" -> "rule":
+      "min_attendance": "উপস্থিতি অন্তত {{v}}%",
+
+
+
+
+
+TEST: change the attendance of the LATEST result in My records, then open a scholarship
+  59 -> not eligible, and the reason shows
+  60 -> this rule passes
+  empty -> this rule is not in the list
+  Another rule still fails? Then the student stays "Not eligible". That is correct.
+
+Then the automatic tests, in C:\project-alokdaar:   npm test
+
+
+
+
+
+------------------------------------------------------------
+MY NOTES FOR DRILL 16
+------------------------------------------------------------
+
+VIVA
+Q. What does eligibility.js do?
+"It compares one student with the rules of one scholarship. Each rule gives pass or fail and a reason.
+The student is eligible only if every rule passes."
+
+Q. Is the result saved in the database?
+"No. It is worked out again every time, so it is never old. If the student changes their records,
+the result changes too."
+
+Q. Can a student skip the rule by sending the request without the page?
+"No. The server runs the same check again when the application is submitted."
+
+Q. Why is there no database code in eligibility.js?
+"It only gets values and gives back an answer. So it is easy to test without a database."
