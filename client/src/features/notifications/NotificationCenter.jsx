@@ -92,6 +92,7 @@ function Preferences({ role }) {
   const prefs = data?.preferences;
 
 
+  // COPY ME notifications 5/5 (page): save one switch. The switches are the <Toggle> lines lower in this card.
   // Sends PUT /api/notifications/preferences to the server.
   const update = async (key, value) => {
     setSaving(key);

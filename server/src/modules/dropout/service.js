@@ -132,6 +132,7 @@ export async function addNote(user, id, { body }) {
 
 
 
+// COPY ME dropout 3/5 (service): loadCase checks that this user may open the case. Keep a check like this.
 export async function setStatus(user, id, { status }) {
   await loadCase(user, id);
   const row = await repo.setStatus(id, status);

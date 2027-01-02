@@ -661,6 +661,7 @@ export function verifyDocument(admin, id) {
 
 
 
+// COPY ME documents 3/5 (service): the real work is in adminDecide() above: transaction, history and notification.
 export function rejectDocument(admin, id, { reason }) {
   return adminDecide(admin, id, { status: 'rejected', reason, noteForEvent: 'admin_rejected' });
 }

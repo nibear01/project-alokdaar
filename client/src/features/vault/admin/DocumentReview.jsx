@@ -94,6 +94,7 @@ export default function DocumentReview() {
 
 
   // COPY ME: verify / reject on a detail page.
+  // COPY ME documents 5/5 (page): send the decision. The reason box and the buttons are lower, under "Verify document".
   const decide = async (kind) => {
     setBusy(kind); setActionError(null);
 

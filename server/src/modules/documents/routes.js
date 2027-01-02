@@ -16,6 +16,37 @@ const router = Router();
 
 
 
+// ============================================================================
+// COPY MAP DOCUMENTS: which parts to copy for a new feature
+// Press Ctrl+Shift+F and search the words inside "quotes". Each search finds the code to copy.
+// Work from top to bottom. Copy, paste below the original, then rename.
+// The full order of work is in COPY MAP DROPOUT.
+//
+// A. SAVE ONE NEW VALUE ON A DOCUMENT (for example a date or a note)
+//   1. "add a column to an existing table"   (migration)
+//   2. "COPY ME documents 1/5", then 2/5, 3/5, 4/5 and 5/5   (schema, repository, service, route, page)
+//   3. Add the column to the lists: "NEW COLUMN documents". These SELECTs name every column.
+//   Who may save it? The 4/5 route is for admins. For students use requireRole('student') and check the owner:
+//   see removeDocument() in service.js.
+//
+// B. COMMENTS ON A DOCUMENT (new table)
+//   1. "a notes / comments table for another feature"   (migration)   2. "a notes / comments table."   (repository)
+//   3. "add a note to something"   (route)   4. "a comment thread: list of messages plus a reply box"   (page)
+//   Check that the student owns the document before you read or save a comment.
+//
+// C. A NEW FILTER IN THE ADMIN QUEUE
+//   1. queueQuerySchema in schemas.js   2. "an admin list with filters, sorting and pages"   (repository)
+//   3. "an admin table with filters, sorting, search and pages"   (page)
+//
+// D. A NUMBER CARD: "the numbers for cards on top of a page", then "Number cards: "
+// E. A NEW DOCUMENT KIND: "a new document kind"   F. A NEW REJECT REASON: "a new ready reason for rejecting"
+// G. A REMINDER: "a new reminder"   H. UPLOAD A FILE: "a file upload with drag and drop"
+// A new route with a fixed name (like '/queue') must stay above '/:id'.
+// ============================================================================
+
+
+
+
 
 
 // ============================================================================
@@ -171,6 +202,7 @@ router.post(
 
 
 // COPY ME: a reject action that needs a reason.
+// COPY ME documents 4/5 (route): admins only.
 /** POST /api/documents/:id/reject — reason required (FR-DV-05, RULES §2) */
 router.post(
   '/:id/reject',

@@ -245,6 +245,7 @@ export default function TicketThread({ admin = false }) {
               <div className="mt-3"><Stars value={rating} onChange={setRating} /></div>
               <Textarea className="mt-3 min-h-[72px]" value={comment} maxLength={1000} placeholder={t('helpdesk:thread.rateComment')} onChange={(e) => setComment(e.target.value)} />
 
+              {/* COPY ME tickets 5/5 (page): send the rating and the comment. run() shows a message and reloads. */}
               {/* Button "Submit rating": runs run(). */}
               <Button className="mt-3" disabled={!rating} loading={busy === 'rate'}
                 onClick={() => run('rate', () => api(`/tickets/${id}/rate`, { method: 'POST', body: { rating, ...(comment.trim() ? { comment: comment.trim() } : {}) } }), t('helpdesk:thread.rated'))}>

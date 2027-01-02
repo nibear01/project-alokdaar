@@ -310,6 +310,7 @@ export async function assign(admin, id, { assignee_id }) {
 
 
 // COPY ME: a 1 to 5 star rating by the user.
+// COPY ME tickets 3/5 (service): no row came back = not the owner or wrong status, so send an error.
 /** Satisfaction rating after resolve (H2-4). */
 export async function rate(user, id, { rating, comment }) {
   const row = await repo.rate(id, user.id, rating, comment);

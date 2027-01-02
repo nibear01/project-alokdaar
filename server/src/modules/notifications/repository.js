@@ -31,6 +31,7 @@ export const CATEGORY_SQL = `CASE
 // ============================================================================
 /** In-app notification center rows (email/SMS rows are delivery logs, not shown). */
 // Database: reads notifications.
+// NEW COLUMN notifications: add the column name to this SELECT, or the page will not get it.
 export async function listForUser(userId, { unread, category, page, limit }) {
   const where = [`user_id = $1`, `channel = 'in_app'`];
   const params = [userId];
@@ -159,6 +160,7 @@ export async function getPreferences(userId) {
 
 
 
+// COPY ME notifications 2/5 (repository): add the row, or update it if the user already has one. Also add a new switch to getPreferences().
 // Database: adds rows to notification_preferences.
 export async function upsertPreferences(userId, { email_enabled, sms_enabled }) {
   const current = await getPreferences(userId);

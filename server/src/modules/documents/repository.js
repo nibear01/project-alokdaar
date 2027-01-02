@@ -39,6 +39,7 @@ export async function studentProfile(studentId) {
 
 /** Vault list for one student (active docs only) — FR-DV-04. */
 // Database: reads documents.
+// NEW COLUMN documents (student list): add the column name to this SELECT, or the page will not get it.
 export async function listForStudent(studentId) {
   const { rows } = await query(
     `SELECT id, kind, status, file_name, mime_type, file_size_bytes,
@@ -185,6 +186,7 @@ export async function saveMismatchResolution(client, id, mismatch) {
 
 
 
+// COPY ME documents 2/5 (repository): save the decision, who made it and when. The WHERE stops a second decision.
 // Database: changes documents.
 export async function decide(client, id, { status, reviewerId, rejectReason }) {
   const { rows } = await client.query(
@@ -247,6 +249,7 @@ export async function eventsFor(documentId) {
 // ============================================================================
 /** Admin verification queue (FR-DV-05): filters + pagination, oldest first by default. */
 // Database: reads documents, users.
+// NEW COLUMN documents (admin list): add d.my_column to this SELECT, or the page will not get it.
 export async function queue(filters) {
   const where = [ACTIVE];
   const params = [];

@@ -9,6 +9,50 @@ const router = Router();
 
 
 
+// ============================================================================
+// COPY MAP DROPOUT (start here, the shortest example): which parts to copy for a new feature
+// Press Ctrl+Shift+F and search the words inside "quotes". Each search finds the code to copy.
+// Work from top to bottom. Copy, paste below the original, then rename.
+//
+// ORDER FOR EVERY NEW FEATURE
+//   migration -> schema -> repository -> service -> route -> page -> en.json and bn.json
+//   - Migration: a new file in server/src/db/migrations with the next free number. Never edit an old one.
+//   - npm run db:migrate changes the database named in server/.env. Check that it is the right one first.
+//   - Use the same field name everywhere: column, schema, api() body and page.
+//
+// A. SAVE ONE NEW VALUE ON A CASE (drop-down or buttons)
+//   1. "add a column to an existing table"   (migration)
+//   2. "COPY ME dropout 1/5", then 2/5, 3/5, 4/5 and 5/5   (schema, repository, service, route, page)
+//   3. Show it in the list: RiskCases.jsx. The SQL uses c.*, so the new column is already in the answer.
+//
+// B. A SECOND LIST OF NOTES OR COMMENTS (new table)
+//   1. "a notes / comments table for another feature"   (migration)
+//   2. noteSchema in this file   (schema)
+//   3. "a notes / comments table."   (repository: addNote, and notesFor below it reads the list)
+//   4. addNote() in service.js, and add the new list to the answer of getCase()
+//   5. "add a note to something"   (route)
+//   6. "One list item for every item in `data.notes`"   (page: the list; the text box is below it)
+//
+// C. A NEW FILTER ABOVE THE LIST
+//   1. listSchema in this file   2. "a list where every filter is optional"   (repository)
+//   3. "the cleanest list page to copy", then "Filter buttons: "   (page: useState, useApi and the buttons)
+//
+// D. DELETE SOMETHING
+//   1. "save something for one user only"   (SQL with the owner in every WHERE)
+//   2. "router.delete('/:id'"   (route)   3. "Delete this document?"   (page: the question before deleting)
+//   In the service: no row came back = send 404.
+//
+// E. A COMPLETELY NEW PAGE
+//   1. "a simple content table"   (migration)   2. "the shortest full add / edit / delete module"   (server files)
+//   3. "a new module: import its router"   (server/src/index.js)   4. "the shortest routes file"   (client)
+//   5. "a new feature folder"   (client/src/app/router.jsx)   6. "a new page in the menu"   (AppShell.jsx)
+//
+// F. TELL THE STUDENT: "the easiest way in a new feature"   G. NEW RISK REASON: "a new risk sign"
+// ============================================================================
+
+
+
+
 
 
 // ============================================================================
@@ -72,6 +116,7 @@ const listSchema = z.object({
 
 // Must be sent: body.
 const noteSchema = z.object({ body: z.string().trim().min(2).max(2000) });
+// COPY ME dropout 1/5 (schema): change one field. Needs a new column? First copy migration 005_scoring_config.sql.
 // Must be sent: status.
 const statusSchema = z.object({ status: z.enum(['open', 'monitoring', 'resolved']) });
 
@@ -122,6 +167,7 @@ router.post('/cases/:id/notes', ...guard, handle(async (req, res) => {
 
 
 
+// COPY ME dropout 4/5 (route): "guard" = signed in + provider or admin. Change it if another role should use it.
 /** POST /api/dropout/cases/:id/status — open | monitoring | resolved */
 router.post('/cases/:id/status', ...guard, handle(async (req, res) => {
   res.json(await service.setStatus(req.user, Number(req.params.id), validate(statusSchema, req.body)));

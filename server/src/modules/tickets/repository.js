@@ -129,6 +129,7 @@ export async function messagesFor(ticketId, { includeInternal }) {
 // LISTS
 // ============================================================================
 // Database: reads ticket_messages, tickets.
+// NEW COLUMN tickets (my tickets): add t.my_column to this SELECT, or the page will not get it.
 export async function listMine(userId, { status, page, limit }) {
   const where = ['t.user_id = $1'];
   const params = [userId];
@@ -156,6 +157,7 @@ export async function listMine(userId, { status, page, limit }) {
 
 /** Admin inbox (FR-AI-03): filters + age; overdue = open/in_progress older than 48h. */
 // Database: reads tickets, users.
+// NEW COLUMN tickets (admin list): add t.my_column to this SELECT, or the page will not get it.
 export async function inbox(f) {
   const where = ['TRUE'];
   const params = [];
@@ -249,6 +251,7 @@ export async function assign(id, assigneeId) {
 
 
 
+// COPY ME tickets 2/5 (repository): user_id = $2 in the WHERE lets only the owner save. Keep it.
 // Database: changes tickets.
 export async function rate(id, userId, rating, comment) {
   const { rows } = await query(

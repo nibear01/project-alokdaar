@@ -120,6 +120,7 @@ export async function levelCounts(providerId) {
 
 // COPY ME: a list where every filter is optional: push the value and its condition together.
 // Database: reads dropout_cases, users, student_profiles.
+// NEW COLUMN dropout: c.* in this SELECT already includes every column of dropout_cases. Nothing to add here.
 export async function listCases({ level, status, page, limit, providerId }) {
   const where = ['TRUE'];
   const params = [];
@@ -174,6 +175,7 @@ export async function caseDetail(id) {
 // ============================================================================
 // STATUS AND NOTES
 // ============================================================================
+// COPY ME dropout 2/5 (repository): UPDATE one column. Change the table, the column and the name.
 // Database: changes dropout_cases.
 export async function setStatus(id, status) {
   const { rows } = await query(

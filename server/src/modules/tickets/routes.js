@@ -10,6 +10,36 @@ const router = Router();
 
 
 
+// ============================================================================
+// COPY MAP TICKETS AND ASSISTANT: which parts to copy for a new feature
+// Press Ctrl+Shift+F and search the words inside "quotes". Each search finds the code to copy.
+// Work from top to bottom. Copy, paste below the original, then rename.
+// The full order of work is in COPY MAP DROPOUT.
+//
+// A. THE OWNER SAVES SOMETHING ON A TICKET
+//   1. "add a column to an existing table"   (migration)
+//   2. "COPY ME tickets 1/5", then 2/5, 3/5, 4/5 and 5/5
+//   3. Add the column to the lists: "NEW COLUMN tickets". The detail page uses t.*, so it already has it.
+//   2/5 works only on resolved or closed tickets. Remove that part of the WHERE if you do not need it.
+//
+// B. AN ADMIN SAVES SOMETHING ON A TICKET
+//   assignSchema and the '/tickets/:id/assign' route in this file, then assign() in service.js and repository.js
+//
+// C. STAR OR SAVE A TICKET, FOR EACH USER
+//   1. "a like / save / follow table"   (migration)   2. "button: PUT turns it on, DELETE turns it off"   (route)
+//   3. "NEW COLUMN tickets"   (add "is it saved?" to the list)
+//
+// D. A NEW FILTER: mineSchema or inboxSchema in this file, then listMine() or inbox() in repository.js,
+//    then "Filter buttons: "   (page)
+// E. A NEW CATEGORY: "a new ticket category"   F. A READY ANSWER: "a new ready answer for admins"
+// G. A NEW FORM: "a form with a category, a title and a message", then "a pop-up form with a drop-down"
+// H. ASSISTANT: "a new example question", "a new button in the chat", "teach the assistant a new topic"
+// A new route with a fixed name (like '/tickets/mine') must stay above '/tickets/:id'.
+// ============================================================================
+
+
+
+
 
 
 // ============================================================================
@@ -126,6 +156,7 @@ const inboxSchema = mineSchema.extend({
 const statusSchema = z.object({ status: z.enum(['open', 'in_progress', 'resolved', 'closed']) });
 // May be left out: assignee_id.
 const assignSchema = z.object({ assignee_id: z.coerce.number().int().positive().optional() });
+// COPY ME tickets 1/5 (schema): the owner of a record saves something on it (a number and an optional text).
 // Must be sent: rating. May be left out: comment.
 const rateSchema = z.object({
   rating: z.number().int().min(1).max(5),
@@ -226,6 +257,7 @@ router.post('/tickets/:id/assign', authJwt, requireRole('admin'), handle(async (
 
 
 
+// COPY ME tickets 4/5 (route): any signed-in user. The owner check is in the SQL (2/5).
 /** POST /api/tickets/:id/rate — satisfaction rating after resolve (H2-4) */
 router.post('/tickets/:id/rate', authJwt, handle(async (req, res) => {
   res.json(await service.rate(req.user, Number(req.params.id), validate(rateSchema, req.body)));

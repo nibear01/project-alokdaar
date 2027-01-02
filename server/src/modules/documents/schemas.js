@@ -92,6 +92,7 @@ export const confirmSchema = z.object({
 
 
 // COPY ME: a required reason text with a minimum length.
+// COPY ME documents 1/5 (schema): admin decision with a reason. Set the shortest and longest text here.
 /** POST /api/documents/:id/reject — remarks required (RULES §2 Documents) */
 // Must be sent: reason.
 export const rejectSchema = z.object({

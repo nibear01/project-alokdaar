@@ -15,6 +15,34 @@ const router = Router();
 
 
 
+// ============================================================================
+// COPY MAP NOTIFICATIONS: which parts to copy for a new feature
+// Press Ctrl+Shift+F and search the words inside "quotes". Each search finds the code to copy.
+// Work from top to bottom. Copy, paste below the original, then rename.
+// The full order of work is in COPY MAP DROPOUT.
+//
+// A. A NEW ON/OFF SETTING
+//   1. "add a column to an existing table"   (migration: BOOLEAN NOT NULL DEFAULT TRUE)
+//   2. "COPY ME notifications 1/5", then 2/5, 3/5, 4/5 and 5/5
+//   Easy to forget: .refine() in the schema, getPreferences(), and the INSERT, SET and RETURNING lines.
+//   The switch only saves the choice. Code that sends messages must also read it: server/src/lib/notify.js.
+//
+// B. MARK ONE NOTIFICATION (pin, star, archive)
+//   1. "add a column to an existing table"   (migration)
+//   2. markRead and markUnread: copy them in repository.js, service.js and this file   (one turns on, one turns off)
+//   3. "NEW COLUMN notifications"   (the list SELECT; to show pinned first, change ORDER BY there)
+//   4. setRead() in NotificationCenter.jsx   (page)
+//   Keep user_id in the WHERE, so nobody can change another person's notification.
+//
+// C. A NEW FILTER: listQuerySchema in schemas.js, then listForUser() in repository.js, then the page
+// D. A NEW KIND OF NOTIFICATION: "the easiest way in a new feature", then "a new notification type"
+// E. A REMINDER ON A SCHEDULE: "a new reminder"   F. A NEW SMS COMMAND: "a new SMS command"
+// G. DELETE ONE: "router.delete('/:id'"   (route) and "save something for one user only"   (SQL)
+// ============================================================================
+
+
+
+
 
 
 // ============================================================================
@@ -85,6 +113,7 @@ router.get(
 
 
 
+// COPY ME notifications 4/5 (route): any signed-in user. Add requireRole(...) to limit it.
 /** PUT /api/notifications/preferences — email/SMS toggles (in-app always on) */
 router.put(
   '/preferences',

@@ -168,6 +168,7 @@ export default function CaseDetail() {
 
             {/* The same button repeated for each item of the list below. */}
             <div className="mt-3 flex flex-wrap gap-2">
+              {/* COPY ME dropout 5/5 (page): buttons that save one value. run() sends it, shows a message and reloads. */}
               {['open', 'monitoring', 'resolved'].map((s) => (
                 <Chip key={s} active={c.status === s}
                   onClick={() => c.status !== s && run(`status-${s}`, () => api(`/dropout/cases/${id}/status`, { method: 'POST', body: { status: s } }), t('dropout:detail.statusSaved', { status: t(`dropout:status.${s}`) }))}>

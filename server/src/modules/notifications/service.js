@@ -92,6 +92,7 @@ export function getPreferences(user) {
 
 
 
+// COPY ME notifications 3/5 (service): user.id comes from the login, so people can only change their own settings.
 export async function updatePreferences(user, data) {
   return { preferences: await repo.upsertPreferences(user.id, data) };
 }

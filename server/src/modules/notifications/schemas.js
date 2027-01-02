@@ -20,6 +20,7 @@ export const listQuerySchema = z.object({
 
 
 
+// COPY ME notifications 1/5 (schema): on/off settings. A new switch also needs a new BOOLEAN column (migration).
 /** PUT /api/notifications/preferences — in-app cannot be disabled */
 // May be left out: email_enabled, sms_enabled.
 export const preferencesSchema = z
