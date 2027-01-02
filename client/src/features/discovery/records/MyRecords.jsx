@@ -1,3 +1,20 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 8
+ *   lines   638, 680, 717, 844
+ *   before  records/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * MOCK 3 (drill 11 in my notes)
+ *   line    702
+ *   before  records/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 8 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: FR-M1-03 Academic & Household Records (+ scholarship renewal)

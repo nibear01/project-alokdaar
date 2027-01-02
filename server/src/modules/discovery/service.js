@@ -1,4 +1,31 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * TASK 1
+ *   line    289
+ *   before  discovery/repository.js
+ *   after   discovery/routes.js
+ *
+ * TASK 2
+ *   line    297
+ *   before  discovery/repository.js
+ *   after   discovery/routes.js
+ *
+ * DRILL 5
+ *   line    267
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * DRILL 13
+ *   line    322
+ *   before  discovery/repository.js
+ *   after   discovery/routes.js
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  TASK 1 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * user       the logged-in student. user.id = their id
  * programId  the scholarship's id, from the address

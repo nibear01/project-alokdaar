@@ -1,3 +1,20 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 1
+ *   lines   174, 291
+ *   before  donations/schemas.js
+ *   after   nothing, this is the last file
+ *
+ * MOCK 2 (drill 10 in my notes)
+ *   line    180
+ *   before  donations/service.js
+ *   after   nothing, this is the last file
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 1 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ② Online Donations to Programs

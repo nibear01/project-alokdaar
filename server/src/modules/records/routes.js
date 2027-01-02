@@ -1,4 +1,26 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 6
+ *   line    265
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * DRILL 8
+ *   lines   240, 507, 762, 811
+ *   before  026_household_school_children.sql.txt
+ *   after   records/MyRecords.jsx
+ *
+ * MOCK 3 (drill 11 in my notes)
+ *   lines   252, 259
+ *   before  nothing, start here
+ *   after   records/MyRecords.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 6 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * req.user.id      the logged-in student's id
  * id               the record's id, from the address

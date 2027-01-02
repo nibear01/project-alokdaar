@@ -1,3 +1,14 @@
+-- WHERE THE TASKS ARE IN THIS FILE
+-- Ctrl+G, type the number, Enter = go to that line.
+--
+-- TASK 2
+--   line    12
+--   before  nothing, start here
+--   after   discovery/repository.js
+--
+-- If I add lines, these numbers move. Then search for the name, like:  TASK 2 (1
+-- END OF LIST
+
 -- TASK 2 (1 of 7): adds the note column. Already applied on my practice database.
 -- To use it on another database: remove .txt from the file name, then npm run db:migrate
 ALTER TABLE bookmarks ADD COLUMN IF NOT EXISTS note TEXT;

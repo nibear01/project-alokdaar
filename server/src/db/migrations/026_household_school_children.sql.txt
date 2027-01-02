@@ -1,3 +1,14 @@
+-- WHERE THE TASKS ARE IN THIS FILE
+-- Ctrl+G, type the number, Enter = go to that line.
+--
+-- DRILL 8
+--   line    12
+--   before  nothing, start here
+--   after   records/routes.js
+--
+-- If I add lines, these numbers move. Then search for the name, like:  DRILL 8 (1
+-- END OF LIST
+
 -- DRILL 8 (1 of 10): the database change. It does not run, because the file name ends in .txt.
 -- To use it: rename the file to 026_household_school_children.sql, then run: npm run db:migrate
 ALTER TABLE household_records

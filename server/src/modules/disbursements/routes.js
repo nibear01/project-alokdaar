@@ -1,4 +1,16 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 3
+ *   lines   186, 211
+ *   before  nothing, start here
+ *   after   disbursements/shared.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 3 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * req.user               the logged-in user. The service calls it actor
  * req.params.id          the id in the address

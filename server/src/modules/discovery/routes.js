@@ -1,4 +1,26 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * TASK 1
+ *   line    240
+ *   before  discovery/service.js
+ *   after   discovery/Bookmarks.jsx
+ *
+ * TASK 2
+ *   line    248
+ *   before  discovery/service.js
+ *   after   discovery/Bookmarks.jsx
+ *
+ * DRILL 13
+ *   line    273
+ *   before  discovery/service.js
+ *   after   discovery/FindScholarships.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  TASK 1 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * req.user           the logged-in user. req.user.id, req.user.role
  * req.params         values in the address, like :id

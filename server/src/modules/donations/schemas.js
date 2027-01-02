@@ -1,4 +1,16 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 1
+ *   line    54
+ *   before  nothing, start here
+ *   after   donations/Checkout.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 1 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * orderSchema                           the donation form. Its fields become data.… in createOrder:
  * amount                                the donation. .min(10) is the lowest allowed

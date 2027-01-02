@@ -1,3 +1,15 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * TASK 3
+ *   line    319
+ *   before  nothing, start here
+ *   after   discovery/Bookmarks.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  TASK 3 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ① Scholarship Discovery & Application

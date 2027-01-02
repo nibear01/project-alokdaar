@@ -1,3 +1,30 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * TASK 1
+ *   lines   170, 221
+ *   before  discovery/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * TASK 2
+ *   lines   59, 81, 269
+ *   before  discovery/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * TASK 3
+ *   lines   57, 259
+ *   before  discovery/shared.jsx
+ *   after   nothing, this is the last file
+ *
+ * DRILL 7
+ *   lines   62, 120, 138, 209, 238
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  TASK 1 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ① Scholarship Discovery & Application

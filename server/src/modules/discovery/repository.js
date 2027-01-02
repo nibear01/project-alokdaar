@@ -1,4 +1,26 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * TASK 1
+ *   line    326
+ *   before  nothing, start here
+ *   after   discovery/service.js
+ *
+ * TASK 2
+ *   lines   314, 348
+ *   before  027_bookmark_note.sql.txt
+ *   after   discovery/service.js
+ *
+ * DRILL 13
+ *   line    373
+ *   before  nothing, start here
+ *   after   discovery/service.js
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  TASK 1 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * studentId, programId, applicationId  the ids used to find rows
  * client                               the connection of the running transaction. Use it, not query, inside one

@@ -1,3 +1,15 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 13
+ *   lines   122, 239
+ *   before  discovery/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 13 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ① Scholarship Discovery & Application

@@ -1,4 +1,26 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 4
+ *   line    637
+ *   before  nothing, start here
+ *   after   disbursements/locales: en.json + bn.json
+ *
+ * MOCK 1 (drill 9 in my notes)
+ *   line    542
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * MOCK 4 (drill 12 in my notes)
+ *   line    775
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 4 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * actor                    who is doing it. actor.id, actor.role (provider, admin or student)
  * data                     what the page sent: data.amount, data.due_date, data.method, data.ref ...

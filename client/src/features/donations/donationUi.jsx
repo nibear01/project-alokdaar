@@ -1,3 +1,15 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 2
+ *   line    58
+ *   before  nothing, start here
+ *   after   nothing, this is the last file
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 2 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ② Online Donations to Programs

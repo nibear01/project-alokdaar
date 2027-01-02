@@ -1,4 +1,16 @@
 /*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * MOCK 2 (drill 10 in my notes)
+ *   line    396
+ *   before  nothing, start here
+ *   after   donations/Checkout.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  MOCK 2 (1
+ */
+
+/*
  * =================== WHICH VARIABLE IS WHAT ===================
  * user             who is logged in (null = guest). user.id, user.role
  * data             what the page sent. In createOrder:
