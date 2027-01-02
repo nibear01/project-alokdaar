@@ -288,8 +288,21 @@ export async function removeBookmark(studentId, programId) {
 
 
 
+
+// TASK 2 (2 of 7): save the note of one saved scholarship. Uncomment the code lines.
+// export async function saveBookmarkNote(studentId, programId,note) {
+//   const { rowCount } = await query(
+//     `UPDATE bookmarks SET note = $3 WHERE student_id = $1 AND program_id = $2`,
+//     [studentId, programId,note],
+//   );
+// return rowCount;
+// }
+
+
+
+
 // TASK 1 (1 of 5): remove ALL saved scholarships of one student. Uncomment the code lines.
-// ME: takes only one input studentId because we are deleting all the bookmarks
+// takes only one input studentId because we are deleting all the bookmarks
 // irrespective of their bookmarkId
 // export async function removeAllBookmarks(studentId){
 //    const { rowCount } = await query(
@@ -310,6 +323,8 @@ export async function removeBookmark(studentId, programId) {
 
 // Closed programmes stay in this list too. The student saved them, so they should not vanish.
 // Database: reads bookmarks, programs, users, applications.
+// TASK 2 (3 of 7): in the SELECT below, after "bookmarked_at," add:  b.note,
+// Without it the note is saved but never shown.
 export async function listBookmarks(studentId) {
   const { rows } = await query(
     `SELECT p.id, p.title, p.criteria, p.required_docs, p.amount_per_student,

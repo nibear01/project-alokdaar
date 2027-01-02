@@ -163,12 +163,26 @@ A box always has 3 parts:
   the SAVE       a button that sends note to the server
 value without onChange = I cannot type in the box.
 
+
+
+
+
+
+
 2a. DATABASE: a new file server/src/db/migrations/027_bookmark_note.sql
 
 ALTER TABLE bookmarks ADD COLUMN IF NOT EXISTS note TEXT;
 
 Save it, then:  npm run db:migrate
 (If 027 is already used, take the next number.)
+
+
+
+
+
+
+
+
 
 2b. repository.js, below removeBookmark
 
@@ -180,9 +194,20 @@ export async function saveBookmarkNote(studentId, programId, note) {
   return rowCount;
 }
 
+
+
+
+
+
 AND in listBookmarks, or the note is saved but never shown:
   change   b.created_at AS bookmarked_at,
   to       b.created_at AS bookmarked_at, b.note,
+
+
+
+
+
+
 
 2c. service.js, below bookmark
 
@@ -192,6 +217,10 @@ export async function bookmarkNote(user, programId, note) {
   return { program_id: programId, note };
 }
 
+
+
+
+
 2d. routes.js, next to the other bookmark routes
 
 const noteSchema = z.object({ note: z.string().trim().max(200) });
@@ -200,6 +229,9 @@ router.patch('/bookmarks/:programId/note', ...student, handle(async (req, res) =
   const { note } = validate(noteSchema, req.body);
   res.json(await service.bookmarkNote(req.user, Number(req.params.programId), note));
 }));
+
+
+
 
 2e. Bookmarks.jsx, the box. It is a small component of its own, ABOVE export default function Bookmarks
 
@@ -232,20 +264,59 @@ function NoteBox({ program }) {
   );
 }
 
+
+
+
 2f. Bookmarks.jsx, the imports at the top
   import { useState } from 'react';
   add Textarea to the line that ends with  ui.jsx
 
-2g. Bookmarks.jsx, show it. Inside items.map, below the </div> that closes
-    <div className="mt-2 flex flex-wrap gap-2">
+
+
+
+
+
+
+2g. Bookmarks.jsx, show it. Inside items.map, between the two closing </div>
+    and below <div className="mt-2 flex flex-wrap gap-2">
 
                 <NoteBox program={p} />
+
+
+
+
+
+
+"note": "Write a private note",
+"noteSave": "Save note",
+"noteSaved": "Note saved",
+
+
+
+
+
+
+
+"note": "ব্যক্তিগত নোট লিখুন",
+"noteSave": "নোট সংরক্ষণ",
+"noteSaved": "নোট সংরক্ষিত হয়েছে",
+
+
+
+
+
+
+
 
 Why its own component? Every card needs its OWN memory. One useState in the page would put
 the same words in every box. And useState is not allowed inside items.map.
 
 TEST: save a note, refresh -> still there.  Two cards -> two different notes.
 Empty it and save -> it is removed.
+
+
+
+
 
 
 ============================================================

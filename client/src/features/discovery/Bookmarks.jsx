@@ -27,8 +27,8 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
 import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
-
-
+// TASK 2 (6 of 7): uncomment the import, and add Textarea to the line that ends with ui.jsx
+// import { useState } from 'react';
 
 // DRILL 7 (1 of 5): a button that shows only open scholarships. Uncomment the import.
 // import { useState } from 'react';
@@ -46,6 +46,42 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 // SAVED PROGRAMMES
 // CODE SEGMENT 23 - a small "my saved items" page with a remove button.
 // ============================================================================
+
+
+
+// TASK 2 (6 of 7): the note box. Uncomment the lines below.
+// function NoteBox({ program }) {
+//   const { t } = useTranslation()
+//   const toast = useToast();
+//   const [note,setNote] = useState(program.note || '');
+//   const [busy,setBusy] = useState(false);
+//   const save = async () => {
+//     setBusy(true);
+//     try {
+//       await api(`/discovery/bookmarks/${program.id}/note`, { method: 'PATCH', body: { note } });
+//       toast(t('discovery:bookmarks.noteSaved'));
+//     } catch (err) {
+//       toast(err.message, 'bad');
+//     } finally {
+//       setBusy(false);
+//     }
+//   };
+//
+//   return (
+//     <div className="mt-3">
+//       <Textarea rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}
+//         aria-label={t('discovery:bookmarks.note')} placeholder={t('discovery:bookmarks.note')} />
+//       <Button size="sm" variant="outline" className="mt-2" loading={busy} onClick={save}>
+//         {t('discovery:bookmarks.noteSave')}
+//       </Button>
+//     </div>
+//   );
+// }
+
+
+
+
+
 export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -199,7 +235,11 @@ export default function Bookmarks() {
                   {/* Two versions: the first if `!open`, otherwise the second. */}
                   {!open ? <Pill tone="neutral">{t('discovery:card.closed')}</Pill> : <DaysLeftPill days={p.days_left} />}
                 </div>
+                {/* TASK 2 (7 of 7): show the box. The words are note, noteSave, noteSaved in en.json and bn.json. */}
+                {/* <NoteBox program={p} /> */}
               </div>
+              
+
 
 
 

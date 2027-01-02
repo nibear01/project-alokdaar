@@ -267,6 +267,14 @@ export async function bookmark(user, programId, on) {
 
 
 
+// TASK 2 (4 of 7): uncomment the lines below.
+// export async function bookmarkNote(user, programId, note) {
+//   const changed = await repo.saveBookmarkNote(user.id, programId, note || null);
+//   if (!changed) throw err('Save this scholarship first', 'NOT_SAVED', 404);
+//   return { program_id: programId, note };
+// }
+
+
 
 
 

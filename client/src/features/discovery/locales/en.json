@@ -84,6 +84,9 @@
     "clear": "Remove all",
     "clearAsk": "Remove all saved scholarships?",
     "cleared": "All removed",
+    "note": "Write a private note",
+    "noteSave": "Save note",
+    "noteSaved": "Note saved",
     "emptyBody": "Tap the bookmark on any programme to keep it here."
   },
   "detail": {

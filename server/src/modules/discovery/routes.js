@@ -223,6 +223,18 @@ router.delete('/bookmarks/:programId', ...student, handle(async (req, res) => {
 
 
 
+// TASK 2 (5 of 7): PATCH /api/discovery/bookmarks/:programId/note. Uncomment the code lines.
+// const noteSchema = z.object({note: z.string().trim().max(200)});
+//
+// router.patch('/bookmarks/:programId/note',...student,handle(async (req,res) =>{
+//   const { note } =validate(noteSchema, req.body);
+//   res.json(await service.bookmarkNote(req.user, Number(req.params.programId),note));
+// }));
+
+
+
+
+
 
 
 
