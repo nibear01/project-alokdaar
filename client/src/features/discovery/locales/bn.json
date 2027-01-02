@@ -16,6 +16,7 @@
     "eligible": "যোগ্য",
     "notEligible": "যোগ্য নন",
     "fail": {
+      "min_attendance": "উপস্থিতি {{have}}%, প্রয়োজন {{need}}%",
       "min_cgpa": "সিজিপিএ {{have}} < {{need}}",
       "max_household_income": "পারিবারিক আয় {{have}}, সীমা {{need}}",
       "districts": "{{have}} যোগ্য জেলা নয়",
@@ -74,6 +75,10 @@
     "loadMore": "আরও দেখুন ({{total}}টির মধ্যে {{shown}}টি)"
   },
   "bookmarks": {
+    "show": "দেখান",
+    "showAll": "সব",
+    "showOpen": "খোলা",
+    "showClosed": "বন্ধ",
     "title": "সংরক্ষিত",
     "subtitle": "{{saved}}টি সংরক্ষিত · {{closing}}টি এই সপ্তাহে শেষ",
     "apply": "আবেদন",
@@ -116,6 +121,7 @@
     },
     "yourEligibility": "আপনার যোগ্যতা",
     "rule": {
+      "min_attendance": "উপস্থিতি অন্তত {{v}}%",
       "min_cgpa": "সিজিপিএ ≥ {{v}} (৪-এর মধ্যে)",
       "max_household_income": "পারিবারিক আয় ≤ {{v}}/মাস",
       "districts": "জেলা: {{v}}",
@@ -288,6 +294,15 @@
     "inProgress": "চলছে"
   },
   "records": {
+    "sourcePick": "উৎস বেছে নিন",
+    "sources": {
+      "Job": "চাকরি",
+      "Farming": "কৃষিকাজ",
+      "Business": "ব্যবসা",
+      "Daily labour": "দিনমজুরি",
+      "Money from abroad": "বিদেশ থেকে পাঠানো টাকা",
+      "Other": "অন্যান্য"
+    },
     "subtitle": "যোগ্যতা ও র‍্যাংকিং এই তথ্য থেকে হিসাব হয় — হালনাগাদ রাখুন।",
     "saved": "প্রোফাইল সংরক্ষিত",
     "profile": "প্রোফাইল",

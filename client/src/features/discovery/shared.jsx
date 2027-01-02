@@ -4,9 +4,17 @@
  *
  * TASK 3
  *   "Put the eligibility label and the days-left label together in one component."
- *   line    320
+ *   line    331
  *   before  nothing, start here
  *   after   discovery/Bookmarks.jsx
+ *
+ * DRILL 16
+ *   "A student whose attendance is below 60% must not be eligible for a scholarship.
+ *   Show the reason. If the student has not given their attendance, do not block
+ *   them."
+ *   line    82
+ *   before  discovery/eligibility.js
+ *   after   discovery/ProgrammeDetail.jsx
  *
  * If I add lines, these numbers move. Then search for the name, like:  TASK 3 (1
  */
@@ -71,6 +79,9 @@ export function failReason(check, t, lang) {
       });
     case 'max_household_income':
       return t('discovery:elig.fail.max_household_income', { have: formatTaka(check.actual), need: formatTaka(check.required) });
+    // DRILL 16 (2 of 3): the text when the rule fails. The words are min_attendance in en.json and bn.json (elig, fail).
+    // case 'min_attendance':
+    //   return t('discovery:elig.fail.min_attendance', { have: check.actual, need: check.required });
     case 'districts':
       return t('discovery:elig.fail.districts', { have: districtLabel(check.actual, lang) });
     case 'education_levels':

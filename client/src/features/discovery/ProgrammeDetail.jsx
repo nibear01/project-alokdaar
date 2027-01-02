@@ -1,3 +1,18 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 16
+ *   "A student whose attendance is below 60% must not be eligible for a scholarship.
+ *   Show the reason. If the student has not given their attendance, do not block
+ *   them."
+ *   line    94
+ *   before  discovery/shared.jsx
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 16 (1
+ */
+
 /**
  * OWNER: Rafi Uddin Auntik (22201075)
  * FEATURE: ① Scholarship Discovery & Application
@@ -76,6 +91,8 @@ function ruleLabel(check, t, lang) {
     case 'min_gpa': return t('discovery:detail.rule.min_gpa', { v: r });
     case 'grade_scale': return t('discovery:detail.rule.grade_scale', { name: r.name, v: r.min, scale: r.scale });
     case 'max_household_income': return t('discovery:detail.rule.max_household_income', { v: formatTaka(r) });
+    // DRILL 16 (3 of 3): the text of the rule. The words are min_attendance in en.json and bn.json (detail, rule).
+    // case 'min_attendance': return t('discovery:detail.rule.min_attendance', { v: r });
     case 'districts': return t('discovery:detail.rule.districts', { v: r.slice(0, 3).map((d) => districtLabel(d, lang)).join(', ') + (r.length > 3 ? ` +${r.length - 3}` : '') });
     case 'education_levels': return t('discovery:detail.rule.education_levels', { v: r.map((l) => t(`discovery:level.${l}`, { defaultValue: l })).join(' / ') });
     default: return check.criterion;

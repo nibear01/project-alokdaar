@@ -1,3 +1,18 @@
+/*
+ * WHERE THE TASKS ARE IN THIS FILE
+ * Ctrl+G, type the number, Enter = go to that line.
+ *
+ * DRILL 16
+ *   "A student whose attendance is below 60% must not be eligible for a scholarship.
+ *   Show the reason. If the student has not given their attendance, do not block
+ *   them."
+ *   line    149
+ *   before  nothing, start here
+ *   after   discovery/shared.jsx
+ *
+ * If I add lines, these numbers move. Then search for the name, like:  DRILL 16 (1
+ */
+
 /**
  * Eligibility engine (ARCHITECTURE §5.1, FR-DA-02) — pure and unit-testable.
  * program.criteria (jsonb) × student snapshot → pass/fail per criterion with the
@@ -129,6 +144,14 @@ export function evaluate(criteria = {}, requiredDocs = [], student = {}) {
         ? 'Add your household record to check this'
         : `Income ৳${have} > ৳${criteria.max_household_income}`);
   }
+
+
+  // DRILL 16 (1 of 3): attendance must be at least 60. No attendance given = not checked. Uncomment the lines below.
+  // if (student.attendance_pct != null) {
+  //   const have = Number(student.attendance_pct);
+  //   const pass = have >= 60;
+  //   add('min_attendance', 60, have, pass, pass ? null : `Attendance ${have}% < 60%`);
+  // }
 
 
 

@@ -16,6 +16,7 @@
     "eligible": "Eligible",
     "notEligible": "Not eligible",
     "fail": {
+      "min_attendance": "Attendance {{have}}% is below {{need}}%",
       "min_cgpa": "CGPA {{have}} < {{need}}",
       "max_household_income": "Household income {{have}} exceeds {{need}}",
       "districts": "{{have}} is not an eligible district",
@@ -75,6 +76,10 @@
     "loadMore": "Show more ({{shown}} of {{total}})"
   },
   "bookmarks": {
+    "show": "Show",
+    "showAll": "All",
+    "showOpen": "Open",
+    "showClosed": "Closed",
     "title": "Bookmarked",
     "subtitle": "{{saved}} saved · {{closing}} close this week",
     "apply": "Apply",
@@ -117,6 +122,7 @@
     },
     "yourEligibility": "Your eligibility",
     "rule": {
+      "min_attendance": "Attendance at least {{v}}%",
       "min_cgpa": "CGPA ≥ {{v}} (out of 4)",
       "max_household_income": "Household income ≤ {{v}}/month",
       "districts": "District: {{v}}",
@@ -289,6 +295,15 @@
     "inProgress": "In progress"
   },
   "records": {
+    "sourcePick": "Choose a source",
+    "sources": {
+      "Job": "Job",
+      "Farming": "Farming",
+      "Business": "Business",
+      "Daily labour": "Daily labour",
+      "Money from abroad": "Money from abroad",
+      "Other": "Other"
+    },
     "subtitle": "Eligibility and ranking are calculated from these records — keep them up to date.",
     "saved": "Profile saved",
     "profile": "Profile",

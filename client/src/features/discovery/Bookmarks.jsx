@@ -4,19 +4,19 @@
  *
  * TASK 1
  *   "Add a button that removes all my saved scholarships."
- *   lines   193, 244
+ *   lines   218, 269
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * TASK 2
  *   "Let the student write a private note on each saved scholarship."
- *   lines   72, 94, 294
+ *   lines   79, 106, 330
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * TASK 3
  *   "Put the eligibility label and the days-left label together in one component."
- *   lines   70, 282
+ *   lines   77, 318
  *   before  discovery/shared.jsx
  *   after   nothing, this is the last file
  *
@@ -24,16 +24,23 @@
  *   "Let a student pin a saved scholarship. Pinned scholarships must show a 'Pinned'
  *   label and come first in the list. Clicking the button again removes the pin. It
  *   must still be pinned after a refresh."
- *   lines   178, 287, 318
+ *   lines   203, 323, 354
  *   before  discovery/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * DRILL 7
  *   "On the Bookmarked page, add a button that shows only the scholarships that are
  *   still open. Clicking it again should show all of them."
- *   lines   75, 133, 151, 232, 261
+ *   lines   87, 148, 176, 257, 296
  *   before  nothing, start here
  *   after   nothing, this is the last file
+ *
+ * DRILL 14
+ *   "On the Bookmarked page, add a dropdown with All, Open and Closed. The list must
+ *   show only the chosen ones."
+ *   lines   82, 142, 165, 282, 297
+ *   before  nothing, start here
+ *   after   discovery/locales: en.json + bn.json
  *
  * If I add lines, these numbers move. Then search for the name, like:  TASK 1 (1
  */
@@ -71,6 +78,11 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 // import { ProgrammeLabels } from './shared.jsx';
 // TASK 2 (6 of 7): uncomment the import, and add Textarea to the line that ends with ui.jsx
 // import { useState } from 'react';
+
+// DRILL 14 (1 of 5): a dropdown with All, Open, Closed. Uncomment the import, and add Select to the line that ends with ui.jsx
+// Use DRILL 7 or DRILL 14, not both: both make a list called shown.
+// import { useState } from 'react';
+
 
 // DRILL 7 (1 of 5): a button that shows only open scholarships. Uncomment the import.
 // import { useState } from 'react';
@@ -127,6 +139,9 @@ import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
 export default function Bookmarks() {
   const { t } = useTranslation();
   const toast = useToast();
+  // DRILL 14 (2 of 5): remembers what is chosen in the dropdown.
+  // const [show, setShow] = useState('all');
+
 
 
 
@@ -145,6 +160,16 @@ export default function Bookmarks() {
     (p.status == null || p.status === 'open') &&
     !p.expired &&
     (!p.deadline || new Date(p.deadline).getTime() > Date.now());
+
+
+  // DRILL 14 (3 of 5): the shorter list. Uncomment the lines below.
+  // const shown = items.filter((p) => {
+  //   if (show === 'open') return isOpen(p);
+  //   if (show === 'closed') return !isOpen(p);
+  //   return true;
+  // });
+
+
 
 
 
@@ -254,11 +279,22 @@ export default function Bookmarks() {
 
       
       
+      {/* DRILL 14 (4 of 5): the dropdown. The words are show, showAll, showOpen, showClosed in en.json and bn.json.
+          To switch it on: delete these two lines and the last line of this comment.
+      <Select value={show} onChange={(e) => setShow(e.target.value)} className="mb-4 w-auto" aria-label={t('discovery:bookmarks.show')}>
+        <option value="all">{t('discovery:bookmarks.showAll')}</option>
+        <option value="open">{t('discovery:bookmarks.showOpen')}</option>
+        <option value="closed">{t('discovery:bookmarks.showClosed')}</option>
+      </Select>
+      */}
+
+
       <div className="space-y-3">
 
 
 
         {/* DRILL 7 (5 of 5): in the line below, change items.map to shown.map. */}
+        {/* DRILL 14 (5 of 5): in the line below, change items.map to shown.map. */}
         {items.map((p) => {
           const eligible = Boolean(p.eligibility?.eligible);
           const open = isOpen(p);

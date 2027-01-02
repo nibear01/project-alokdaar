@@ -5,15 +5,22 @@
  * DRILL 8
  *   "In household information, let the student also save how many children in the
  *   family go to school. It's optional, and it can't be negative."
- *   lines   642, 684, 721, 848
+ *   lines   654, 697, 734, 861
  *   before  records/routes.js
  *   after   discovery/locales: en.json + bn.json
  *
  * MOCK 3 (drill 11 in my notes)
  *   "If the monthly household income is more than ৳100,000, the student must write
  *   where it comes from. Otherwise, the source stays optional."
- *   line    706
+ *   line    719
  *   before  records/routes.js
+ *   after   discovery/locales: en.json + bn.json
+ *
+ * DRILL 15
+ *   "In household information, the student types the income source. Change the text
+ *   box into a dropdown with fixed choices."
+ *   lines   649, 866
+ *   before  nothing, start here
  *   after   discovery/locales: en.json + bn.json
  *
  * If I add lines, these numbers move. Then search for the name, like:  DRILL 8 (1
@@ -639,11 +646,17 @@ function AcademicCard({ rows, level, hasScholarship, onSaved }) {
 
 
 
+// DRILL 15 (1 of 2): the choices in the dropdown. Uncomment the line below.
+// const SOURCES = ['Job', 'Farming', 'Business', 'Daily labour', 'Money from abroad', 'Other'];
+
+
+
 // DRILL 8 (6 of 10): the empty form. Swap with the line below.
 // Also (10 of 10): in ../locales/en.json and bn.json, add this under "earners" in "records":
 //   "school_children": "Children in school",
 //   "school_children": "স্কুলে পড়া সন্তান",
 // const EMPTY_HH = { family_size: '', earners: '', school_children: '', monthly_income: '', source: '' };
+
 const EMPTY_HH = { family_size: '', earners: '', monthly_income: '', source: '' };
 
 
@@ -850,6 +863,16 @@ function HouseholdCard({ rows, onSaved }) {
 
 
 
+        {/* DRILL 15 (2 of 2): the dropdown. The words are sourcePick and sources in en.json and bn.json.
+            To switch it on: delete these two lines and the last line of this comment, and delete the <Field> line under it.
+        <Field label={t('discovery:records.source')} htmlFor="h-src">
+          <Select id="h-src" value={form.source} onChange={set('source')}>
+            <option value="">{t('discovery:records.sourcePick')}</option>
+            {form.source && !SOURCES.includes(form.source) && <option value={form.source}>{form.source}</option>}
+            {SOURCES.map((s) => <option key={s} value={s}>{t(`discovery:records.sources.${s}`)}</option>)}
+          </Select>
+        </Field>
+        */}
         <Field label={t('discovery:records.source')} htmlFor="h-src"><Input id="h-src" value={form.source} onChange={set('source')} /></Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
           {(editing || (adding && latest)) && <Button variant="outline" onClick={cancelEdit}>{t('actions.cancel', { defaultValue: 'Cancel' })}</Button>}
