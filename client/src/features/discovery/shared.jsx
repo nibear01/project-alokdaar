@@ -300,3 +300,17 @@ export function ProgrammeCard({ program: p, view = 'grid' }) {
     </Card>
   );
 }
+
+
+
+
+// TASK 3 (1 of 3): two labels together in one component. Uncomment the lines below.
+// export function ProgrammeLabels({ program, open }) {
+//   const { t } = useTranslation();
+//   return (
+//     <div className="mt-2 flex flex-wrap gap-2">
+//       <EligibilityBadge eligibility={program.eligibility} />
+//       {open ? <DaysLeftPill days={program.days_left} /> : <Pill tone="neutral">{t('discovery:card.closed')}</Pill>}
+//     </div>
+//   );
+// }

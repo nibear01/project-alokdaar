@@ -27,6 +27,8 @@ import { EmptyState, ErrorState, SkeletonRows, useToast } from '../../common/com
 import Icon from '../../common/components/Icon.jsx';
 import { displayName, formatNumber } from '../../common/lib/format.js';
 import { DaysLeftPill, EligibilityBadge } from './shared.jsx';
+// TASK 3 (2 of 3): import the new component. Without this line the page crashes: ProgrammeLabels is not defined.
+// import { ProgrammeLabels } from './shared.jsx';
 // TASK 2 (6 of 7): uncomment the import, and add Textarea to the line that ends with ui.jsx
 // import { useState } from 'react';
 
@@ -227,6 +229,8 @@ export default function Bookmarks() {
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">{displayName(p.provider_name)}{p.location_district ? ` · ${p.location_district}` : ''}</p>
                 <Link to={`/student/scholarships/${p.id}`} className={cx('mt-0.5 block text-lg font-semibold hover:underline', !canApply && !applied && 'text-forest/60')}>{p.title}</Link>
+                {/* TASK 3 (3 of 3): uncomment the line below, and delete the <div> ... </div> under it. */}
+                {/* <ProgrammeLabels program={p} open={open} /> */}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <EligibilityBadge eligibility={p.eligibility} />
 

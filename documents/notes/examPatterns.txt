@@ -308,11 +308,19 @@ function NoteBox({ program }) {
 
 
 
-Why its own component? Every card needs its OWN memory. One useState in the page would put
+Why its own component? 
+Every card needs its OWN memory. One useState in the page would put
 the same words in every box. And useState is not allowed inside items.map.
 
 TEST: save a note, refresh -> still there.  Two cards -> two different notes.
 Empty it and save -> it is removed.
+
+
+
+
+
+
+
 
 
 
@@ -329,6 +337,11 @@ A component is a function that gives back a piece of the page.
   it gets its values in { }           (these are called props)
   it gives back ONE outer element
 
+
+
+
+
+
 3a. discovery/shared.jsx, at the END of the file
 
 export function ProgrammeLabels({ program, open }) {
@@ -341,6 +354,15 @@ export function ProgrammeLabels({ program, open }) {
   );
 }
 
+
+
+
+
+
+
+
+
+
 3b. Bookmarks.jsx: import it from ./shared.jsx, then use it INSTEAD of the old
     <div className="mt-2 flex flex-wrap gap-2"> ... </div>
 
@@ -350,6 +372,11 @@ TEST: the page must look exactly the SAME as before. Less code, same result.
 
 Used on one page     -> keep the component in that page's file, above the page.
 Used on many pages   -> put it in shared.jsx with export.
+
+
+
+
+
 
 
 ============================================================
